@@ -1,11 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { cityLaunchSchema, correctionResolveSchema, graphEdgeInputSchema, placeInputSchema, placeVerifySchema } from '@openpride/shared';
+import { cityLaunchSchema, correctionResolveSchema, graphEdgeInputSchema, graphSourceInputSchema, graphSourcePatchSchema, placeInputSchema, placeVerifySchema, stewardInputSchema } from '@openpride/shared';
+import { z } from 'zod';
 import { one, pool, q } from '../db.ts';
 import { requireRole } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
+import { cityReadiness } from '../lib/cityReadiness.ts';
 
 /**
  * City Graph administration. Consequential decisions (verification, launch status, correction
@@ -141,10 +143,115 @@ export function adminGraphRoutes(app: FastifyInstance) {
   app.post('/api/v1/admin/cities/:slug/launch-status', async (req, reply) => {
     const a = requireHumanAdmin(req, reply); if (!a) return;
     const p = cityLaunchSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    // Opening a public hub requires the readiness gate; closing (back to development) never does.
+    if (p.data.launchStatus !== 'development') {
+      const c = await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [(req.params as any).slug]);
+      if (!c) return reply.code(404).send({ error: 'not_found' });
+      const readiness = await cityReadiness(c.id);
+      if (!readiness?.launchable) return reply.code(409).send({ error: 'readiness_gate_not_met', readiness });
+    }
     const r = await one(`UPDATE cities SET launch_status = $2, updated_at = now() WHERE slug = $1 AND (is_demo = false OR $2 = 'development') RETURNING id, slug, launch_status`, [(req.params as any).slug, p.data.launchStatus]);
     if (!r) return reply.code(404).send({ error: 'not_found' });
     await audit(a.id, 'city.launch_status', { kind: 'city', id: r.id }, { launchStatus: p.data.launchStatus, evidence: p.data.evidence.slice(0, 500) }, 'admin');
     return { city: r };
+  });
+
+  /* City Launch Studio: readiness gate, source registry, accountable stewards */
+  app.get('/api/v1/admin/cities/:slug/readiness', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const c = await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [(req.params as any).slug]);
+    if (!c) return reply.code(404).send({ error: 'not_found' });
+    return { readiness: await cityReadiness(c.id) };
+  });
+
+  const SOURCE_COLS = `s.id, s.city_id, c.slug AS city_slug, s.name, s.kind, s.owner, s.owner_org_id, s.canonical_url, s.geography, s.language, s.allowed_fields,
+    s.license, s.license_url, s.terms_reviewed_at, s.refresh_policy, s.retention_days, s.attribution, s.enabled, s.disabled_reason, s.health,
+    s.last_success_at, s.last_error, s.is_demo, s.created_at, s.updated_at`;
+  const cityIdFor = async (slug: string | null | undefined) => slug ? (await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [slug]))?.id ?? false : null;
+
+  app.get('/api/v1/admin/sources', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const city = (req.query as any).city as string | undefined;
+    return { sources: await q(`SELECT ${SOURCE_COLS} FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id
+      WHERE ($1::text IS NULL OR c.slug = $1 OR s.city_id IS NULL) ORDER BY s.enabled DESC, s.name LIMIT 200`, [city ?? null]) };
+  });
+  app.post('/api/v1/admin/sources', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const p = graphSourceInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const cityId = await cityIdFor(p.data.citySlug); if (cityId === false) return reply.code(400).send({ error: 'unknown_city' });
+    const d = p.data;
+    const r = await one(`INSERT INTO graph_sources(city_id, name, kind, owner, canonical_url, geography, language, allowed_fields, license, license_url,
+        refresh_policy, retention_days, attribution, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+      [cityId, d.name, d.kind, d.owner, d.canonicalUrl, d.geography, d.language, d.allowedFields, d.license, d.licenseUrl ?? null, d.refreshPolicy, d.retentionDays, d.attribution, a.id]);
+    await audit(a.id, 'source.created', { kind: 'graph_source', id: r.id }, { name: d.name, kind: d.kind }, 'admin');
+    return reply.code(201).send({ id: r.id });
+  });
+  app.patch('/api/v1/admin/sources/:id', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = graphSourcePatchSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const d = p.data;
+    if (d.enabled === false && !d.disabledReason) return reply.code(400).send({ error: 'reason_required' });
+    const cityId = d.citySlug === undefined ? undefined : await cityIdFor(d.citySlug); if (cityId === false) return reply.code(400).send({ error: 'unknown_city' });
+    const map: Record<string, unknown> = {
+      city_id: cityId, name: d.name, kind: d.kind, owner: d.owner, canonical_url: d.canonicalUrl, geography: d.geography, language: d.language,
+      allowed_fields: d.allowedFields, license: d.license, license_url: d.licenseUrl, refresh_policy: d.refreshPolicy, retention_days: d.retentionDays,
+      attribution: d.attribution, enabled: d.enabled, disabled_reason: d.enabled === true ? null : d.disabledReason,
+    };
+    // Changing what a source is or how it may be used invalidates the earlier terms review.
+    const material = ['canonical_url', 'license', 'license_url', 'allowed_fields', 'owner', 'kind'].some((k) => map[k] !== undefined);
+    const sets: string[] = []; const vals: unknown[] = [id];
+    for (const [k, v] of Object.entries(map)) if (v !== undefined) { vals.push(v); sets.push(`${k} = $${vals.length}`); }
+    if (material) sets.push('terms_reviewed_at = NULL, terms_reviewed_by = NULL');
+    if (!sets.length) return reply.code(400).send({ error: 'nothing_to_update' });
+    const r = await one(`UPDATE graph_sources SET ${sets.join(', ')}, updated_at = now() WHERE id = $1 RETURNING id, enabled, terms_reviewed_at`, vals);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    await audit(a.id, d.enabled === false ? 'source.disabled' : d.enabled === true ? 'source.enabled' : 'source.updated', { kind: 'graph_source', id }, { fields: Object.keys(map).filter((k) => map[k] !== undefined), reason: d.disabledReason ?? null }, 'admin');
+    return { source: r };
+  });
+  app.post('/api/v1/admin/sources/:id/terms-review', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ evidence: z.string().trim().min(3).max(1000) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const r = await one(`UPDATE graph_sources SET terms_reviewed_at = now(), terms_reviewed_by = $2, updated_at = now() WHERE id = $1 AND license <> '' RETURNING id, terms_reviewed_at`, [id, a.id]);
+    if (!r) return reply.code(409).send({ error: 'license_required' });
+    await audit(a.id, 'source.terms_reviewed', { kind: 'graph_source', id }, { evidence: p.data.evidence.slice(0, 500) }, 'admin');
+    return { source: r };
+  });
+
+  app.get('/api/v1/admin/cities/:slug/stewards', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    return { stewards: await q(`SELECT cs.id, cs.role, cs.note, cs.appointed_at, cs.revoked_at, u.display_name, u.account_type, o.name AS org_name, o.slug AS org_slug
+      FROM city_stewards cs JOIN cities c ON c.id = cs.city_id JOIN users u ON u.id = cs.user_id LEFT JOIN organizations o ON o.id = cs.org_id
+      WHERE c.slug = $1 ORDER BY cs.revoked_at IS NOT NULL, cs.appointed_at DESC`, [(req.params as any).slug]) };
+  });
+  app.post('/api/v1/admin/cities/:slug/stewards', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const p = stewardInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const c = await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [(req.params as any).slug]); if (!c) return reply.code(404).send({ error: 'not_found' });
+    const u = await one<{ id: string; account_type: string }>('SELECT id, account_type FROM users WHERE email = $1 AND suspended_at IS NULL', [p.data.email]);
+    if (!u) return reply.code(404).send({ error: 'user_not_found' });
+    // Accountability needs a real person: AI-operated, demo and test accounts cannot be stewards.
+    if (u.account_type !== 'real') return reply.code(422).send({ error: 'real_person_required' });
+    let orgId: string | null = null;
+    if (p.data.orgSlug) {
+      const o = await one<{ id: string }>(`SELECT o.id FROM organizations o JOIN org_members m ON m.org_id = o.id AND m.user_id = $2 WHERE o.slug = $1`, [p.data.orgSlug, u.id]);
+      if (!o) return reply.code(422).send({ error: 'not_org_member' });
+      orgId = o.id;
+    }
+    const r = await one(`INSERT INTO city_stewards(city_id, user_id, org_id, role, note, appointed_by) VALUES ($1,$2,$3,$4,$5,$6)
+      ON CONFLICT (city_id, user_id, role) WHERE revoked_at IS NULL DO NOTHING RETURNING id`, [c.id, u.id, orgId, p.data.role, p.data.note, a.id]);
+    if (!r) return reply.code(409).send({ error: 'already_appointed' });
+    await audit(a.id, 'city.steward_appointed', { kind: 'city', id: c.id }, { stewardId: r.id, role: p.data.role }, 'admin');
+    return reply.code(201).send({ id: r.id });
+  });
+  app.delete('/api/v1/admin/stewards/:id', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const r = await one(`UPDATE city_stewards SET revoked_at = now(), revoked_by = $2 WHERE id = $1 AND revoked_at IS NULL RETURNING city_id`, [id, a.id]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    await audit(a.id, 'city.steward_revoked', { kind: 'city', id: r.city_id }, { stewardId: id }, 'admin');
+    return { ok: true };
   });
 
   /* Integration capability registry (with internal error details) */

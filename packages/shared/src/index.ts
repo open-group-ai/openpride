@@ -208,6 +208,37 @@ export const graphEdgeInputSchema = z.object({
 });
 export const cityLaunchSchema = z.object({ launchStatus: z.enum(CITY_LAUNCH_STATUSES), evidence: z.string().trim().min(10).max(1000) });
 
+/* City Launch Studio — source registry and accountable stewards (OP-EVO-2026-12-06-01 §2.1) */
+export const GRAPH_SOURCE_KINDS = ['official_api', 'partner_feed', 'rss', 'ics', 'csv', 'manual', 'osm', 'municipal_dataset'] as const;
+export const SOURCE_REFRESH_POLICIES = ['manual', 'daily', 'weekly', 'monthly'] as const;
+const httpUrl = z.string().trim().url().max(500).refine((u) => /^https?:\/\//i.test(u), 'http(s) only');
+export const graphSourceInputSchema = z.object({
+  citySlug: z.string().trim().max(80).nullable().optional(),
+  name: z.string().trim().min(2).max(120),
+  kind: z.enum(GRAPH_SOURCE_KINDS),
+  owner: z.string().trim().min(2).max(160),
+  canonicalUrl: httpUrl,
+  geography: z.string().trim().max(120).default(''),
+  language: z.string().trim().max(20).default(''),
+  allowedFields: z.array(z.string().trim().min(1).max(40)).max(40).default([]),
+  license: z.string().trim().max(120).default(''),
+  licenseUrl: httpUrl.nullable().optional(),
+  refreshPolicy: z.enum(SOURCE_REFRESH_POLICIES).default('manual'),
+  retentionDays: z.number().int().min(1).max(3650).default(365),
+  attribution: z.string().trim().max(300).default(''),
+});
+export const graphSourcePatchSchema = graphSourceInputSchema.partial().extend({
+  enabled: z.boolean().optional(),
+  disabledReason: z.string().trim().max(300).optional(),
+});
+export const STEWARD_ROLES = ['partner', 'moderator'] as const;
+export const stewardInputSchema = z.object({
+  email: z.string().trim().email().max(200),
+  role: z.enum(STEWARD_ROLES),
+  orgSlug: z.string().trim().max(120).nullable().optional(),
+  note: z.string().trim().min(10).max(500),
+});
+
 /* ------------------------------------------------------------------ */
 /* Pride Passport — private by default                                 */
 /* ------------------------------------------------------------------ */

@@ -84,6 +84,8 @@ export function adminRoutes(app: FastifyInstance) {
   });
   app.post('/api/v1/admin/claims/:id', async (req, reply) => {
     const a = requireRole(req, reply, 'admin'); if (!a) return;
+    // A claim is verified only by a human reviewer; AI-operated, demo and test accounts cannot decide.
+    if (a.account_type !== 'real' && a.account_type !== 'internal') return reply.code(403).send({ error: 'human_reviewer_required' });
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = z.object({ decision: z.enum(['approved', 'rejected']) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const c = await tx(async (cx) => {
@@ -98,6 +100,34 @@ export function adminRoutes(app: FastifyInstance) {
     await notify(c.user_id, `org.claim_${p.data.decision}`, { orgId: c.org_id });
     await audit(a.id, `admin.claim_${p.data.decision}`, { kind: 'organization', id: c.org_id }, {}, 'admin');
     return { ok: true };
+  });
+
+  app.post('/api/v1/admin/claims/:id/revoke', async (req, reply) => {
+    const a = requireRole(req, reply, 'admin'); if (!a) return;
+    if (a.account_type !== 'real' && a.account_type !== 'internal') return reply.code(403).send({ error: 'human_reviewer_required' });
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ reason: z.string().trim().min(10).max(500) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const c = await tx(async (cx) => {
+      const c = (await cx.query(`UPDATE org_claims SET status = 'revoked', revoked_by = $2, revoked_at = now() WHERE id = $1 AND status = 'approved' RETURNING org_id, user_id`, [id, a.id])).rows[0];
+      if (c) {
+        await cx.query(`DELETE FROM org_members WHERE org_id = $1 AND user_id = $2 AND role = 'owner'`, [c.org_id, c.user_id]);
+        // Drop back from owner_claimed only when no other approved claim remains; admin-verified orgs keep their status.
+        await cx.query(`UPDATE organizations SET verification = 'unverified', updated_at = now() WHERE id = $1 AND verification = 'owner_claimed'
+          AND NOT EXISTS (SELECT 1 FROM org_claims WHERE org_id = $1 AND status = 'approved')`, [c.org_id]);
+      }
+      return c;
+    });
+    if (!c) return reply.code(409).send({ error: 'not_approved' });
+    await notify(c.user_id, 'org.claim_revoked', { orgId: c.org_id });
+    await audit(a.id, 'admin.claim_revoked', { kind: 'organization', id: c.org_id }, { reason: p.data.reason }, 'admin');
+    return { ok: true };
+  });
+  app.get('/api/v1/admin/claims', async (req, reply) => {
+    if (!requireRole(req, reply, 'admin')) return;
+    const status = String((req.query as any).status ?? 'approved');
+    if (!['open', 'approved', 'rejected', 'revoked'].includes(status)) return reply.code(400).send({ error: 'invalid' });
+    return { claims: await q(`SELECT c.id, c.org_id, o.name AS org_name, u.display_name, c.status, c.created_at, c.decided_at, c.revoked_at
+      FROM org_claims c JOIN organizations o ON o.id = c.org_id JOIN users u ON u.id = c.user_id WHERE c.status = $1 ORDER BY coalesce(c.decided_at, c.created_at) DESC LIMIT 100`, [status]) };
   });
 
   /* Moderation */
