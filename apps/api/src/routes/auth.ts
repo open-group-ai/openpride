@@ -180,7 +180,12 @@ export function authRoutes(app: FastifyInstance) {
       reports_filed: await q('SELECT target_kind, reason, status, created_at FROM reports WHERE reporter_id = $1', [id]),
       blocks: await q('SELECT blocked_id, kind, created_at FROM blocks WHERE user_id = $1', [id]),
       notifications: await q('SELECT kind, payload, read_at, created_at FROM notifications WHERE user_id = $1', [id]),
-      assistant_runs: await q('SELECT agent, status, steps, receipt, created_at FROM agent_runs WHERE user_id = $1', [id]),
+      assistant_runs: await q('SELECT agent, workflow, status, state, steps, receipt, created_at FROM agent_runs WHERE user_id = $1', [id]),
+      passport_settings: await q('SELECT enabled, paused, retention_days, updated_at FROM passport_settings WHERE user_id = $1', [id]),
+      passport_entries: await q('SELECT id, kind, ref_kind, ref_id, title, body, occurred_on, attestation, shared_at, share_revoked_at, created_at FROM passport_entries WHERE user_id = $1', [id]),
+      plan_memberships: await q('SELECT plan_id, status, show_profile, show_attendance, joined_via, created_at FROM plan_members WHERE user_id = $1', [id]),
+      plan_votes: await q('SELECT plan_item_id, value, created_at FROM plan_votes WHERE user_id = $1', [id]),
+      corrections_filed: await q('SELECT entity_kind, entity_id, kind, status, created_at FROM corrections WHERE reporter_id = $1', [id]),
     };
     await pool.query('INSERT INTO access_history(user_id, action) VALUES ($1, $2)', [id, 'data_export']);
     reply.header('content-disposition', 'attachment; filename="openpride-export.json"');

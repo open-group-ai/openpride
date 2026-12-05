@@ -19,3 +19,21 @@ export function icsForEvents(events: any[], name = 'OpenPride') {
   lines.push('END:VCALENDAR');
   return lines.join('\r\n') + '\r\n';
 }
+
+/** Calendar for a shared plan: only timed items; public venue names only, never private addresses. */
+export function icsForPlan(plan: { id: string; title: string }, items: { id: string; title: string; starts_at: string | Date | null; ends_at: string | Date | null; location?: string | null; url?: string | null; note?: string | null }[]) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OpenPride//openpride.run//EN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${esc(plan.title)}`];
+  for (const i of items) {
+    if (!i.starts_at) continue;
+    const start = new Date(i.starts_at);
+    const end = i.ends_at ? new Date(i.ends_at) : new Date(start.getTime() + 2 * 3600_000);
+    lines.push('BEGIN:VEVENT', `UID:plan-${plan.id}-${i.id}@openpride.run`, `DTSTAMP:${dt(new Date())}`, `DTSTART:${dt(start)}`, `DTEND:${dt(end)}`,
+      fold(`SUMMARY:${esc(i.title)}`));
+    if (i.location) lines.push(fold(`LOCATION:${esc(i.location)}`));
+    if (i.note || i.url) lines.push(fold(`DESCRIPTION:${esc([i.note, i.url].filter(Boolean).join('\n'))}`));
+    if (i.url) lines.push(`URL:${i.url}`);
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}

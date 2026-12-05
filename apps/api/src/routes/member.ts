@@ -158,7 +158,10 @@ export function memberRoutes(app: FastifyInstance) {
       FROM plans p WHERE p.owner_id = $1 OR p.id IN (SELECT plan_id FROM plan_members WHERE user_id = $1 AND status <> 'declined') ORDER BY p.created_at DESC`, [u.id]);
     const allIds = [...new Set(plans.flatMap((p) => p.event_ids))];
     const events = allIds.length ? await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = ANY($1::uuid[])`, [allIds]) : [];
-    const members = plans.length ? await q(`SELECT m.plan_id, m.status, u.display_name FROM plan_members m JOIN users u ON u.id = m.user_id WHERE m.plan_id = ANY($1::uuid[])`, [plans.map((p) => p.id)]) : [];
+    // Participants control visibility of their profile and attendance (plan_members.show_profile / show_attendance).
+    const members = plans.length ? await q(`SELECT m.plan_id, CASE WHEN m.user_id = $2 OR m.show_attendance THEN m.status END AS status,
+      CASE WHEN m.user_id = $2 OR m.show_profile THEN u.display_name END AS display_name FROM plan_members m JOIN users u ON u.id = m.user_id
+      WHERE m.plan_id = ANY($1::uuid[]) AND m.status <> 'declined'`, [plans.map((p) => p.id), u.id]) : [];
     return { plans: plans.map((p) => ({ ...p, events: events.filter((e) => p.event_ids.includes(e.id)), members: members.filter((m) => m.plan_id === p.id) })) };
   });
   const planSchema = z.object({ title: z.string().trim().min(1).max(120), notes: z.string().max(2000).default(''), startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), eventIds: z.array(z.string().uuid()).max(20).default([]) });
