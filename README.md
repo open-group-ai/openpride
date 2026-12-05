@@ -13,6 +13,12 @@ OpenPride brings together community discovery, events, news and culture, social 
 - Sustainable revenue comes primarily from organizer tools, ticketing, business services, sponsorships and creator partnerships.
 - Privacy, safety, consent and member control are foundational.
 
+## Canonical creation specification
+
+[OP-2026-12-05-01 — Full autonomous app creation and implementation specification](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md)
+
+Status: specification created and committed; implementation has not started under this task.
+
 ## Repositories
 
 - Web, API and agents: https://github.com/open-group-ai/openpride
@@ -26,10 +32,6 @@ OpenPride brings together community discovery, events, news and culture, social 
 - Production: https://openpride.run
 - Development: https://dev.openpride.run (subject to approved infrastructure and DNS provisioning)
 
-## Status
-
-Greenfield repository. The canonical creation and implementation specification is maintained under `prompts/tasks/pending/`. Repository presence does not imply that application functionality or production infrastructure is already implemented.
-
 ## Working rules
 
-Read and follow https://github.com/open-group-ai/prompts/blob/main/AGENTS.md and the repository's `AGENTS.md` before implementation. The expected promotion path is `develop` → `main` → production, subject to the current Open Group release policy.
+Read and follow https://github.com/open-group-ai/prompts/blob/main/AGENTS.md and the repository's AGENTS.md before implementation. The expected promotion path is develop → main → production, subject to the current Open Group release policy.
