@@ -1,6 +1,6 @@
 # OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
 
-Status: ACTIVE — execution started 2026-12-05 (Claude Code, master-execute).
+Status: PENDING (2026-12-05) — first production release verified; iOS App Store submission and external integrations blocked. See Execution Handoff — Pending.
 Created: 2026-12-05
 Product: OpenPride
 Primary domain: https://openpride.run
@@ -994,3 +994,25 @@ Do not mark incomplete or unverified work completed. Do not stop at a plan or mo
 - https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
 
 End of specification.
+
+## Execution Handoff — Pending (2026-12-05)
+
+Status: PENDING. The web app, API, admin console and first production release are delivered and independently verified; the task cannot be marked completed because the iOS App Store submission and several integrations are externally blocked.
+
+**Verified (2026-12-05):**
+- Production https://openpride.run revision `5c52b73` (merge of PR https://github.com/open-group-ai/openpride/pull/1, develop → main); dev https://dev.openpride.run revision `6438b14`. Migrations 0001–0003.
+- PR #1 CI green (CodeQL actions + javascript-typescript, affected build/typecheck/test); 0 open code-scanning alerts after SSRF guard (`apps/api/src/lib/safeFetch.ts`), global rate limiting and two ReDoS fixes (`lib/security.ts` slugify, `ai/agents.ts` intent fallback). Alert #67 dismissed as false positive with justification.
+- API tests 21/21 (targeted, local Postgres). Dev signed-in E2E 28/28. Production signed-in E2E 28/28 with two temporary QA accounts, deleted afterwards (Passport privacy/share/revoke, plan_weekend workflow with confirmation, idempotent replay and receipt, private plans, revocable invites, votes, ICS, creator_campaign → provider_unavailable, admin 403 for non-admins, export, AASA).
+- Production browser checks at 1440px and 390px on landing, discover, news, community, resources, event, cities, organizations, signin, concierge: HTTP 200, 0 console errors, no horizontal scroll. Production contains no demo data (only a real OpenParty import, `is_demo:false`); Cities page shows the honest empty state.
+- iOS (`openpride-ios` develop `0f20ded`): 32/32 XCTest on mac128.
+- Evidence: https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-05-first-production-release.md · feature index https://github.com/open-group-ai/index-openpride/blob/develop/FEATURES.md
+- Shared Drive to_do.md (NSVX › openpride.run): Homepage/LandingPage https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view · Web App https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view · iOS app https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view
+
+**Outstanding / blocked:**
+1. iOS App Store submission (OP-IOS-001) — externally blocked. The App ID and App Store provisioning profile for `run.openpride.app` (team 4W6N6K8TQ9) do not exist; submission goes through the authorized release owner (Boss) only. Next: create the App ID + profile, archive on mac128 (primary; Mac48 overflow only), hand the build to the release owner, then verify universal links on device.
+2. OpenParty write capabilities (RSVP, tickets, waitlist, webhooks, organizer publish) — unavailable until OpenParty exposes a scoped contract; imported events hand off to OpenParty and never report local RSVP success.
+3. OpenMedia account linking / social publishing / creator campaigns — not configured (health only). Needs a consented, scoped OpenMedia integration.
+4. Monetization (Pride Plus / Organizer Pro / Business) — no approved payment provider; nothing is on sale.
+5. Production launch content: no verified pilot city yet; needs partner inventory and human verification.
+
+**Next steps:** resolve 1 with the release owner; resume follow-on OP-EVO-2026-12-05-01 for 2–5. Do not repeat the App Store attempt without the App ID/profile.

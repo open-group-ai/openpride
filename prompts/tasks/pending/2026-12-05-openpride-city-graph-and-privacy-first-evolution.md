@@ -1,6 +1,6 @@
 # OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
 
-Status: ACTIVE (2026-12-05) — follow-on task.
+Status: PENDING (2026-12-05) — follow-on task; Gate A/B verified in production, Gate C open. See Execution Handoff — Pending.
 
 ### Ownership and sequencing (2026-12-05)
 - Executor: the same Claude Code session that executes the baseline OP-2026-12-05-01, so there is a single owner and no concurrent edits or competing releases.
@@ -18,7 +18,7 @@ Native iOS repository: https://github.com/open-group-ai/openpride-ios
 Feature index: https://github.com/open-group-ai/index-openpride
 Product documentation: https://github.com/open-group-ai/docs-openpride
 Engineering documentation: https://github.com/open-group-ai/docs-dev-openpride
-Parent/baseline task: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/active/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+Parent/baseline task: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
 
 ## 0. Authority, purpose and non-duplication
 
@@ -514,7 +514,7 @@ Never mark incomplete or unverified work completed, clear unresolved to_do.md it
 - https://github.com/open-group-ai/openpride
 - https://github.com/open-group-ai/openpride/blob/develop/README.md
 - https://github.com/open-group-ai/openpride/blob/develop/AGENTS.md
-- https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/active/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+- https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
 - https://github.com/open-group-ai/openpride-ios
 - https://github.com/open-group-ai/openpride-ios/blob/develop/README.md
 - https://github.com/open-group-ai/index-openpride
@@ -575,3 +575,27 @@ Never mark incomplete or unverified work completed, clear unresolved to_do.md it
 
 ### Shared Drive backlog
 - https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
+
+## Execution Handoff — Pending (2026-12-05)
+
+Status: PENDING. Gate A and Gate B items are delivered and verified in production; Gate C (integrations/commercial) and part of Gate D remain open.
+
+**Verified (2026-12-05):**
+- Production https://openpride.run revision `5c52b73` (merge of PR https://github.com/open-group-ai/openpride/pull/1, develop → main); dev https://dev.openpride.run revision `6438b14`. Migrations 0001–0003.
+- PR #1 CI green (CodeQL actions + javascript-typescript, affected build/typecheck/test); 0 open code-scanning alerts after SSRF guard (`apps/api/src/lib/safeFetch.ts`), global rate limiting and two ReDoS fixes (`lib/security.ts` slugify, `ai/agents.ts` intent fallback). Alert #67 dismissed as false positive with justification.
+- API tests 21/21 (targeted, local Postgres). Dev signed-in E2E 28/28. Production signed-in E2E 28/28 with two temporary QA accounts, deleted afterwards (Passport privacy/share/revoke, plan_weekend workflow with confirmation, idempotent replay and receipt, private plans, revocable invites, votes, ICS, creator_campaign → provider_unavailable, admin 403 for non-admins, export, AASA).
+- Production browser checks at 1440px and 390px on landing, discover, news, community, resources, event, cities, organizations, signin, concierge: HTTP 200, 0 console errors, no horizontal scroll. Production contains no demo data (only a real OpenParty import, `is_demo:false`); Cities page shows the honest empty state.
+- iOS (`openpride-ios` develop `0f20ded`): 32/32 XCTest on mac128.
+- Evidence: https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-05-first-production-release.md · feature index https://github.com/open-group-ai/index-openpride/blob/develop/FEATURES.md
+- Shared Drive to_do.md (NSVX › openpride.run): Homepage/LandingPage https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view · Web App https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view · iOS app https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view
+
+**Complete (verified):** OP-EVO-001 (task/README/AGENTS reconciled), -002, -003, -004 (Drive to_do.md created), -006, -007, -009, -010, -011, -012, -013 (truthful registry), -014, -018 (demo data isolated to dev).
+
+**Partial:**
+- OP-EVO-005 — transcript review: mac128 `~/.claude/projects`, the Claude app support folder and the local `.claude-accounts` stores were searched with no OpenPride transcripts; the master host (master-execute / Claude Desktop / Antigravity stores) has been offline about 165h. Next: search those stores when master is back online.
+- OP-EVO-008 — City Graph and City Hubs work on dev (Lisboa, Porto demo data). No production pilot city: needs verified partner inventory and admin verification before opening a hub.
+- OP-EVO-019 — focused checks run after every deploy; the recurring QA cadence (1h passes every 4h) is not scheduled.
+
+**Outstanding:** OP-EVO-015 (calendar/maps/push/identity connectors), OP-EVO-016 (monetization: no approved provider), OP-EVO-017 (privacy-safe analytics). OpenParty writes and OpenMedia linking stay externally blocked (see the baseline handoff). Small gaps: iOS shared-passport screen, add-to-plan from event/place, iPad screenshots, EventKit flow not exercised, universal links unverified on device; web organize_event draft prefill and aria-current on the Explore sub-nav. All are tracked in the Drive to_do.md files.
+
+**Next steps:** pilot-city data collection with human verification → open the first production hub; OpenParty/OpenMedia contracts; schedule the QA cadence; finish the iOS gaps alongside the App Store build.
