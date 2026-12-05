@@ -237,7 +237,15 @@ export const pt = {
     "plan_full": "Este plano já tem o máximo de 100 itens.",
     "owner_cannot_leave": "Quem criou o plano não pode sair; podes apagá-lo.",
     "unknown_city": "Essa cidade não existe.",
-    "invalid_token": "Este link já não é válido."
+    "invalid_token": "Este link já não é válido.",
+    "unsupported_type": "Tipo de ficheiro não suportado. Use JPEG, PNG, WebP ou PDF.",
+    "type_mismatch": "O conteúdo do ficheiro não corresponde ao seu tipo.",
+    "file_too_large": "Ficheiro demasiado grande (máx. 1,4 MB).",
+    "image_too_large": "Imagem demasiado grande depois de reduzida. Tente uma imagem mais pequena.",
+    "empty_file": "O ficheiro está vazio.",
+    "corrupt_image": "Não foi possível ler a imagem.",
+    "corrupt_pdf": "Não foi possível ler o PDF.",
+    "pdf_no_text": "Este PDF não tem texto legível (é uma digitalização). Carregue antes uma imagem do cartaz."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -1325,8 +1333,8 @@ export const pt = {
       }
     },
     "extract": {
-      "title": "Criar a partir de texto ou ligação",
-      "intro": "Cola o texto de um cartaz, mensagem ou página, ou indica uma ligação pública. A IA preenche um rascunho — revês tudo e nada é publicado automaticamente.",
+      "title": "Criar a partir de texto, cartaz ou link",
+      "intro": "Cole o texto, dite-o, carregue um cartaz (imagem ou PDF) ou indique um link público. A IA preenche um rascunho — revê tudo e nada é publicado automaticamente.",
       "fromText": "Texto",
       "fromLink": "Ligação",
       "textLabel": "Texto do evento",
@@ -1337,7 +1345,18 @@ export const pt = {
       "applied": "Rascunho preenchido. Revê os campos assinalados.",
       "fromWorkflow": "Rascunho do Concierge carregado no formulário. Nada foi guardado nem publicado — revê e guarda quando quiseres.",
       "reviewTitle": "Revisão obrigatória",
-      "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado."
+      "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado.",
+      "fromFile": "Cartaz ou PDF",
+      "fileLabel": "Imagem ou PDF do evento",
+      "fileHint": "JPEG, PNG, WebP ou PDF com texto (até 1,4 MB). As imagens são reduzidas no seu dispositivo e os metadados (como a localização GPS) são removidos. O ficheiro não é guardado.",
+      "dictate": "Ditar",
+      "dictateStop": "Parar de ditar",
+      "listening": "A ouvir…",
+      "dictateHint": "O reconhecimento de voz é feito pelo seu navegador e pode ser processado pelo fornecedor do navegador. Nada é gravado pelo OpenPride.",
+      "imageRead": "Imagem lida. Os metadados foram removidos e a imagem não foi guardada.",
+      "pdfRead": "PDF lido ({n} {n|página|páginas}). O ficheiro não foi guardado.",
+      "evidenceTitle": "De onde veio cada valor",
+      "evidenceHint": "Excertos do material que a IA usou. Confirme-os antes de guardar."
     },
     "event": {
       "newTitle": "Novo evento",

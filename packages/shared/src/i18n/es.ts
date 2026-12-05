@@ -239,7 +239,15 @@ export const es: Messages = {
     "plan_full": "Este plan ya tiene el máximo de 100 elementos.",
     "owner_cannot_leave": "Quien creó el plan no puede salir; puedes borrarlo.",
     "unknown_city": "Esa ciudad no existe.",
-    "invalid_token": "Este enlace ya no es válido."
+    "invalid_token": "Este enlace ya no es válido.",
+    "unsupported_type": "Tipo de archivo no admitido. Usa JPEG, PNG, WebP o PDF.",
+    "type_mismatch": "El contenido del archivo no coincide con su tipo.",
+    "file_too_large": "Archivo demasiado grande (máx. 1,4 MB).",
+    "image_too_large": "Imagen demasiado grande tras reducirla. Prueba con una imagen más pequeña.",
+    "empty_file": "El archivo está vacío.",
+    "corrupt_image": "No se pudo leer la imagen.",
+    "corrupt_pdf": "No se pudo leer el PDF.",
+    "pdf_no_text": "Este PDF no tiene texto legible (es un escaneo). Sube mejor una imagen del cartel."
   },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
@@ -1327,8 +1335,8 @@ export const es: Messages = {
       }
     },
     "extract": {
-      "title": "Crear a partir de texto o enlace",
-      "intro": "Pega el texto de un cartel, mensaje o página, o indica un enlace público. La IA rellena un borrador: tú lo revisas todo y no se publica nada automáticamente.",
+      "title": "Crear a partir de texto, cartel o enlace",
+      "intro": "Pega o dicta el texto, sube un cartel (imagen o PDF) o indica un enlace público. La IA rellena un borrador — revisas todo y nada se publica automáticamente.",
       "fromText": "Texto",
       "fromLink": "Enlace",
       "textLabel": "Texto del evento",
@@ -1339,7 +1347,18 @@ export const es: Messages = {
       "applied": "Borrador rellenado. Revisa los campos marcados.",
       "fromWorkflow": "Borrador del Concierge cargado en el formulario. No se ha guardado ni publicado nada: revísalo y guárdalo cuando quieras.",
       "reviewTitle": "Revisión obligatoria",
-      "reviewBody": "La IA no está segura de {n} {n|campo|campos}, marcados en amarillo. Confírmalos antes de guardar. No se ha publicado nada."
+      "reviewBody": "La IA no está segura de {n} {n|campo|campos}, marcados en amarillo. Confírmalos antes de guardar. No se ha publicado nada.",
+      "fromFile": "Cartel o PDF",
+      "fileLabel": "Imagen o PDF del evento",
+      "fileHint": "JPEG, PNG, WebP o un PDF con texto (hasta 1,4 MB). Las imágenes se reducen en tu dispositivo y se eliminan los metadatos (como la ubicación GPS). El archivo no se guarda.",
+      "dictate": "Dictar",
+      "dictateStop": "Dejar de dictar",
+      "listening": "Escuchando…",
+      "dictateHint": "El reconocimiento de voz lo hace tu navegador y puede procesarlo el proveedor del navegador. OpenPride no graba nada.",
+      "imageRead": "Imagen leída. Se eliminaron los metadatos y la imagen no se guardó.",
+      "pdfRead": "PDF leído ({n} {n|página|páginas}). El archivo no se guardó.",
+      "evidenceTitle": "De dónde salió cada valor",
+      "evidenceHint": "Fragmentos del material que usó la IA. Compruébalos antes de guardar."
     },
     "event": {
       "newTitle": "Nuevo evento",

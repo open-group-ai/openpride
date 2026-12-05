@@ -1,7 +1,7 @@
 import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
 import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
-import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted } from './gateway.ts';
+import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
 
 /* ------------------------------------------------------------------ */
@@ -183,20 +183,27 @@ const draftSchema = z.object({
   accessibility: z.array(z.string()).optional(),
   age_suitability: z.string().nullable().optional(),
   uncertain: z.array(z.string()).optional(),
+  /** Short verbatim snippet from the material supporting each filled field, so organizers can check it. */
+  evidence: z.record(z.string(), z.string().max(200)).optional(),
 });
 
-export async function extractEventDraft(input: { text?: string; url?: string; imageDataUrl?: string }) {
+export async function extractEventDraft(input: { text?: string; url?: string; images?: GatewayImage[] }) {
   let source = input.text ?? '';
   if (input.url) source += `\n${await fetchPublicText(input.url)}`;
   const d = await inferJson('event.extract', draftSchema,
     `Extract a single event from the provided material for an LGBTQ+ community events platform. ${UNTRUSTED_NOTE}
-Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2.`,
-    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 600 });
+Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2. In "evidence", map each field you filled to a short verbatim quote (max 120 chars) from the material that supports it; omit fields you inferred without a quote and list them in "uncertain".${input.images?.length ? ' The material includes an image (e.g. a poster); read its text carefully.' : ''}`,
+    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 900, images: input.images });
   const required = ['title', 'starts_at', 'city', 'country', 'category'] as const;
   const missing = required.filter((k) => !d[k]);
   const uncertain = Array.from(new Set([...(d.uncertain ?? []), ...missing]));
   if (d.category && !(EVENT_CATEGORIES as readonly string[]).includes(d.category)) { uncertain.push('category'); d.category = null; }
-  return { draft: d, uncertain, missing };
+  // Evidence only for fields that were actually filled; a filled field without a quote is treated as uncertain.
+  const evidence: Record<string, string> = {};
+  for (const [k, v] of Object.entries(d.evidence ?? {})) if ((d as any)[k] != null && typeof v === 'string' && v.trim()) evidence[k] = v.trim().slice(0, 200);
+  for (const k of ['title', 'starts_at', 'ends_at', 'venue_name', 'city', 'cost_min', 'ticket_url'] as const) if (d[k] != null && !evidence[k] && !uncertain.includes(k)) uncertain.push(k);
+  delete d.evidence;
+  return { draft: d, uncertain, missing, evidence };
 }
 
 /** Fetch only public http(s) pages (SSRF-guarded at DNS/connect time) and return plain text. */

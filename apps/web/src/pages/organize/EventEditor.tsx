@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { Sparkles, Trash2 } from 'lucide-react';
+import { Mic, MicOff, Sparkles, Trash2 } from 'lucide-react';
 import { EVENT_CATEGORIES, eventInputSchema } from '@openpride/shared';
 import { ApiError, del, get, patch, post, put } from '../../lib/api';
 import { useApp } from '../../lib/app';
@@ -72,45 +72,128 @@ function toBody(f: Form) {
 }
 
 /* ------------------------------ Extract panel ------------------------------ */
-function ExtractPanel({ onDraft }: { onDraft: (draft: Record<string, any>, uncertain: string[]) => void }) {
-  const { t, errorText } = useApp();
-  const [mode, setMode] = useState<'text' | 'url'>('text');
+type ExtractResult = { draft: Record<string, any>; uncertain: string[]; evidence?: Record<string, string>; file?: { kind: 'image' | 'pdf'; metadataRemoved?: boolean; pages?: number } | null };
+const FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const MAX_PDF = 1_400_000; // stays under the API/edge body limit once base64-encoded
+const EVIDENCE_LABEL: Record<string, string> = {
+  title: 'organize.event.title', summary: 'organize.event.summary', category: 'organize.event.category', starts_at: 'organize.event.start', ends_at: 'organize.event.end',
+  venue_name: 'organize.event.venue', city: 'common.city', country: 'common.country', cost_min: 'organize.event.costMin', currency: 'organize.event.currency',
+  ticket_url: 'organize.event.ticketUrl', timezone: 'organize.event.timezone', is_free: 'organize.event.isFree', accessibility: 'organize.event.accessibility', age_suitability: 'organize.event.age',
+};
+
+const b64 = (buf: ArrayBuffer) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode(...a.subarray(i, i + 0x8000)); return btoa(s); };
+
+/** Re-encode images in the browser (max 1600 px, JPEG q0.8): smaller uploads and no camera metadata leaves the device. */
+async function prepareUpload(file: File): Promise<{ mime: string; data_base64: string; name: string }> {
+  if (!FILE_TYPES.includes(file.type)) throw new Error('unsupported_type');
+  if (file.type === 'application/pdf') {
+    if (file.size > MAX_PDF) throw new Error('file_too_large');
+    return { mime: file.type, name: file.name, data_base64: b64(await file.arrayBuffer()) };
+  }
+  const bmp = await createImageBitmap(file).catch(() => { throw new Error('corrupt_image'); });
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  const ctx = c.getContext('2d'); if (!ctx) throw new Error('corrupt_image');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(bmp, 0, 0, c.width, c.height); bmp.close();
+  for (const q of [0.8, 0.65, 0.5]) {
+    const blob = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= 1_000_000) return { mime: 'image/jpeg', name: file.name, data_base64: b64(await blob.arrayBuffer()) };
+  }
+  throw new Error('image_too_large');
+}
+
+/** Browser speech recognition (only where supported; the browser vendor may process audio — said in the hint). */
+function useDictation(lang: string, onText: (s: string) => void) {
+  const Ctor = typeof window !== 'undefined' ? ((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition) : undefined;
+  const ref = useRef<any>(null);
+  const [on, setOn] = useState(false);
+  useEffect(() => () => ref.current?.abort?.(), []);
+  const start = () => {
+    if (!Ctor || on) return;
+    const r = new Ctor(); r.lang = lang; r.continuous = true; r.interimResults = false;
+    r.onresult = (e: any) => { let s = ''; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) s += e.results[i][0].transcript; if (s.trim()) onText(s.trim()); };
+    r.onend = () => setOn(false); r.onerror = () => setOn(false);
+    ref.current = r; r.start(); setOn(true);
+  };
+  const stop = () => { ref.current?.stop?.(); setOn(false); };
+  return { supported: !!Ctor, on, start, stop };
+}
+
+function ExtractPanel({ onDraft }: { onDraft: (r: ExtractResult) => void }) {
+  const { t, errorText, locale } = useApp();
+  const [mode, setMode] = useState<'text' | 'url' | 'file'>('text');
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
+  const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const dict = useDictation(locale, (s) => setText((x) => (x ? `${x} ${s}` : s).slice(0, 12000)));
+  const code = (m: string) => t(`errors.${m}`);
+  const modes = [['text', 'organize.extract.fromText'], ['file', 'organize.extract.fromFile'], ['url', 'organize.extract.fromLink']] as const;
   return (
     <section className="card p-5 mb-6 bg-accent-soft border-accent-line" aria-labelledby="extract-h">
       <h2 id="extract-h" className="font-bold text-[18px] flex items-center gap-2"><Sparkles size={18} aria-hidden />{t('organize.extract.title')}</h2>
       <p className="text-sub text-[14px] mt-1">{t('organize.extract.intro')}</p>
-      <div className="flex gap-2 mt-3" role="radiogroup" aria-label={t('organize.extract.title')}>
-        <button type="button" role="radio" aria-checked={mode === 'text'} className={`chip ${mode === 'text' ? 'is-active' : ''}`} onClick={() => setMode('text')}>{t('organize.extract.fromText')}</button>
-        <button type="button" role="radio" aria-checked={mode === 'url'} className={`chip ${mode === 'url' ? 'is-active' : ''}`} onClick={() => setMode('url')}>{t('organize.extract.fromLink')}</button>
+      <div className="flex flex-wrap gap-2 mt-3" role="radiogroup" aria-label={t('organize.extract.title')}>
+        {modes.map(([m, k]) => <button key={m} type="button" role="radio" aria-checked={mode === m} className={`chip ${mode === m ? 'is-active' : ''}`} onClick={() => { setMode(m); setErr(null); }}>{t(k)}</button>)}
       </div>
       <form className="mt-3 grid gap-3" onSubmit={async (e) => {
-        e.preventDefault(); setErr(null);
-        const body = mode === 'text' ? { text: text.trim() } : { url: url.trim() };
-        if (!(mode === 'text' ? text.trim() : url.trim())) return;
+        e.preventDefault(); setErr(null); setDone(null);
+        if (dict.on) dict.stop();
+        if (!(mode === 'text' ? text.trim() : mode === 'url' ? url.trim() : file)) return;
         setBusy(true);
         try {
-          const r = await post<{ draft: Record<string, any>; uncertain: string[] }>('/organize/extract', body);
-          onDraft(r.draft, r.uncertain ?? []);
-        } catch (ex) { setErr(errorText(ex)); }
+          const body = mode === 'text' ? { text: text.trim() } : mode === 'url' ? { url: url.trim() } : { file: await prepareUpload(file!) };
+          const r = await post<ExtractResult>('/organize/extract', body);
+          onDraft(r);
+          if (r.file) setDone(r.file.kind === 'pdf' ? t('organize.extract.pdfRead', { n: r.file.pages ?? 1 }) : t('organize.extract.imageRead'));
+        } catch (ex) { setErr(ex instanceof ApiError ? errorText(ex) : ex instanceof Error && /^[a-z_]+$/.test(ex.message) ? code(ex.message) : errorText(ex)); }
         finally { setBusy(false); }
       }}>
         {mode === 'text' ? (
-          <Field label={t('organize.extract.textLabel')}>
-            {(p) => <textarea {...p} className="input" rows={5} maxLength={12000} value={text} onChange={(e) => setText(e.target.value)} />}
-          </Field>
-        ) : (
+          <>
+            <Field label={t('organize.extract.textLabel')}>
+              {(p) => <textarea {...p} className="input" rows={5} maxLength={12000} value={text} onChange={(e) => setText(e.target.value)} />}
+            </Field>
+            {dict.supported && (
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" className={`btn ${dict.on ? 'btn-primary' : 'btn-outline'}`} aria-pressed={dict.on} onClick={() => (dict.on ? dict.stop() : dict.start())}>
+                  {dict.on ? <MicOff size={16} aria-hidden /> : <Mic size={16} aria-hidden />}{dict.on ? t('organize.extract.dictateStop') : t('organize.extract.dictate')}
+                </button>
+                <span className="text-[13px] text-sub" aria-live="polite">{dict.on ? <span className="font-semibold text-danger">● {t('organize.extract.listening')}</span> : t('organize.extract.dictateHint')}</span>
+              </div>
+            )}
+          </>
+        ) : mode === 'url' ? (
           <Field label={t('organize.extract.urlLabel')} hint={t('organize.extract.urlHint')}>
             {(p) => <input {...p} type="url" className="input" value={url} onChange={(e) => setUrl(e.target.value)} />}
           </Field>
+        ) : (
+          <Field label={t('organize.extract.fileLabel')} hint={t('organize.extract.fileHint')}>
+            {(p) => <input {...p} type="file" className="input" accept={FILE_TYPES.join(',')} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />}
+          </Field>
         )}
         {err && <p className="err" role="alert">{err}</p>}
+        {done && !err && <p className="text-[14px]" role="status">{done}</p>}
         <div><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('organize.extract.working') : t('organize.extract.run')}</button></div>
       </form>
     </section>
+  );
+}
+
+function EvidenceList({ evidence }: { evidence: Record<string, string> }) {
+  const { t } = useApp();
+  const items = Object.entries(evidence).filter(([k]) => EVIDENCE_LABEL[k]);
+  if (!items.length) return null;
+  return (
+    <details className="mt-2">
+      <summary className="cursor-pointer font-semibold text-[14px]">{t('organize.extract.evidenceTitle')}</summary>
+      <p className="hint mt-1">{t('organize.extract.evidenceHint')}</p>
+      <dl className="mt-2 grid gap-1 text-[14px]">
+        {items.map(([k, v]) => <div key={k} className="min-w-0"><dt className="inline font-semibold">{t(EVIDENCE_LABEL[k])}: </dt><dd className="inline break-words">“{v}”</dd></div>)}
+      </dl>
+    </details>
   );
 }
 
@@ -121,6 +204,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
   const [f, setF] = useState<Form>(initial);
   const [errors, setErrors] = useState<Partial<Record<FKey, string>>>({});
   const [uncertain, setUncertain] = useState<Set<FKey>>(new Set());
+  const [evidence, setEvidence] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState<string | null>(null);
   const orgs = useQuery<{ orgs: { id: string; name: string; role: string }[] }>('/me/orgs');
@@ -220,13 +304,15 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
 
   return (
     <>
-      {!eventId && <ExtractPanel onDraft={(d, u) => applyDraft(d, u)} />}
+      {!eventId && <ExtractPanel onDraft={(r) => { setEvidence(r.evidence ?? {}); applyDraft(r.draft, r.uncertain ?? []); }} />}
       {uncertain.size > 0 && (
         <div className="notice notice-warn mb-4" role="status">
           <p className="font-semibold">{t('organize.extract.reviewTitle')}</p>
           <p>{t('organize.extract.reviewBody', { n: uncertain.size })}</p>
+          <EvidenceList evidence={evidence} />
         </div>
       )}
+      {uncertain.size === 0 && Object.keys(evidence).length > 0 && <div className="notice mb-4"><EvidenceList evidence={evidence} /></div>}
       <form id="event-form" onSubmit={submit} noValidate className="grid gap-6">
         <fieldset className="card p-5 grid gap-4">
           <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionBasics')}</legend>

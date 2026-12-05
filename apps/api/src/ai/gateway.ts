@@ -16,7 +16,11 @@ export class AiUnavailable extends Error {}
 
 export function aiConfigured() { return !!config.inference.token; }
 
-export async function infer(purpose: Purpose, system: string, prompt: string, opts: { maxTokens?: number; document?: boolean; images?: string[] } = {}): Promise<string> {
+/** Gateway image input (IN-APPS-INFERENCE-CONTRACT): ≤ 8 images, ≤ 1 MiB each, magic bytes checked server-side. */
+export type GatewayImage = { mime: 'image/jpeg' | 'image/png' | 'image/webp'; data_base64: string };
+export type InferOpts = { maxTokens?: number; document?: boolean; images?: GatewayImage[] };
+
+export async function infer(purpose: Purpose, system: string, prompt: string, opts: InferOpts = {}): Promise<string> {
   if (!config.inference.token) throw new AiUnavailable('not_configured');
   const started = Date.now();
   let ok = false; let model = 'unknown'; let provider = 'unknown'; let tin = 0; let tout = 0; let fallback = false; let err: string | null = null;
@@ -29,7 +33,7 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
       body: JSON.stringify({
         profile: opts.document ? 'document-extraction' : 'in-apps-inference', content_rating: 'general',
         system, prompt: prompt.slice(0, 24_000), max_tokens: Math.min(opts.maxTokens ?? 256, opts.document ? 1024 : 256),
-        ...(opts.images?.length ? { images: opts.images } : {}),
+        ...(opts.images?.length ? { images: opts.images.slice(0, 8) } : {}),
       }),
     }).finally(() => clearTimeout(t));
     if (!res.ok) { err = `http_${res.status}`; throw new AiUnavailable(err); }
@@ -51,7 +55,7 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
 }
 
 /** Ask for JSON, parse strictly against a schema. Untrusted model output never bypasses validation. */
-export async function inferJson<T>(purpose: Purpose, schema: z.ZodType<T>, system: string, prompt: string, opts: { maxTokens?: number; document?: boolean } = {}): Promise<T> {
+export async function inferJson<T>(purpose: Purpose, schema: z.ZodType<T>, system: string, prompt: string, opts: InferOpts = {}): Promise<T> {
   const text = await infer(purpose, `${system}\nRespond with a single compact JSON object only. No markdown.`, prompt, opts);
   const m = text.match(/\{[\s\S]*\}/);
   if (!m) throw new AiUnavailable('no_json');

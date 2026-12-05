@@ -239,7 +239,15 @@ export const en: Messages = {
     "plan_full": "This plan already has the maximum of 100 items.",
     "owner_cannot_leave": "The plan’s creator can’t leave; you can delete it instead.",
     "unknown_city": "That city does not exist.",
-    "invalid_token": "This link is no longer valid."
+    "invalid_token": "This link is no longer valid.",
+    "unsupported_type": "Unsupported file type. Use JPEG, PNG, WebP or PDF.",
+    "type_mismatch": "The file content does not match its type.",
+    "file_too_large": "File too large (max 1.4 MB).",
+    "image_too_large": "Image still too large after resizing. Try a smaller image.",
+    "empty_file": "The file is empty.",
+    "corrupt_image": "The image could not be read.",
+    "corrupt_pdf": "The PDF could not be read.",
+    "pdf_no_text": "This PDF has no readable text (it is a scan). Upload an image of the poster instead."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -1327,8 +1335,8 @@ export const en: Messages = {
       }
     },
     "extract": {
-      "title": "Create from text or link",
-      "intro": "Paste the text from a poster, message or page, or enter a public link. The AI fills in a draft — you review everything and nothing is published automatically.",
+      "title": "Create from text, poster or link",
+      "intro": "Paste or dictate the text, upload a poster (image or PDF), or enter a public link. The AI fills in a draft — you review everything and nothing is published automatically.",
       "fromText": "Text",
       "fromLink": "Link",
       "textLabel": "Event text",
@@ -1339,7 +1347,18 @@ export const en: Messages = {
       "applied": "Draft filled in. Review the highlighted fields.",
       "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published — review it and save when ready.",
       "reviewTitle": "Review required",
-      "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published."
+      "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published.",
+      "fromFile": "Poster or PDF",
+      "fileLabel": "Event image or PDF",
+      "fileHint": "JPEG, PNG, WebP or a PDF with text (up to 1.4 MB). Images are resized on your device and metadata (such as GPS location) is removed. The file is not stored.",
+      "dictate": "Dictate",
+      "dictateStop": "Stop dictating",
+      "listening": "Listening…",
+      "dictateHint": "Speech recognition is done by your browser and may be processed by the browser vendor. OpenPride records nothing.",
+      "imageRead": "Image read. Metadata was removed and the image was not stored.",
+      "pdfRead": "PDF read ({n} {n|page|pages}). The file was not stored.",
+      "evidenceTitle": "Where each value came from",
+      "evidenceHint": "Excerpts from the material the AI used. Check them before saving."
     },
     "event": {
       "newTitle": "New event",
