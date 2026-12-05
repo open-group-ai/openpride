@@ -97,6 +97,13 @@ test('source registry: human-only writes, license before terms review, material 
   await call('PATCH', `/api/v1/admin/sources/${id}`, human, { license: 'CC-BY-4.0' });
   r = await call('POST', `/api/v1/admin/sources/${id}/terms-review`, human, { evidence: 'Reviewed the partner terms page' });
   assert.equal(r.statusCode, 200); assert.ok(r.json().source.terms_reviewed_at);
+  // Toggling the kill switch alone must not touch licence, fields or the terms review.
+  r = await call('PATCH', `/api/v1/admin/sources/${id}`, human, { enabled: false, disabledReason: 'Temporary pause' });
+  assert.ok(r.json().source.terms_reviewed_at, 'kill switch kept the terms review');
+  r = await call('PATCH', `/api/v1/admin/sources/${id}`, human, { enabled: true });
+  assert.ok(r.json().source.terms_reviewed_at);
+  let row = (await pool.query('SELECT license, enabled, disabled_reason FROM graph_sources WHERE id = $1', [id])).rows[0];
+  assert.deepEqual(row, { license: 'CC-BY-4.0', enabled: true, disabled_reason: null });
   r = await call('PATCH', `/api/v1/admin/sources/${id}`, human, { canonicalUrl: 'https://partner-a.example.org/new.ics' });
   assert.equal(r.json().source.terms_reviewed_at, null);
   assert.equal((await call('PATCH', `/api/v1/admin/sources/${id}`, human, { enabled: false })).statusCode, 400);

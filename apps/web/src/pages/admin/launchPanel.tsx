@@ -70,7 +70,7 @@ function ReadinessCard({ slug }: { slug: string }) {
                   <span className="sr-only">{c.pass ? '✓' : '✗'}</span>
                   <span className="flex-1">{t(`admin.launch.crit.${c.key}`)}</span>
                   <span className="font-semibold tabular-nums">{c.value}</span>
-                  <span className="text-sub text-[13px] w-28 text-right">{t(c.key === 'criticalIssues' ? 'admin.launch.atMost' : 'admin.launch.needs', { n: c.required })}</span>
+                  <span className="text-sub text-[13px] w-20 sm:w-28 text-right shrink-0">{t(c.key === 'criticalIssues' ? 'admin.launch.atMost' : 'admin.launch.needs', { n: c.required })}</span>
                 </li>
               ))}
             </ul>
@@ -99,29 +99,32 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
       </div>
       <Async q={q}>
         {(d) => d.sources.length === 0 ? <p className="text-sub">{t('admin.launch.noSources')}</p> : (
-          <Table head={[t('admin.launch.s.name'), t('admin.launch.s.license'), t('admin.launch.s.terms'), '']}>
+          <ul className="card divide-y divide-[color:var(--line)]">
             {d.sources.map((s) => (
-              <tr key={s.id} className={s.enabled ? '' : 'opacity-70'}>
-                <td>
+              <li key={s.id} className={`p-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between ${s.enabled ? '' : 'opacity-75'}`}>
+                <div className="min-w-0">
                   <a href={s.canonical_url} target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline break-words">{s.name}</a>
-                  <span className="block text-sub text-[13px]">{t(`admin.launch.kinds.${s.kind}`)} · {s.owner}{s.city_slug ? '' : ` · ${t('admin.launch.s.national')}`}</span>
-                  {!s.enabled && s.disabled_reason && <span className="block text-sub text-[13px]">{t('admin.launch.s.disabled')}: {s.disabled_reason}</span>}
-                </td>
-                <td className="text-[14px]">{s.license_url ? <a href={s.license_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{s.license || '—'}</a> : (s.license || '—')}</td>
-                <td className="text-[13px]">{s.terms_reviewed_at
-                  ? <span className="badge badge-ok">{t('admin.launch.s.reviewed', { t: fmtRelative(s.terms_reviewed_at, locale) })}</span>
-                  : <span className="badge badge-warn">{t('admin.launch.s.notReviewed')}</span>}</td>
-                <td className="text-right whitespace-nowrap">{canEdit && <div className="inline-flex gap-2">
+                  <p className="text-sub text-[13px] break-words">{t(`admin.launch.kinds.${s.kind}`)} · {s.owner}{s.city_slug ? '' : ` · ${t('admin.launch.s.national')}`}</p>
+                  <p className="text-[13px] mt-1 flex flex-wrap items-center gap-2">
+                    <span>{t('admin.launch.s.license')}: {s.license_url ? <a href={s.license_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{s.license || '—'}</a> : (s.license || '—')}</span>
+                    {s.terms_reviewed_at
+                      ? <span className="badge badge-ok">{t('admin.launch.s.reviewed', { t: fmtRelative(s.terms_reviewed_at, locale) })}</span>
+                      : <span className="badge badge-warn">{t('admin.launch.s.notReviewed')}</span>}
+                    <span className={`badge ${s.enabled ? '' : 'badge-danger'}`}>{s.enabled ? t('admin.launch.s.enabled') : t('admin.launch.s.disabled')}</span>
+                  </p>
+                  {!s.enabled && s.disabled_reason && <p className="text-sub text-[13px] mt-1 break-words">{t('admin.launch.s.reason')}: {s.disabled_reason}</p>}
+                </div>
+                {canEdit && <div className="flex flex-wrap gap-2 shrink-0">
                   {!s.terms_reviewed_at && <button type="button" className="btn btn-sm btn-outline" onClick={() => s.license ? setReview(s) : toast(t('admin.launch.s.needLicense'), 'error')}>{t('admin.launch.s.review')}</button>}
                   {s.enabled
                     ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOff(s)}>{t('admin.launch.s.disable')}</button>
                     : <button type="button" className="btn btn-sm btn-ghost" onClick={async () => {
                         try { await patch(`/admin/sources/${s.id}`, { enabled: true }); done(t('admin.launch.s.saved')); } catch (e) { toast(humanErr(e, t, errorText), 'error'); }
                       }}>{t('admin.launch.s.enable')}</button>}
-                </div>}</td>
-              </tr>
+                </div>}
+              </li>
             ))}
-          </Table>
+          </ul>
         )}
       </Async>
       <SourceDialog open={adding} slug={slug} onClose={() => setAdding(false)} onDone={() => { setAdding(false); done(t('admin.launch.s.created')); }} />

@@ -212,22 +212,35 @@ export const cityLaunchSchema = z.object({ launchStatus: z.enum(CITY_LAUNCH_STAT
 export const GRAPH_SOURCE_KINDS = ['official_api', 'partner_feed', 'rss', 'ics', 'csv', 'manual', 'osm', 'municipal_dataset'] as const;
 export const SOURCE_REFRESH_POLICIES = ['manual', 'daily', 'weekly', 'monthly'] as const;
 const httpUrl = z.string().trim().url().max(500).refine((u) => /^https?:\/\//i.test(u), 'http(s) only');
-export const graphSourceInputSchema = z.object({
-  citySlug: z.string().trim().max(80).nullable().optional(),
+const graphSourceFields = {
+  citySlug: z.string().trim().max(80).nullable(),
   name: z.string().trim().min(2).max(120),
   kind: z.enum(GRAPH_SOURCE_KINDS),
   owner: z.string().trim().min(2).max(160),
   canonicalUrl: httpUrl,
-  geography: z.string().trim().max(120).default(''),
-  language: z.string().trim().max(20).default(''),
-  allowedFields: z.array(z.string().trim().min(1).max(40)).max(40).default([]),
-  license: z.string().trim().max(120).default(''),
-  licenseUrl: httpUrl.nullable().optional(),
-  refreshPolicy: z.enum(SOURCE_REFRESH_POLICIES).default('manual'),
-  retentionDays: z.number().int().min(1).max(3650).default(365),
-  attribution: z.string().trim().max(300).default(''),
+  geography: z.string().trim().max(120),
+  language: z.string().trim().max(20),
+  allowedFields: z.array(z.string().trim().min(1).max(40)).max(40),
+  license: z.string().trim().max(120),
+  licenseUrl: httpUrl.nullable(),
+  refreshPolicy: z.enum(SOURCE_REFRESH_POLICIES),
+  retentionDays: z.number().int().min(1).max(3650),
+  attribution: z.string().trim().max(300),
+};
+export const graphSourceInputSchema = z.object({
+  ...graphSourceFields,
+  citySlug: graphSourceFields.citySlug.optional(),
+  geography: graphSourceFields.geography.default(''),
+  language: graphSourceFields.language.default(''),
+  allowedFields: graphSourceFields.allowedFields.default([]),
+  license: graphSourceFields.license.default(''),
+  licenseUrl: graphSourceFields.licenseUrl.optional(),
+  refreshPolicy: graphSourceFields.refreshPolicy.default('manual'),
+  retentionDays: graphSourceFields.retentionDays.default(365),
+  attribution: graphSourceFields.attribution.default(''),
 });
-export const graphSourcePatchSchema = graphSourceInputSchema.partial().extend({
+// No defaults here: an omitted field must stay untouched (defaults would silently wipe licence/fields).
+export const graphSourcePatchSchema = z.object(graphSourceFields).partial().extend({
   enabled: z.boolean().optional(),
   disabledReason: z.string().trim().max(300).optional(),
 });
