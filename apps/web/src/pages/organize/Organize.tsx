@@ -1,14 +1,43 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Building2, CalendarPlus, Plus } from 'lucide-react';
+import { Building2, CalendarPlus, MailOpen, Plus } from 'lucide-react';
 import { useApp } from '../../lib/app';
-import { useDocumentTitle, useQuery } from '../../lib/hooks';
+import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
+import { post } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
 import { Async, Empty, PageHeader, RequireAuth, Tabs } from '../../components/ui';
 import { StatusBadge } from './shared';
 
 type OrgEvent = { id: string; slug: string; title: string; status: string; visibility: string; starts_at: string; city: string; capacity: number | null; org_id: string | null; org_name: string | null; going: number; waitlist: number; saves: number };
 type MyOrg = { id: string; slug: string; name: string; kind: string; verification: string; role: string };
+
+type OrgInvite = { id: string; role: string; org_name: string; org_slug: string; invited_by: string | null; expires_at: string };
+/** Team invitations waiting for this member (§2.4): nobody joins a team without accepting. */
+function TeamInvites({ onJoined }: { onJoined: () => void }) {
+  const { t } = useApp();
+  const q = useQuery<{ invites: OrgInvite[] }>('/me/org-invites');
+  const { pending, run } = useAction();
+  if (!q.data?.invites.length) return null;
+  const act = async (i: OrgInvite, action: 'accept' | 'decline') => {
+    if (await run(i.id + action, () => post(`/me/org-invites/${i.id}`, { action }), t(action === 'accept' ? 'organize.invites.joined' : 'organize.invites.declined'))) { q.reload(); if (action === 'accept') onJoined(); }
+  };
+  return (
+    <section aria-labelledby="inv-h" className="card p-4 mb-5 border-accent-line bg-accent-soft">
+      <h2 id="inv-h" className="font-bold text-[17px] flex items-center gap-2"><MailOpen size={18} className="text-accent" aria-hidden />{t('organize.invites.title')}</h2>
+      <ul className="mt-2 grid gap-2" role="list">
+        {q.data.invites.map((i) => (
+          <li key={i.id} className="flex flex-col sm:flex-row sm:items-center gap-2">
+            <p className="flex-1 min-w-0 break-words">{t('organize.invites.line', { org: i.org_name, role: t(`organize.roles.${i.role}`), from: i.invited_by ?? '—' })}</p>
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-sm btn-primary" disabled={!!pending} onClick={() => act(i, 'accept')}>{t('organize.invites.accept')}</button>
+              <button type="button" className="btn btn-sm btn-outline" disabled={!!pending} onClick={() => act(i, 'decline')}>{t('organize.invites.decline')}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function OrganizeHome() {
   const { t, locale } = useApp();
@@ -24,6 +53,7 @@ function OrganizeHome() {
           <Link to="/organize/events/new" className="btn btn-primary"><CalendarPlus size={18} aria-hidden />{t('organize.newEvent')}</Link>
           <Link to="/organize/orgs/new" className="btn btn-outline"><Plus size={18} aria-hidden />{t('organize.newOrg')}</Link>
         </>} />
+      <TeamInvites onJoined={() => { setTab('orgs'); orgs.reload(); }} />
       <Tabs label={t('organize.title')} value={tab} onChange={setTab} items={[{ id: 'events', label: t('organize.myEvents') }, { id: 'orgs', label: t('organize.myOrgs') }]} />
       <div className="mt-5">
         {tab === 'events' && (

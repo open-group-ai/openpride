@@ -255,7 +255,9 @@ export const en: Messages = {
     "already_appealed": "You have already appealed this decision.",
     "slots_below_filled": "You can't have fewer spots than people signed up.",
     "shift_end_before_start": "The shift must end after it starts.",
-    "group_restricted": "This group was restricted by moderators. Posting is turned off."
+    "group_restricted": "This group was restricted by moderators. Posting is turned off.",
+    "owner_only": "Only the organization owner can manage admins.",
+    "cannot_change_owner": "The owner’s role can’t be changed."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -1124,7 +1126,9 @@ export const en: Messages = {
       "digest_ready": "Your digest: {n} upcoming {n|event|events} from what you follow",
       "volunteer_message": "Volunteers at “{title}”: {body}",
       "volunteer_shift_changed": "The time of your shift at “{title}” changed.",
-      "source_changes_pending": "Source “{title}” has {n} {n|change|changes} waiting for review. Open Admin › City launch to preview and import."
+      "source_changes_pending": "Source “{title}” has {n} {n|change|changes} waiting for review. Open Admin › City launch to preview and import.",
+      "org_invited": "You were invited to the “{title}” team as {role}. Accept or decline in Organize.",
+      "org_invite_accepted": "{from} accepted your invitation and joined the team as {role}."
     },
     "orgRoles": {
       "owner": "owner",
@@ -1352,7 +1356,7 @@ export const en: Messages = {
       "members": "Team",
       "memberAdded": "Person added to the team.",
       "memberRemoved": "Person removed from the team.",
-      "addMemberEmail": "Email of the person you want to add",
+      "addMemberEmail": "Email of the person you want to invite",
       "addMemberHint": "The person must have an OpenPride account.",
       "role": "Role",
       "errors": {
@@ -1364,7 +1368,16 @@ export const en: Messages = {
         "country": "Use the 2-letter country code.",
         "contactPublic": "The contact can be up to 200 characters.",
         "queerOwned": "Invalid value."
-      }
+      },
+      "leave": "Leave team",
+      "pendingInvites": "Pending invitations",
+      "inviteExpires": "expires {date}",
+      "revokeInvite": "Cancel invitation",
+      "inviteRevoked": "Invitation cancelled.",
+      "inviteSent": "Invitation sent. They join the team once they accept.",
+      "roleUpdated": "Role updated.",
+      "inviteHint": "They get an invitation to accept. If they have no account yet, it waits for them when they sign up with this email (valid 14 days).",
+      "invite": "Invite"
     },
     "extract": {
       "title": "Create from text, poster or link",
@@ -1536,6 +1549,14 @@ export const en: Messages = {
       "create": "Create drafts",
       "done": "{n} {n|draft|drafts} created.",
       "skipped": "{n} already existed."
+    },
+    "invites": {
+      "title": "Team invitations",
+      "line": "{from} invited you to {org} as {role}.",
+      "accept": "Accept",
+      "decline": "Decline",
+      "joined": "You joined the team.",
+      "declined": "Invitation declined."
     }
   },
   "admin": {
@@ -2679,7 +2700,12 @@ export const en: Messages = {
       "event_cancelled": "cancelled the event",
       "event_announced": "sent an announcement",
       "event_draft_deleted": "deleted a draft",
-      "event_repeated": "created next occurrences"
+      "event_repeated": "created next occurrences",
+      "org_member_role_changed": "changed a team role",
+      "org_member_invited": "invited someone to the team",
+      "org_invite_revoked": "cancelled an invitation",
+      "org_invite_accepted": "accepted an invitation and joined",
+      "org_invite_declined": "declined an invitation"
     }
   }
 };

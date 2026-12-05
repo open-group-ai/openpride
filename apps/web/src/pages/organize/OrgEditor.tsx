@@ -6,30 +6,38 @@ import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { Async, ErrorState, Field, Loading, PageHeader, RequireAuth, Section } from '../../components/ui';
 import { ORG_ROLES_ASSIGNABLE } from './shared';
+import { fmtDate } from '../../lib/format';
 
 type Form = { name: string; kind: string; description: string; website: string; city: string; country: string; contactPublic: string; queerOwned: boolean };
 const EMPTY: Form = { name: '', kind: 'community', description: '', website: '', city: '', country: '', contactPublic: '', queerOwned: false };
 const nul = (s: string) => (s.trim() ? s.trim() : null);
 
+type Invite = { id: string; email: string; role: string; created_at: string; expires_at: string };
 function Members({ orgId }: { orgId: string }) {
-  const { t, user } = useApp();
+  const { t, user, toast, locale } = useApp();
   const q = useQuery<{ members: { id: string; display_name: string; role: string }[] }>(`/orgs/${orgId}/members`);
+  const myRole = q.data?.members.find((m) => m.id === user?.id)?.role;
+  const canManage = myRole === 'owner' || myRole === 'admin';
+  const inv = useQuery<{ invites: Invite[] }>(canManage ? `/orgs/${orgId}/invites` : null);
   const { pending, run } = useAction();
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<string>('editor');
+  const roles = ORG_ROLES_ASSIGNABLE.filter((r) => r !== 'admin' || myRole === 'owner');
+  // Only the owner manages admins (least privilege); anyone may leave a team they are on.
+  const canRemove = (m: { id: string; role: string }) => m.role !== 'owner' && (m.id === user?.id || (canManage && (m.role !== 'admin' || myRole === 'owner')));
   return (
     <Section title={t('organize.org.members')}>
       <Async q={q}>
         {(d) => (
           <ul className="card divide-y divide-line" role="list">
             {d.members.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 px-4 py-3">
-                <span className="flex-1 font-medium">{m.display_name}{m.id === user?.id ? ` (${t('common.you')})` : ''}</span>
+              <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <span className="flex-1 min-w-0 font-medium break-words">{m.display_name}{m.id === user?.id ? ` (${t('common.you')})` : ''}</span>
                 <span className="badge">{t(`organize.roles.${m.role}`)}</span>
-                {m.role !== 'owner' && (
+                {canRemove(m) && (
                   <button type="button" className="btn btn-sm btn-danger-outline" disabled={pending === m.id}
                     onClick={async () => { if (await run(m.id, () => del(`/orgs/${orgId}/members/${m.id}`), t('organize.org.memberRemoved'))) q.reload(); }}>
-                    {t('common.remove')}
+                    {m.id === user?.id ? t('organize.org.leave') : t('common.remove')}
                   </button>
                 )}
               </li>
@@ -37,20 +45,43 @@ function Members({ orgId }: { orgId: string }) {
           </ul>
         )}
       </Async>
-      <form className="card p-4 mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" onSubmit={async (e) => {
-        e.preventDefault();
-        if (await run('add', () => post(`/orgs/${orgId}/members`, { email, role }), t('organize.org.memberAdded'))) { setEmail(''); q.reload(); }
-      }}>
-        <Field label={t('organize.org.addMemberEmail')} hint={t('organize.org.addMemberHint')}>
-          {(p) => <input {...p} type="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />}
-        </Field>
-        <Field label={t('organize.org.role')}>
-          {(p) => <select {...p} className="input" value={role} onChange={(e) => setRole(e.target.value)}>
-            {ORG_ROLES_ASSIGNABLE.map((r) => <option key={r} value={r}>{t(`organize.roles.${r}`)}</option>)}
-          </select>}
-        </Field>
-        <button type="submit" className="btn btn-primary" disabled={pending === 'add'}>{t('common.add')}</button>
-      </form>
+      {canManage && (inv.data?.invites.length ?? 0) > 0 && (
+        <div className="mt-4">
+          <h3 className="font-semibold mb-2">{t('organize.org.pendingInvites')}</h3>
+          <ul className="card divide-y divide-line" role="list">
+            {inv.data!.invites.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <span className="basis-full sm:basis-0 flex-1 min-w-0 break-all">{i.email}</span>
+                <span className="badge">{t(`organize.roles.${i.role}`)}</span>
+                <span className="text-sub text-[13px]">{t('organize.org.inviteExpires', { date: fmtDate(i.expires_at, locale) })}</span>
+                {(i.role !== 'admin' || myRole === 'owner') && (
+                  <button type="button" className="btn btn-sm btn-ghost" disabled={pending === i.id}
+                    onClick={async () => { if (await run(i.id, () => del(`/orgs/${orgId}/invites/${i.id}`), t('organize.org.inviteRevoked'))) inv.reload(); }}>
+                    {t('organize.org.revokeInvite')}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {canManage && (
+        <form className="card p-4 mt-4 grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end" onSubmit={async (e) => {
+          e.preventDefault();
+          const r = await run('add', () => post<{ updated?: boolean; invited?: boolean }>(`/orgs/${orgId}/members`, { email, role }));
+          if (r) { toast(r.updated ? t('organize.org.roleUpdated') : t('organize.org.inviteSent'), 'ok'); setEmail(''); q.reload(); inv.reload(); }
+        }}>
+          <Field label={t('organize.org.addMemberEmail')} hint={t('organize.org.inviteHint')}>
+            {(p) => <input {...p} type="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} />}
+          </Field>
+          <Field label={t('organize.org.role')}>
+            {(p) => <select {...p} className="input" value={role} onChange={(e) => setRole(e.target.value)}>
+              {roles.map((r) => <option key={r} value={r}>{t(`organize.roles.${r}`)}</option>)}
+            </select>}
+          </Field>
+          <button type="submit" className="btn btn-primary" disabled={pending === 'add'}>{t('organize.org.invite')}</button>
+        </form>
+      )}
     </Section>
   );
 }

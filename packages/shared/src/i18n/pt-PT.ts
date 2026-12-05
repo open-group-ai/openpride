@@ -253,7 +253,9 @@ export const pt = {
     "already_appealed": "Já recorreu desta decisão.",
     "slots_below_filled": "Não pode ter menos vagas do que pessoas inscritas.",
     "shift_end_before_start": "O fim do turno tem de ser depois do início.",
-    "group_restricted": "Este grupo foi restringido pela moderação. Não é possível publicar."
+    "group_restricted": "Este grupo foi restringido pela moderação. Não é possível publicar.",
+    "owner_only": "Só a pessoa responsável pela organização pode gerir administradores.",
+    "cannot_change_owner": "Não é possível mudar a função da pessoa responsável."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -1122,7 +1124,9 @@ export const pt = {
       "digest_ready": "O seu resumo: {n} {n|evento|eventos} do que segue",
       "volunteer_message": "Voluntariado em “{title}”: {body}",
       "volunteer_shift_changed": "O horário do seu turno em “{title}” mudou.",
-      "source_changes_pending": "A fonte “{title}” tem {n} {n|alteração|alterações} à espera de revisão. Abra Admin › Lançamento de cidade para pré-visualizar e importar."
+      "source_changes_pending": "A fonte «{title}» tem {n} {n|alteração|alterações} à espera de revisão. Abre Admin › Lançamento de cidades para pré-visualizar e importar.",
+      "org_invited": "Convidaram-te para a equipa de «{title}» como {role}. Aceita ou recusa em Organizar.",
+      "org_invite_accepted": "{from} aceitou o convite e entrou na equipa como {role}."
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -1350,7 +1354,7 @@ export const pt = {
       "members": "Equipa",
       "memberAdded": "Pessoa adicionada à equipa.",
       "memberRemoved": "Pessoa removida da equipa.",
-      "addMemberEmail": "Email de quem queres adicionar",
+      "addMemberEmail": "Email de quem queres convidar",
       "addMemberHint": "A pessoa tem de ter conta no OpenPride.",
       "role": "Função",
       "errors": {
@@ -1362,7 +1366,16 @@ export const pt = {
         "country": "Usa o código de país com 2 letras.",
         "contactPublic": "O contacto pode ter até 200 caracteres.",
         "queerOwned": "Valor inválido."
-      }
+      },
+      "leave": "Sair da equipa",
+      "pendingInvites": "Convites pendentes",
+      "inviteExpires": "expira a {date}",
+      "revokeInvite": "Cancelar convite",
+      "inviteRevoked": "Convite cancelado.",
+      "inviteSent": "Convite enviado. A pessoa entra na equipa quando aceitar.",
+      "roleUpdated": "Função atualizada.",
+      "inviteHint": "Recebe um convite para aceitar. Se ainda não tiver conta, o convite fica à espera quando se registar com este email (válido 14 dias).",
+      "invite": "Convidar"
     },
     "extract": {
       "title": "Criar a partir de texto, cartaz ou link",
@@ -1534,6 +1547,14 @@ export const pt = {
       "create": "Criar rascunhos",
       "done": "{n} {n|rascunho criado|rascunhos criados}.",
       "skipped": "{n} já existia(m)."
+    },
+    "invites": {
+      "title": "Convites para equipas",
+      "line": "{from} convidou-te para {org} como {role}.",
+      "accept": "Aceitar",
+      "decline": "Recusar",
+      "joined": "Entraste na equipa.",
+      "declined": "Convite recusado."
     }
   },
   "admin": {
@@ -2677,7 +2698,12 @@ export const pt = {
       "event_cancelled": "cancelou o evento",
       "event_announced": "enviou um aviso",
       "event_draft_deleted": "apagou um rascunho",
-      "event_repeated": "criou datas seguintes"
+      "event_repeated": "criou datas seguintes",
+      "org_member_role_changed": "mudou uma função na equipa",
+      "org_member_invited": "convidou alguém para a equipa",
+      "org_invite_revoked": "cancelou um convite",
+      "org_invite_accepted": "aceitou um convite e entrou na equipa",
+      "org_invite_declined": "recusou um convite"
     }
   }
 };

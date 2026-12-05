@@ -5,6 +5,7 @@ import { config } from '../config.ts';
 import { one, pool, q, tx } from '../db.ts';
 import { requireUser, type SessionUser } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
+import { isBlockedBy } from '../lib/moderation.ts';
 import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
 import { AiUnavailable, type GatewayImage } from '../ai/gateway.ts';
 import { IntakeError, prepareFile, type PreparedFile } from '../lib/intake.ts';
@@ -91,26 +92,100 @@ export function organizeRoutes(app: FastifyInstance) {
     if (!(await orgRole(id, u.id))) return reply.code(403).send({ error: 'forbidden' });
     return { members: await q(`SELECT u.id, u.display_name, m.role FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = $1 ORDER BY m.role`, [id]) };
   });
+  /*
+   * Team invitations (§2.1/§2.4). Owners and admins invite by email; nobody joins without accepting, and the
+   * response is the same whether or not the email has an account. Least privilege: only the owner grants,
+   * changes or removes the admin role. Members already on the team can have their role changed directly.
+   */
+  const OPEN_INVITE = 'accepted_at IS NULL AND declined_at IS NULL AND revoked_at IS NULL AND expires_at > now()';
   app.post('/api/v1/orgs/:id/members', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    const { id } = req.params as any;
-    const p = z.object({ email: z.string().trim().toLowerCase().email(), role: z.enum(['admin', 'editor', 'volunteer_lead']) }).safeParse(req.body);
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ email: z.string().trim().toLowerCase().email().max(254), role: z.enum(['admin', 'editor', 'volunteer_lead']) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const mine = await orgRole(id, u.id);
+    if (!['owner', 'admin'].includes(mine ?? '')) return reply.code(403).send({ error: 'forbidden' });
+    if (p.data.role === 'admin' && mine !== 'owner') return reply.code(403).send({ error: 'owner_only' });
+    if (!(await rateLimit(`orginvite:${u.id}`, 30, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    const t = await one<{ id: string }>('SELECT id FROM users WHERE lower(email) = $1', [p.data.email]);
+    const theirs = t ? await orgRole(id, t.id) : null;
+    if (t && theirs) {
+      if (theirs === 'owner') return reply.code(409).send({ error: 'cannot_change_owner' });
+      if (theirs === 'admin' && mine !== 'owner') return reply.code(403).send({ error: 'owner_only' });
+      await pool.query('UPDATE org_members SET role = $3 WHERE org_id = $1 AND user_id = $2', [id, t.id, p.data.role]);
+      await notify(t.id, 'org.added', { orgId: id, role: p.data.role });
+      await audit(u.id, 'org.member_role_changed', { kind: 'organization', id }, { member: t.id, from: theirs, role: p.data.role });
+      return { ok: true, updated: true };
+    }
+    const inv = await one<{ id: string }>(`INSERT INTO org_invites(org_id, email, role, invited_by) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (org_id, email) WHERE accepted_at IS NULL AND declined_at IS NULL AND revoked_at IS NULL
+      DO UPDATE SET role = EXCLUDED.role, invited_by = EXCLUDED.invited_by, expires_at = now() + interval '14 days' RETURNING id`, [id, p.data.email, p.data.role, u.id]);
+    // Someone who blocked the inviter is never notified (same response either way).
+    if (t && !(await isBlockedBy(t.id, u.id))) {
+      const org = await one<{ name: string }>('SELECT name FROM organizations WHERE id = $1', [id]);
+      await notify(t.id, 'org.invited', { orgId: id, title: org?.name ?? '', role: p.data.role });
+    }
+    await audit(u.id, 'org.member_invited', { kind: 'organization', id }, { inviteId: inv!.id, role: p.data.role });
+    return { ok: true, invited: true };
+  });
+  app.get('/api/v1/orgs/:id/invites', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     if (!['owner', 'admin'].includes((await orgRole(id, u.id)) ?? '')) return reply.code(403).send({ error: 'forbidden' });
-    const t = await one<{ id: string }>('SELECT id FROM users WHERE email = $1', [p.data.email]);
-    if (!t) return reply.code(404).send({ error: 'user_not_found' }); // organisers need the teammate to have an account first
-    await pool.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,$3) ON CONFLICT (org_id, user_id) DO UPDATE SET role = $3 WHERE org_members.role <> 'owner'`, [id, t.id, p.data.role]);
-    await notify(t.id, 'org.added', { orgId: id, role: p.data.role });
-    await audit(u.id, 'org.member_set', { kind: 'organization', id }, { member: t.id, role: p.data.role });
+    return { invites: await q(`SELECT id, email, role, created_at, expires_at FROM org_invites WHERE org_id = $1 AND ${OPEN_INVITE} ORDER BY created_at DESC`, [id]) };
+  });
+  app.delete('/api/v1/orgs/:id/invites/:inviteId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, inviteId } = req.params as any; if (!isUuid(id) || !isUuid(inviteId)) return reply.code(404).send({ error: 'not_found' });
+    const mine = await orgRole(id, u.id);
+    if (!['owner', 'admin'].includes(mine ?? '')) return reply.code(403).send({ error: 'forbidden' });
+    const inv = await one<{ role: string }>(`SELECT role FROM org_invites WHERE id = $1 AND org_id = $2 AND ${OPEN_INVITE}`, [inviteId, id]);
+    if (!inv) return reply.code(404).send({ error: 'not_found' });
+    if (inv.role === 'admin' && mine !== 'owner') return reply.code(403).send({ error: 'owner_only' });
+    await pool.query('UPDATE org_invites SET revoked_at = now() WHERE id = $1', [inviteId]);
+    await audit(u.id, 'org.invite_revoked', { kind: 'organization', id }, { inviteId });
     return { ok: true };
+  });
+  /** Invitations for the signed-in member: matched on their verified email only. */
+  app.get('/api/v1/me/org-invites', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    return { invites: await q(`SELECT i.id, i.role, i.created_at, i.expires_at, o.id AS org_id, o.name AS org_name, o.slug AS org_slug, inv.display_name AS invited_by
+      FROM org_invites i JOIN organizations o ON o.id = i.org_id JOIN users me ON me.id = $1 LEFT JOIN users inv ON inv.id = i.invited_by
+      WHERE i.email = lower(me.email) AND me.email_verified_at IS NOT NULL AND ${OPEN_INVITE.replace(/(accepted_at|declined_at|revoked_at|expires_at)/g, 'i.$1')}
+        AND o.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = i.org_id AND m.user_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id = $1 AND b.blocked_id = i.invited_by AND b.kind = 'block')
+      ORDER BY i.created_at DESC`, [u.id]) };
+  });
+  app.post('/api/v1/me/org-invites/:inviteId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { inviteId } = req.params as any; if (!isUuid(inviteId)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ action: z.enum(['accept', 'decline']) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const out = await tx(async (c) => {
+      const inv = (await c.query(`SELECT i.* FROM org_invites i JOIN users me ON me.id = $2 WHERE i.id = $1 AND i.email = lower(me.email) AND me.email_verified_at IS NOT NULL
+        AND i.accepted_at IS NULL AND i.declined_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now() FOR UPDATE OF i`, [inviteId, u.id])).rows[0];
+      if (!inv) return null;
+      if (p.data.action === 'decline') { await c.query('UPDATE org_invites SET declined_at = now() WHERE id = $1', [inviteId]); return inv; }
+      await c.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,$3) ON CONFLICT (org_id, user_id) DO NOTHING`, [inv.org_id, u.id, inv.role]);
+      await c.query('UPDATE org_invites SET accepted_at = now() WHERE id = $1', [inviteId]);
+      return inv;
+    });
+    if (!out) return reply.code(404).send({ error: 'not_found' });
+    await audit(u.id, p.data.action === 'accept' ? 'org.invite_accepted' : 'org.invite_declined', { kind: 'organization', id: out.org_id }, { inviteId, role: out.role });
+    if (p.data.action === 'accept' && out.invited_by) await notify(out.invited_by, 'org.invite_accepted', { orgId: out.org_id, from: u.display_name ?? '', role: out.role });
+    return { ok: true, orgId: out.org_id };
   });
   app.delete('/api/v1/orgs/:id/members/:userId', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    const { id, userId } = req.params as any;
-    if (!['owner', 'admin'].includes((await orgRole(id, u.id)) ?? '') && userId !== u.id) return reply.code(403).send({ error: 'forbidden' });
-    if ((await orgRole(id, userId)) === 'owner') return reply.code(409).send({ error: 'cannot_remove_owner' });
+    const { id, userId } = req.params as any; if (!isUuid(id) || !isUuid(userId)) return reply.code(404).send({ error: 'not_found' });
+    const mine = await orgRole(id, u.id); const theirs = await orgRole(id, userId);
+    if (!theirs) return reply.code(404).send({ error: 'not_found' });
+    if (theirs === 'owner') return reply.code(409).send({ error: 'cannot_remove_owner' });
+    if (userId !== u.id) {
+      if (!['owner', 'admin'].includes(mine ?? '')) return reply.code(403).send({ error: 'forbidden' });
+      if (theirs === 'admin' && mine !== 'owner') return reply.code(403).send({ error: 'owner_only' });
+    }
     await pool.query('DELETE FROM org_members WHERE org_id = $1 AND user_id = $2', [id, userId]);
-    await audit(u.id, 'org.member_removed', { kind: 'organization', id }, { member: userId });
+    await audit(u.id, 'org.member_removed', { kind: 'organization', id }, { member: userId, role: theirs });
     return { ok: true };
   });
   app.post('/api/v1/orgs/:id/claim', async (req, reply) => {
