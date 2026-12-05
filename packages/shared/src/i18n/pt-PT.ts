@@ -1121,7 +1121,8 @@ export const pt = {
       "event_reminder": "Lembrete: “{title}” começa {startsAt}",
       "digest_ready": "O seu resumo: {n} {n|evento|eventos} do que segue",
       "volunteer_message": "Voluntariado em “{title}”: {body}",
-      "volunteer_shift_changed": "O horário do seu turno em “{title}” mudou."
+      "volunteer_shift_changed": "O horário do seu turno em “{title}” mudou.",
+      "source_changes_pending": "A fonte “{title}” tem {n} {n|alteração|alterações} à espera de revisão. Abra Admin › Lançamento de cidade para pré-visualizar e importar."
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -2009,7 +2010,16 @@ export const pt = {
         "errOrg": "Essa pessoa não é membro da organização.",
         "errDup": "Já está nomeada nesta função."
       },
-      "gateBlocked": "Os critérios de lançamento não estão cumpridos. Abra Lançamento de cidades para ver o que falta."
+      "gateBlocked": "Os critérios de lançamento não estão cumpridos. Abra Lançamento de cidades para ver o que falta.",
+      "auto": {
+        "daily": "Atualização automática diária",
+        "weekly": "Atualização automática semanal",
+        "monthly": "Atualização automática mensal",
+        "never": "ainda não atualizada (precisa de uma importação revista)",
+        "ok": "atualizada {t}: {n} {n|evento confirmado|eventos confirmados}",
+        "failed": "falhou {t} ({error})",
+        "pending": "{n} {n|alteração|alterações} por rever"
+      }
     },
     "capabilities": {
       "runCheck": "Verificar agora",

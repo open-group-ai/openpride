@@ -4,6 +4,8 @@ import { EVENT_CATEGORIES } from '@openpride/shared';
 import { one, pool, q } from '../db.ts';
 import { EVENT_IN_CITY } from './cityGraph.ts';
 import { uniqueSlug } from './security.ts';
+import { safeGetText } from './safeFetch.ts';
+import { audit, notify } from './audit.ts';
 
 /**
  * Source import pipeline (OP-EVO-2026-12-06-01 §2.1). Deterministic: parse → normalize → validate →
@@ -284,4 +286,55 @@ export async function alsoListedBy(eventId: string) {
 
 export async function recentBatches(sourceId: string) {
   return q(`SELECT b.id, b.status, b.input_kind, b.summary, b.created_at, b.committed_at, b.rolled_back_at FROM import_batches b WHERE b.source_id = $1 ORDER BY b.created_at DESC LIMIT 20`, [sourceId]);
+}
+
+/* ------------------------------ scheduled refresh ------------------------------ */
+type Fetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string } | null>;
+const REFRESH_DUE = `coalesce(s.last_refresh_at, '-infinity'::timestamptz) < now() - make_interval(days => CASE s.refresh_policy WHEN 'daily' THEN 1 WHEN 'weekly' THEN 7 ELSE 30 END)`;
+
+/**
+ * Scheduled refresh (§2.1 refresh policy). For enabled, terms-reviewed sources with a daily/weekly/monthly policy
+ * and at least one human-committed import, re-fetch the canonical URL in the same format. Records the source still
+ * lists unchanged are confirmed (freshness, stale relist). New, changed and duplicate records are never published
+ * automatically: they are counted and human admins are told a reviewed import is waiting.
+ */
+export async function scheduledRefresh(fetcher: Fetcher = safeGetText, limit = 10) {
+  const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.last_refresh, c.timezone AS city_tz,
+      (SELECT b.input_kind FROM import_batches b WHERE b.source_id = s.id AND b.status = 'committed' ORDER BY b.committed_at DESC LIMIT 1) AS input_kind
+    FROM graph_sources s JOIN cities c ON c.id = s.city_id
+    WHERE s.enabled AND NOT s.is_demo AND s.terms_reviewed_at IS NOT NULL AND s.refresh_policy <> 'manual' AND ${REFRESH_DUE}
+      AND EXISTS (SELECT 1 FROM import_batches b WHERE b.source_id = s.id AND b.status = 'committed')
+    ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit]);
+  const out: Record<string, unknown>[] = [];
+  for (const src of due) {
+    const res = await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: src.input_kind === 'ics' ? 'text/calendar,*/*;q=0.1' : 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
+    if (!res || res.status !== 200 || !res.body.trim()) {
+      const error = res ? (res.status !== 200 ? `HTTP ${res.status}` : 'empty') : 'fetch_failed';
+      await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, last_refresh_at = now(), last_refresh = $3, updated_at = now() WHERE id = $1`,
+        [src.id, error, JSON.stringify({ ok: false, error })]);
+      await audit(null, 'import.auto_refresh_failed', { kind: 'graph_source', id: src.id }, { error }, 'system');
+      out.push({ sourceId: src.id, ok: false, error }); continue;
+    }
+    const rows = src.input_kind === 'ics' ? parseIcs(res.body, src.city_tz, 'community') : parseCsv(res.body, src.city_tz, 'community').rows;
+    const planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
+    const confirm = planned.filter((r) => r.action === 'unchanged' && r.matchId);
+    const c = await pool.connect();
+    try { await c.query('BEGIN'); await commitRows(c, { id: '', rows: confirm }, src, null); await c.query('COMMIT'); }
+    catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+    const s = summarize(planned);
+    const pending = s.create + s.update + s.duplicate;
+    const summary = { ok: true, confirmed: confirm.length, pending: { create: s.create, update: s.update, duplicate: s.duplicate }, expired: s.expired, invalid: s.invalid, inputKind: src.input_kind };
+    await pool.query(`UPDATE graph_sources SET health = 'ok', last_error = NULL, last_success_at = now(), last_refresh_at = now(), last_refresh = $2, updated_at = now() WHERE id = $1`,
+      [src.id, JSON.stringify(summary)]);
+    await audit(null, 'import.auto_refreshed', { kind: 'graph_source', id: src.id }, summary, 'system');
+    // Tell human admins once per change in the waiting count (not on every refresh).
+    const before = src.last_refresh?.pending ? src.last_refresh.pending.create + src.last_refresh.pending.update + src.last_refresh.pending.duplicate : 0;
+    if (pending > 0 && pending !== before) {
+      const admins = await q<{ id: string }>(`SELECT id FROM users WHERE 'admin' = ANY(roles) AND account_type IN ('real','internal') AND suspended_at IS NULL`);
+      for (const a of admins) await notify(a.id, 'source.changes_pending', { sourceId: src.id, title: src.name, count: pending });
+    }
+    out.push({ sourceId: src.id, ...summary });
+  }
+  if (out.some((r) => (r.confirmed as number) > 0)) await staleSweep();
+  return { refreshed: out.length, sources: out };
 }

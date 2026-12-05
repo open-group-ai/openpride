@@ -154,3 +154,44 @@ test('import: disabled sources, national sources and allowed fields are enforced
   assert.equal((await call('POST', `/api/v1/admin/sources/${lim}/imports`, admin, { inputKind: 'csv', text: 'title,start\nA,2099-01-01' })).json().error, 'source_disabled');
   assert.equal((await call('POST', `/api/v1/admin/imports/${r.json().batch.id}/commit`, admin)).json().error, 'source_disabled');
 });
+
+test('scheduled refresh: confirms unchanged records, relists stale ones, queues changes for review, records failures', { skip }, async () => {
+  const admin = await mkUser('real');
+  const { scheduledRefresh, staleSweep } = await import('../src/lib/sourceImport.ts');
+  const feed = (extra = '') => `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r-1@feed\r\nSUMMARY:Rainbow choir rehearsal\r\nDTSTART:${y}0905T180000Z\r\nEND:VEVENT${extra}\r\nEND:VCALENDAR`;
+  const id = (await call('POST', '/api/v1/admin/sources', admin, { citySlug: slug, name: 'Choir feed', kind: 'ics', owner: 'Choir', canonicalUrl: 'https://choir.example.org/cal.ics', license: 'Partner agreement', refreshPolicy: 'daily' })).json().id;
+  await call('POST', `/api/v1/admin/sources/${id}/terms-review`, admin, { evidence: 'Signed' });
+  const mine = async (fetcher: any) => (await scheduledRefresh(fetcher, 100)).sources.find((s: any) => s.sourceId === id) as any;
+  // Never refreshed before a human-committed import.
+  assert.equal(await mine(async () => ({ status: 200, body: feed() })), undefined);
+  const b = (await call('POST', `/api/v1/admin/sources/${id}/imports`, admin, { inputKind: 'ics', text: feed() })).json().batch;
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b.id}/commit`, admin)).statusCode, 200);
+  const evId = (await pool.query('SELECT id FROM events WHERE graph_source_id = $1', [id])).rows[0].id;
+  await pool.query(`UPDATE events SET last_verified_at = now() - interval '40 days' WHERE id = $1`, [evId]);
+  await staleSweep();
+  assert.equal((await pool.query('SELECT visibility FROM events WHERE id = $1', [evId])).rows[0].visibility, 'unlisted');
+
+  const extra = `\r\nBEGIN:VEVENT\r\nUID:r-2@feed\r\nSUMMARY:Choir concert\r\nDTSTART:${y}0920T190000Z\r\nEND:VEVENT`;
+  let urlSeen = '';
+  const r1 = await mine(async (url: string) => { urlSeen = url; return { status: 200, body: feed(extra) }; });
+  assert.equal(urlSeen, 'https://choir.example.org/cal.ics');
+  assert.equal(r1.confirmed, 1); assert.deepEqual(r1.pending, { create: 1, update: 0, duplicate: 0 });
+  const ev = (await pool.query('SELECT visibility, stale_hidden_at, last_verified_at > now() - interval \'1 minute\' AS fresh FROM events WHERE id = $1', [evId])).rows[0];
+  assert.equal(ev.visibility, 'public'); assert.equal(ev.stale_hidden_at, null); assert.equal(ev.fresh, true);
+  // The new record is not published automatically; the admin is told a review is waiting.
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM events WHERE graph_source_id = $1', [id])).rows[0].n, 1);
+  const notes = (await pool.query(`SELECT payload FROM notifications WHERE user_id = $1 AND kind = 'source.changes_pending'`, [admin.id])).rows;
+  assert.equal(notes.length, 1); assert.equal(notes[0].payload.count, 1); assert.equal(notes[0].payload.title, 'Choir feed');
+  // Not due again until the policy interval passes.
+  assert.equal(await mine(async () => ({ status: 200, body: feed(extra) })), undefined);
+  // Same waiting count on the next run: no repeat notification. A failure marks the source failing.
+  await pool.query(`UPDATE graph_sources SET last_refresh_at = now() - interval '2 days' WHERE id = $1`, [id]);
+  await mine(async () => ({ status: 200, body: feed(extra) }));
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'source.changes_pending'`, [admin.id])).rows[0].n, 1);
+  await pool.query(`UPDATE graph_sources SET last_refresh_at = now() - interval '2 days' WHERE id = $1`, [id]);
+  const r3 = await mine(async () => ({ status: 503, body: '' }));
+  assert.equal(r3.ok, false); assert.equal(r3.error, 'HTTP 503');
+  const src = (await call('GET', '/api/v1/admin/sources', admin)).json();
+  const row = (src.sources ?? src).find((s: any) => s.id === id);
+  assert.equal(row.health, 'failing'); assert.equal(row.last_refresh.ok, false); assert.ok(row.last_refresh_at);
+});
