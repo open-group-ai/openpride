@@ -5,12 +5,29 @@ import { es } from './es.ts';
 export type Messages = typeof pt;
 export const MESSAGES: Record<'pt-PT' | 'en' | 'es', Messages> = { 'pt-PT': pt, en, es };
 
-/** Resolve a dotted key with {var} interpolation; falls back to pt-PT then the key itself. */
+const pluralRules = new Map<string, Intl.PluralRules>();
+/** 'one' or 'other' for a count in the given locale (pt-PT: 0 is plural; en/es likewise). */
+export function pluralCategory(locale: string, n: number): 'one' | 'other' {
+  let r = pluralRules.get(locale);
+  if (!r) { r = new Intl.PluralRules(locale); pluralRules.set(locale, r); }
+  return r.select(n) === 'one' ? 'one' : 'other';
+}
+
+/**
+ * Resolve a dotted key with {var} interpolation; falls back to pt-PT then the key itself.
+ * Plurals: `{n|evento|eventos}` picks the singular when vars.n is 1 (per locale rules), else the plural.
+ */
 export function t(locale: string, key: string, vars: Record<string, string | number> = {}): string {
   const pick = (m: any) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), m);
   const l = locale?.startsWith('pt') ? 'pt-PT' : locale?.startsWith('es') ? 'es' : locale?.startsWith('en') ? 'en' : 'pt-PT';
   const raw = pick(MESSAGES[l]) ?? pick(pt) ?? key;
-  return typeof raw === 'string' ? raw.replace(/\{(\w+)\}/g, (_, v) => String(vars[v] ?? `{${v}}`)) : key;
+  if (typeof raw !== 'string') return key;
+  return raw
+    .replace(/\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g, (_, v, one, other) => {
+      const n = Number(vars[v]);
+      return Number.isFinite(n) && pluralCategory(l, n) === 'one' ? one : other;
+    })
+    .replace(/\{(\w+)\}/g, (_, v) => String(vars[v] ?? `{${v}}`));
 }
 
 /** Flatten nested catalog keys (used by the parity test). */
