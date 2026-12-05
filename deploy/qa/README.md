@@ -12,3 +12,11 @@ Install or update:
 Results: `journalctl -u openpride-qa` and `/var/lib/openpride-qa/last.json`. The deploy script also runs a focused check after each deploy (`/readyz`), and the full journey is run manually after feature deploys.
 
 Exploratory one-hour passes (agent-driven browser QA) are scheduled from master-control per the global AGENTS.md. This timer is the deterministic layer that runs regardless.
+
+## Web Push delivery check
+
+`push-verify.mjs <base>` checks real end-to-end delivery without a browser:
+1. Subscribes to Mozilla autopush over WebSocket with a fresh P-256 key and auth secret.
+2. Registers the subscription with OpenPride and triggers `/api/v1/me/push-subscriptions/test`.
+3. Receives and decrypts (aes128gcm) the push.
+4. Unsubscribes and deletes the temporary account. Requests send `DNT: 1`, so analytics stays clean.
