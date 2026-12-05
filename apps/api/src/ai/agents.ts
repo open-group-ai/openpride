@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
 import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
+import { one } from '../db.ts';
 
 /* ------------------------------------------------------------------ */
 /* Pride Concierge                                                     */
@@ -205,7 +206,23 @@ Only use facts present in the material. Use null for anything not stated. List e
   for (const [k, v] of Object.entries(d.evidence ?? {})) if ((d as any)[k] != null && typeof v === 'string' && v.trim()) evidence[k] = v.trim().slice(0, 200);
   for (const k of ['title', 'starts_at', 'ends_at', 'venue_name', 'city', 'cost_min', 'ticket_url'] as const) if (d[k] != null && !evidence[k] && !uncertain.includes(k)) uncertain.push(k);
   delete d.evidence;
+  await settleTimezone(d, uncertain);
   return { draft: { ...d, title: d.title ?? null }, uncertain, missing, evidence };
+}
+
+/**
+ * Posters state local wall-clock times. When the material names no time zone, any offset the model attached is a guess:
+ * keep the literal wall-clock time and take the zone from a known city, otherwise flag the zone for review.
+ */
+const WALL = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+export async function settleTimezone(d: { timezone?: string | null; starts_at?: string | null; ends_at?: string | null; city?: string | null }, uncertain: string[]) {
+  const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+  if (d.timezone && validTz(d.timezone)) return;
+  d.timezone = null;
+  for (const k of ['starts_at', 'ends_at'] as const) { const m = d[k] ? WALL.exec(d[k]!.trim()) : null; if (m) d[k] = m[1]; }
+  const c = d.city ? await one<{ timezone: string }>('SELECT timezone FROM cities WHERE lower(name) = lower($1) OR lower(slug) = lower($1) LIMIT 1', [d.city.trim()]).catch(() => null) : null;
+  if (c?.timezone) d.timezone = c.timezone;
+  else if (!uncertain.includes('timezone')) uncertain.push('timezone');
 }
 
 /** Fetch only public http(s) pages (SSRF-guarded at DNS/connect time) and return plain text. */
