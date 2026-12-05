@@ -62,6 +62,12 @@ export async function buildServer(): Promise<FastifyInstance> {
     trustProxy: '127.0.0.1', bodyLimit: 1_000_000,
   });
   await app.register(cookie);
+  // Accept an empty JSON body as {} (native clients POST without a body for action endpoints).
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
+    const text = typeof body === 'string' ? body.trim() : '';
+    if (!text) return done(null, {});
+    try { done(null, JSON.parse(text)); } catch { const e: any = new Error('invalid_json'); e.statusCode = 400; e.code = 'invalid_json'; done(e, undefined); }
+  });
   registerAuth(app);
 
   app.addHook('onSend', async (req, reply, payload) => {
@@ -96,6 +102,15 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   authRoutes(app); publicRoutes(app); memberRoutes(app); communityRoutes(app); organizeRoutes(app); conciergeRoutes(app); adminRoutes(app);
   cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app);
+
+  /* Universal links (iOS) */
+  app.get('/.well-known/apple-app-site-association', async (_req, reply) => {
+    reply.type('application/json').header('Cache-Control', 'public, max-age=3600');
+    return { applinks: { details: [{ appIDs: ['4W6N6K8TQ9.run.openpride.app'], components: [
+      { '/': '/events/*' }, { '/': '/cities/*' }, { '/': '/places/*' }, { '/': '/organizations/*' }, { '/': '/groups/*' },
+      { '/': '/news/*' }, { '/': '/plan-invites/*' }, { '/': '/plans/join/*' }, { '/': '/passport/shared/*' }, { '/': '/me/*' },
+    ] }] } };
+  });
 
   /* SEO */
   app.get('/robots.txt', async (_req, reply) => {

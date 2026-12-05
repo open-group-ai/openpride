@@ -20,7 +20,7 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   if (isProd) w.push('e.is_demo = false');
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
-  if (f.q) w.push(`(e.title ILIKE ${p(`%${f.q}%`)} OR e.summary ILIKE $${params.length} OR e.city ILIKE $${params.length})`);
+  if (f.q) w.push(`(op_fold(e.title) LIKE op_fold(${p(`%${f.q}%`)}) OR op_fold(e.summary) LIKE op_fold($${params.length}) OR op_fold(e.city) LIKE op_fold($${params.length}))`);
   if (f.city) w.push(`lower(e.city) = lower(${p(f.city)})`);
   if (f.category) w.push(`e.category = ${p(f.category)}`);
   if (f.from) w.push(`e.starts_at >= ${p(f.from)}::timestamptz`);
@@ -50,7 +50,7 @@ export async function searchEvents(f: EventFilters) {
 export async function searchResources(opts: { q?: string; category?: string; geography?: string; limit?: number }) {
   const params: unknown[] = [];
   const w = [isProd ? 'is_demo = false' : 'true'];
-  if (opts.q) { params.push(`%${opts.q}%`); w.push(`(name ILIKE $${params.length} OR description ILIKE $${params.length} OR provider ILIKE $${params.length})`); }
+  if (opts.q) { params.push(`%${opts.q}%`); w.push(`(op_fold(name) LIKE op_fold($${params.length}) OR op_fold(description) LIKE op_fold($${params.length}) OR op_fold(provider) LIKE op_fold($${params.length}))`); }
   if (opts.category) { params.push(opts.category); w.push(`category = $${params.length}`); }
   if (opts.geography) { params.push(opts.geography); w.push(`(geography = $${params.length} OR geography = 'global')`); }
   params.push(Math.min(opts.limit ?? 50, 100));
@@ -61,7 +61,7 @@ export async function searchResources(opts: { q?: string; category?: string; geo
 export async function searchNews(opts: { q?: string; topic?: string; region?: string; kind?: string; limit?: number; offset?: number }) {
   const params: unknown[] = [];
   const w = [`n.status IN ('published','retracted')`, `s.review_status = 'approved'`];
-  if (opts.q) { params.push(`%${opts.q}%`); w.push(`n.title ILIKE $${params.length}`); }
+  if (opts.q) { params.push(`%${opts.q}%`); w.push(`op_fold(n.title) LIKE op_fold($${params.length})`); }
   if (opts.topic) { params.push(opts.topic); w.push(`$${params.length} = ANY(n.topics)`); }
   if (opts.region) { params.push(opts.region); w.push(`n.region = $${params.length}`); }
   if (opts.kind) { params.push(opts.kind); w.push(`n.kind = $${params.length}`); }

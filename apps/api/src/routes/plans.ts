@@ -263,5 +263,5 @@ export async function createInviteLink(planId: string, userId: string, expiresIn
   const row = await one<{ id: string }>(`INSERT INTO plan_invites(plan_id, token_hash, expires_at, max_uses, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
     [planId, t.hash, expires, maxUses, userId], c);
   await audit(userId, 'plan.invite_link_created', { kind: 'plan', id: planId }, { invite: row!.id, maxUses, expiresAt: expires.toISOString() }, 'user', c);
-  return { id: row!.id, token: t.raw, url: `${config.publicUrl}/plans/join/${t.raw}`, expiresAt: expires.toISOString(), maxUses };
+  return { id: row!.id, token: t.raw, url: `${config.publicUrl}/plan-invites/${t.raw}`, expiresAt: expires.toISOString(), maxUses };
 }
