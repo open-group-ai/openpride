@@ -22,7 +22,12 @@ export const config = {
     timeoutMs: Number(env.INFERENCE_TIMEOUT_MS ?? 15000),
   },
   openparty: {
-    baseUrl: env.OPENPARTY_BASE_URL ?? 'https://app.openparty.fun/api/v1',
+    baseUrl: env.OPENPARTY_BASE_URL ?? 'https://app.openparty.run/api/v1',
+    webUrl: env.OPENPARTY_WEB_URL ?? 'https://app.openparty.run',
+  },
+  openmedia: {
+    baseUrl: env.OPENMEDIA_BASE_URL ?? 'https://app.openmedia.run/api/v1',
+    webUrl: env.OPENMEDIA_WEB_URL ?? 'https://openmedia.run',
   },
   mail: {
     // Mail delivery is only enabled when an approved SMTP relay is configured.

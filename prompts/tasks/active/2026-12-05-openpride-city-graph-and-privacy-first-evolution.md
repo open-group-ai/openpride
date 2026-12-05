@@ -1,6 +1,12 @@
 # OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
 
-Status: PENDING — follow-on task; the canonical baseline task OP-2026-12-05-01 was still marked ACTIVE during preparation.
+Status: ACTIVE (2026-12-05) — follow-on task.
+
+### Ownership and sequencing (2026-12-05)
+- Executor: the same Claude Code session that executes the baseline OP-2026-12-05-01, so there is a single owner and no concurrent edits or competing releases.
+- Baseline OP-2026-12-05-01 keeps ownership of the initial web/API/iOS delivery, first dev/prod release and App Store submission. OP-EVO items that overlap (OP-EVO-002, -003, -007) are delivered once, under the baseline release, and recorded here as verified evidence rather than reimplemented.
+- This follow-on owns the net-new work: City Graph and City Hubs, Pride Passport, collaborative Group Plans, provenance/trust layer, truthful integration capability registry, Concierge workflow upgrade, .run domain/source-metadata corrections, demo population and Shared Drive tracking.
+- OpenParty and OpenMedia migrations remain owned by their own tasks; OpenPride only consumes their published .run APIs.
 Created: 2026-12-05
 Product: OpenPride
 Classification: PUBLIC / NON-ADULT

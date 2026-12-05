@@ -15,9 +15,9 @@ OpenPride brings together community discovery, events, news and culture, social 
 
 ## Canonical creation specification
 
-[OP-2026-12-05-01 — Full autonomous app creation and implementation specification](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md)
+[OP-2026-12-05-01 — Full autonomous app creation and implementation specification](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks (OP-2026-12-05-01, `2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md`; check active/, pending/ and completed/ for its current state))
 
-Status: specification created and committed; implementation has not started under this task.
+Status (2026-12-05): implementation in progress on `develop` — API (`apps/api`), web app (`apps/web`), shared package (`packages/shared`), deploy script and CI. Development is deployed at https://dev.openpride.run; production release follows develop → main → production after verification. Follow-on task OP-EVO-2026-12-05-01 (City Graph, Pride Passport, Group Plans, Concierge workflows) is sequenced after the baseline and executed by the same owner. Task files under `prompts/tasks/` are the authoritative status record.
 
 ## Repositories
 

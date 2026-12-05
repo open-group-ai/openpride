@@ -29,7 +29,7 @@ export async function checkIntegrations() {
     rsvp: 'unavailable', tickets: 'unavailable', waitlist: 'unavailable', webhooks: 'unavailable',
   }, 'Public read-only event API verified. RSVP/tickets require an OpenParty member session; no service-to-service contract exists yet.');
 
-  const om = await getJson('https://app.openmedia.fun/api/v1/health');
+  const om = await getJson(`${config.openmedia.baseUrl}/health`);
   await setStatus('openmedia', om.ok ? 'partial' : 'unavailable', {
     profiles: 'unavailable', posts: 'unavailable', messaging: 'unavailable', creator_marketplace: 'unavailable', deep_links: om.ok ? 'available' : 'unavailable',
   }, 'OpenMedia is live, but its API only accepts OpenMedia member sessions. Server-side integration awaits a scoped, consented contract.');
@@ -46,6 +46,14 @@ export async function checkIntegrations() {
   ] as const) await setStatus(app, 'not_configured', {}, detail);
 }
 
+/** IANA timezone → ISO country for zones OpenParty currently serves; unknown zones return null (never guessed). */
+const TZ_COUNTRY: Record<string, string> = {
+  'Europe/Lisbon': 'PT', 'Atlantic/Madeira': 'PT', 'Atlantic/Azores': 'PT', 'Europe/Madrid': 'ES', 'Atlantic/Canary': 'ES',
+  'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Paris': 'FR', 'Europe/Berlin': 'DE', 'Europe/Amsterdam': 'NL',
+  'Europe/Brussels': 'BE', 'Europe/Rome': 'IT', 'Europe/Zurich': 'CH', 'Europe/Vienna': 'AT', 'America/Sao_Paulo': 'BR',
+};
+export function countryForTimezone(tz: unknown): string | null { return typeof tz === 'string' ? TZ_COUNTRY[tz] ?? null : null; }
+
 const LGBTQ_TERMS = ['pride', 'queer', 'lgbt', 'lgbtq', 'lgbti', 'drag', 'gay', 'lesbian', 'lésbica', 'trans', 'bissexual', 'arco-íris', 'orgulho', 'orgullo'];
 
 /** Import OpenParty public events that match LGBTQ+ terms, with source attribution and licence. */
@@ -58,18 +66,21 @@ export async function syncOpenPartyEvents() {
       if (seen.has(e.id) || e.is_demo || e.status !== 'published') continue;
       const text = `${e.title} ${e.description ?? ''}`.toLowerCase();
       if (!LGBTQ_TERMS.some((t) => new RegExp(`\\b${t}\\b`, 'i').test(text))) continue;
+      // OpenParty exposes no country field; derive it from the source event's IANA timezone and skip events we cannot place.
+      const country = countryForTimezone(e.timezone);
+      if (!country) continue;
       seen.add(e.id);
       currentTz = e.timezone ?? 'Europe/Lisbon';
       const res = await pool.query(
         `INSERT INTO events(slug, title, summary, description, category, starts_at, ends_at, timezone, venue_name, city, country, lat, lng,
             visibility, status, is_free, cost_min, cost_max, currency, source_url, source_kind, image_url, last_verified_at, ticket_url)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PT',$11,$12,'public','published',$13,$14,$15,$16,$17,'openparty',$18,now(),$19)
-         ON CONFLICT (slug) DO UPDATE SET title=EXCLUDED.title, starts_at=EXCLUDED.starts_at, ends_at=EXCLUDED.ends_at, last_verified_at=now()
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$20,$11,$12,'public','published',$13,$14,$15,$16,$17,'openparty',$18,now(),$19)
+         ON CONFLICT (slug) DO UPDATE SET title=EXCLUDED.title, starts_at=EXCLUDED.starts_at, ends_at=EXCLUDED.ends_at, timezone=EXCLUDED.timezone, country=EXCLUDED.country, ticket_url=EXCLUDED.ticket_url, last_verified_at=now()
          RETURNING (xmax = 0) AS inserted`,
         [`op-${e.id}`, e.title, (e.description ?? '').slice(0, 280), `${e.description ?? ''}\n\n${e.source_license ?? ''}`.trim(), mapCategory(e.category),
          toIso(e.starts_at), e.ends_at ? toIso(e.ends_at) : null, e.timezone ?? 'Europe/Lisbon', e.venue, e.city,
          e.city_latitude ?? null, e.city_longitude ?? null, !!e.is_free, e.price_min_minor != null ? e.price_min_minor / 100 : null,
-         e.price_max_minor != null ? e.price_max_minor / 100 : null, e.price_currency ?? 'EUR', e.source_url ?? null, e.image_url, `https://app.openparty.fun/events/${e.slug}`]);
+         e.price_max_minor != null ? e.price_max_minor / 100 : null, e.price_currency ?? 'EUR', e.source_url ?? null, e.image_url, `${config.openparty.webUrl}/events/${encodeURIComponent(e.slug)}`, country]);
       if (res.rows[0]?.inserted) imported++;
     }
   }

@@ -6,7 +6,7 @@ Read and follow the canonical Open Group instructions before working:
 - https://github.com/open-group-ai/prompts/blob/main/CLAUDE.md
 
 Read the complete current task specification before implementation:
-https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks (OP-2026-12-05-01, `2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md`; check active/, pending/ and completed/ for its current state)
 
 ## Product authority
 OpenPride is the global, public, non-adult LGBTQ+ Community & Lifestyle platform. It is not a dating app, adult app, auditing app or generic AI chatbot. Events and local community discovery are the initial growth engine; Pride Concierge is the defining differentiator.
