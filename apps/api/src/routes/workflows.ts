@@ -1,0 +1,71 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { WORKFLOW_NAMES, workflowConfirmSchema, workflowInputSchemas, workflowStartSchema } from '@openpride/shared';
+import { q } from '../db.ts';
+import { requireUser } from '../auth.ts';
+import { isUuid, rateLimit } from '../lib/security.ts';
+import { toolRegistryView } from '../ai/tools.ts';
+import { WORKFLOWS } from '../ai/workflowDefs.ts';
+import { cancelWorkflow, confirmWorkflow, getRun, resumeWorkflow, startWorkflow, RUN_COLS } from '../ai/workflows.ts';
+
+/** Concierge workflow API: plan → confirm → execute → verify → receipt, with resume and cancel. */
+export function workflowRoutes(app: FastifyInstance) {
+  app.get('/api/v1/concierge/tools', async () => ({ tools: await toolRegistryView() }));
+
+  app.get('/api/v1/concierge/workflows', async () => ({
+    workflows: WORKFLOW_NAMES.map((name) => ({
+      name, description: WORKFLOWS[name].description, writes: WORKFLOWS[name].writes,
+      inputSchema: z.toJSONSchema(workflowInputSchemas[name], { unrepresentable: 'any', io: 'input' }),
+    })),
+  }));
+
+  app.post('/api/v1/concierge/workflows/:name', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = workflowStartSchema.safeParse(req.body ?? {}); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`workflow:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await startWorkflow((req.params as any).name, u.id, p.data.input, { locale: p.data.locale ?? u.locale ?? 'pt-PT', idempotencyKey: p.data.idempotencyKey });
+    if ('error' in r) return reply.code(r.error === 'unknown_workflow' ? 404 : 400).send(r);
+    return reply.code(r.replayed ? 200 : 201).send(r);
+  });
+
+  app.get('/api/v1/concierge/runs', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const wf = (req.query as any).workflow;
+    return { runs: await q(`SELECT ${RUN_COLS} FROM agent_runs WHERE user_id = $1 AND agent = 'workflow' ${typeof wf === 'string' && wf ? 'AND workflow = $2' : ''}
+      ORDER BY updated_at DESC LIMIT 30`, typeof wf === 'string' && wf ? [u.id, wf] : [u.id]) };
+  });
+
+  app.get('/api/v1/concierge/runs/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const run = await getRun(id, u.id);
+    return run ? { run } : reply.code(404).send({ error: 'not_found' });
+  });
+
+  app.post('/api/v1/concierge/runs/:id/confirm', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = workflowConfirmSchema.safeParse(req.body ?? {}); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`workflow-exec:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await confirmWorkflow(id, u.id, p.data.steps);
+    if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 409).send(r);
+    return r;
+  });
+
+  app.post('/api/v1/concierge/runs/:id/resume', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    if (!(await rateLimit(`workflow-exec:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await resumeWorkflow(id, u.id);
+    if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 409).send(r);
+    return r;
+  });
+
+  app.post('/api/v1/concierge/runs/:id/cancel', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const r = await cancelWorkflow(id, u.id);
+    if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 409).send(r);
+    return r;
+  });
+}

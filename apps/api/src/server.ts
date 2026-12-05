@@ -13,6 +13,11 @@ import { communityRoutes } from './routes/community.ts';
 import { organizeRoutes } from './routes/organize.ts';
 import { conciergeRoutes } from './routes/concierge.ts';
 import { adminRoutes } from './routes/admin.ts';
+import { cityRoutes } from './routes/cities.ts';
+import { passportRoutes } from './routes/passport.ts';
+import { planRoutes } from './routes/plans.ts';
+import { adminGraphRoutes } from './routes/admin-graph.ts';
+import { workflowRoutes } from './routes/workflows.ts';
 
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -90,6 +95,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   app.get('/api/v1/revision', async () => ({ revision: config.revision, builtAt: config.builtAt, env: config.env }));
 
   authRoutes(app); publicRoutes(app); memberRoutes(app); communityRoutes(app); organizeRoutes(app); conciergeRoutes(app); adminRoutes(app);
+  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app);
 
   /* SEO */
   app.get('/robots.txt', async (_req, reply) => {

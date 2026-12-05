@@ -3,6 +3,8 @@ import { pool, q } from './db.ts';
 import { deliverMail, mailEnabled } from './lib/mail.ts';
 import { ingestAll, summarizePending } from './lib/news.ts';
 import { checkIntegrations, syncOpenPartyEvents } from './lib/integrations.ts';
+import { applyPassportRetention } from './routes/passport.ts';
+import { resumeStaleWorkflows } from './ai/workflows.ts';
 import { cleanupRateLimits } from './lib/security.ts';
 
 const log = (event: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), event, ...data }));
@@ -45,6 +47,8 @@ async function cleanup() {
   await pool.query(`DELETE FROM idempotency_keys WHERE created_at < now() - interval '2 days'`);
   await pool.query(`DELETE FROM outbox WHERE processed_at < now() - interval '30 days'`);
   await pool.query(`UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE status = 'awaiting_confirmation' AND updated_at < now() - interval '2 days'`);
+  await applyPassportRetention();
+  await pool.query(`UPDATE plan_invites SET revoked_at = now() WHERE revoked_at IS NULL AND expires_at < now() - interval '30 days'`);
 }
 
 type Job = { name: string; everyMs: number; run: () => Promise<unknown>; last: number; busy: boolean };
@@ -54,6 +58,7 @@ const jobs: Job[] = [
   { name: 'news', everyMs: 30 * 60_000, run: ingestAll, last: 0, busy: false },
   { name: 'news_summaries', everyMs: 10 * 60_000, run: () => summarizePending(10), last: Date.now(), busy: false },
   { name: 'openparty', everyMs: 60 * 60_000, run: syncOpenPartyEvents, last: 0, busy: false },
+  { name: 'workflows', everyMs: 60_000, run: resumeStaleWorkflows, last: 0, busy: false },
   { name: 'cleanup', everyMs: 6 * 60 * 60_000, run: cleanup, last: 0, busy: false },
 ];
 

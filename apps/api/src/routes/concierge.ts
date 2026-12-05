@@ -64,7 +64,9 @@ export function conciergeRoutes(app: FastifyInstance) {
           [uid, status, JSON.stringify(result.steps), JSON.stringify(messages), JSON.stringify(result.proposedActions)]))!.id;
       }
     }
-    return { runId, ...result, signedIn: !!uid };
+    // Point clients at the matching verified workflow (started explicitly by the member).
+    const suggestedWorkflow = ({ plan: 'plan_weekend', discover_events: 'explore_city', find_resources: 'find_resource', create_event: 'organize_event' } as Record<string, string>)[result.intent.intent] ?? null;
+    return { runId, ...result, suggestedWorkflow, signedIn: !!uid };
   });
 
   app.post('/api/v1/concierge/:runId/confirm', async (req, reply) => {
