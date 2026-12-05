@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — execution pass started 2026-12-06 (Claude Code, ogp-capable runner).  
+**Status:** PENDING — first execution pass 2026-12-06 delivered City Launch Studio (prod 07d9913) and branch protection; see Execution Handoff below.  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -584,3 +584,73 @@ Never mark incomplete work complete, never clear unresolved to_do items, and nev
 - https://datatracker.ietf.org/doc/html/rfc7636
 
 End of specification.
+
+---
+
+## Execution Handoff — Pending (2026-12-06, first pass)
+
+Runner: Claude Code on the ubuntu runner that holds the `ogp` / `prod-public-eu-01` SSH aliases (both are host `open-group-public`, 51.77.85.58, with a pinned host key). Status: **PENDING**. Most of the spec is still open, and several P0 items are blocked outside this runner.
+
+### Complete (released and independently verified)
+- **City Launch Studio, part of §2.1.** Tracked as OP-EVO-008 (launch studio) on the Web App to_do.
+  - Migration `apps/api/migrations/0005_city_launch.sql` (additive only).
+  - Gate logic in `apps/api/src/lib/cityReadiness.ts`; routes in `apps/api/src/routes/admin-graph.ts`; claims in `apps/api/src/routes/admin.ts`.
+  - UI in `apps/web/src/pages/admin/launchPanel.tsx`; schemas in `packages/shared/src/index.ts`; strings in PT-PT, EN and ES.
+  - The readiness gate uses the spec's thresholds and counts non-demo records only.
+  - Moving a city to pilot or live returns 409 until the gate is met; demo cities can never launch.
+  - Source registry: licence → human terms review → kill switch, which needs a reason.
+  - City stewards: real people only, revocable.
+  - Org claims: only a human can decide; approved claims can be revoked.
+  - Commits `f7fb909` and `8767f27`. PR open-group-ai/openpride#3 merged; main `07d9913` deployed to production.
+  - Evidence: [releases/2026-12-06-third-release-city-launch-studio.md](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-06-third-release-city-launch-studio.md).
+    - Targeted tests: citylaunch 7/7, plus citygraph, unit and workflows.
+    - Dev: 16/16 HTTP checks and browser review at 1440 and 390 px.
+    - Production: smoke 0 failures, migration 0005 applied, new endpoints return 401 anonymous, 0 hubs open, 0 console errors.
+  - Bug found and fixed during the dev review: a PATCH that only switched a source off wiped its licence. A regression test now covers it.
+- **CI-only branch protection (§1.1, §6.5); recorded as OP-OPS-001.**
+  - openpride `main`/`develop` require the `affected` check.
+  - openpride and openpride-ios block force-push and deletion.
+  - No human review is required, and admin bypass keeps autonomous pushes working (confirmed on push).
+  - openpride-ios has no CI workflow, so no check is required there.
+- **Production release path (§1.5, §6.2) resolved for this runner.**
+  - `deploy/deploy.sh prod` ran from `main` through `ogp`.
+  - Host key verified via known_hosts under BatchMode.
+  - QA timer `openpride-qa.timer` is active on the host.
+
+### Partial
+- **§2.1.** Not built yet:
+  - source import pipeline: preview, field mapping, dedup, rollback, plus scheduled refresh and health updates for `graph_sources`;
+  - duplicate merge across sources;
+  - partner self-service onboarding beyond the existing claim flow (invitation, team roles);
+  - stale-data auto-hide.
+  The admin UI was verified signed-in on dev only. No production admin session was used and no production account was created.
+
+### Outstanding: not started this pass
+- §2.2: guest-first onboarding refinements and follow/subscribe controls.
+  - The `users.interests`, `users.city` and `users.onboarding` columns already exist.
+  - Reminders and the weekly digest need opt-in scheduling.
+- §2.3: multimodal Concierge intake (image, PDF, voice), with EXIF stripping. Must use the shared Open Group inference gateway.
+- §2.4: recurring events, volunteer shifts with limits, partner freshness view.
+- §2.5: moderation gap audit.
+- §4: landing, web and iOS modernization.
+- §5: performance budgets.
+
+### Blocked outside this runner (unchanged unless stated)
+- **OP-IOS-001: App Store record, upload and submission.**
+  - Needs Boss on master-control.
+  - `master-execute` now answers SSH but denies this runner's key (`Permission denied (publickey)`); `master-control` did not respond.
+  - App ID, profile and IPA 202612050002 are unchanged on mac128. Don't recreate them.
+- **OP-EVO-005 (transcript review) and OP-EVO-019 (exploratory QA):** need master access as above.
+- **OP-EVO-008 / OP-LP-001 (pilot city):** need real partner inventory and an accountable real person to pass the gate. Nothing may be fabricated.
+- **OP-EVO-013 / OP-EVO-006 (OpenParty writes) and OpenMedia linking:** no released scoped contracts.
+- **OP-EVO-015 (Apple push and Sign in with Apple):** no Apple keys.
+- **OP-EVO-016 (payments):** no approved provider.
+
+### Next steps
+1. Build the §2.1 import pipeline on `graph_sources`. ICS and CSV are the first targets: preview, field mapping, dedup, rollback; then update `last_success_at` and `health`.
+2. Build the §2.2 guest-first onboarding and follow controls.
+3. Build §2.3 multimodal intake through the shared inference gateway.
+4. When a real partner appears: register its sources, review terms, appoint a steward, check readiness, then open the pilot city.
+5. Get this runner's key authorized on master-execute, or run Boss there, for OP-IOS-001, OP-EVO-005 and OP-EVO-019.
+
+Shared Drive: all three to_do.md files were updated 2026-12-06 (read back). No open item was cleared.
