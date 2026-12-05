@@ -46,11 +46,11 @@ Use this snapshot as a starting point, not as a substitute for rechecking live s
 ### 1.1 Repositories, releases and CI
 
 - Web/API/admin repository: https://github.com/open-group-ai/openpride
-  - application-code baseline on develop before this specification commit: 2d6b50838723f167ec8180b057fc18517c63b7fb
-  - current develop after this specification commit: 06bcc3ed50700cba6e57b075bb804a89ff75b50b (this task file only)
+  - application-code baseline on develop before this task was created: 2d6b50838723f167ec8180b057fc18517c63b7fb
+  - current develop after adding and clarifying this task file: 8667f0792c92ea2eb03e6dd4df050768611fd2c2 (the two intervening commits only create/update this task specification)
   - main: 2ea4dcea916708717b0e1c0ba5b433232d17ace3
   - PR #1 and PR #2 are merged. No open PRs were present during this audit.
-  - At audit time, the four commits between the develop application-code baseline and the dev runtime revision contained task/QA documentation and QA tooling, not application-source changes. This specification adds one more task-only commit. Do not treat these documentation-only differences as product-code drift.
+  - At audit time, the four commits between the develop application-code baseline and the dev runtime revision contained task/QA documentation and QA tooling, not application-source changes. This specification adds two more task-only commits. Do not treat these documentation-only differences as product-code drift.
 - Native iOS repository: https://github.com/open-group-ai/openpride-ios
   - develop: a723de4d6ae014fb71203de2c7f118f7c6fcb460
   - main: b076b7f6ae14f528e5733fec3b8923432bdfdcc6
