@@ -4,11 +4,13 @@ import { Accessibility, ArrowLeft, Bookmark, BookmarkCheck, CalendarPlus, Clock,
 import { del, post, put, uuid } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtDate, fmtDateTime, fmtRange } from '../lib/format';
+import { fmtDateTime, fmtRange } from '../lib/format';
 import type { EventDetail as Ev, Post, VolunteerRole } from '../lib/types';
 import { EventBadges, priceLabel, sourceName } from '../components/EventCard';
 import { PostCard } from '../components/PostCard';
 import { ReportButton } from '../components/ReportDialog';
+import { ProvenancePanel, eventProvenance } from '../components/Provenance';
+import { AddToPassport } from './me/Passport';
 import { Async, ErrorState, Loading, SignInPrompt } from '../components/ui';
 
 type Detail = { event: Ev; viewer: { rsvp: string | null; isOrganizer: boolean; saved: boolean }; waitlist: number; volunteerRoles: VolunteerRole[] };
@@ -188,6 +190,7 @@ export default function EventDetail() {
                 {d.viewer.saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}{d.viewer.saved ? t('event.saved') : t('event.save')}</button>}
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
+              <AddToPassport refKind="event" refId={e.id} title={e.title} />
               <ReportButton kind="event" id={e.id} />
             </div>
             {d.viewer.isOrganizer && e.source_kind === 'organizer' && <Link to={`/organize/events/${e.id}`} className="btn btn-dark">{t('event.manage')}</Link>}
@@ -196,10 +199,10 @@ export default function EventDetail() {
             {e.org_name && <p><span className="text-sub">{t('event.organisedBy')}</span>{' '}
               <Link to={`/organizations/${e.org_slug}`} className="link">{e.org_name}</Link>
               {e.org_verification === 'verified' && <span className="badge badge-ok ml-2"><ShieldCheck size={12} aria-hidden />{t('orgs.verified')}</span>}</p>}
-            {e.source_kind !== 'organizer' && <p className="text-sub">{t('event.importedFrom', { source: sourceName(e.source_kind) })}{e.source_url && <> · <a href={e.source_url} className="link" target="_blank" rel="noopener noreferrer">{t('event.viewSource')}</a></>}</p>}
-            {e.last_verified_at && <p className="text-sub">{t('common.lastVerified', { date: fmtDate(e.last_verified_at, locale) })}</p>}
+            {e.source_kind !== 'organizer' && <p className="text-sub">{t('event.importedFrom', { source: sourceName(e.source_kind) })}</p>}
             <p className="text-sub">{t('event.safetyHint')} <Link to="/safety" className="link">{t('footer.safety')}</Link></p>
           </div>
+          <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />
         </aside>
       </div>
     </div>

@@ -1,0 +1,264 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Accessibility, ArrowLeft, CalendarPlus, Link2, LogOut, MapPin, Plus, Sparkles, StickyNote, ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { del, get, patch, post, put, qs } from '../../lib/api';
+import { useApp } from '../../lib/app';
+import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
+import { browserTz, fmtDate, fmtDateTime, fmtMoney, localInputToIso } from '../../lib/format';
+import type { EventItem, Place, PlanDetail as Detail, PlanInvite, PlanItem } from '../../lib/types';
+import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/ui';
+import { placeKind } from '../cities/shared';
+
+export default function PlanDetailPage() {
+  return <RequireAuth><PlanDetailInner /></RequireAuth>;
+}
+
+function itemTime(i: PlanItem) { return i.starts_at ?? i.event_starts_at; }
+
+function priceText(i: PlanItem, locale: string, t: (k: string, v?: Record<string, string | number>) => string) {
+  if (i.kind !== 'event') return null;
+  if (i.is_free) return t('event.free');
+  const m = fmtMoney(i.cost_min, i.currency ?? 'EUR', locale);
+  return m ? t('event.fromPrice', { price: m }) : t('plan.priceUnknown');
+}
+
+function ItemRow({ i, planId, canRemove, onVote, onRemove }: { i: PlanItem; planId: string; canRemove: boolean; onVote: (v: Partial<PlanItem>) => void; onRemove: () => void }) {
+  const { t, locale } = useApp();
+  const { pending, run } = useAction();
+  const vote = async (value: 1 | -1) => {
+    const next = i.my_vote === value ? 0 : value;
+    const r = await run('vote', () => put<{ score: number; up: number; down: number; my_vote: number | null }>(`/plans/${planId}/items/${i.id}/vote`, { value: next }));
+    if (r) onVote(r);
+  };
+  const when = itemTime(i);
+  const to = i.kind === 'event' && i.slug ? `/events/${i.slug}` : i.kind === 'place' && i.slug ? `/places/${i.slug}` : null;
+  const price = priceText(i, locale, t);
+  const access = i.kind === 'event' ? (i.event_accessibility ?? []) : Object.entries(i.place_accessibility ?? {}).filter(([, a]) => a?.value).map(([k]) => k);
+  return (
+    <li className="card p-4 flex gap-3 items-start min-w-0">
+      <div className="flex flex-col items-center gap-0.5 shrink-0" role="group" aria-label={t('plan.voteLabel', { title: i.title ?? i.note })}>
+        <button type="button" className={`btn btn-icon btn-sm ${i.my_vote === 1 ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={i.my_vote === 1} aria-label={t('plan.voteUp')} disabled={pending === 'vote'} onClick={() => vote(1)}><ThumbsUp size={16} aria-hidden /></button>
+        <span className="text-[14px] font-bold tabular-nums" aria-label={t('plan.score', { up: i.up, down: i.down })}>{i.score}</span>
+        <button type="button" className={`btn btn-icon btn-sm ${i.my_vote === -1 ? 'btn-dark' : 'btn-ghost'}`} aria-pressed={i.my_vote === -1} aria-label={t('plan.voteDown')} disabled={pending === 'vote'} onClick={() => vote(-1)}><ThumbsDown size={16} aria-hidden /></button>
+      </div>
+      <div className="flex-1 min-w-0 flex flex-col gap-1">
+        <div className="flex flex-wrap gap-1.5">
+          <span className="badge">{i.kind === 'event' ? t('cities.mapEvent') : i.kind === 'place' ? placeKind(i.place_kind ?? 'other', t) : t('plan.note')}</span>
+          {i.event_status === 'cancelled' && <span className="badge badge-danger">{t('event.cancelled')}</span>}
+          {price && <span className="badge">{price}</span>}
+          {access.length > 0 && <span className="badge badge-ok"><Accessibility size={12} aria-hidden />{t('plan.accessInfo', { n: access.length })}</span>}
+        </div>
+        <p className="font-semibold text-[16px] break-words">{to ? <Link to={to} className="hover:underline">{i.title}</Link> : (i.title ?? i.note)}</p>
+        <p className="text-sub text-[14px]">
+          {when ? fmtDateTime(when, locale) : t('plan.noTime')}
+          {(i.venue_name || i.place_address) && <> · <MapPin size={12} className="inline" aria-hidden /> {i.venue_name ?? i.place_address}</>}
+        </p>
+        {i.note && i.kind !== 'note' && <p className="text-[14px] whitespace-pre-line break-words">{i.note}</p>}
+        {i.kind === 'place' && <p className="hint">{t('places.hoursNotVerified')}</p>}
+      </div>
+      {canRemove && (
+        <button type="button" className="btn btn-icon btn-sm btn-ghost shrink-0" aria-label={t('plan.removeItem', { title: i.title ?? i.note })} disabled={pending === 'rm'}
+          onClick={async () => { if (await run('rm', () => del(`/plans/${planId}/items/${i.id}`), t('plan.removed'))) onRemove(); }}><X size={16} aria-hidden /></button>
+      )}
+    </li>
+  );
+}
+
+function AddItem({ planId, onAdded }: { planId: string; onAdded: () => void }) {
+  const { t, locale } = useApp();
+  const { pending, run } = useAction();
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<'event' | 'place' | 'note'>('event');
+  const [qText, setQText] = useState('');
+  const [results, setResults] = useState<{ id: string; label: string; sub: string }[] | null>(null);
+  const [note, setNote] = useState('');
+  const [when, setWhen] = useState('');
+  const search = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const r = await run('search', async () => {
+      if (mode === 'event') return (await get<{ events: EventItem[] }>(`/events${qs({ q: qText, limit: 8 })}`)).events.map((x) => ({ id: x.id, label: x.title, sub: `${fmtDateTime(x.starts_at, locale, x.timezone)} · ${x.city}` }));
+      return (await get<{ places: Place[] }>(`/places${qs({ q: qText, limit: 8 })}`)).places.map((x) => ({ id: x.id, label: x.name, sub: [x.neighborhood, x.city_name].filter(Boolean).join(' · ') || placeKind(x.kind, t) }));
+    });
+    if (r) setResults(r);
+  };
+  const add = async (body: Record<string, unknown>) => {
+    if (await run('add', () => post(`/plans/${planId}/items`, body), t('plan.added'))) { setOpen(false); setResults(null); setQText(''); setNote(''); setWhen(''); onAdded(); }
+  };
+  return (
+    <>
+      <button type="button" className="btn btn-outline" onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{t('plan.suggest')}</button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('plan.suggestTitle')}>
+        <div className="flex flex-col gap-4">
+          <div className="tabbar" role="group" aria-label={t('plan.suggestKind')}>
+            {(['event', 'place', 'note'] as const).map((m) => <button key={m} type="button" className="chip" aria-pressed={mode === m} onClick={() => { setMode(m); setResults(null); }}>{t(`plan.add.${m}`)}</button>)}
+          </div>
+          {mode === 'note' ? (
+            <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void add({ kind: 'note', note: note.trim(), startsAt: when ? localInputToIso(when, browserTz()) : null }); }}>
+              <Field label={t('plan.noteLabel')} required>{(p) => <textarea {...p} className="input" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+              <Field label={t('plan.timeLabel')} hint={t('plan.timeHint', { tz: browserTz() })}>{(p) => <input {...p} type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
+              <button type="submit" className="btn btn-primary self-start" disabled={!note.trim() || pending === 'add'}>{t('plan.addNote')}</button>
+            </form>
+          ) : (
+            <>
+              <form className="flex gap-2" onSubmit={search}>
+                <label className="sr-only" htmlFor="plan-search">{t('common.search')}</label>
+                <input id="plan-search" className="input" placeholder={mode === 'event' ? t('plan.searchEvents') : t('plan.searchPlaces')} value={qText} onChange={(e) => setQText(e.target.value)} />
+                <button type="submit" className="btn btn-outline shrink-0" disabled={pending === 'search'}>{t('common.search')}</button>
+              </form>
+              {results && (results.length ? (
+                <ul className="flex flex-col divide-y divide-line">
+                  {results.map((r) => (
+                    <li key={r.id} className="py-2 flex items-center gap-3">
+                      <div className="flex-1 min-w-0"><p className="font-semibold truncate">{r.label}</p><p className="text-sub text-[13px] truncate">{r.sub}</p></div>
+                      <button type="button" className="btn btn-sm btn-primary shrink-0" disabled={pending === 'add'} onClick={() => add({ kind: mode, refId: r.id })}>{t('plan.addThis')}</button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="text-sub">{t('plan.noResults')}</p>)}
+            </>
+          )}
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+function Invites({ planId, invites, reload }: { planId: string; invites: PlanInvite[]; reload: () => void }) {
+  const { t, locale } = useApp();
+  const { pending, run } = useAction();
+  const [hours, setHours] = useState(72);
+  const [uses, setUses] = useState(10);
+  const [fresh, setFresh] = useState<string | null>(null);
+  return (
+    <section className="card p-5 flex flex-col gap-3" aria-labelledby="inv-h">
+      <h2 id="inv-h" className="font-bold text-[17px] flex items-center gap-2"><Link2 size={18} className="text-accent" aria-hidden />{t('plan.invites')}</h2>
+      <p className="text-sub text-[14px]">{t('plan.invitesBody')}</p>
+      <form className="grid grid-cols-2 gap-3 items-end" onSubmit={async (e) => {
+        e.preventDefault();
+        const r = await run('inv', () => post<{ token: string }>(`/plans/${planId}/invites`, { expiresInHours: hours, maxUses: uses }));
+        if (r) { setFresh(`${window.location.origin}/plan-invites/${r.token}`); reload(); }
+      }}>
+        <Field label={t('plan.expiresIn')}>{(p) => <select {...p} className="input" value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+          {[24, 72, 168, 720].map((h) => <option key={h} value={h}>{t('plan.hours', { n: h })}</option>)}</select>}</Field>
+        <Field label={t('plan.maxUses')}>{(p) => <input {...p} type="number" min={1} max={50} className="input" value={uses} onChange={(e) => setUses(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />}</Field>
+        <button type="submit" className="btn btn-primary col-span-2 justify-self-start" disabled={pending === 'inv'}>{t('plan.createInvite')}</button>
+      </form>
+      {invites.length > 0 && (
+        <ul className="flex flex-col divide-y divide-line text-[14px]">
+          {invites.map((i) => (
+            <li key={i.id} className="py-2 flex flex-wrap items-center gap-2">
+              <span className={`badge ${i.state === 'ok' ? 'badge-ok' : ''}`}>{t(`plan.inviteState.${i.state}`)}</span>
+              <span className="text-sub flex-1 min-w-[10rem]">{t('plan.inviteMeta', { uses: i.uses, max: i.max_uses, date: fmtDateTime(i.expires_at, locale) })}</span>
+              {i.state === 'ok' && <button type="button" className="btn btn-sm btn-ghost text-danger" disabled={pending === `rv:${i.id}`} onClick={async () => { if (await run(`rv:${i.id}`, () => del(`/plans/${planId}/invites/${i.id}`), t('plan.inviteRevoked'))) reload(); }}>{t('plan.revoke')}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <Dialog open={!!fresh} onClose={() => setFresh(null)} title={t('plan.inviteCreated')} footer={<button type="button" className="btn btn-primary" onClick={() => setFresh(null)}>{t('common.close')}</button>}>
+        <div className="flex flex-col gap-3">
+          <input className="input font-mono text-[13px]" readOnly value={fresh ?? ''} onFocus={(x) => x.currentTarget.select()} aria-label={t('plan.inviteCreated')} />
+          {fresh && <CopyButton text={fresh} className="btn btn-outline self-start" />}
+          <p className="hint">{t('plan.inviteOnce')}</p>
+        </div>
+      </Dialog>
+    </section>
+  );
+}
+
+function PlanDetailInner() {
+  const { id = '' } = useParams();
+  const { t, locale } = useApp();
+  const nav = useNavigate();
+  const q = useQuery<Detail>(`/plans/${id}`);
+  const { pending, run } = useAction();
+  const [leaving, setLeaving] = useState(false);
+  useDocumentTitle(q.data?.plan.title ?? t('me.tabs.plans'));
+  const setItem = (itemId: string, p: Partial<PlanItem>) => q.setData((d) => d && { ...d, items: d.items.map((x) => (x.id === itemId ? { ...x, ...p } : x)) });
+  return (
+    <div className="container-op max-w-5xl pb-10">
+      <Link to="/me/plans" className="inline-flex items-center gap-1 text-sm font-semibold text-accent hover:underline mt-6"><ArrowLeft size={16} aria-hidden />{t('me.tabs.plans')}</Link>
+      <Async q={q} rows={3}>
+        {(d) => {
+          const p = d.plan;
+          if (d.role === 'invited') return (
+            <div className="card p-6 mt-4 flex flex-col gap-3">
+              <h1 className="text-[26px] font-extrabold">{p.title}</h1>
+              <p>{t('plan.invitedBody')}</p>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-primary" disabled={!!pending} onClick={async () => { if (await run('acc', () => post(`/me/plans/${p.id}/respond`, { status: 'accepted' }), t('me.plans.acceptedToast'))) q.reload(); }}>{t('common.accept')}</button>
+                <button type="button" className="btn btn-outline" disabled={!!pending} onClick={async () => { if (await run('dec', () => post(`/me/plans/${p.id}/respond`, { status: 'declined' }), t('me.plans.declinedToast'))) nav('/me/plans'); }}>{t('common.decline')}</button>
+              </div>
+            </div>
+          );
+          const items = [...d.items].sort((a, b) => b.score - a.score || (itemTime(a) ?? '9').localeCompare(itemTime(b) ?? '9'));
+          return (
+            <div>
+              <header className="pt-4 pb-6 flex flex-col gap-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {p.by_assistant && <span className="badge badge-accent"><Sparkles size={12} aria-hidden />{t('me.plans.byAssistant')}</span>}
+                  <span className="badge">{d.role === 'owner' ? t('plan.youOwn') : t('plan.youMember')}</span>
+                  <span className="badge">{t('plan.private')}</span>
+                </div>
+                <h1 className="text-[28px] sm:text-[36px] font-extrabold break-words">{p.title}</h1>
+                <p className="text-sub">{p.starts_on ? (p.ends_on && p.ends_on !== p.starts_on ? `${fmtDate(p.starts_on, locale, 'UTC')} – ${fmtDate(p.ends_on, locale, 'UTC')}` : fmtDate(p.starts_on, locale, 'UTC', { dateStyle: 'full' })) : t('me.plans.noDate')}</p>
+                {p.notes && <p className="whitespace-pre-line max-w-2xl">{p.notes}</p>}
+                <div className="flex flex-wrap gap-2 mt-2">
+                  <AddItem planId={p.id} onAdded={q.reload} />
+                  <a href={`/api/v1/plans/${p.id}/calendar.ics`} download className="btn btn-outline"><CalendarPlus size={18} aria-hidden />{t('plan.ics')}</a>
+                  {d.role === 'member' && <button type="button" className="btn btn-danger-outline" onClick={() => setLeaving(true)}><LogOut size={18} aria-hidden />{t('plan.leave')}</button>}
+                </div>
+              </header>
+              <div className="grid gap-6 lg:grid-cols-[3fr_2fr] items-start">
+                <section aria-labelledby="items-h" className="min-w-0">
+                  <h2 id="items-h" className="text-[20px] font-bold mb-1">{t('plan.items')}</h2>
+                  <p className="hint mb-3">{t('plan.itemsHint')}</p>
+                  {items.length ? (
+                    <ul className="flex flex-col gap-3">
+                      {items.map((i) => <ItemRow key={i.id} i={i} planId={p.id} canRemove={d.role === 'owner' || i.added_by_me} onVote={(v) => setItem(i.id, v)} onRemove={q.reload} />)}
+                    </ul>
+                  ) : <div className="card p-6 text-center text-sub"><StickyNote className="mx-auto mb-2" aria-hidden />{t('plan.noItems')}</div>}
+                </section>
+                <aside className="flex flex-col gap-4 min-w-0">
+                  <section className="card p-5 flex flex-col gap-3" aria-labelledby="mem-h">
+                    <h2 id="mem-h" className="font-bold text-[17px]">{t('me.plans.members')}</h2>
+                    <ul className="flex flex-col gap-1.5 text-[15px]">
+                      {d.members.map((m) => (
+                        <li key={m.participant} className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium">{m.display_name ?? t('plan.participant', { n: m.participant })}</span>
+                          {m.self && <span className="badge">{t('plan.you')}</span>}
+                          {m.is_owner ? <span className="badge badge-accent">{t('plan.owner')}</span>
+                            : m.status ? <span className="badge">{t(`me.plans.memberStatus.${m.status}`)}</span> : <span className="text-sub text-[13px]">{t('plan.attendanceHidden')}</span>}
+                        </li>
+                      ))}
+                    </ul>
+                    {d.role === 'member' && d.me && (
+                      <div className="border-t border-line pt-3 flex flex-col gap-1">
+                        <p className="label">{t('plan.myVisibility')}</p>
+                        {(['show_profile', 'show_attendance'] as const).map((k) => (
+                          <label key={k} className="check"><input type="checkbox" checked={d.me![k]} disabled={pending === k} onChange={async (e) => {
+                            const body = k === 'show_profile' ? { showProfile: e.target.checked } : { showAttendance: e.target.checked };
+                            const r = await run(k, () => patch<{ me: NonNullable<Detail['me']> }>(`/plans/${p.id}/me`, body), t('passport.settingsSaved'));
+                            if (r) q.setData((x) => x && { ...x, me: r.me });
+                          }} />{t(`plan.${k}`)}</label>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                  {d.role === 'owner' && <Invites planId={p.id} invites={d.invites} reload={q.reload} />}
+                </aside>
+              </div>
+              <Dialog open={leaving} onClose={() => setLeaving(false)} title={t('plan.leaveTitle')}
+                footer={<>
+                  <button type="button" className="btn btn-ghost" onClick={() => setLeaving(false)}>{t('common.cancel')}</button>
+                  <button type="button" className="btn btn-danger" disabled={pending === 'leave'} onClick={async () => { if (await run('leave', () => post(`/plans/${p.id}/leave`), t('plan.left'))) nav('/me/plans'); }}>{t('plan.leave')}</button>
+                </>}>
+                <p>{t('plan.leaveBody', { title: p.title })}</p>
+              </Dialog>
+            </div>
+          );
+        }}
+      </Async>
+    </div>
+  );
+}
+

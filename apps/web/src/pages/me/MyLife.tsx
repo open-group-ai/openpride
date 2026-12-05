@@ -8,11 +8,12 @@ import type { EventItem, Notification } from '../../lib/types';
 import { Async, Empty, PageHeader, RequireAuth, Section, Tabs } from '../../components/ui';
 import { EventCard, EventGrid } from '../../components/EventCard';
 import { PlansTab } from './Plans';
+import { PassportTab } from './Passport';
 import { notificationText } from '../../lib/notifications';
 import { ProfileTab } from './Profile';
 import { BlocksTab, ModerationTab, PrivacyTab } from './Privacy';
 
-const TABS = ['overview', 'saved', 'plans', 'calendar', 'notifications', 'profile', 'privacy', 'blocks', 'moderation'] as const;
+const TABS = ['overview', 'saved', 'passport', 'plans', 'calendar', 'notifications', 'profile', 'privacy', 'blocks', 'moderation'] as const;
 type Tab = (typeof TABS)[number];
 
 export default function MyLife() {
@@ -33,6 +34,7 @@ function MyLifeInner() {
       <div className="mt-6" role="tabpanel">
         {tab === 'overview' && <Overview />}
         {tab === 'saved' && <Saved />}
+        {tab === 'passport' && <PassportTab />}
         {tab === 'plans' && <PlansTab />}
         {tab === 'calendar' && <Calendar />}
         {tab === 'notifications' && <Notifications />}
@@ -71,7 +73,7 @@ function Overview() {
               <ul className="grid gap-3 md:grid-cols-2">
                 {d.plans.map((p) => (
                   <li key={p.id} className="card p-4">
-                    <Link to="/me/plans" className="font-semibold hover:underline">{p.title}</Link>
+                    <Link to={`/me/plans/${p.id}`} className="font-semibold hover:underline">{p.title}</Link>
                     <p className="text-sub text-[14px]">
                       {p.starts_on ? fmtDate(p.starts_on, locale, 'UTC') : t('me.plans.noDate')} · {t('me.plans.itemCount', { n: p.items ?? 0 })}
                     </p>
@@ -242,7 +244,7 @@ function Calendar() {
 function notificationLink(n: Notification): string | null {
   const p = n.payload ?? {};
   if (p.eventId) return `/events/${p.eventId}`;
-  if (p.planId) return '/me/plans';
+  if (p.planId) return `/me/plans/${p.planId}`;
   if (n.kind.startsWith('moderation') || n.kind.startsWith('appeal')) return '/me/moderation';
   if (p.orgId) return '/organize';
   if (p.groupId) return '/community';

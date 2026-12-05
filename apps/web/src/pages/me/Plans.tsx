@@ -102,7 +102,7 @@ function PlanCard({ plan, onEdit, reload }: { plan: Plan; onEdit: () => void; re
             {plan.by_assistant && <span className="badge badge-accent"><Sparkles size={12} aria-hidden />{t('me.plans.byAssistant')}</span>}
             {!plan.owner && <span className="badge">{t('me.plans.invitedBadge')}</span>}
           </div>
-          <h3 className="text-[18px] font-bold">{plan.title}</h3>
+          <h3 className="text-[18px] font-bold"><Link to={`/me/plans/${plan.id}`} className="hover:underline">{plan.title}</Link></h3>
           <p className="text-sub text-[14px]">{plan.starts_on ? fmtDate(plan.starts_on, locale, 'UTC', { dateStyle: 'full' }) : t('me.plans.noDate')}</p>
         </div>
         {plan.owner ? (
