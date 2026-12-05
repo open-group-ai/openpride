@@ -1123,7 +1123,8 @@ export const es: Messages = {
       "event_reminder": "Recordatorio: «{title}» empieza {startsAt}",
       "digest_ready": "Tu resumen: {n} {n|evento|eventos} de lo que sigues",
       "volunteer_message": "Voluntariado en “{title}”: {body}",
-      "volunteer_shift_changed": "Ha cambiado el horario de tu turno en “{title}”."
+      "volunteer_shift_changed": "Ha cambiado el horario de tu turno en “{title}”.",
+      "source_changes_pending": "La fuente «{title}» tiene {n} {n|cambio|cambios} pendientes de revisión. Abre Admin › Lanzamiento de ciudad para previsualizar e importar."
     },
     "orgRoles": {
       "owner": "propietario",
@@ -2011,7 +2012,16 @@ export const es: Messages = {
         "errOrg": "Esa persona no es miembro de la organización.",
         "errDup": "Ya está nombrada en esta función."
       },
-      "gateBlocked": "No se cumplen los criterios de lanzamiento. Abre Lanzamiento de ciudades para ver qué falta."
+      "gateBlocked": "No se cumplen los criterios de lanzamiento. Abre Lanzamiento de ciudades para ver qué falta.",
+      "auto": {
+        "daily": "Actualización automática diaria",
+        "weekly": "Actualización automática semanal",
+        "monthly": "Actualización automática mensual",
+        "never": "aún no actualizada (necesita una importación revisada)",
+        "ok": "actualizada {t}: {n} {n|evento confirmado|eventos confirmados}",
+        "failed": "falló {t} ({error})",
+        "pending": "{n} {n|cambio|cambios} por revisar"
+      }
     },
     "capabilities": {
       "runCheck": "Comprobar ahora",

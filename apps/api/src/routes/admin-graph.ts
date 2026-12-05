@@ -170,7 +170,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   const SOURCE_COLS = `s.id, s.city_id, c.slug AS city_slug, s.name, s.kind, s.owner, s.owner_org_id, s.canonical_url, s.geography, s.language, s.allowed_fields,
     s.license, s.license_url, s.terms_reviewed_at, s.refresh_policy, s.retention_days, s.attribution, s.enabled, s.disabled_reason, s.health,
-    s.last_success_at, s.last_error, s.is_demo, s.created_at, s.updated_at`;
+    s.last_success_at, s.last_error, s.last_refresh_at, s.last_refresh, s.is_demo, s.created_at, s.updated_at`;
   const cityIdFor = async (slug: string | null | undefined) => slug ? (await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [slug]))?.id ?? false : null;
 
   app.get('/api/v1/admin/sources', async (req, reply) => {

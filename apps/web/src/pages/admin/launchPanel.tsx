@@ -15,6 +15,7 @@ type Readiness = { city: { slug: string; name: string; launchStatus: string; isD
 type Source = {
   id: string; city_slug: string | null; name: string; kind: string; owner: string; canonical_url: string; license: string; license_url: string | null;
   terms_reviewed_at: string | null; refresh_policy: string; enabled: boolean; disabled_reason: string | null; health: string; last_success_at: string | null;
+  last_refresh_at?: string | null; last_refresh?: { ok: boolean; error?: string; confirmed?: number; pending?: { create: number; update: number; duplicate: number } } | null;
 };
 type Steward = { id: string; role: string; note: string; appointed_at: string; revoked_at: string | null; display_name: string; org_name: string | null };
 
@@ -114,6 +115,14 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
                     <span className={`badge ${s.enabled ? '' : 'badge-danger'}`}>{s.enabled ? t('admin.launch.s.enabled') : t('admin.launch.s.disabled')}</span>
                   </p>
                   {!s.enabled && s.disabled_reason && <p className="text-sub text-[13px] mt-1 break-words">{t('admin.launch.s.reason')}: {s.disabled_reason}</p>}
+                  {s.refresh_policy !== 'manual' && (
+                    <p className="text-sub text-[13px] mt-1 break-words">
+                      {t(`admin.launch.auto.${s.refresh_policy}`)} · {!s.last_refresh_at ? t('admin.launch.auto.never')
+                        : s.last_refresh?.ok === false ? <span className="text-danger">{t('admin.launch.auto.failed', { t: fmtRelative(s.last_refresh_at, locale), error: s.last_refresh.error ?? '' })}</span>
+                        : t('admin.launch.auto.ok', { t: fmtRelative(s.last_refresh_at, locale), n: s.last_refresh?.confirmed ?? 0 })}
+                      {(() => { const p = s.last_refresh?.pending; const n = p ? p.create + p.update + p.duplicate : 0; return n > 0 ? <span className="badge badge-warn ml-2">{t('admin.launch.auto.pending', { n })}</span> : null; })()}
+                    </p>
+                  )}
                 </div>
                 {canEdit && <div className="flex flex-wrap gap-2 shrink-0">
                   {s.city_slug && s.enabled && <button type="button" className="btn btn-sm btn-primary" onClick={() => setImp(s)}>{t('admin.launch.imp.open')}</button>}

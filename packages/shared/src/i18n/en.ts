@@ -1123,7 +1123,8 @@ export const en: Messages = {
       "event_reminder": "Reminder: “{title}” starts {startsAt}",
       "digest_ready": "Your digest: {n} upcoming {n|event|events} from what you follow",
       "volunteer_message": "Volunteers at “{title}”: {body}",
-      "volunteer_shift_changed": "The time of your shift at “{title}” changed."
+      "volunteer_shift_changed": "The time of your shift at “{title}” changed.",
+      "source_changes_pending": "Source “{title}” has {n} {n|change|changes} waiting for review. Open Admin › City launch to preview and import."
     },
     "orgRoles": {
       "owner": "owner",
@@ -2011,7 +2012,16 @@ export const en: Messages = {
         "errOrg": "That person is not a member of the organisation.",
         "errDup": "Already appointed in this role."
       },
-      "gateBlocked": "The readiness gate is not met. Open City launch to see what is missing."
+      "gateBlocked": "The readiness gate is not met. Open City launch to see what is missing.",
+      "auto": {
+        "daily": "Automatic refresh: daily",
+        "weekly": "Automatic refresh: weekly",
+        "monthly": "Automatic refresh: monthly",
+        "never": "not refreshed yet (needs one reviewed import)",
+        "ok": "refreshed {t}: {n} {n|event|events} confirmed",
+        "failed": "failed {t} ({error})",
+        "pending": "{n} {n|change|changes} to review"
+      }
     },
     "capabilities": {
       "runCheck": "Run check",
