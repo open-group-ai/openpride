@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import fstatic from '@fastify/static';
+import rateLimit from '@fastify/rate-limit';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config, isProd } from './config.ts';
@@ -62,6 +63,14 @@ export async function buildServer(): Promise<FastifyInstance> {
     trustProxy: '127.0.0.1', bodyLimit: 1_000_000,
   });
   await app.register(cookie);
+  // Global per-client rate limit (in addition to the per-action Postgres buckets); writes are stricter than reads.
+  await app.register(rateLimit, {
+    global: true, timeWindow: '1 minute',
+    max: (req) => (req.method === 'GET' || req.method === 'HEAD' ? 600 : 120),
+    keyGenerator: (req) => req.ip,
+    allowList: (req) => req.url === '/healthz' || req.url === '/readyz',
+    errorResponseBuilder: () => ({ statusCode: 429, error: 'rate_limited' }),
+  });
   // Accept an empty JSON body as {} (native clients POST without a body for action endpoints).
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) => {
     const text = typeof body === 'string' ? body.trim() : '';

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@openpride/shared": "workspace:*",
     "fast-xml-parser": "^5.2.5",

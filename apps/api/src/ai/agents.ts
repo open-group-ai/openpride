@@ -1,3 +1,4 @@
+import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
 import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
 import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted } from './gateway.ts';
@@ -193,18 +194,11 @@ Only use facts present in the material. Use null for anything not stated. List e
   return { draft: d, uncertain, missing };
 }
 
-/** Fetch only public http(s) pages; block private networks (SSRF guard). */
+/** Fetch only public http(s) pages (SSRF-guarded at DNS/connect time) and return plain text. */
 export async function fetchPublicText(raw: string): Promise<string> {
-  let u: URL;
-  try { u = new URL(raw); } catch { return ''; }
-  if (!/^https?:$/.test(u.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[?::1|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) return '';
-  try {
-    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
-    const r = await fetch(u, { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'OpenPrideBot/1.0 (+https://openpride.run)' } }).finally(() => clearTimeout(t));
-    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('text')) return '';
-    const html = (await r.text()).slice(0, 400_000);
-    return html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 10000);
-  } catch { return ''; }
+  const r = await safeGetText(raw);
+  if (!r || r.status < 200 || r.status >= 300 || !r.contentType.includes('text')) return '';
+  return htmlToText(r.body).slice(0, 10000);
 }
 
 /* ------------------------------------------------------------------ */
