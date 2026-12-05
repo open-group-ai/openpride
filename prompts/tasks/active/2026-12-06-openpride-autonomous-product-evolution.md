@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** PENDING — specification saved; implementation has not started.  
+**Status:** ACTIVE — execution pass started 2026-12-06 (Claude Code, ogp-capable runner).  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
