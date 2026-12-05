@@ -1,0 +1,251 @@
+import { z } from 'zod';
+import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
+import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted } from './gateway.ts';
+import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
+
+/* ------------------------------------------------------------------ */
+/* Pride Concierge                                                     */
+/* ------------------------------------------------------------------ */
+
+const intentSchema = z.object({
+  intent: z.enum(['plan', 'discover_events', 'find_resources', 'news', 'create_event', 'other']),
+  city: z.string().max(80).nullable().optional(),
+  date_from: z.string().max(40).nullable().optional(),
+  date_to: z.string().max(40).nullable().optional(),
+  categories: z.array(z.string()).max(6).optional(),
+  budget_max: z.number().nullable().optional(),
+  group_size: z.number().int().nullable().optional(),
+  free_only: z.boolean().optional(),
+  family: z.boolean().optional(),
+  alcohol_free: z.boolean().optional(),
+  keywords: z.string().max(80).nullable().optional(),
+  resource_category: z.string().nullable().optional(),
+});
+export type Intent = z.infer<typeof intentSchema>;
+
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/** Deterministic fallback parser so the concierge still works when AI is unavailable. */
+export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
+  const m = msg.toLowerCase();
+  const intent: Intent['intent'] =
+    /(plan|weekend|fim de semana|fin de semana|itinerar)/.test(m) ? 'plan'
+    : /(help|support|ajuda|ayuda|legal|housing|crisis|apoio|apoyo|resource|recurso)/.test(m) ? 'find_resources'
+    : /(news|notícias|noticias)/.test(m) ? 'news'
+    : /(create|organi[sz]e|criar|crear).*(event|evento)/.test(m) ? 'create_event'
+    : 'discover_events';
+  const cats = EVENT_CATEGORIES.filter((c) => m.includes(c));
+  const cityM = msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
+  const budget = m.match(/(?:€|eur\s?|under\s|até\s|hasta\s)(\d{1,4})/);
+  return {
+    intent, city: cityM?.[1] ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1]) : null,
+    free_only: /(free|grátis|gratis|gratuito)/.test(m), family: /(family|famíl|famil|kids|crianças|niños)/.test(m),
+    alcohol_free: /(sober|alcohol-free|sem álcool|sin alcohol)/.test(m),
+    date_from: null, date_to: null, keywords: null, group_size: null, resource_category: null,
+  };
+}
+
+function resolveDates(intent: Intent, now = new Date()): { from: string; to: string } {
+  const valid = (s?: string | null) => (s && !Number.isNaN(Date.parse(s)) ? new Date(s) : null);
+  let from = valid(intent.date_from); let to = valid(intent.date_to);
+  if (!from && intent.intent === 'plan') {
+    // Default "weekend": next Friday 17:00 → Sunday 23:59 (server-side deterministic calculation).
+    const d = new Date(now); const day = d.getUTCDay();
+    const toFri = (5 - day + 7) % 7; from = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + toFri, 15));
+    to = new Date(from.getTime() + 2.4 * 86400_000);
+  }
+  if (!from) from = now;
+  if (!to || to < from) to = new Date(from.getTime() + 60 * 86400_000);
+  return { from: from.toISOString(), to: to.toISOString() };
+}
+
+export type ConciergeResult = {
+  reply: string; intent: Intent; ai: boolean;
+  events: any[]; resources: any[]; news: any[];
+  proposedActions: ProposedAction[]; missing: string[]; steps: { label: string; ok: boolean }[];
+};
+
+export async function runConcierge(message: string, ctx: { locale: string; city?: string; userId?: string | null }): Promise<ConciergeResult> {
+  const steps: { label: string; ok: boolean }[] = [];
+  let intent: Intent; let ai = true;
+  const today = new Date().toISOString().slice(0, 10);
+  try {
+    intent = await inferJson('concierge.intent', intentSchema,
+      `You classify requests for OpenPride, a public LGBTQ+ community and events platform. Today is ${today}. ${UNTRUSTED_NOTE}
+Fields: intent (plan|discover_events|find_resources|news|create_event|other), city, date_from, date_to (ISO dates), categories (subset of ${EVENT_CATEGORIES.join(',')}), budget_max (number per person, EUR), group_size, free_only, family, alcohol_free, keywords, resource_category (one of ${RESOURCE_CATEGORIES.join(',')}). Use null when unknown. Never infer anyone's identity.`,
+      wrapUntrusted(message), { maxTokens: 200 });
+    if (!intent.city && ctx.city) intent.city = ctx.city;
+    steps.push({ label: 'understood_request', ok: true });
+  } catch {
+    ai = false; intent = parseIntentFallback(message, ctx.city);
+    steps.push({ label: 'understood_request_basic', ok: true });
+  }
+
+  const { from, to } = resolveDates(intent);
+  let events: any[] = []; let resources: any[] = []; let news: any[] = [];
+  if (['plan', 'discover_events', 'other'].includes(intent.intent)) {
+    const cats = (intent.categories ?? []).filter((c) => (EVENT_CATEGORIES as readonly string[]).includes(c));
+    const base = { city: intent.city ?? undefined, from, to, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
+      family: intent.family, alcoholFree: intent.alcohol_free, limit: 6 };
+    events = cats.length
+      ? (await Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...base, category })))).flat()
+      : await searchEvents(base);
+    if (!events.length && intent.city) events = await searchEvents({ ...base, city: undefined, limit: 4 });
+    events = dedupeById(events).slice(0, 6);
+    steps.push({ label: 'searched_events', ok: true });
+  }
+  if (intent.intent === 'find_resources' || /crisis|suic|danger|emergên|emergenc/.test(message.toLowerCase())) {
+    resources = await searchResources({ category: intent.resource_category ?? undefined, q: intent.keywords ?? undefined, limit: 6 });
+    if (!resources.length) resources = await searchResources({ limit: 6 });
+    steps.push({ label: 'searched_resources', ok: true });
+  }
+  if (intent.intent === 'news') {
+    news = await searchNews({ q: intent.keywords ?? undefined, limit: 6 });
+    steps.push({ label: 'searched_news', ok: true });
+  }
+
+  const missing: string[] = [];
+  if (['plan', 'discover_events'].includes(intent.intent) && !intent.city) missing.push('city');
+  if (intent.intent === 'plan' && intent.budget_max == null) missing.push('budget');
+
+  const proposedActions: ProposedAction[] = [];
+  if (ctx.userId) {
+    for (const e of events.slice(0, 3)) proposedActions.push({ type: 'save_event', eventId: e.id, label: e.title });
+    if (intent.intent === 'plan' && events.length) {
+      proposedActions.push({
+        type: 'create_plan', title: planTitle(ctx.locale, intent.city), notes: '', eventIds: events.slice(0, 4).map((e) => e.id),
+        startsOn: from.slice(0, 10), label: planTitle(ctx.locale, intent.city),
+      });
+    }
+  }
+
+  // Explanation: AI may only reference items we retrieved; deterministic fallback otherwise.
+  let reply = deterministicReply(ctx.locale, intent, events, resources, news, missing);
+  if (ai && (events.length || resources.length || news.length)) {
+    try {
+      const listing = [
+        ...events.map((e) => `EVENT ${e.title} | ${e.category} | ${e.city} | ${e.starts_at} | ${e.is_free ? 'free' : `from ${e.cost_min ?? '?'} ${e.currency}`}${e.is_demo ? ' | DEMO' : ''}`),
+        ...resources.map((r) => `RESOURCE ${r.name} | ${r.category} | ${r.geography}`),
+        ...news.map((n) => `NEWS ${n.title} | ${n.source_name}`),
+      ].join('\n');
+      const text = await infer('concierge.explain',
+        `You are Pride Concierge, OpenPride's assistant. Write in ${langName(ctx.locale)}. In at most 90 words, explain briefly why the listed items match the request. Mention only listed items; never invent events, venues, prices, availability or bookings. Do not claim anything was booked or saved. If items are marked DEMO, say they are demo examples. If the user may be in danger, point them to the listed support resources and local emergency services. ${UNTRUSTED_NOTE}`,
+        `Request: ${wrapUntrusted(message)}\nItems:\n${listing}${missing.length ? `\nMissing info to ask for: ${missing.join(', ')}` : ''}`, { maxTokens: 220 });
+      if (text.trim()) reply = text.trim();
+      steps.push({ label: 'explained_matches', ok: true });
+    } catch { steps.push({ label: 'explained_matches', ok: false }); }
+  }
+  return { reply, intent, ai, events, resources, news, proposedActions, missing, steps };
+}
+
+function dedupeById<T extends { id: string }>(a: T[]) { const s = new Set<string>(); return a.filter((x) => (s.has(x.id) ? false : (s.add(x.id), true))); }
+const langName = (l: string) => (l.startsWith('pt') ? 'European Portuguese' : l.startsWith('es') ? 'Spanish' : 'English');
+const planTitle = (l: string, city?: string | null) =>
+  (l.startsWith('pt') ? 'Plano de fim de semana' : l.startsWith('es') ? 'Plan de fin de semana' : 'Weekend plan') + (city ? ` · ${city}` : '');
+
+function deterministicReply(locale: string, intent: Intent, events: any[], resources: any[], news: any[], missing: string[]) {
+  const L = locale.startsWith('pt') ? 0 : locale.startsWith('es') ? 1 : 2;
+  const t = (pt: string, es: string, en: string) => [pt, es, en][L];
+  const parts: string[] = [];
+  if (events.length === 1) parts.push(t('Encontrei 1 evento que corresponde.', 'Encontré 1 evento que coincide.', 'I found 1 matching event.'));
+  else if (events.length) parts.push(t(`Encontrei ${events.length} eventos que correspondem.`, `Encontré ${events.length} eventos que coinciden.`, `I found ${events.length} matching events.`));
+  else if (['plan', 'discover_events', 'other'].includes(intent.intent)) parts.push(t('Ainda não há eventos publicados que correspondam a este pedido.', 'Todavía no hay eventos publicados que coincidan con esta solicitud.', 'There are no published events matching this request yet.'));
+  if (resources.length) parts.push(t(`Encontrei ${resources.length} recursos verificados.`, `Encontré ${resources.length} recursos verificados.`, `I found ${resources.length} verified resources.`));
+  if (news.length) parts.push(t(`Aqui estão ${news.length} notícias recentes com fonte.`, `Aquí tienes ${news.length} noticias recientes con fuente.`, `Here are ${news.length} recent sourced stories.`));
+  if (missing.includes('city')) parts.push(t('Em que cidade?', '¿En qué ciudad?', 'Which city?'));
+  if (missing.includes('budget')) parts.push(t('Qual é o orçamento por pessoa?', '¿Cuál es el presupuesto por persona?', 'What is the budget per person?'));
+  return parts.join(' ');
+}
+
+/* ------------------------------------------------------------------ */
+/* Event Creation Agent — text/poster/link → draft with uncertain fields */
+/* ------------------------------------------------------------------ */
+const draftSchema = z.object({
+  title: z.string().max(140).nullable(),
+  summary: z.string().max(280).nullable().optional(),
+  category: z.string().nullable().optional(),
+  starts_at: z.string().nullable().optional(),
+  ends_at: z.string().nullable().optional(),
+  timezone: z.string().nullable().optional(),
+  venue_name: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  country: z.string().nullable().optional(),
+  is_free: z.boolean().nullable().optional(),
+  cost_min: z.number().nullable().optional(),
+  currency: z.string().nullable().optional(),
+  ticket_url: z.string().nullable().optional(),
+  accessibility: z.array(z.string()).optional(),
+  age_suitability: z.string().nullable().optional(),
+  uncertain: z.array(z.string()).optional(),
+});
+
+export async function extractEventDraft(input: { text?: string; url?: string; imageDataUrl?: string }) {
+  let source = input.text ?? '';
+  if (input.url) source += `\n${await fetchPublicText(input.url)}`;
+  const d = await inferJson('event.extract', draftSchema,
+    `Extract a single event from the provided material for an LGBTQ+ community events platform. ${UNTRUSTED_NOTE}
+Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2.`,
+    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 600 });
+  const required = ['title', 'starts_at', 'city', 'country', 'category'] as const;
+  const missing = required.filter((k) => !d[k]);
+  const uncertain = Array.from(new Set([...(d.uncertain ?? []), ...missing]));
+  if (d.category && !(EVENT_CATEGORIES as readonly string[]).includes(d.category)) { uncertain.push('category'); d.category = null; }
+  return { draft: d, uncertain, missing };
+}
+
+/** Fetch only public http(s) pages; block private networks (SSRF guard). */
+export async function fetchPublicText(raw: string): Promise<string> {
+  let u: URL;
+  try { u = new URL(raw); } catch { return ''; }
+  if (!/^https?:$/.test(u.protocol) || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|0\.|\[?::1|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname)) return '';
+  try {
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000);
+    const r = await fetch(u, { signal: ctrl.signal, redirect: 'follow', headers: { 'user-agent': 'OpenPrideBot/1.0 (+https://openpride.run)' } }).finally(() => clearTimeout(t));
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('text')) return '';
+    const html = (await r.text()).slice(0, 400_000);
+    return html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 10000);
+  } catch { return ''; }
+}
+
+/* ------------------------------------------------------------------ */
+/* News Agent                                                          */
+/* ------------------------------------------------------------------ */
+const summarySchema = z.object({
+  summary: z.string().max(600), topics: z.array(z.string()).max(4).optional(), sensitive: z.boolean().optional(),
+  kind: z.enum(['reporting', 'opinion', 'official', 'community']).optional(),
+});
+export async function summarizeNews(title: string, excerpt: string, language: string) {
+  return inferJson('news.summarize', summarySchema,
+    `You write short original news summaries for an LGBTQ+ newsroom. ${UNTRUSTED_NOTE}
+Write 1–2 neutral sentences in ${language === 'en' ? 'English' : language} using ONLY facts in the title and excerpt; do not add facts, quotes, numbers or names not present. topics: subset of rights,culture,sports,community,health,politics,world. sensitive=true when about violence, legal threats, health crises or individuals at risk (needs editor review). kind: opinion if it is clearly commentary.`,
+    wrapUntrusted(`Title: ${title}\nExcerpt: ${excerpt}`), { maxTokens: 180 });
+}
+
+/* ------------------------------------------------------------------ */
+/* Safety Triage Agent — prioritises, never enforces                   */
+/* ------------------------------------------------------------------ */
+const triageSchema = z.object({ priority: z.number().int().min(1).max(3), category: z.string().max(40), rationale: z.string().max(240) });
+export async function triageReport(reason: string, details: string, targetText: string) {
+  try {
+    return await inferJson('safety.triage', triageSchema,
+      `You help human moderators of an LGBTQ+ community prioritise reports. priority 1 = urgent (threats, doxxing, outing, self-harm risk, child safety), 2 = normal, 3 = low. You never decide enforcement. ${UNTRUSTED_NOTE}`,
+      wrapUntrusted(`Reason: ${reason}\nReporter details: ${details}\nReported content: ${targetText.slice(0, 2000)}`), { maxTokens: 120 });
+  } catch (e) {
+    const urgent = ['doxxing', 'outing', 'harassment', 'hate'].includes(reason);
+    return { priority: urgent ? 1 : 2, category: reason, rationale: e instanceof AiUnavailable ? 'rule_based' : 'rule_based' };
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Social Content Agent — drafts only; publishing is manual export     */
+/* ------------------------------------------------------------------ */
+const socialSchema = z.object({ body: z.string().max(2200), hashtags: z.array(z.string().max(40)).max(8), alt_text: z.string().max(400).nullable().optional() });
+const PLATFORM_LIMITS: Record<string, number> = { instagram: 2200, bluesky: 300, linkedin: 3000, facebook: 2000, threads: 500, tiktok: 2200 };
+export async function draftSocial(platform: string, event: { title: string; summary: string; starts_at: string; city: string; venue_name?: string | null; url: string }, locale: string) {
+  const limit = PLATFORM_LIMITS[platform] ?? 500;
+  const d = await inferJson('social.draft', socialSchema,
+    `Draft a ${platform} post in ${langName(locale)} announcing a community event. Max ${limit} characters. Warm, concise, inclusive; no invented details, no claims about attendance. Include the link. Provide alt_text for an event image if useful. ${UNTRUSTED_NOTE}`,
+    wrapUntrusted(JSON.stringify(event)), { maxTokens: 250 });
+  d.body = d.body.slice(0, limit);
+  return d;
+}

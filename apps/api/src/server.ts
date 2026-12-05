@@ -1,0 +1,139 @@
+import Fastify, { type FastifyInstance } from 'fastify';
+import cookie from '@fastify/cookie';
+import fstatic from '@fastify/static';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { config, isProd } from './config.ts';
+import { one, pool, q } from './db.ts';
+import { registerAuth } from './auth.ts';
+import { authRoutes } from './routes/auth.ts';
+import { publicRoutes } from './routes/public.ts';
+import { memberRoutes } from './routes/member.ts';
+import { communityRoutes } from './routes/community.ts';
+import { organizeRoutes } from './routes/organize.ts';
+import { conciergeRoutes } from './routes/concierge.ts';
+import { adminRoutes } from './routes/admin.ts';
+
+const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+const CSP = [
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data: https:", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
+].join('; ');
+
+/** Server-side meta for shareable pages so links unfurl correctly without JS. */
+async function metaFor(path: string): Promise<{ title: string; description: string; image?: string | null; jsonLd?: unknown } | null> {
+  const m = path.match(/^\/(events|news|organizations|groups)\/([^/?#]+)/);
+  if (!m) return null;
+  const [, kind, ref] = m;
+  const demo = isProd ? 'AND is_demo = false' : '';
+  if (kind === 'events') {
+    const e = await one(`SELECT title, summary, image_url, starts_at, ends_at, venue_name, city, country, status FROM events WHERE slug = $1 AND status <> 'draft' AND visibility = 'public' ${demo}`, [ref]);
+    if (!e) return null;
+    return { title: `${e.title} · OpenPride`, description: e.summary || `${e.city}`, image: e.image_url, jsonLd: {
+      '@context': 'https://schema.org', '@type': 'Event', name: e.title, startDate: e.starts_at, endDate: e.ends_at ?? undefined,
+      eventStatus: e.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
+      location: { '@type': 'Place', name: e.venue_name ?? e.city, address: { '@type': 'PostalAddress', addressLocality: e.city, addressCountry: e.country } },
+      url: `${config.publicUrl}/events/${ref}` } };
+  }
+  if (kind === 'news' && /^[0-9a-f-]{36}$/i.test(ref)) {
+    const n = await one(`SELECT i.title, coalesce(i.summary, i.excerpt) AS d, s.name FROM news_items i JOIN news_sources s ON s.id = i.source_id WHERE i.id = $1 AND i.status = 'published'`, [ref]);
+    return n ? { title: `${n.title} · ${n.name} · OpenPride`, description: n.d } : null;
+  }
+  if (kind === 'organizations') {
+    const o = await one(`SELECT name, description FROM organizations WHERE slug = $1 ${demo}`, [ref]);
+    return o ? { title: `${o.name} · OpenPride`, description: o.description.slice(0, 200) } : null;
+  }
+  if (kind === 'groups') {
+    const g = await one(`SELECT name, description FROM groups WHERE slug = $1 AND visibility = 'public' ${demo}`, [ref]);
+    return g ? { title: `${g.name} · OpenPride`, description: g.description.slice(0, 200) } : null;
+  }
+  return null;
+}
+
+export async function buildServer(): Promise<FastifyInstance> {
+  const app = Fastify({
+    logger: config.env === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]'] },
+    trustProxy: '127.0.0.1', bodyLimit: 1_000_000,
+  });
+  await app.register(cookie);
+  registerAuth(app);
+
+  app.addHook('onSend', async (req, reply, payload) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    reply.header('X-Frame-Options', 'DENY');
+    if (config.cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+    else reply.header('Content-Security-Policy', CSP);
+    return payload;
+  });
+
+  app.setErrorHandler((err: any, req, reply) => {
+    const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
+    if (status >= 500) req.log.error({ err: { message: err.message, code: err.code } }, 'request_failed');
+    reply.code(status).send({ error: status >= 500 ? 'server_error' : (err.code ?? 'bad_request') });
+  });
+
+  /* Health */
+  app.get('/healthz', async () => ({ ok: true, revision: config.revision }));
+  app.get('/readyz', async (_req, reply) => {
+    try {
+      await one('SELECT 1');
+      const m = await q<{ name: string }>('SELECT name FROM schema_migrations ORDER BY name');
+      return { ok: true, revision: config.revision, builtAt: config.builtAt, env: config.env, db: 'ok', migrations: m.map((r) => r.name) };
+    } catch {
+      return reply.code(503).send({ ok: false, revision: config.revision, db: 'error' });
+    }
+  });
+  app.get('/api/v1/revision', async () => ({ revision: config.revision, builtAt: config.builtAt, env: config.env }));
+
+  authRoutes(app); publicRoutes(app); memberRoutes(app); communityRoutes(app); organizeRoutes(app); conciergeRoutes(app); adminRoutes(app);
+
+  /* SEO */
+  app.get('/robots.txt', async (_req, reply) => {
+    reply.type('text/plain');
+    if (config.env !== 'production') return 'User-agent: *\nDisallow: /\n';
+    return `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\nDisallow: /me\nDisallow: /organize\nSitemap: ${config.publicUrl}/sitemap.xml\n`;
+  });
+  app.get('/sitemap.xml', async (_req, reply) => {
+    const events = await q(`SELECT slug, updated_at FROM events WHERE status = 'published' AND visibility = 'public' AND is_demo = false AND starts_at > now() - interval '30 days' ORDER BY starts_at LIMIT 5000`);
+    const orgs = await q(`SELECT slug, updated_at FROM organizations WHERE is_demo = false LIMIT 5000`);
+    const urls = ['/', '/discover', '/news', '/community', '/resources', '/about', '/safety', '/privacy', '/terms', '/pricing']
+      .map((p) => `<url><loc>${config.publicUrl}${p}</loc></url>`)
+      .concat(events.map((e) => `<url><loc>${config.publicUrl}/events/${escHtml(e.slug)}</loc><lastmod>${new Date(e.updated_at).toISOString()}</lastmod></url>`))
+      .concat(orgs.map((o) => `<url><loc>${config.publicUrl}/organizations/${escHtml(o.slug)}</loc><lastmod>${new Date(o.updated_at).toISOString()}</lastmod></url>`));
+    reply.type('application/xml');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`;
+  });
+
+  /* Web app */
+  const indexPath = join(config.webDist, 'index.html');
+  if (existsSync(indexPath)) {
+    await app.register(fstatic, { root: config.webDist, wildcard: false, index: false, maxAge: '1y', immutable: true,
+      setHeaders: (res, p) => { if (!p.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=300'); } });
+    const shell = readFileSync(indexPath, 'utf8');
+    app.setNotFoundHandler(async (req, reply) => {
+      if (req.method !== 'GET' || req.url.startsWith('/api/')) return reply.code(404).send({ error: 'not_found' });
+      let html = shell;
+      try {
+        const meta = await metaFor(req.url.split('?')[0]);
+        if (meta) {
+          const tags = [`<title>${escHtml(meta.title)}</title>`, `<meta name="description" content="${escHtml(meta.description)}">`,
+            `<meta property="og:title" content="${escHtml(meta.title)}">`, `<meta property="og:description" content="${escHtml(meta.description)}">`,
+            `<meta property="og:url" content="${config.publicUrl}${escHtml(req.url.split('?')[0])}">`,
+            meta.image ? `<meta property="og:image" content="${escHtml(meta.image)}">` : '',
+            meta.jsonLd ? `<script type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''].join('');
+          html = html.replace(/<title>[^<]*<\/title>/, '').replace('</head>', `${tags}</head>`);
+        }
+      } catch { /* fall back to the plain shell */ }
+      reply.header('Cache-Control', 'no-cache').type('text/html').send(html);
+    });
+  } else {
+    app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ error: 'not_found' }));
+  }
+
+  app.addHook('onClose', async () => { await pool.end().catch(() => {}); });
+  return app;
+}

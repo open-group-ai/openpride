@@ -1,0 +1,74 @@
+import { isProd } from '../config.ts';
+import { q } from '../db.ts';
+
+export type EventFilters = {
+  q?: string; city?: string; category?: string; from?: string; to?: string; free?: boolean; maxCost?: number;
+  accessible?: boolean; alcoholFree?: boolean; family?: boolean; age?: string; language?: string;
+  bbox?: [number, number, number, number]; limit?: number; offset?: number; ids?: string[];
+};
+
+/** Public columns only: never exposes address_private or attendee data. */
+export const PUBLIC_EVENT_COLS = `e.id, e.slug, e.title, e.summary, e.category, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.country,
+  round(e.lat::numeric, 2)::float AS lat, round(e.lng::numeric, 2)::float AS lng, e.status, e.visibility, e.accessibility, e.age_suitability, e.is_free, e.cost_min, e.cost_max,
+  e.currency, e.alcohol_free, e.family_friendly, e.languages, e.capacity, e.ticket_url, e.source_url, e.source_kind, e.image_url, e.image_alt,
+  e.last_verified_at, e.is_demo, e.cancel_reason, e.rescheduled_from, o.name AS org_name, o.slug AS org_slug, o.verification AS org_verification,
+  (SELECT count(*)::int FROM rsvps r WHERE r.event_id = e.id AND r.status = 'going') AS going_count`;
+
+/** Same WHERE clause powers list and map views so results stay consistent. */
+export function eventWhere(f: EventFilters, params: unknown[]) {
+  const w = [`e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
+  if (isProd) w.push('e.is_demo = false');
+  const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
+  if (f.q) w.push(`(e.title ILIKE ${p(`%${f.q}%`)} OR e.summary ILIKE $${params.length} OR e.city ILIKE $${params.length})`);
+  if (f.city) w.push(`lower(e.city) = lower(${p(f.city)})`);
+  if (f.category) w.push(`e.category = ${p(f.category)}`);
+  if (f.from) w.push(`e.starts_at >= ${p(f.from)}::timestamptz`);
+  if (f.to) w.push(`e.starts_at <= ${p(f.to)}::timestamptz`);
+  if (f.free) w.push('e.is_free = true');
+  if (f.maxCost != null) w.push(`(e.is_free OR coalesce(e.cost_min, 0) <= ${p(f.maxCost)})`);
+  if (f.accessible) w.push(`array_length(e.accessibility, 1) > 0`);
+  if (f.alcoholFree) w.push('e.alcohol_free = true');
+  if (f.family) w.push('e.family_friendly = true');
+  if (f.age) w.push(`e.age_suitability = ${p(f.age)}`);
+  if (f.language) w.push(`${p(f.language)} = ANY(e.languages)`);
+  if (f.bbox) {
+    const [minLng, minLat, maxLng, maxLat] = f.bbox;
+    w.push(`e.lng BETWEEN ${p(minLng)} AND ${p(maxLng)} AND e.lat BETWEEN ${p(minLat)} AND ${p(maxLat)}`);
+  }
+  return w.join(' AND ');
+}
+
+export async function searchEvents(f: EventFilters) {
+  const params: unknown[] = [];
+  const where = eventWhere(f, params);
+  params.push(Math.min(f.limit ?? 24, 100), f.offset ?? 0);
+  return q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+            WHERE ${where} ORDER BY e.starts_at ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+}
+
+export async function searchResources(opts: { q?: string; category?: string; geography?: string; limit?: number }) {
+  const params: unknown[] = [];
+  const w = [isProd ? 'is_demo = false' : 'true'];
+  if (opts.q) { params.push(`%${opts.q}%`); w.push(`(name ILIKE $${params.length} OR description ILIKE $${params.length} OR provider ILIKE $${params.length})`); }
+  if (opts.category) { params.push(opts.category); w.push(`category = $${params.length}`); }
+  if (opts.geography) { params.push(opts.geography); w.push(`(geography = $${params.length} OR geography = 'global')`); }
+  params.push(Math.min(opts.limit ?? 50, 100));
+  return q(`SELECT id, slug, name, provider, category, description, url, geography, languages, eligibility, contact, source_url, last_verified_at, is_demo
+            FROM resources WHERE ${w.join(' AND ')} ORDER BY geography = 'global', name LIMIT $${params.length}`, params);
+}
+
+export async function searchNews(opts: { q?: string; topic?: string; region?: string; kind?: string; limit?: number; offset?: number }) {
+  const params: unknown[] = [];
+  const w = [`n.status IN ('published','retracted')`, `s.review_status = 'approved'`];
+  if (opts.q) { params.push(`%${opts.q}%`); w.push(`n.title ILIKE $${params.length}`); }
+  if (opts.topic) { params.push(opts.topic); w.push(`$${params.length} = ANY(n.topics)`); }
+  if (opts.region) { params.push(opts.region); w.push(`n.region = $${params.length}`); }
+  if (opts.kind) { params.push(opts.kind); w.push(`n.kind = $${params.length}`); }
+  params.push(Math.min(opts.limit ?? 30, 100), opts.offset ?? 0);
+  return q(`SELECT n.id, n.url, n.title, n.published_at, n.language, n.region, n.topics, n.kind, n.excerpt, n.summary, n.summary_translations,
+                   n.status, n.updated_at, s.name AS source_name, s.homepage AS source_homepage,
+                   (SELECT count(*)::int FROM news_corrections c WHERE c.item_id = n.id) AS corrections
+              FROM news_items n JOIN news_sources s ON s.id = n.source_id
+             WHERE ${w.join(' AND ')} ORDER BY n.published_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+}

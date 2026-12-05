@@ -1,0 +1,200 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { loginSchema, profileSchema, signupSchema } from '@openpride/shared';
+import { config } from '../config.ts';
+import { one, pool, q, tx } from '../db.ts';
+import { createSession, destroySession, requireUser } from '../auth.ts';
+import { hashPassword, rateLimit, sha256, token, verifyPassword } from '../lib/security.ts';
+import { audit } from '../lib/audit.ts';
+import { mailEnabled, queueMail, template } from '../lib/mail.ts';
+
+const ip = (req: any) => String(req.headers['x-forwarded-for'] ?? req.ip).split(',')[0].trim();
+
+export async function meFor(userId: string) {
+  const u = await one(`SELECT id, email, display_name, chosen_name, pronouns, bio, interests, languages, city, avatar_url, locale, visibility,
+      onboarding, notification_prefs, roles, account_type, plan, email_verified_at, created_at FROM users WHERE id = $1`, [userId]);
+  if (!u) return null;
+  const orgs = await q(`SELECT o.id, o.slug, o.name, o.kind, o.verification, m.role FROM org_members m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = $1 ORDER BY o.name`, [userId]);
+  const unread = await one<{ n: number }>('SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND read_at IS NULL', [userId]);
+  return { ...u, organizations: orgs, unreadNotifications: unread?.n ?? 0 };
+}
+
+export function authRoutes(app: FastifyInstance) {
+  app.get('/api/v1/auth/methods', async () => ({
+    password: true,
+    magicLink: mailEnabled(),
+    google: false, apple: false, passkeys: false, whatsapp: false,
+    note: 'Google, Apple, passkeys and WhatsApp sign-in are enabled only after their official provider configuration is verified.',
+  }));
+
+  app.post('/api/v1/auth/signup', async (req, reply) => {
+    if (!(await rateLimit(`signup:${ip(req)}`, 8, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const p = signupSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const exists = await one('SELECT 1 FROM users WHERE email = $1', [p.data.email]);
+    if (exists) return reply.code(409).send({ error: 'email_in_use' });
+    const roles = config.admins.includes(p.data.email) ? ['member', 'admin'] : ['member'];
+    const accountType = /@(example\.(com|org)|test\.openpride\.run)$/.test(p.data.email) ? 'test' : 'real';
+    const user = await tx(async (c) => {
+      const u = (await c.query(`INSERT INTO users(email, password_hash, display_name, roles, account_type, locale) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+        [p.data.email, await hashPassword(p.data.password), p.data.displayName, roles, accountType, (req.headers['accept-language'] ?? '').toString().slice(0, 5) || null])).rows[0];
+      await c.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1,'terms_and_privacy',true)`, [u.id]);
+      await audit(u.id, 'account.created', { kind: 'user', id: u.id }, {}, 'user', c);
+      return u;
+    });
+    const csrf = await createSession(reply, user.id, req.headers['user-agent']);
+    return { user: await meFor(user.id), csrf };
+  });
+
+  app.post('/api/v1/auth/login', async (req, reply) => {
+    const p = loginSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`login:${ip(req)}`, 20, 900)) || !(await rateLimit(`login:${p.data.email}`, 10, 900))) return reply.code(429).send({ error: 'rate_limited' });
+    const u = await one<{ id: string; password_hash: string | null; suspended_at: string | null }>('SELECT id, password_hash, suspended_at FROM users WHERE email = $1', [p.data.email]);
+    const ok = await verifyPassword(p.data.password, u?.password_hash ?? null);
+    if (!u || !ok) return reply.code(401).send({ error: 'invalid_credentials' }); // same response: no enumeration
+    if (u.suspended_at) return reply.code(403).send({ error: 'suspended' });
+    const csrf = await createSession(reply, u.id, req.headers['user-agent']);
+    return { user: await meFor(u.id), csrf };
+  });
+
+  app.post('/api/v1/auth/logout', async (req, reply) => { await destroySession(req, reply); return { ok: true }; });
+
+  app.post('/api/v1/auth/magic-link', async (req, reply) => {
+    if (!mailEnabled()) return reply.code(503).send({ error: 'unavailable' });
+    const p = z.object({ email: z.string().trim().toLowerCase().email() }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`magic:${ip(req)}`, 6, 3600)) || !(await rateLimit(`magic:${p.data.email}`, 3, 900))) return reply.code(429).send({ error: 'rate_limited' });
+    const u = await one<{ locale: string }>('SELECT locale FROM users WHERE email = $1 AND suspended_at IS NULL', [p.data.email]);
+    if (u) { // Respond identically whether or not the account exists.
+      const raw = token(24);
+      await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at) VALUES ($1,$2,'magic', now() + interval '20 minutes')`, [sha256(raw), p.data.email]);
+      const m = template('magic', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/magic?token=${raw}`);
+      await queueMail(p.data.email, m.subject, m.text);
+    }
+    return { ok: true };
+  });
+
+  app.post('/api/v1/auth/magic-link/verify', async (req, reply) => {
+    const p = z.object({ token: z.string().min(10).max(100) }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const row = await one<{ email: string }>(`UPDATE login_tokens SET used_at = now() WHERE token_hash = $1 AND purpose = 'magic' AND used_at IS NULL AND expires_at > now() RETURNING email`, [sha256(p.data.token)]);
+    if (!row) return reply.code(400).send({ error: 'expired' });
+    const u = await one<{ id: string }>(`UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE email = $1 AND suspended_at IS NULL RETURNING id`, [row.email]);
+    if (!u) return reply.code(400).send({ error: 'expired' });
+    const csrf = await createSession(reply, u.id, req.headers['user-agent']);
+    return { user: await meFor(u.id), csrf };
+  });
+
+  app.post('/api/v1/auth/password-reset', async (req, reply) => {
+    if (!mailEnabled()) return reply.code(503).send({ error: 'unavailable' });
+    const p = z.object({ email: z.string().trim().toLowerCase().email() }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`reset:${p.data.email}`, 3, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const u = await one<{ locale: string }>('SELECT locale FROM users WHERE email = $1', [p.data.email]);
+    if (u) {
+      const raw = token(24);
+      await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at) VALUES ($1,$2,'reset', now() + interval '30 minutes')`, [sha256(raw), p.data.email]);
+      const m = template('reset', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/reset?token=${raw}`);
+      await queueMail(p.data.email, m.subject, m.text);
+    }
+    return { ok: true };
+  });
+
+  app.post('/api/v1/auth/password-reset/confirm', async (req, reply) => {
+    const p = z.object({ token: z.string().min(10).max(100), password: z.string().min(10).max(200) }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const row = await one<{ email: string }>(`UPDATE login_tokens SET used_at = now() WHERE token_hash = $1 AND purpose = 'reset' AND used_at IS NULL AND expires_at > now() RETURNING email`, [sha256(p.data.token)]);
+    if (!row) return reply.code(400).send({ error: 'expired' });
+    const u = await one<{ id: string }>('UPDATE users SET password_hash = $2, updated_at = now() WHERE email = $1 RETURNING id', [row.email, await hashPassword(p.data.password)]);
+    if (u) {
+      await pool.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [u.id]); // sign out everywhere
+      await audit(u.id, 'account.password_reset', { kind: 'user', id: u.id });
+    }
+    return { ok: true };
+  });
+
+  app.get('/api/v1/me', async (req) => (req.user ? { user: await meFor(req.user.id), csrf: req.user.csrf } : { user: null, csrf: null }));
+
+  app.patch('/api/v1/me', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = profileSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const d = p.data; const sets: string[] = []; const vals: unknown[] = [u.id];
+    const map: Record<string, string> = { displayName: 'display_name', chosenName: 'chosen_name', pronouns: 'pronouns', bio: 'bio', interests: 'interests', languages: 'languages', city: 'city', locale: 'locale', onboarding: 'onboarding', notificationPrefs: 'notification_prefs' };
+    for (const [k, col] of Object.entries(map)) if ((d as any)[k] !== undefined) { vals.push((d as any)[k]); sets.push(`${col} = $${vals.length}`); }
+    if (d.visibility) { vals.push(d.visibility); sets.push(`visibility = visibility || $${vals.length}::jsonb`); }
+    if (sets.length) await pool.query(`UPDATE users SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
+    if (d.visibility) await audit(u.id, 'privacy.visibility_changed', { kind: 'user', id: u.id }, { fields: Object.keys(d.visibility) });
+    return { user: await meFor(u.id) };
+  });
+
+  app.get('/api/v1/me/sessions', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const rows = await q(`SELECT id, user_agent, created_at, last_seen_at, (id = $2) AS current FROM sessions WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY last_seen_at DESC`, [u.id, u.session_id]);
+    return { sessions: rows.map((r) => ({ ...r, id: r.id.slice(0, 12) })) };
+  });
+  app.delete('/api/v1/me/sessions/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as { id: string };
+    await pool.query(`UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND left(id, 12) = $2`, [u.id, id.slice(0, 12)]);
+    return { ok: true };
+  });
+
+  app.get('/api/v1/me/access-history', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    return {
+      history: await q('SELECT action, created_at FROM access_history WHERE user_id = $1 ORDER BY created_at DESC LIMIT 50', [u.id]),
+      consents: await q('SELECT kind, granted, created_at FROM consents WHERE user_id = $1 ORDER BY created_at DESC', [u.id]),
+    };
+  });
+
+  /** Full personal-data export (GDPR Art. 15/20). */
+  app.get('/api/v1/me/export', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const id = u.id;
+    const data = {
+      exported_at: new Date().toISOString(),
+      profile: await one('SELECT id, email, display_name, chosen_name, pronouns, bio, interests, languages, city, locale, visibility, onboarding, notification_prefs, plan, created_at FROM users WHERE id = $1', [id]),
+      consents: await q('SELECT kind, granted, created_at FROM consents WHERE user_id = $1', [id]),
+      sessions: await q('SELECT user_agent, created_at, last_seen_at, revoked_at FROM sessions WHERE user_id = $1', [id]),
+      access_history: await q('SELECT action, created_at FROM access_history WHERE user_id = $1', [id]),
+      saved: await q('SELECT kind, ref_id, created_at FROM saved_items WHERE user_id = $1', [id]),
+      follows: await q('SELECT target_kind, target_id, created_at FROM follows WHERE user_id = $1', [id]),
+      rsvps: await q('SELECT event_id, status, created_at FROM rsvps WHERE user_id = $1', [id]),
+      groups: await q('SELECT group_id, role, status, created_at FROM group_members WHERE user_id = $1', [id]),
+      posts: await q('SELECT id, group_id, event_id, kind, body, created_at FROM posts WHERE author_id = $1 AND deleted_at IS NULL', [id]),
+      comments: await q('SELECT id, post_id, body, created_at FROM comments WHERE author_id = $1 AND deleted_at IS NULL', [id]),
+      plans: await q('SELECT id, title, notes, starts_on, event_ids, created_at FROM plans WHERE owner_id = $1', [id]),
+      reports_filed: await q('SELECT target_kind, reason, status, created_at FROM reports WHERE reporter_id = $1', [id]),
+      blocks: await q('SELECT blocked_id, kind, created_at FROM blocks WHERE user_id = $1', [id]),
+      notifications: await q('SELECT kind, payload, read_at, created_at FROM notifications WHERE user_id = $1', [id]),
+      assistant_runs: await q('SELECT agent, status, steps, receipt, created_at FROM agent_runs WHERE user_id = $1', [id]),
+    };
+    await pool.query('INSERT INTO access_history(user_id, action) VALUES ($1, $2)', [id, 'data_export']);
+    reply.header('content-disposition', 'attachment; filename="openpride-export.json"');
+    return data;
+  });
+
+  /** Account deletion: removes the account and personal data; audit keeps only the pseudonymous id. */
+  app.post('/api/v1/me/delete', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = z.object({ confirm: z.literal('DELETE') }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'confirmation_required' });
+    await tx(async (c) => {
+      await audit(u.id, 'account.deleted', { kind: 'user', id: u.id }, {}, 'user', c);
+      await c.query('UPDATE organizations SET created_by = NULL WHERE created_by = $1', [u.id]);
+      await c.query('DELETE FROM users WHERE id = $1', [u.id]);
+    });
+    reply.clearCookie('__Host-op_session', { path: '/' }); reply.clearCookie('op_session', { path: '/' });
+    return { ok: true, deleted: true };
+  });
+
+  app.post('/api/v1/me/consents', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = z.object({ kind: z.enum(['product_emails', 'ai_personalisation', 'analytics']), granted: z.boolean() }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    await pool.query('INSERT INTO consents(user_id, kind, granted) VALUES ($1,$2,$3)', [u.id, p.data.kind, p.data.granted]);
+    return { ok: true };
+  });
+}
