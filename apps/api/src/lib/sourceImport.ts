@@ -1,0 +1,244 @@
+import { createHash } from 'node:crypto';
+import type pg from 'pg';
+import { EVENT_CATEGORIES } from '@openpride/shared';
+import { one, q } from '../db.ts';
+import { EVENT_IN_CITY } from './cityGraph.ts';
+import { uniqueSlug } from './security.ts';
+
+/**
+ * Source import pipeline (OP-EVO-2026-12-06-01 §2.1). Deterministic: parse → normalize → validate →
+ * dedupe → preview. Nothing is written to public records until a human admin commits the preview, and
+ * every committed batch can be rolled back. Only real public data from a reviewed source is imported.
+ */
+
+export const MAX_IMPORT_ROWS = 500;
+export type Row = {
+  sourceRecordId: string; title: string; startsAt: string; endsAt: string | null; timezone: string;
+  venue: string | null; url: string | null; description: string; category: string; isFree: boolean | null; costMin: number | null; cancelled: boolean;
+};
+export type PlannedRow = Row & { action: 'create' | 'update' | 'unchanged' | 'duplicate' | 'expired' | 'invalid'; reasons: string[]; matchId?: string; matchTitle?: string };
+
+/* ------------------------------ time zones ------------------------------ */
+export function validTimeZone(tz: string) { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } }
+function tzOffsetMs(utcMs: number, tz: string) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(new Date(utcMs)).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utcMs;
+}
+/** Wall-clock time in `tz` → UTC instant (handles DST by re-evaluating the offset once). */
+export function zonedToUtc(y: number, mo: number, d: number, h: number, mi: number, s: number, tz: string): Date {
+  const guess = Date.UTC(y, mo - 1, d, h, mi, s);
+  let t = guess - tzOffsetMs(guess, tz);
+  t = guess - tzOffsetMs(t, tz);
+  return new Date(t);
+}
+
+/* ------------------------------ ICS ------------------------------ */
+const unescapeIcs = (v: string) => v.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
+function icsDate(value: string, params: Record<string, string>, fallbackTz: string): Date | null {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(value.trim());
+  if (!m) return null;
+  const [, y, mo, d, h = '00', mi = '00', s = '00', z] = m;
+  if (z) return new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s));
+  const tz = params.TZID && validTimeZone(params.TZID) ? params.TZID : fallbackTz;
+  return zonedToUtc(+y, +mo, +d, +h, +mi, +s, tz);
+}
+export function parseIcs(text: string, fallbackTz: string, defaultCategory: string): Row[] {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+  const rows: Row[] = [];
+  let cur: Record<string, { value: string; params: Record<string, string> }> | null = null;
+  for (const line of lines) {
+    if (line === 'BEGIN:VEVENT') { cur = {}; continue; }
+    if (line === 'END:VEVENT') {
+      if (cur) {
+        const g = (k: string) => cur![k]?.value;
+        const tz = cur.DTSTART?.params.TZID && validTimeZone(cur.DTSTART.params.TZID) ? cur.DTSTART.params.TZID : fallbackTz;
+        const start = cur.DTSTART ? icsDate(cur.DTSTART.value, cur.DTSTART.params, fallbackTz) : null;
+        const end = cur.DTEND ? icsDate(cur.DTEND.value, cur.DTEND.params, fallbackTz) : null;
+        const cats = (g('CATEGORIES') ?? '').toLowerCase().split(',').map((x) => x.trim());
+        rows.push({
+          sourceRecordId: (g('UID') ?? '').slice(0, 300) || hashId(g('SUMMARY') ?? '', cur.DTSTART?.value ?? ''),
+          title: unescapeIcs(g('SUMMARY') ?? '').trim(), startsAt: start ? start.toISOString() : '', endsAt: end ? end.toISOString() : null, timezone: tz,
+          venue: g('LOCATION') ? unescapeIcs(g('LOCATION')!).trim() : null, url: g('URL')?.trim() ?? null,
+          description: unescapeIcs(g('DESCRIPTION') ?? '').trim(), category: cats.find((c) => (EVENT_CATEGORIES as readonly string[]).includes(c)) ?? defaultCategory,
+          isFree: null, costMin: null, cancelled: (g('STATUS') ?? '').toUpperCase() === 'CANCELLED',
+        });
+      }
+      cur = null; continue;
+    }
+    if (!cur) continue;
+    const colon = line.indexOf(':'); if (colon < 1) continue;
+    const [name, ...ps] = line.slice(0, colon).split(';');
+    const params = Object.fromEntries(ps.map((p) => { const i = p.indexOf('='); return [p.slice(0, i).toUpperCase(), p.slice(i + 1).replace(/^"|"$/g, '')]; }));
+    cur[name.toUpperCase()] ??= { value: line.slice(colon + 1), params };
+  }
+  return rows;
+}
+
+/* ------------------------------ CSV ------------------------------ */
+export function parseCsvRecords(text: string): string[][] {
+  const out: string[][] = []; let row: string[] = []; let field = ''; let quoted = false;
+  const s = text.replace(/^﻿/, '');
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quoted) {
+      if (c === '"') { if (s[i + 1] === '"') { field += '"'; i++; } else quoted = false; } else field += c;
+    } else if (c === '"' && field === '') quoted = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(field); field = ''; if (row.some((x) => x.trim())) out.push(row); row = []; }
+    else field += c;
+  }
+  row.push(field); if (row.some((x) => x.trim())) out.push(row);
+  return out;
+}
+const ALIASES: Record<string, string[]> = {
+  id: ['id', 'uid', 'external_id', 'source_id'], title: ['title', 'name', 'summary', 'event', 'titulo', 'título', 'nombre'],
+  start: ['start', 'starts_at', 'start_time', 'start_date', 'date', 'inicio', 'início', 'data'], end: ['end', 'ends_at', 'end_time', 'end_date', 'fim', 'fin'],
+  timezone: ['timezone', 'tz', 'time_zone'], venue: ['venue', 'location', 'place', 'local', 'lugar'], url: ['url', 'link', 'website', 'source_url'],
+  description: ['description', 'details', 'descricao', 'descrição', 'descripcion', 'descripción'], category: ['category', 'type', 'categoria', 'categoría'],
+  price: ['price', 'cost', 'preco', 'preço', 'precio'], status: ['status', 'estado'],
+};
+export function detectCsvMapping(header: string[]): Record<string, number> {
+  const norm = header.map((h) => h.trim().toLowerCase().replace(/\s+/g, '_'));
+  const m: Record<string, number> = {};
+  for (const [k, names] of Object.entries(ALIASES)) { const i = norm.findIndex((h) => names.includes(h)); if (i >= 0) m[k] = i; }
+  return m;
+}
+function csvDate(v: string, tz: string): Date | null {
+  const t = v.trim(); if (!t) return null;
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(t)) { const d = new Date(t); return isNaN(+d) ? null : d; }
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(t);
+  return m ? zonedToUtc(+m[1], +m[2], +m[3], +(m[4] ?? 0), +(m[5] ?? 0), +(m[6] ?? 0), tz) : null;
+}
+export function parseCsv(text: string, fallbackTz: string, defaultCategory: string, mapping?: Record<string, number>): { rows: Row[]; mapping: Record<string, number> } {
+  const recs = parseCsvRecords(text);
+  if (!recs.length) return { rows: [], mapping: {} };
+  const map = mapping ?? detectCsvMapping(recs[0]);
+  const rows = recs.slice(1).map((r) => {
+    const g = (k: string) => (map[k] !== undefined ? (r[map[k]] ?? '').trim() : '');
+    const tz = g('timezone') && validTimeZone(g('timezone')) ? g('timezone') : fallbackTz;
+    const start = csvDate(g('start'), tz); const end = csvDate(g('end'), tz);
+    const price = g('price').replace(',', '.').replace(/[^\d.]/g, '');
+    const cat = g('category').toLowerCase();
+    return {
+      sourceRecordId: (g('id') || hashId(g('title'), g('start'))).slice(0, 300), title: g('title'), startsAt: start ? start.toISOString() : '', endsAt: end ? end.toISOString() : null,
+      timezone: tz, venue: g('venue') || null, url: g('url') || null, description: g('description'),
+      category: (EVENT_CATEGORIES as readonly string[]).includes(cat) ? cat : defaultCategory,
+      isFree: g('price') ? (price === '' ? /free|grátis|gratis|gratuito/i.test(g('price')) : Number(price) === 0) : null,
+      costMin: price !== '' && Number(price) > 0 ? Number(price) : null, cancelled: /cancel/i.test(g('status')),
+    };
+  });
+  return { rows, mapping: map };
+}
+const hashId = (...parts: string[]) => 'h:' + createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 24);
+
+/* ------------------------------ validation + allowed fields ------------------------------ */
+const OPTIONAL_FIELDS: Record<string, keyof Row> = { description: 'description', venue: 'venue', url: 'url', price: 'costMin', end: 'endsAt' };
+export function applyAllowedFields(r: Row, allowed: string[]): Row {
+  if (!allowed.length) return r;
+  const out = { ...r };
+  for (const [f, k] of Object.entries(OPTIONAL_FIELDS)) if (!allowed.includes(f)) (out as any)[k] = k === 'description' ? '' : null;
+  if (!allowed.includes('price')) out.isFree = null;
+  return out;
+}
+export function validateRow(r: Row, now = new Date()): string[] {
+  const why: string[] = [];
+  if (r.title.length < 2 || r.title.length > 200) why.push('title');
+  if (!r.startsAt || isNaN(Date.parse(r.startsAt))) why.push('start');
+  if (r.endsAt && r.startsAt && Date.parse(r.endsAt) < Date.parse(r.startsAt)) why.push('end_before_start');
+  if (r.url && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(r.url)) why.push('url');
+  if (!validTimeZone(r.timezone)) why.push('timezone');
+  if (!why.length && Date.parse(r.endsAt ?? r.startsAt) < now.getTime()) why.push('past');
+  return why;
+}
+
+/* ------------------------------ planning (preview) ------------------------------ */
+const CMP: [keyof Row, string][] = [['title', 'title'], ['startsAt', 'starts_at'], ['endsAt', 'ends_at'], ['venue', 'venue_name'], ['url', 'source_url'], ['description', 'description']];
+export async function planRows(rows: Row[], sourceId: string, cityId: string): Promise<PlannedRow[]> {
+  const seen = new Set<string>();
+  const out: PlannedRow[] = [];
+  for (const r of rows.slice(0, MAX_IMPORT_ROWS)) {
+    const reasons = validateRow(r);
+    if (seen.has(r.sourceRecordId)) { out.push({ ...r, action: 'invalid', reasons: ['duplicate_in_file'] }); continue; }
+    seen.add(r.sourceRecordId);
+    if (reasons.includes('past')) { out.push({ ...r, action: 'expired', reasons }); continue; }
+    if (reasons.length) { out.push({ ...r, action: 'invalid', reasons }); continue; }
+    const existing = await one<any>(`SELECT id, title, starts_at, ends_at, venue_name, source_url, description, status FROM events WHERE graph_source_id = $1 AND source_id = $2`, [sourceId, r.sourceRecordId]);
+    if (existing) {
+      // A missing URL keeps the stored one (commit uses coalesce), so it is not a change.
+      const changed = CMP.filter(([k, col]) => !(k === 'url' && !r.url) && norm(r[k]) !== norm(existing[col])).map(([k]) => String(k));
+      if (r.cancelled !== (existing.status === 'cancelled')) changed.push('status');
+      out.push({ ...r, action: changed.length ? 'update' : 'unchanged', reasons: changed, matchId: existing.id });
+      continue;
+    }
+    if (r.cancelled) { out.push({ ...r, action: 'invalid', reasons: ['cancelled_new'] }); continue; }
+    // Cross-source duplicate: same city, start within 30 minutes and a very similar title.
+    const dup = await one<any>(`SELECT e.id, e.title FROM events e WHERE ${EVENT_IN_CITY('$1')} AND e.is_demo = false AND e.status <> 'draft'
+        AND abs(extract(epoch FROM e.starts_at - $2::timestamptz)) <= 1800 AND similarity(lower(e.title), lower($3)) >= 0.6
+        AND (e.graph_source_id IS DISTINCT FROM $4::uuid) ORDER BY similarity(lower(e.title), lower($3)) DESC LIMIT 1`, [cityId, r.startsAt, r.title, sourceId]);
+    if (dup) { out.push({ ...r, action: 'duplicate', reasons: ['similar_event_exists'], matchId: dup.id, matchTitle: dup.title }); continue; }
+    out.push({ ...r, action: 'create', reasons: [] });
+  }
+  return out;
+}
+const norm = (v: unknown) => (v == null || v === '' ? '' : v instanceof Date ? v.toISOString() : String(v).trim());
+export function summarize(rows: PlannedRow[]) {
+  const s: Record<string, number> = { create: 0, update: 0, unchanged: 0, duplicate: 0, expired: 0, invalid: 0 };
+  for (const r of rows) s[r.action]++;
+  return s;
+}
+
+/* ------------------------------ commit + rollback ------------------------------ */
+export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: PlannedRow[] }, src: any, city: any) {
+  const results: any[] = [];
+  for (const r of batch.rows) {
+    if (r.action === 'create') {
+      const e = (await cx.query(`INSERT INTO events(slug, title, description, summary, category, starts_at, ends_at, timezone, venue_name, city, country, city_id,
+          status, visibility, is_free, cost_min, currency, source_url, source_kind, graph_source_id, source_id, source_attribution, data_license, trust_status,
+          last_verified_at, first_seen_at, import_batch_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'published','public',$13,$14,$15,$16,'import',$17,$18,$19,$20,'source_verified', now(), now(), $21)
+        RETURNING id`, [uniqueSlug(r.title), r.title, r.description, r.description.slice(0, 280), r.category, r.startsAt, r.endsAt, r.timezone, r.venue,
+        city.name, city.country, city.id, r.isFree ?? (r.costMin == null), r.costMin, city.currency, r.url ?? src.canonical_url, src.id, r.sourceRecordId,
+        src.attribution || src.owner, src.license, batch.id])).rows[0];
+      results.push({ sourceRecordId: r.sourceRecordId, action: 'created', eventId: e.id });
+    } else if (r.action === 'update') {
+      const prev = (await cx.query(`SELECT id, title, description, summary, starts_at, ends_at, venue_name, source_url, status, cancel_reason, rescheduled_from, last_verified_at
+        FROM events WHERE id = $1 FOR UPDATE`, [r.matchId])).rows[0];
+      if (!prev) continue;
+      await cx.query(`UPDATE events SET title = $2, description = $3, summary = $4, starts_at = $5, ends_at = $6, venue_name = $7, source_url = coalesce($8, source_url),
+          status = CASE WHEN $9 THEN 'cancelled' WHEN status = 'cancelled' THEN 'published' ELSE status END,
+          cancel_reason = CASE WHEN $9 THEN 'Cancelled by source' ELSE NULL END,
+          rescheduled_from = CASE WHEN starts_at <> $5::timestamptz THEN starts_at ELSE rescheduled_from END,
+          last_verified_at = now(), import_batch_id = $10, updated_at = now() WHERE id = $1`,
+        [prev.id, r.title, r.description, r.description.slice(0, 280), r.startsAt, r.endsAt, r.venue, r.url, r.cancelled, batch.id]);
+      results.push({ sourceRecordId: r.sourceRecordId, action: 'updated', eventId: prev.id, previous: prev });
+    } else if (r.action === 'unchanged' && r.matchId) {
+      await cx.query(`UPDATE events SET last_verified_at = now() WHERE id = $1`, [r.matchId]); // freshness: confirmed by the source
+      results.push({ sourceRecordId: r.sourceRecordId, action: 'confirmed', eventId: r.matchId });
+    }
+  }
+  return results;
+}
+
+export async function rollbackResults(cx: pg.PoolClient, results: any[]) {
+  let removed = 0, hidden = 0, restored = 0;
+  for (const r of [...results].reverse()) {
+    if (r.action === 'created') {
+      // Keep members' RSVPs meaningful: an event someone responded to is cancelled, not deleted.
+      const used = (await cx.query('SELECT 1 FROM rsvps WHERE event_id = $1 LIMIT 1', [r.eventId])).rowCount;
+      if (used) { await cx.query(`UPDATE events SET status = 'cancelled', cancel_reason = 'Import rolled back', updated_at = now() WHERE id = $1`, [r.eventId]); hidden++; }
+      else { await cx.query('DELETE FROM events WHERE id = $1', [r.eventId]); removed++; }
+    } else if (r.action === 'updated' && r.previous) {
+      const p = r.previous;
+      await cx.query(`UPDATE events SET title = $2, description = $3, summary = $4, starts_at = $5, ends_at = $6, venue_name = $7, source_url = $8, status = $9,
+        cancel_reason = $10, rescheduled_from = $11, last_verified_at = $12, updated_at = now() WHERE id = $1`,
+        [p.id, p.title, p.description, p.summary, p.starts_at, p.ends_at, p.venue_name, p.source_url, p.status, p.cancel_reason, p.rescheduled_from, p.last_verified_at]);
+      restored++;
+    }
+  }
+  return { removed, hidden, restored };
+}
+
+export async function recentBatches(sourceId: string) {
+  return q(`SELECT b.id, b.status, b.input_kind, b.summary, b.created_at, b.committed_at, b.rolled_back_at FROM import_batches b WHERE b.source_id = $1 ORDER BY b.created_at DESC LIMIT 20`, [sourceId]);
+}

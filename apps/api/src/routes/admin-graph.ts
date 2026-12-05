@@ -8,6 +8,10 @@ import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
+import { applyAllowedFields, commitRows, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, summarize, type PlannedRow } from '../lib/sourceImport.ts';
+import { safeGetText } from '../lib/safeFetch.ts';
+import { tx } from '../db.ts';
+import { EVENT_CATEGORIES } from '@openpride/shared';
 
 /**
  * City Graph administration. Consequential decisions (verification, launch status, correction
@@ -217,6 +221,90 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (!r) return reply.code(409).send({ error: 'license_required' });
     await audit(a.id, 'source.terms_reviewed', { kind: 'graph_source', id }, { evidence: p.data.evidence.slice(0, 500) }, 'admin');
     return { source: r };
+  });
+
+  /* Source imports: preview → human commit → rollback */
+  const importSchema = z.object({
+    inputKind: z.enum(['ics', 'csv']),
+    text: z.string().max(900_000).optional(),
+    fetch: z.boolean().optional(),
+    defaultCategory: z.enum(EVENT_CATEGORIES).default('community'),
+    mapping: z.record(z.string(), z.number().int().min(0).max(100)).optional(),
+  });
+  app.post('/api/v1/admin/sources/:id/imports', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = importSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const src = await one<any>(`SELECT s.*, c.timezone AS city_tz FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id WHERE s.id = $1`, [id]);
+    if (!src) return reply.code(404).send({ error: 'not_found' });
+    if (!src.city_id) return reply.code(422).send({ error: 'city_required' });
+    if (!src.enabled) return reply.code(409).send({ error: 'source_disabled' });
+    if (src.allowed_fields.length && !(src.allowed_fields.includes('title') && src.allowed_fields.includes('start'))) return reply.code(422).send({ error: 'fields_not_allowed' });
+    let text = p.data.text ?? '';
+    if (p.data.fetch) {
+      const res = await safeGetText(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: p.data.inputKind === 'ics' ? 'text/calendar,*/*;q=0.1' : 'text/csv,text/plain,*/*;q=0.1' });
+      if (!res || res.status !== 200) {
+        await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, res ? `HTTP ${res.status}` : 'fetch_failed']);
+        return reply.code(502).send({ error: 'fetch_failed', status: res?.status ?? null });
+      }
+      text = res.body;
+    }
+    if (!text.trim()) return reply.code(400).send({ error: 'empty_input' });
+    const parsed = p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
+    if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
+    const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);
+    const summary = { ...summarize(planned), total: parsed.rows.length, truncated: parsed.rows.length > planned.length };
+    const b = await one(`INSERT INTO import_batches(source_id, city_id, input_kind, rows, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, created_at`,
+      [id, src.city_id, p.data.inputKind, JSON.stringify(planned), JSON.stringify(summary), a.id]);
+    await audit(a.id, 'import.previewed', { kind: 'graph_source', id }, { batchId: b.id, summary }, 'admin');
+    return reply.code(201).send({ batch: { id: b.id, status: 'preview', summary, mapping: parsed.mapping, rows: planned, termsReviewed: !!src.terms_reviewed_at } });
+  });
+  app.get('/api/v1/admin/sources/:id/imports', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    return { batches: await recentBatches(id) };
+  });
+  app.post('/api/v1/admin/imports/:id/commit', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const out = await tx(async (cx) => {
+      const b = (await cx.query(`SELECT b.*, (b.created_at < now() - interval '1 hour') AS stale FROM import_batches b WHERE b.id = $1 FOR UPDATE`, [id])).rows[0];
+      if (!b) return { code: 404, error: 'not_found' };
+      if (b.status !== 'preview') return { code: 409, error: 'not_preview' };
+      if (b.stale) { await cx.query(`UPDATE import_batches SET status = 'expired' WHERE id = $1`, [id]); return { code: 409, error: 'preview_expired' }; }
+      const src = (await cx.query('SELECT * FROM graph_sources WHERE id = $1 FOR UPDATE', [b.source_id])).rows[0];
+      if (!src?.enabled) return { code: 409, error: 'source_disabled' };
+      if (!src.terms_reviewed_at || !src.license) return { code: 409, error: 'terms_not_reviewed' };
+      const city = (await cx.query('SELECT id, name, country, currency FROM cities WHERE id = $1', [b.city_id])).rows[0];
+      const results = await commitRows(cx, { id, rows: b.rows as PlannedRow[] }, src, city);
+      const counts = results.reduce((m: any, r: any) => ({ ...m, [r.action]: (m[r.action] ?? 0) + 1 }), {});
+      await cx.query(`UPDATE import_batches SET status = 'committed', results = $2, summary = summary || $3::jsonb, committed_by = $4, committed_at = now() WHERE id = $1`,
+        [id, JSON.stringify(results), JSON.stringify({ committed: counts }), a.id]);
+      await cx.query(`UPDATE graph_sources SET last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
+      return { code: 200, counts, sourceId: src.id };
+    });
+    if (out.code !== 200) return reply.code(out.code).send({ error: out.error });
+    await audit(a.id, 'import.committed', { kind: 'graph_source', id: out.sourceId! }, { batchId: id, counts: out.counts }, 'admin');
+    // Read back the authoritative stored state before reporting success.
+    const stored = await one<any>(`SELECT status, summary, (SELECT count(*)::int FROM events WHERE import_batch_id = $1) AS events FROM import_batches WHERE id = $1`, [id]);
+    return { batch: { id, ...stored } };
+  });
+  app.post('/api/v1/admin/imports/:id/rollback', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ reason: z.string().trim().min(3).max(500) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const out = await tx(async (cx) => {
+      const b = (await cx.query(`SELECT * FROM import_batches WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+      if (!b) return { code: 404, error: 'not_found' };
+      if (b.status !== 'committed') return { code: 409, error: 'not_committed' };
+      const counts = await rollbackResults(cx, b.results);
+      await cx.query(`UPDATE import_batches SET status = 'rolled_back', summary = summary || $2::jsonb, rolled_back_by = $3, rolled_back_at = now() WHERE id = $1`,
+        [id, JSON.stringify({ rolledBack: counts }), a.id]);
+      return { code: 200, counts, sourceId: b.source_id };
+    });
+    if (out.code !== 200) return reply.code(out.code).send({ error: out.error });
+    await audit(a.id, 'import.rolled_back', { kind: 'graph_source', id: out.sourceId }, { batchId: id, counts: out.counts, reason: p.data.reason }, 'admin');
+    return { ok: true, counts: out.counts };
   });
 
   app.get('/api/v1/admin/cities/:slug/stewards', async (req, reply) => {
