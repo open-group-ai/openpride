@@ -1016,3 +1016,6 @@ Status: PENDING. The web app, API, admin console and first production release ar
 5. Production launch content: no verified pilot city yet; needs partner inventory and human verification.
 
 **Next steps:** resolve 1 with the release owner; resume follow-on OP-EVO-2026-12-05-01 for 2–5. Do not repeat the App Store attempt without the App ID/profile.
+
+### Addendum (2026-12-05, follow-on second pass)
+The iOS app moved to `a723de4` (47/47 XCTest on mac128) with the shared-passport viewer, add-to-plan, iPad layout and screenshots, and event-time-zone parity. Production is now `2ea4dce`. The App Store blocker is unchanged: the App ID and App Store provisioning profile for `run.openpride.app` are missing, and submission goes through the authorized release owner only.
