@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — second execution pass started 2026-12-06 (import pipeline, onboarding, multimodal intake).  
+**Status:** ACTIVE — third execution pass started 2026-12-06 (moderation audit, volunteer shifts, stale/dedup). Prior: prod `f898640`. The remaining items are externally blocked or partial; see "Execution Handoff — Pending (2026-12-06, second pass)".  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -654,3 +654,81 @@ Runner: Claude Code on the ubuntu runner that holds the `ogp` / `prod-public-eu-
 5. Get this runner's key authorized on master-execute, or run Boss there, for OP-IOS-001, OP-EVO-005 and OP-EVO-019.
 
 Shared Drive: all three to_do.md files were updated 2026-12-06 (read back). No open item was cleared.
+
+## Execution Handoff — Pending (2026-12-06, second pass)
+
+Runner: same as the first pass. Status: **PENDING**. All independent P0/P1 work from the first-pass next steps is released. What remains is blocked outside this runner or is listed under Partial.
+
+### Complete (released and independently verified)
+Release: PR open-group-ai/openpride#4, merged; main `f898640` deployed to production with migrations 0006–0008 (develop `c1f550b`). Evidence: [releases/2026-12-06-fourth-release-activation-intake-partner.md](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-06-fourth-release-activation-intake-partner.md).
+- **§2.1 import pipeline** (migration 0006).
+  - ICS, CSV and JSON from registered sources.
+  - Preview shows create, update, reschedule, cancel, unchanged or past.
+  - Publish requires reviewed terms. Each batch is recorded and can be rolled back with a reason.
+  - Times are converted with the city's time zone, DST-safe. A failed fetch marks the source as failing.
+  - Tests: imports 6/6.
+- **§2.2 activation** (migration 0007).
+  - Optional, skippable welcome step that asks for no sensitive identity data.
+  - City and topic follows, and a "For you" section that explains each pick using explicit choices only.
+  - Opt-in reminders, and digests that respect quiet hours.
+  - Unsubscribe needs a click (a POST), so mail scanners can't trigger it.
+  - Browser language detection.
+  - Tests: activation 7/7.
+- **§2.3 multimodal intake** (`apps/api/src/lib/intake.ts`, `/organize/extract`, `ExtractPanel` in EventEditor).
+  - Input: poster image or PDF, or dictation via Web Speech where supported.
+  - Files are checked by their bytes. EXIF/GPS, XMP, IPTC and text chunks are stripped in pure JS, and nothing is stored.
+  - Requests go through the shared inference gateway (`{mime, data_base64}`).
+  - Each filled field shows its evidence quote. Uncertain or missing fields are flagged.
+  - Poster times stay as written, in the city's time zone.
+  - Tests: intake 4/4, extract-tz 1/1.
+- **§2.4 partner features** (migration 0008).
+  - Partner overview: next steps, aggregate outcomes (bots, team and prefetches excluded), corrections, calendar, owner/admin team history.
+  - Recurring drafts that keep local time across DST and are idempotent.
+  - Volunteer roster; announcements and cancellations now reach volunteers.
+  - Trust badge on event pages.
+  - Tests: partner 2/2.
+- **§2.5, partial: retention gap closed.** Concierge conversation text and step inputs are cleared after 180 days idle; receipts and audit records are kept. The privacy page is updated in PT, EN and ES.
+- **§5 performance budgets.** See [operations/performance-budgets.md](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/operations/performance-budgets.md).
+  - CLS fix: mobile CLS dropped from 0.22–0.23 to ≤ 0.017.
+  - Production, mobile 390 with 4× CPU throttle and cold cache: LCP 1.59–2.00 s, CLS ≤ 0.005, ≤ 278 KB, no duplicate API calls, API p95 102–117 ms from another region.
+- **Verification.**
+  - Targeted suites green: workflows, connectors, rsvp and citygraph 18; activation 7; imports 6; citylaunch 7; unit 6. Typecheck is clean and i18n at parity.
+  - Dev browser at 1440 and 390 for every flow. Synthetic QA accounts and data were deleted afterwards (0 left).
+  - Production:
+    - the 8 new endpoints return 401 anonymous;
+    - worker jobs ran cleanly;
+    - 0 demo events and 0 `@example.org` users;
+    - guest browser checks at 1440 (es-ES) and 390 (pt-PT) pass with 0 console errors.
+  - Signed-in flows were checked on dev only (no production synthetic accounts).
+- **Docs and status.** `index-openpride/FEATURES.md` (`07e2735`), docs-dev (`ab7b569`), and all three Drive to_do files (read back) are updated.
+
+### Partial
+- **§2.1**
+  - Duplicate merge across sources.
+  - Partner self-service invitations and team roles beyond claims.
+  - Stale-data auto-hide.
+  - Scheduled automatic refresh. Imports run on demand today.
+- **§2.4:** volunteer shift limits (only the roster and notifications exist).
+- **§2.5:** a full moderation gap audit (UGC reporting, appeal and escalation, review SLAs) has not been done. Only the retention gap was closed.
+- **§2.3 and §2.2 on iOS:** not built. Tracked as OP-IOS-009 on the iOS to_do.
+- **§4:** no landing, web or iOS redesign beyond the fixes above. A second coherence and accessibility pass is still open.
+
+### Blocked outside this runner (unchanged)
+- **OP-IOS-001 App Store submission:** needs Boss or master access. App ID, profile and IPA 202612050002 already exist on mac128; don't recreate them.
+- **iOS launch and navigation metrics (§5):** need mac128 device runs. **OP-EVO-005 / OP-EVO-019:** need master access.
+- **Pilot city (acceptance criterion 2, OP-LP-001):** needs real verified inventory and an accountable partner. Nothing may be fabricated.
+- **OpenParty and OpenMedia writes:** no scoped contracts. **Apple push and Sign in with Apple:** no Apple keys. **Payments:** no approved provider.
+
+### Acceptance status
+- **Met:** 1, 6, 7, 11, 12.
+- **Met for web and API:** 3, 4, 5. The pilot partner is still needed to exercise 3 with real records, and iOS parity is still open.
+- **Met for what was done:** 10. The moderation audit is open.
+- **Met:** 13.
+- **Not met:** 2 (external), 8 (iOS), 9 (external).
+
+### Next steps
+1. Moderation gap audit (§2.5).
+2. Volunteer shift limits (§2.4).
+3. Cross-source dedup and stale auto-hide (§2.1).
+4. iOS parity, OP-IOS-009, on mac128.
+5. When a real partner appears: register its sources, run an import, appoint a steward, then open the pilot city.
