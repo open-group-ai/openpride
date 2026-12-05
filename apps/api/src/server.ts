@@ -112,10 +112,10 @@ export async function buildServer(): Promise<FastifyInstance> {
   const indexPath = join(config.webDist, 'index.html');
   if (existsSync(indexPath)) {
     await app.register(fstatic, { root: config.webDist, wildcard: false, index: false, maxAge: '1y', immutable: true,
-      setHeaders: (res, p) => { if (!p.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=300'); } });
+      setHeaders: (res, p) => { if (!p.includes('/assets/')) res.header('Cache-Control', 'public, max-age=300'); } });
     const shell = readFileSync(indexPath, 'utf8');
     app.setNotFoundHandler(async (req, reply) => {
-      if (req.method !== 'GET' || req.url.startsWith('/api/')) return reply.code(404).send({ error: 'not_found' });
+      if (req.method !== 'GET' || req.url.startsWith('/api/') || /^\/assets\/|\.(js|css|map|png|jpe?g|svg|webp|ico|woff2?|txt|json)(\?|$)/.test(req.url)) return reply.code(404).send({ error: 'not_found' });
       let html = shell;
       try {
         const meta = await metaFor(req.url.split('?')[0]);

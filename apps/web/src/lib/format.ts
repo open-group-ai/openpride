@@ -1,0 +1,103 @@
+/** Locale-aware formatting. Event times render in the event's own timezone. */
+
+const safeTz = (tz?: string | null) => {
+  if (!tz) return undefined;
+  try { new Intl.DateTimeFormat('en', { timeZone: tz }); return tz; } catch { return undefined; }
+};
+
+export function fmtDate(iso: string | null | undefined, locale: string, tz?: string | null, opts: Intl.DateTimeFormatOptions = {}) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(+d)) return '';
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: safeTz(tz), ...opts }).format(d);
+}
+
+export function fmtDateTime(iso: string | null | undefined, locale: string, tz?: string | null) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(+d)) return '';
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: safeTz(tz) }).format(d);
+}
+
+export function fmtTime(iso: string | null | undefined, locale: string, tz?: string | null) {
+  if (!iso) return '';
+  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: safeTz(tz) }).format(new Date(iso));
+}
+
+/** "Sáb, 7 dez · 18:00–21:00 (Europe/Lisbon)" */
+export function fmtRange(start: string, end: string | null, locale: string, tz?: string | null) {
+  const s = fmtDateTime(start, locale, tz);
+  if (!end) return s;
+  const sameDay = fmtDate(start, locale, tz) === fmtDate(end, locale, tz);
+  return `${s} – ${sameDay ? fmtTime(end, locale, tz) : fmtDateTime(end, locale, tz)}`;
+}
+
+export function dayParts(iso: string, locale: string, tz?: string | null) {
+  const d = new Date(iso); const z = safeTz(tz);
+  return {
+    day: new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone: z }).format(d),
+    month: new Intl.DateTimeFormat(locale, { month: 'short', timeZone: z }).format(d).replace('.', ''),
+  };
+}
+
+export function fmtMoney(v: number | string | null | undefined, currency: string, locale: string) {
+  if (v === null || v === undefined || v === '') return '';
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '';
+  try { return new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'EUR', maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); }
+  catch { return `${n} ${currency}`; }
+}
+
+export function fmtRelative(iso: string | null | undefined, locale: string) {
+  if (!iso) return '';
+  const diff = (new Date(iso).getTime() - Date.now()) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const abs = Math.abs(diff);
+  if (abs < 60) return rtf.format(Math.round(diff), 'second');
+  if (abs < 3600) return rtf.format(Math.round(diff / 60), 'minute');
+  if (abs < 86400) return rtf.format(Math.round(diff / 3600), 'hour');
+  if (abs < 86400 * 30) return rtf.format(Math.round(diff / 86400), 'day');
+  return fmtDate(iso, locale);
+}
+
+/** Convert an ISO instant to a <input type="datetime-local"> value in the given timezone. */
+export function isoToLocalInput(iso: string | null | undefined, tz: string) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(+d)) return '';
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: safeTz(tz), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(d).map((p) => [p.type, p.value]));
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+}
+
+/** Offset (minutes) of a timezone at a given instant. */
+function tzOffsetMinutes(tz: string, at: Date) {
+  const z = safeTz(tz) ?? 'UTC';
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(at).map((x) => [x.type, x.value]));
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return Math.round((asUtc - at.getTime()) / 60000);
+}
+
+/** Convert a datetime-local value interpreted in `tz` into an ISO string with explicit offset. */
+export function localInputToIso(v: string, tz: string) {
+  if (!v) return null;
+  const [date, time] = v.split('T');
+  if (!date || !time) return null;
+  const [y, mo, d] = date.split('-').map(Number);
+  const [h, mi] = time.split(':').map(Number);
+  const guess = new Date(Date.UTC(y, mo - 1, d, h, mi));
+  let off = tzOffsetMinutes(tz, guess);
+  off = tzOffsetMinutes(tz, new Date(guess.getTime() - off * 60000));
+  const sign = off >= 0 ? '+' : '-';
+  const a = Math.abs(off);
+  return `${date}T${time.slice(0, 5)}:00${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
+}
+
+export const TIMEZONES: string[] = (() => {
+  try { return (Intl as any).supportedValuesOf('timeZone') as string[]; } catch { return ['Europe/Lisbon', 'Europe/Madrid', 'Europe/London', 'UTC']; }
+})();
+
+export const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Lisbon'; } catch { return 'Europe/Lisbon'; } };
+
+export const absUrl = (path: string) => `${window.location.origin}${path}`;

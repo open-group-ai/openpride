@@ -106,7 +106,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
 
   const missing: string[] = [];
   if (['plan', 'discover_events'].includes(intent.intent) && !intent.city) missing.push('city');
-  if (intent.intent === 'plan' && intent.budget_max == null) missing.push('budget');
+  if (intent.intent === 'plan' && intent.budget_max == null && !intent.free_only) missing.push('budget');
 
   const proposedActions: ProposedAction[] = [];
   if (ctx.userId) {

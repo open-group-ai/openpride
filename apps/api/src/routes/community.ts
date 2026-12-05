@@ -157,8 +157,12 @@ export function communityRoutes(app: FastifyInstance) {
   });
 
   async function canReadPost(postId: string, userId: string | null) {
-    const p = await one<{ group_id: string; visibility: string }>('SELECT p.group_id, g.visibility FROM posts p JOIN groups g ON g.id = p.group_id WHERE p.id = $1 AND p.deleted_at IS NULL', [postId]);
+    const p = await one<{ group_id: string | null; visibility: string | null; event_public: boolean | null }>(`SELECT p.group_id, g.visibility,
+      (e.id IS NOT NULL AND e.visibility = 'public' AND e.status <> 'draft') AS event_public
+      FROM posts p LEFT JOIN groups g ON g.id = p.group_id LEFT JOIN events e ON e.id = p.event_id WHERE p.id = $1 AND p.deleted_at IS NULL`, [postId]);
     if (!p) return null;
+    // Event discussions have no group: readable when the event is public; any signed-in member may participate.
+    if (!p.group_id) return p.event_public ? { ...p, read: true, write: !!userId } : null;
     const m = await membership(p.group_id, userId);
     return { ...p, read: p.visibility === 'public' || isActive(m), write: isActive(m) };
   }

@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { loginSchema } from '@openpride/shared';
+import { post } from '../../lib/api';
+import { useApp } from '../../lib/app';
+import { useQuery } from '../../lib/hooks';
+import type { Me } from '../../lib/types';
+import { Field } from '../../components/ui';
+import { AuthCard, FormError, PasswordInput, safeNext, type AuthMethods } from './AuthShell';
+
+export default function SignIn() {
+  const { t, user, ready, signedIn, errorText } = useApp();
+  const [sp] = useSearchParams();
+  const next = safeNext(sp.get('next'));
+  const nav = useNavigate();
+  const methods = useQuery<AuthMethods>('/auth/methods');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (ready && user && !busy) return <Navigate to={next} replace />;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    const p = loginSchema.safeParse({ email, password });
+    if (!p.success) {
+      const f: Record<string, string> = {};
+      for (const i of p.error.issues) {
+        const k = String(i.path[0]);
+        f[k] = k === 'email' ? t('auth.invalidEmail') : t('auth.passwordRequired');
+      }
+      setErrs(f); return;
+    }
+    setErrs({}); setBusy(true);
+    try {
+      const r = await post<{ user: Me; csrf: string }>('/auth/login', p.data);
+      signedIn(r.user, r.csrf);
+      nav(next, { replace: true });
+    } catch (ex) { setErr(errorText(ex)); setBusy(false); }
+  }
+
+  const magic = methods.data?.magicLink;
+  return (
+    <AuthCard title={t('auth.signInTitle')} subtitle={t('auth.signInSubtitle')}
+      footer={<>{t('auth.noAccount')} <Link className="link" to={`/signup${sp.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('nav.signUp')}</Link></>}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+        <FormError msg={err} />
+        <Field label={t('auth.email')} error={errs.email} required>
+          {(p) => <input {...p} type="email" className="input" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
+        </Field>
+        <Field label={t('auth.password')} error={errs.password} required>
+          {(p) => <PasswordInput p={p} value={password} onChange={setPassword} autoComplete="current-password" />}
+        </Field>
+        <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? t('auth.signingIn') : t('auth.submitSignIn')}</button>
+        {magic && (
+          <div className="flex flex-col gap-1 items-center text-[15px]">
+            <Link to="/auth/forgot" className="link inline-flex min-h-[44px] items-center">{t('auth.forgot')}</Link>
+            <Link to="/auth/magic-link" className="btn btn-outline w-full">{t('auth.magicLinkCta')}</Link>
+          </div>
+        )}
+        <p className="hint text-center">{t('auth.otherMethodsNote')}</p>
+      </form>
+    </AuthCard>
+  );
+}

@@ -1,0 +1,151 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { LOCALES, t as translate, type Locale } from '@openpride/shared';
+import { ApiError, get, onAuthLost, patch, post, setCsrf } from './api';
+import type { Me } from './types';
+
+export type ThemePref = 'system' | 'light' | 'dark';
+type Toast = { id: number; text: string; tone: 'ok' | 'error' | 'info' };
+
+type AppCtx = {
+  user: Me | null;
+  ready: boolean;
+  locale: Locale;
+  setLocale: (l: Locale) => void;
+  theme: ThemePref;
+  setTheme: (t: ThemePref) => void;
+  t: (key: string, vars?: Record<string, string | number>) => string;
+  /** Localised message for an API error code. */
+  errorText: (e: unknown) => string;
+  signedIn: (user: Me, csrf: string) => void;
+  signOut: () => Promise<void>;
+  refreshMe: () => Promise<void>;
+  setUser: (u: Me | null) => void;
+  toast: (text: string, tone?: Toast['tone']) => void;
+  isStaff: boolean;
+  hasRole: (...r: string[]) => boolean;
+};
+
+const Ctx = createContext<AppCtx | null>(null);
+
+const store = {
+  get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
+};
+
+function normaliseLocale(l: string | null | undefined): Locale | null {
+  if (!l) return null;
+  if ((LOCALES as readonly string[]).includes(l)) return l as Locale;
+  if (l.startsWith('pt')) return 'pt-PT';
+  if (l.startsWith('es')) return 'es';
+  if (l.startsWith('en')) return 'en';
+  return null;
+}
+
+function initialLocale(): Locale {
+  return normaliseLocale(store.get('op.locale')) ?? 'pt-PT';
+}
+
+export function applyTheme(pref: ThemePref) {
+  const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+export const initialTheme = (): ThemePref => (store.get('op.theme') as ThemePref) || 'system';
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<Me | null>(null);
+  const [ready, setReady] = useState(false);
+  const [locale, setLocaleState] = useState<Locale>(initialLocale);
+  const [theme, setThemeState] = useState<ThemePref>(initialTheme);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const toastId = useRef(0);
+  const explicitLocale = useRef(!!store.get('op.locale'));
+
+  const t = useCallback((key: string, vars?: Record<string, string | number>) => translate(locale, key, vars), [locale]);
+
+  const errorText = useCallback((e: unknown) => {
+    const code = e instanceof ApiError ? e.code : 'generic';
+    const msg = translate(locale, `errors.${code}`);
+    return msg === `errors.${code}` ? translate(locale, 'errors.generic') : msg;
+  }, [locale]);
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'ok') => {
+    const id = ++toastId.current;
+    setToasts((x) => [...x, { id, text, tone }]);
+    setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 5000);
+  }, []);
+
+  const refreshMe = useCallback(async () => {
+    try {
+      const r = await get<{ user: Me | null; csrf: string | null }>('/me');
+      setCsrf(r.csrf);
+      setUser(r.user);
+      if (r.user && !explicitLocale.current) {
+        const l = normaliseLocale(r.user.locale);
+        if (l) setLocaleState(l);
+      }
+    } catch { /* offline: stay signed-out view */ }
+    finally { setReady(true); }
+  }, []);
+
+  useEffect(() => { void refreshMe(); }, [refreshMe]);
+  useEffect(() => onAuthLost(() => { setUser(null); setCsrf(null); }), []);
+
+  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+  useEffect(() => {
+    applyTheme(theme);
+    if (theme !== 'system') return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const fn = () => applyTheme('system');
+    mq.addEventListener('change', fn);
+    return () => mq.removeEventListener('change', fn);
+  }, [theme]);
+
+  const setLocale = useCallback((l: Locale) => {
+    setLocaleState(l);
+    explicitLocale.current = true;
+    store.set('op.locale', l);
+    if (user) patch('/me', { locale: l }).catch(() => {});
+  }, [user]);
+
+  const setTheme = useCallback((p: ThemePref) => { setThemeState(p); store.set('op.theme', p); }, []);
+
+  const signedIn = useCallback((u: Me, csrf: string) => {
+    setCsrf(csrf);
+    setUser(u);
+    // Keep an explicit on-device choice; otherwise adopt the account's language.
+    if (explicitLocale.current) { if (u.locale !== locale) patch('/me', { locale }).catch(() => {}); }
+    else { const l = normaliseLocale(u.locale); if (l) setLocaleState(l); }
+  }, [locale]);
+
+  const signOut = useCallback(async () => {
+    try { await post('/auth/logout'); } catch { /* cookie may already be gone */ }
+    setCsrf(null);
+    setUser(null);
+  }, []);
+
+  const hasRole = useCallback((...r: string[]) => !!user && (user.roles.includes('admin') || r.some((x) => user.roles.includes(x))), [user]);
+  const isStaff = hasRole('admin', 'moderator', 'editor');
+
+  const value = useMemo<AppCtx>(() => ({ user, ready, locale, setLocale, theme, setTheme, t, errorText, signedIn, signOut, refreshMe, setUser, toast, isStaff, hasRole }),
+    [user, ready, locale, setLocale, theme, setTheme, t, errorText, signedIn, signOut, refreshMe, toast, isStaff, hasRole]);
+
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <div className="fixed z-50 left-1/2 -translate-x-1/2 bottom-28 min-[900px]:bottom-6 flex flex-col gap-2 w-[min(92vw,420px)]" role="status" aria-live="polite">
+        {toasts.map((x) => (
+          <div key={x.id} className={`card card-shadow px-4 py-3 text-[15px] font-medium ${x.tone === 'error' ? 'notice-danger' : x.tone === 'ok' ? '' : ''}`}>
+            {x.text}
+          </div>
+        ))}
+      </div>
+    </Ctx.Provider>
+  );
+}
+
+export function useApp() {
+  const c = useContext(Ctx);
+  if (!c) throw new Error('AppProvider missing');
+  return c;
+}
+export const useT = () => useApp().t;

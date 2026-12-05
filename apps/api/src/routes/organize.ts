@@ -64,10 +64,18 @@ export function organizeRoutes(app: FastifyInstance) {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     if (!['owner', 'admin'].includes((await orgRole(id, u.id)) ?? '')) return reply.code(403).send({ error: 'forbidden' });
     const p = orgInputSchema.partial().safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const d = p.data;
-    await pool.query(`UPDATE organizations SET name = COALESCE($2, name), kind = COALESCE($3, kind), description = COALESCE($4, description), website = COALESCE($5, website),
-      city = COALESCE($6, city), country = COALESCE($7, country), contact_public = COALESCE($8, contact_public), queer_owned = COALESCE($9, queer_owned), updated_at = now() WHERE id = $1`,
-      [id, d.name ?? null, d.kind ?? null, d.description ?? null, d.website ?? null, d.city ?? null, d.country?.toUpperCase() ?? null, d.contactPublic ?? null, d.queerOwned ?? null]);
+    // Only fields actually sent are updated (partial() would otherwise re-apply defaults); empty strings clear optional text.
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const d = p.data as Record<string, any>;
+    const cols: Record<string, string> = { name: 'name', kind: 'kind', description: 'description', website: 'website', city: 'city', country: 'country', contactPublic: 'contact_public', queerOwned: 'queer_owned' };
+    const sets: string[] = []; const vals: unknown[] = [id];
+    for (const [k, col] of Object.entries(cols)) {
+      if (!Object.hasOwn(body, k)) continue;
+      let v = d[k]; if (k === 'country' && typeof v === 'string') v = v.toUpperCase();
+      if (v === '' && ['website', 'city', 'contactPublic'].includes(k)) v = null;
+      vals.push(v ?? null); sets.push(`${col} = $${vals.length}`);
+    }
+    if (sets.length) await pool.query(`UPDATE organizations SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
     await audit(u.id, 'org.updated', { kind: 'organization', id });
     return { ok: true };
   });
@@ -283,8 +291,8 @@ export function organizeRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const p = z.object({ body: z.string().max(3000).optional(), status: z.enum(['draft', 'pending_approval', 'approved', 'exported']).optional(), plannedFor: z.string().datetime({ offset: true }).nullable().optional() }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const d = await one<{ org_id: string }>('SELECT org_id FROM social_drafts WHERE id = $1', [(req.params as any).draftId]);
-    if (!d) return reply.code(404).send({ error: 'not_found' });
+    const d = await one<{ org_id: string | null }>('SELECT org_id FROM social_drafts WHERE id = $1', [(req.params as any).draftId]);
+    if (!d || !d.org_id) return reply.code(404).send({ error: 'not_found' });
     const role = await orgRole(d.org_id, u.id);
     if (!ORG_EDIT.includes(role ?? '')) return reply.code(404).send({ error: 'not_found' });
     if (p.data.status === 'approved' && !['owner', 'admin'].includes(role!)) return reply.code(403).send({ error: 'approver_required' });

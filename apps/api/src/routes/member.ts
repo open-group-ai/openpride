@@ -171,8 +171,9 @@ export function memberRoutes(app: FastifyInstance) {
   app.patch('/api/v1/me/plans/:id', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const p = planSchema.partial().safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const r = await pool.query(`UPDATE plans SET title = coalesce($3, title), notes = coalesce($4, notes), starts_on = coalesce($5::date, starts_on), event_ids = coalesce($6, event_ids), updated_at = now() WHERE id = $1 AND owner_id = $2`,
-      [(req.params as any).id, u.id, p.data.title ?? null, p.data.notes ?? null, p.data.startsOn ?? null, p.data.eventIds ?? null]);
+    const has = (k: string) => Object.hasOwn((req.body ?? {}) as object, k);
+    const r = await pool.query(`UPDATE plans SET title = coalesce($3, title), notes = CASE WHEN $7 THEN $4 ELSE notes END, starts_on = CASE WHEN $8 THEN $5::date ELSE starts_on END, event_ids = coalesce($6, event_ids), updated_at = now() WHERE id = $1 AND owner_id = $2`,
+      [(req.params as any).id, u.id, p.data.title ?? null, has('notes') ? (p.data.notes ?? '') : null, p.data.startsOn || null, has('eventIds') ? p.data.eventIds : null, has('notes'), has('startsOn')]);
     if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
     return { ok: true };
   });

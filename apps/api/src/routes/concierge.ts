@@ -76,7 +76,7 @@ export function conciergeRoutes(app: FastifyInstance) {
     if (!run) return reply.code(404).send({ error: 'not_found' });
     if (run.status !== 'awaiting_confirmation') return reply.code(409).send({ error: 'nothing_to_confirm', status: run.status });
     // Claim the run atomically so a double-submit cannot execute twice.
-    const claimed = await one(`UPDATE agent_runs SET status = 'running', updated_at = now() WHERE id = $1 AND status = 'awaiting_confirmation' RETURNING id`, [runId]);
+    const claimed = await one(`UPDATE agent_runs SET status = 'running', updated_at = now() WHERE id = $1 AND user_id = $2 AND status = 'awaiting_confirmation' RETURNING id`, [runId, u.id]);
     if (!claimed) return reply.code(409).send({ error: 'already_confirmed' });
     const results = [];
     try {

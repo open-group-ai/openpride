@@ -1,0 +1,205 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { ArrowRight, CalendarHeart, Compass, EyeOff, HeartHandshake, Lock, MessageCircle, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { useApp } from '../lib/app';
+import { useDocumentTitle, useQuery } from '../lib/hooks';
+import type { EventItem, Notification } from '../lib/types';
+import { EventGrid } from '../components/EventCard';
+import { Async, Empty, Section } from '../components/ui';
+import { fmtDate, fmtRelative } from '../lib/format';
+import { notificationText } from '../lib/notifications';
+
+function ConciergeBox({ big }: { big?: boolean }) {
+  const { t } = useApp();
+  const nav = useNavigate();
+  const [msg, setMsg] = useState('');
+  const examples = ['home.conciergeEx1', 'home.conciergeEx2', 'home.conciergeEx3'];
+  const go = (m: string) => nav(`/concierge?q=${encodeURIComponent(m)}`);
+  return (
+    <div className={`card card-shadow ${big ? 'p-5 sm:p-7' : 'p-5'} relative overflow-hidden`}>
+      <div className="pride-bar absolute inset-x-0 top-0" aria-hidden />
+      <div className="flex items-center gap-2 text-accent font-bold"><Sparkles size={18} aria-hidden />{t('nav.concierge')}</div>
+      <p className={`mt-2 ${big ? 'text-[20px]' : 'text-[17px]'} font-bold`}>{t('home.conciergeTitle')}</p>
+      <p className="text-sub mt-1 text-[15px]">{t('home.conciergeBody')}</p>
+      <form className="mt-4 flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim()) go(msg.trim()); }}>
+        <label htmlFor="home-concierge" className="sr-only">{t('concierge.inputLabel')}</label>
+        <input id="home-concierge" className="input flex-1" placeholder={t('concierge.placeholder')} value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={2000} />
+        <button className="btn btn-primary" type="submit">{t('home.ask')}<ArrowRight size={16} aria-hidden /></button>
+      </form>
+      <div className="flex flex-wrap gap-2 mt-3">
+        {examples.map((k) => <button key={k} type="button" className="chip" onClick={() => go(t(k))}>{t(k)}</button>)}
+      </div>
+    </div>
+  );
+}
+
+function Landing() {
+  const { t } = useApp();
+  useDocumentTitle(t('home.landingTitle'));
+  const events = useQuery<{ events: EventItem[] }>('/events?limit=6');
+  const promises = [
+    { icon: ShieldCheck, k: 'p1' }, { icon: EyeOff, k: 'p2' }, { icon: Lock, k: 'p3' }, { icon: HeartHandshake, k: 'p4' },
+  ];
+  const pillars = [
+    { icon: Compass, k: 'discover', to: '/discover' }, { icon: Users, k: 'community', to: '/community' },
+    { icon: MessageCircle, k: 'news', to: '/news' }, { icon: CalendarHeart, k: 'mylife', to: '/signup' },
+  ];
+  return (
+    <div>
+      <section className="border-b border-line bg-bg2">
+        <div className="container-op py-12 sm:py-20 grid gap-10 lg:grid-cols-[1.1fr_1fr] items-center">
+          <div>
+            <p className="badge badge-accent mb-4">{t('home.eyebrow')}</p>
+            <h1 className="text-[36px] sm:text-[52px] font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
+            <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
+            <div className="flex flex-wrap gap-3 mt-7">
+              <Link to="/discover" className="btn btn-dark">{t('home.ctaDiscover')}</Link>
+              <Link to="/signup" className="btn btn-outline">{t('home.ctaJoin')}</Link>
+            </div>
+          </div>
+          <ConciergeBox big />
+        </div>
+      </section>
+
+      <div className="container-op">
+        <Section title={t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+          <Async q={events}>
+            {(d) => d.events.length ? (
+              <>
+                <EventGrid events={d.events} />
+                {d.events.some((e) => e.is_demo) && <p className="hint mt-3">{t('home.demoNote')}</p>}
+              </>
+            ) : (
+              <Empty icon={<CalendarHeart size={28} />} title={t('home.noEventsTitle')} body={t('home.noEventsBody')}
+                action={<Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>} />
+            )}
+          </Async>
+        </Section>
+
+        <Section title={t('home.pillarsTitle')}>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {pillars.map((p) => (
+              <li key={p.k}>
+                <Link to={p.to} className="card p-5 flex flex-col gap-2 h-full hover:border-sub/40">
+                  <p.icon size={22} className="text-accent" aria-hidden />
+                  <span className="font-bold text-[17px]">{t(`home.pillars.${p.k}Title`)}</span>
+                  <span className="text-sub text-[14px]">{t(`home.pillars.${p.k}Body`)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+
+        <Section title={t('home.promiseTitle')}>
+          <div className="card p-6 sm:p-8 grid gap-6 md:grid-cols-2">
+            {promises.map((p) => (
+              <div key={p.k} className="flex gap-4">
+                <span className="w-11 h-11 rounded-[14px] bg-accent-soft text-accent flex items-center justify-center shrink-0" aria-hidden><p.icon size={22} /></span>
+                <div>
+                  <h3 className="font-bold text-[16px]">{t(`home.promise.${p.k}Title`)}</h3>
+                  <p className="text-sub text-[15px] mt-1">{t(`home.promise.${p.k}Body`)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-[15px]"><Link to="/safety" className="link">{t('home.readSafety')}</Link> · <Link to="/privacy" className="link">{t('home.readPrivacy')}</Link></p>
+        </Section>
+
+        <Section title={t('home.organisersTitle')}>
+          <div className="card p-6 sm:p-8 flex flex-col md:flex-row md:items-center gap-5 justify-between bg-accent-soft border-accent-line">
+            <div className="max-w-2xl">
+              <p className="text-[17px] font-semibold">{t('home.organisersBody')}</p>
+              <p className="text-sub mt-1 text-[15px]">{t('home.organisersHint')}</p>
+            </div>
+            <Link to="/organize" className="btn btn-primary shrink-0">{t('home.organiserCta')}</Link>
+          </div>
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+type HomeData = {
+  city: string | null; going: EventItem[]; saved: EventItem[]; plans: { id: string; title: string; starts_on: string | null; items: number | null }[];
+  followedOrgEvents: EventItem[]; groupsActivity: { id: string; body: string; kind: string; created_at: string; group_name: string; group_slug: string; author: string }[];
+  notifications: Notification[];
+};
+
+function MemberHome() {
+  const { t, user, locale } = useApp();
+  useDocumentTitle(t('nav.home'));
+  const home = useQuery<HomeData>('/me/home');
+  const nearby = useQuery<{ events: EventItem[] }>(home.data ? `/events?limit=6${home.data.city ? `&city=${encodeURIComponent(home.data.city)}` : ''}` : null);
+  return (
+    <div className="container-op">
+      <header className="pt-6 pb-2 sm:pt-10">
+        <h1 className="text-[28px] sm:text-[36px] font-extrabold">{t('home.hello', { name: user?.chosen_name || user?.display_name || '' })}</h1>
+        <p className="text-sub mt-1">{t('home.memberSub')}</p>
+      </header>
+      <div className="mt-5"><ConciergeBox /></div>
+      <Async q={home}>
+        {(d) => (
+          <>
+            <Section title={t('home.yourUpcoming')} action={<Link to="/me" className="link text-[15px]">{t('nav.myLife')}</Link>}>
+              {d.going.length ? <EventGrid events={d.going} compact /> : <Empty title={t('home.noRsvps')} action={<Link to="/discover" className="btn btn-outline">{t('home.ctaDiscover')}</Link>} />}
+            </Section>
+            {d.saved.length > 0 && <Section title={t('home.saved')}><EventGrid events={d.saved} compact /></Section>}
+            <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+              {!d.city && <p className="notice mb-3 text-[14px]">{t('home.setCity')} <Link to="/me/profile" className="link">{t('nav.profile')}</Link></p>}
+              <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />}</Async>
+            </Section>
+            {d.followedOrgEvents.length > 0 && <Section title={t('home.fromFollowed')}><EventGrid events={d.followedOrgEvents} compact /></Section>}
+            <div className="grid gap-6 lg:grid-cols-3 mt-10">
+              <section className="card p-5">
+                <h2 className="font-bold text-[18px] mb-3">{t('home.plans')}</h2>
+                {d.plans.length ? (
+                  <ul className="flex flex-col divide-y divide-line">
+                    {d.plans.map((p) => <li key={p.id} className="py-2"><Link to="/me/plans" className="font-semibold hover:underline">{p.title}</Link>
+                      <p className="text-sub text-[13px]">{p.starts_on ? fmtDate(p.starts_on, locale) : ''}{p.items ? ` · ${t('home.planItems', { n: p.items })}` : ''}</p></li>)}
+                  </ul>
+                ) : <p className="text-sub text-[15px]">{t('home.noPlans')}</p>}
+                <Link to="/me/plans" className="btn btn-sm btn-outline mt-3">{t('home.managePlans')}</Link>
+              </section>
+              <section className="card p-5">
+                <h2 className="font-bold text-[18px] mb-3">{t('home.groupActivity')}</h2>
+                {d.groupsActivity.length ? (
+                  <ul className="flex flex-col divide-y divide-line">
+                    {d.groupsActivity.map((p) => (
+                      <li key={p.id} className="py-2">
+                        <Link to={`/groups/${p.group_slug}`} className="font-semibold text-[14px] hover:underline">{p.group_name}</Link>
+                        <p className="text-[14px] line-clamp-2">{p.body}</p>
+                        <p className="text-sub text-[12px]">{p.author} · {fmtRelative(p.created_at, locale)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-sub text-[15px]">{t('home.noGroupActivity')}</p>}
+                <Link to="/community" className="btn btn-sm btn-outline mt-3">{t('nav.community')}</Link>
+              </section>
+              <section className="card p-5">
+                <h2 className="font-bold text-[18px] mb-3">{t('nav.notifications')}</h2>
+                {d.notifications.length ? (
+                  <ul className="flex flex-col divide-y divide-line">
+                    {d.notifications.map((n) => (
+                      <li key={n.id} className="py-2 text-[14px]">
+                        <span className={n.read_at ? 'text-sub' : 'font-semibold'}>{notificationText(n, t, locale)}</span>
+                        <p className="text-sub text-[12px]">{fmtRelative(n.created_at, locale)}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className="text-sub text-[15px]">{t('home.noNotifications')}</p>}
+                <Link to="/me/notifications" className="btn btn-sm btn-outline mt-3">{t('common.seeAll')}</Link>
+              </section>
+            </div>
+          </>
+        )}
+      </Async>
+    </div>
+  );
+}
+
+
+export default function Home() {
+  const { user, ready } = useApp();
+  if (!ready) return <div className="container-op py-10"><div className="skeleton h-64" /></div>;
+  return user ? <MemberHome /> : <Landing />;
+}

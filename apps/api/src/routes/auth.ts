@@ -1,6 +1,17 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { loginSchema, profileSchema, signupSchema } from '@openpride/shared';
+
+/** Map an Accept-Language header to a supported locale (pt-PT default for pt*). */
+export function pickLocale(h: unknown): string | null {
+  for (const part of String(h ?? '').toLowerCase().split(',')) {
+    const tag = part.split(';')[0].trim();
+    if (tag.startsWith('pt')) return 'pt-PT';
+    if (tag.startsWith('en')) return 'en';
+    if (tag.startsWith('es')) return 'es';
+  }
+  return null;
+}
 import { config } from '../config.ts';
 import { one, pool, q, tx } from '../db.ts';
 import { createSession, destroySession, requireUser } from '../auth.ts';
@@ -37,7 +48,7 @@ export function authRoutes(app: FastifyInstance) {
     const accountType = /@(example\.(com|org)|test\.openpride\.run)$/.test(p.data.email) ? 'test' : 'real';
     const user = await tx(async (c) => {
       const u = (await c.query(`INSERT INTO users(email, password_hash, display_name, roles, account_type, locale) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-        [p.data.email, await hashPassword(p.data.password), p.data.displayName, roles, accountType, (req.headers['accept-language'] ?? '').toString().slice(0, 5) || null])).rows[0];
+        [p.data.email, await hashPassword(p.data.password), p.data.displayName, roles, accountType, pickLocale(req.headers['accept-language'])])).rows[0];
       await c.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1,'terms_and_privacy',true)`, [u.id]);
       await audit(u.id, 'account.created', { kind: 'user', id: u.id }, {}, 'user', c);
       return u;
