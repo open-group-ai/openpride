@@ -243,6 +243,7 @@ export function organizeRoutes(app: FastifyInstance) {
     const p = z.object({ title: z.string().trim().min(2).max(100), description: z.string().max(1000).default(''), shiftStart: z.string().datetime({ offset: true }).nullable().optional(),
       shiftEnd: z.string().datetime({ offset: true }).nullable().optional(), slots: z.number().int().min(1).max(500) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (p.data.shiftStart && p.data.shiftEnd && new Date(p.data.shiftEnd) <= new Date(p.data.shiftStart)) return reply.code(400).send({ error: 'shift_end_before_start' });
     return one('INSERT INTO volunteer_roles(event_id, title, description, shift_start, shift_end, slots) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
       [id, p.data.title, p.data.description, p.data.shiftStart ?? null, p.data.shiftEnd ?? null, p.data.slots]);
   });
@@ -253,6 +254,55 @@ export function organizeRoutes(app: FastifyInstance) {
     const acc = await canEditEvent(r.event_id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
     await pool.query('DELETE FROM volunteer_roles WHERE id = $1', [(req.params as any).roleId]);
     return { ok: true };
+  });
+
+  app.patch('/api/v1/organize/roles/:roleId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { roleId } = req.params as any; if (!isUuid(roleId)) return reply.code(404).send({ error: 'not_found' });
+    const r = await one<{ event_id: string; shift_start: string | null; shift_end: string | null }>('SELECT event_id, shift_start, shift_end FROM volunteer_roles WHERE id = $1', [roleId]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(r.event_id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ title: z.string().trim().min(2).max(100).optional(), description: z.string().max(1000).optional(), slots: z.number().int().min(1).max(500).optional(),
+      shiftStart: z.string().datetime({ offset: true }).nullable().optional(), shiftEnd: z.string().datetime({ offset: true }).nullable().optional() }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const start = p.data.shiftStart !== undefined ? p.data.shiftStart : r.shift_start;
+    const end = p.data.shiftEnd !== undefined ? p.data.shiftEnd : r.shift_end;
+    if (start && end && new Date(end) <= new Date(start)) return reply.code(400).send({ error: 'shift_end_before_start' });
+    const filled = (await one<{ n: number }>('SELECT count(*)::int n FROM volunteer_signups WHERE role_id = $1', [roleId]))!.n;
+    // Never drop people who already signed up: slots cannot go below the current roster.
+    if (p.data.slots != null && p.data.slots < filled) return reply.code(409).send({ error: 'slots_below_filled', filled });
+    await pool.query(`UPDATE volunteer_roles SET title = coalesce($2, title), description = coalesce($3, description), slots = coalesce($4, slots), shift_start = $5, shift_end = $6 WHERE id = $1`,
+      [roleId, p.data.title ?? null, p.data.description ?? null, p.data.slots ?? null, start, end]);
+    if (filled && (p.data.shiftStart !== undefined || p.data.shiftEnd !== undefined)) {
+      const ids = (await q<{ user_id: string }>('SELECT user_id FROM volunteer_signups WHERE role_id = $1', [roleId])).map((x) => x.user_id);
+      const title = (await one<{ title: string }>('SELECT title FROM events WHERE id = $1', [r.event_id]))?.title ?? '';
+      for (const uid of ids) await notify(uid, 'volunteer.shift_changed', { eventId: r.event_id, roleId, title });
+    }
+    return { ok: true };
+  });
+  app.put('/api/v1/organize/events/:id/volunteer-settings', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ shiftCap: z.number().int().min(1).max(20).nullable() }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    await pool.query('UPDATE events SET volunteer_shift_cap = $2, updated_at = now() WHERE id = $1', [id, p.data.shiftCap]);
+    return { ok: true, shiftCap: p.data.shiftCap };
+  });
+  /** Message only the event's volunteers (optionally one shift). In-app notice; contact details stay private. */
+  app.post('/api/v1/organize/events/:id/volunteers/message', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ body: z.string().trim().min(3).max(1000), roleId: z.string().uuid().nullable().optional() }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`vol-msg:${id}`, 10, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    const ids = (await q<{ user_id: string }>(`SELECT DISTINCT s.user_id FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id
+      WHERE r.event_id = $1 AND ($2::uuid IS NULL OR r.id = $2)`, [id, p.data.roleId ?? null])).map((x) => x.user_id);
+    const title = (await one<{ title: string }>('SELECT title FROM events WHERE id = $1', [id]))?.title ?? '';
+    for (const uid of ids) await notify(uid, 'volunteer.message', { eventId: id, roleId: p.data.roleId ?? null, body: p.data.body, title });
+    await audit(u.id, 'volunteer.message_sent', { kind: 'event', id }, { recipients: ids.length });
+    return { ok: true, recipients: ids.length };
   });
 
   /* AI: event extraction (draft only — never publishes) */

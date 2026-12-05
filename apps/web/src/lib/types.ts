@@ -20,7 +20,8 @@ export type EventItem = {
   going_count: number; rsvp?: string; saved?: boolean;
 };
 
-export type EventDetail = EventItem & { description: string; org_id: string | null; address_private: string | null; has_private_address: boolean };
+export type EventDetail = EventItem & { description: string; org_id: string | null; address_private: string | null; has_private_address: boolean;
+  volunteer_shift_cap?: number | null; stale_unlisted?: boolean; also_listed_by?: { name: string; url: string | null; last_seen_at: string }[] };
 
 export type VolunteerRole = { id: string; title: string; description: string; shift_start: string | null; shift_end: string | null; slots: number; filled: number; mine?: boolean };
 

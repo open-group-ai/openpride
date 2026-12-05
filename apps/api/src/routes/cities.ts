@@ -45,7 +45,7 @@ export function cityRoutes(app: FastifyInstance) {
       listPlaces({ cityId: city.id, accessible, limit: 24 }),
       q(`SELECT o.id, o.slug, o.name, o.kind, o.description, o.website, o.city, o.country, o.logo_url, o.queer_owned, o.verification, o.is_demo,
            o.source_provider, o.source_id, o.source_attribution, o.data_license, o.trust_status, o.verified_at, o.last_checked_at, o.next_review_at
-         FROM organizations o WHERE (o.city_id = $1 OR lower(o.city) = ANY($2::text[])) AND ${demoFilter('o')} ORDER BY o.trust_status = 'source_verified' DESC, o.name LIMIT 24`, [city.id, cityNames(city)]),
+         FROM organizations o WHERE (o.city_id = $1 OR lower(o.city) = ANY($2::text[])) AND ${demoFilter('o')} AND o.hidden_at IS NULL ORDER BY o.trust_status = 'source_verified' DESC, o.name LIMIT 24`, [city.id, cityNames(city)]),
       q(`SELECT r.id, r.slug, r.name, r.provider, r.category, r.description, r.url, r.geography, r.languages, r.eligibility, r.contact, r.source_url, r.last_verified_at, r.is_demo,
            r.source_provider, r.source_id, r.source_attribution, r.data_license, r.trust_status, r.verified_at, r.next_review_at
          FROM resources r WHERE (r.city_id = $1 OR r.geography = lower($2)) AND ${demoFilter('r')} ORDER BY r.name LIMIT 24`, [city.id, city.country]),

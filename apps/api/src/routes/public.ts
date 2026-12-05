@@ -5,6 +5,7 @@ import { one, q } from '../db.ts';
 import { PUBLIC_EVENT_COLS, searchEvents, searchNews, searchResources, type EventFilters } from '../lib/discovery.ts';
 import { listCapabilities, listIntegrations } from '../lib/integrations.ts';
 import { isUuid } from '../lib/security.ts';
+import { alsoListedBy } from '../lib/sourceImport.ts';
 import { provenanceOf } from '../lib/cityGraph.ts';
 
 /** Provenance block for a public record (reads only provenance columns' source row; nothing private is returned). */
@@ -48,7 +49,7 @@ export function publicRoutes(app: FastifyInstance) {
 
   app.get('/api/v1/events/:ref', async (req, reply) => {
     const { ref } = req.params as { ref: string };
-    const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+    const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private, e.volunteer_shift_cap, (e.stale_hidden_at IS NOT NULL) AS stale_unlisted FROM events e LEFT JOIN organizations o ON o.id = e.org_id
                          WHERE ${isUuid(ref) ? 'e.id = $1' : 'e.slug = $1'} AND ${demoFilter('e')}`, [ref]);
     if (!e) return reply.code(404).send({ error: 'not_found' });
     const viewer = req.user;
@@ -68,7 +69,7 @@ export function publicRoutes(app: FastifyInstance) {
     const waitlist = await one<{ n: number }>(`SELECT count(*)::int AS n FROM rsvps WHERE event_id = $1 AND status = 'waitlist'`, [e.id]);
     const saved = viewer ? !!(await one(`SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = 'event' AND ref_id = $2`, [viewer.id, e.id])) : false;
     return {
-      event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id) },
+      event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id) },
       viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved },
       waitlist: waitlist?.n ?? 0, volunteerRoles: volunteer,
     };
@@ -86,7 +87,7 @@ export function publicRoutes(app: FastifyInstance) {
   // GET /api/v1/cities lives in routes/cities.ts (legacy `cities` shape preserved there).
 
   app.get('/api/v1/organizations', async (req) => {
-    const qs = req.query as any; const params: unknown[] = []; const w = [demoFilter('o')];
+    const qs = req.query as any; const params: unknown[] = []; const w = [demoFilter('o'), 'o.hidden_at IS NULL'];
     if (qs.kind) { params.push(qs.kind); w.push(`o.kind = $${params.length}`); }
     if (qs.city) { params.push(qs.city); w.push(`lower(o.city) = lower($${params.length})`); }
     if (qs.q) { params.push(`%${qs.q}%`); w.push(`o.name ILIKE $${params.length}`); }
@@ -99,7 +100,7 @@ export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/organizations/:slug', async (req, reply) => {
     const { slug } = req.params as { slug: string };
     const o = await one(`SELECT id, slug, name, kind, description, website, city, country, contact_public, logo_url, queer_owned, verification, is_demo, created_at
-                         FROM organizations o WHERE slug = $1 AND ${demoFilter('o')}`, [slug]);
+                         FROM organizations o WHERE slug = $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL`, [slug]);
     if (!o) return reply.code(404).send({ error: 'not_found' });
     const events = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
       WHERE e.org_id = $1 AND e.status IN ('published','cancelled') AND e.visibility = 'public' AND e.starts_at > now() - interval '1 day' ORDER BY e.starts_at LIMIT 20`, [o.id]);
@@ -169,7 +170,7 @@ export function publicRoutes(app: FastifyInstance) {
     const like = `%${s}%`;
     const [events, organizations, groups, news, resources] = await Promise.all([
       searchEvents({ q: s, limit: 8 }),
-      q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE name ILIKE $1 AND ${demoFilter('o')} LIMIT 8`, [like]),
+      q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE name ILIKE $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL LIMIT 8`, [like]),
       q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
       searchNews({ q: s, limit: 8 }),
       searchResources({ q: s, limit: 8 }),

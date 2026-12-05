@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { OWNED_TARGET, isBlockedBy, targetExists } from '../lib/moderation.ts';
 import { reportInputSchema } from '@openpride/shared';
 import { one, pool, q, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
@@ -133,15 +134,33 @@ export function memberRoutes(app: FastifyInstance) {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(400).send({ error: 'invalid' });
     const leave = (req.body as any)?.leave === true;
     const r = await tx(async (c) => {
-      const role = (await c.query('SELECT id, slots FROM volunteer_roles WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      const role = (await c.query(`SELECT r.id, r.slots, r.shift_start, r.shift_end, r.event_id FROM volunteer_roles r WHERE r.id = $1`, [id])).rows[0];
       if (!role) return { error: 'not_found' };
       if (leave) { await c.query('DELETE FROM volunteer_signups WHERE role_id = $1 AND user_id = $2', [id, u.id]); return { signedUp: false }; }
+      // Lock the event so slot, per-person cap and overlap checks are consistent across all of its shifts.
+      const ev = (await c.query(`SELECT status, starts_at, ends_at, created_by, volunteer_shift_cap FROM events WHERE id = $1 FOR UPDATE`, [role.event_id])).rows[0];
+      if (await isBlockedBy(ev.created_by, u.id)) return { error: 'not_found' };
+      if ((await c.query('SELECT 1 FROM volunteer_signups WHERE role_id = $1 AND user_id = $2', [id, u.id])).rowCount) return { signedUp: true };
+      const endsAt = role.shift_end ?? role.shift_start ?? ev.ends_at ?? ev.starts_at;
+      if (ev.status !== 'published' || (endsAt && new Date(endsAt) < new Date())) return { error: 'closed' };
       const n = (await c.query('SELECT count(*)::int AS n FROM volunteer_signups WHERE role_id = $1', [id])).rows[0].n;
       if (n >= role.slots) return { error: 'full' };
+      if (ev.volunteer_shift_cap) {
+        const mine = (await c.query(`SELECT count(*)::int AS n FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id WHERE r.event_id = $1 AND s.user_id = $2`, [role.event_id, u.id])).rows[0].n;
+        if (mine >= ev.volunteer_shift_cap) return { error: 'shift_cap', cap: ev.volunteer_shift_cap };
+      }
+      if (role.shift_start && role.shift_end) {
+        // Nobody can be in two places at once: refuse shifts that overlap one already taken (any event).
+        const clash = (await c.query(`SELECT r.title FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id
+          WHERE s.user_id = $1 AND r.shift_start IS NOT NULL AND r.shift_end IS NOT NULL
+            AND tstzrange(r.shift_start, r.shift_end) && tstzrange($2::timestamptz, $3::timestamptz) LIMIT 1`, [u.id, role.shift_start, role.shift_end])).rows[0];
+        if (clash) return { error: 'overlap', with: clash.title };
+      }
       await c.query('INSERT INTO volunteer_signups(role_id, user_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, u.id]);
       return { signedUp: true };
     });
-    if ('error' in r) return reply.code(409).send(r);
+    if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 409).send(r);
+    await audit(u.id, r.signedUp ? 'volunteer.signed_up' : 'volunteer.left', { kind: 'volunteer_role', id });
     return r;
   });
 
@@ -243,7 +262,10 @@ export function memberRoutes(app: FastifyInstance) {
   });
   app.delete('/api/v1/me/blocks/:id', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    await pool.query('DELETE FROM blocks WHERE user_id = $1 AND blocked_id = $2', [u.id, (req.params as any).id]);
+    // ?kind=mute|block removes only that relationship; without it both are removed (older clients).
+    const kind = (req.query as any)?.kind;
+    await pool.query(`DELETE FROM blocks WHERE user_id = $1 AND blocked_id::text = $2 AND ($3::text IS NULL OR kind = $3)`,
+      [u.id, (req.params as any).id, kind === 'mute' || kind === 'block' ? kind : null]);
     return { ok: true };
   });
 
@@ -251,11 +273,18 @@ export function memberRoutes(app: FastifyInstance) {
     const p = reportInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const ipKey = String(req.headers['x-forwarded-for'] ?? req.ip).split(',')[0];
     if (!(await rateLimit(`report:${req.user?.id ?? sha256(ipKey)}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    if (!(await targetExists(p.data.targetKind, p.data.targetId))) return reply.code(404).send({ error: 'not_found' });
+    if (req.user) {
+      // One open report per member and target: repeats would inflate counts without adding evidence.
+      const open = await one<{ id: string }>(`SELECT id FROM reports WHERE reporter_id = $1 AND target_kind = $2 AND target_id = $3 AND status = 'open'`, [req.user.id, p.data.targetKind, p.data.targetId]);
+      if (open) return { id: open.id, received: true, duplicate: true };
+    }
     let targetText = '';
     if (p.data.targetKind === 'post') targetText = (await one<{ body: string }>('SELECT body FROM posts WHERE id::text = $1', [p.data.targetId]))?.body ?? '';
     if (p.data.targetKind === 'comment') targetText = (await one<{ body: string }>('SELECT body FROM comments WHERE id::text = $1', [p.data.targetId]))?.body ?? '';
     const triage = await triageReport(p.data.reason, p.data.details, targetText);
-    const r = await one('INSERT INTO reports(reporter_id, target_kind, target_id, reason, details, priority, triage) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id',
+    const r = await one(`INSERT INTO reports(reporter_id, target_kind, target_id, reason, details, priority, triage) VALUES ($1,$2,$3,$4,$5,$6,$7)
+      ON CONFLICT (reporter_id, target_kind, target_id) WHERE status = 'open' AND reporter_id IS NOT NULL DO UPDATE SET details = reports.details RETURNING id`,
       [req.user?.id ?? null, p.data.targetKind, p.data.targetId, p.data.reason, p.data.details, triage.priority, triage]);
     await audit(req.user?.id ?? null, 'report.filed', { kind: p.data.targetKind, id: p.data.targetId }, { reason: p.data.reason, priority: triage.priority });
     return { id: r.id, received: true };
@@ -265,18 +294,18 @@ export function memberRoutes(app: FastifyInstance) {
     // Decisions that affected this member's content, with recourse.
     return { decisions: await q(`SELECT r.id, r.target_kind, r.reason, r.status, r.resolution, r.resolved_at,
         (SELECT status FROM appeals a WHERE a.report_id = r.id AND a.user_id = $1 LIMIT 1) AS appeal
-      FROM reports r WHERE r.status = 'actioned' AND ((r.target_kind = 'post' AND r.target_id IN (SELECT id::text FROM posts WHERE author_id = $1))
-        OR (r.target_kind = 'comment' AND r.target_id IN (SELECT id::text FROM comments WHERE author_id = $1)) OR (r.target_kind = 'user' AND r.target_id = $1::text))
+      FROM reports r WHERE r.status = 'actioned' AND ${OWNED_TARGET('$1')}
       ORDER BY r.resolved_at DESC`, [u.id]) };
   });
   app.post('/api/v1/reports/:id/appeal', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const p = z.object({ body: z.string().trim().min(10).max(2000) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const id = (req.params as any).id; if (!isUuid(id)) return reply.code(400).send({ error: 'invalid' });
-    const r = await one(`SELECT r.id FROM reports r WHERE r.id = $1 AND r.status = 'actioned' AND ((r.target_kind = 'post' AND r.target_id IN (SELECT id::text FROM posts WHERE author_id = $2))
-        OR (r.target_kind = 'comment' AND r.target_id IN (SELECT id::text FROM comments WHERE author_id = $2)) OR (r.target_kind = 'user' AND r.target_id = $2::text))`, [id, u.id]);
+    const r = await one(`SELECT r.id FROM reports r WHERE r.id = $1 AND r.status = 'actioned' AND ${OWNED_TARGET('$2')}`, [id, u.id]);
     if (!r) return reply.code(404).send({ error: 'not_found' });
-    await pool.query('INSERT INTO appeals(report_id, user_id, body) VALUES ($1,$2,$3)', [id, u.id, p.data.body]);
+    const ins = await one('INSERT INTO appeals(report_id, user_id, body) VALUES ($1,$2,$3) ON CONFLICT (report_id, user_id) DO NOTHING RETURNING id', [id, u.id, p.data.body]);
+    if (!ins) return reply.code(409).send({ error: 'already_appealed' });
+    await audit(u.id, 'moderation.appeal_filed', { kind: 'report', id });
     return { ok: true };
   });
 

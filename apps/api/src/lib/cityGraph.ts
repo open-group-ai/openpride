@@ -139,7 +139,7 @@ export async function resolvePublic(kind: string, id: string): Promise<{ slug: s
     case 'neighborhood': return one(`SELECT slug, name FROM neighborhoods n WHERE id = $1 AND ${demo('n')}`, [id]);
     case 'place': return one(`SELECT slug, name FROM places p WHERE id = $1 AND status = 'active' AND ${demo('p')}`, [id]);
     case 'event': return one(`SELECT slug, title AS name FROM events e WHERE id = $1 AND status IN ('published','cancelled') AND visibility = 'public' AND ${demo('e')}`, [id]);
-    case 'organization': return one(`SELECT slug, name FROM organizations o WHERE id = $1 AND ${demo('o')}`, [id]);
+    case 'organization': return one(`SELECT slug, name FROM organizations o WHERE id = $1 AND ${demo('o')} AND o.hidden_at IS NULL`, [id]);
     case 'resource': return one(`SELECT slug, name FROM resources r WHERE id = $1 AND ${demo('r')}`, [id]);
     case 'news': return one(`SELECT NULL::text AS slug, title AS name FROM news_items WHERE id = $1 AND status = 'published'`, [id]);
     default: return null;
@@ -174,7 +174,7 @@ export async function cityQuality(city: any) {
     q(`SELECT p.address, p.lat, p.website, p.description, p.neighborhood_id, p.accessibility, p.last_checked_at AS checked, p.trust_status
        FROM places p WHERE p.city_id = $1 AND p.status = 'active' AND ${demoFilter('p')}`, [city.id]),
     q(`SELECT o.description, o.website, o.city, o.last_checked_at AS checked, o.trust_status FROM organizations o
-       WHERE (o.city_id = $1 OR lower(o.city) = ANY($2::text[])) AND ${demoFilter('o')}`, [city.id, cityNames(city)]),
+       WHERE (o.city_id = $1 OR lower(o.city) = ANY($2::text[])) AND ${demoFilter('o')} AND o.hidden_at IS NULL`, [city.id, cityNames(city)]),
     q(`SELECT r.description, r.url, r.languages, r.eligibility, r.last_verified_at AS checked, r.trust_status FROM resources r
        WHERE (r.city_id = $1 OR r.geography = lower($2)) AND ${demoFilter('r')}`, [city.id, city.country]),
   ]);

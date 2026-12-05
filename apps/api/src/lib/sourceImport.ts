@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { EVENT_CATEGORIES } from '@openpride/shared';
-import { one, q } from '../db.ts';
+import { one, pool, q } from '../db.ts';
 import { EVENT_IN_CITY } from './cityGraph.ts';
 import { uniqueSlug } from './security.ts';
 
@@ -171,6 +171,9 @@ export async function planRows(rows: Row[], sourceId: string, cityId: string): P
       out.push({ ...r, action: changed.length ? 'update' : 'unchanged', reasons: changed, matchId: existing.id });
       continue;
     }
+    // Already merged into another source's event on an earlier import: confirm the link, never re-create.
+    const linked = await one<any>(`SELECT l.event_id, e.title FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.graph_source_id = $1 AND l.source_record_id = $2`, [sourceId, r.sourceRecordId]);
+    if (linked) { out.push({ ...r, action: 'unchanged', reasons: ['linked'], matchId: linked.event_id, matchTitle: linked.title }); continue; }
     if (r.cancelled) { out.push({ ...r, action: 'invalid', reasons: ['cancelled_new'] }); continue; }
     // Cross-source duplicate: same city, start within 30 minutes and a very similar title.
     const dup = await one<any>(`SELECT e.id, e.title FROM events e WHERE ${EVENT_IN_CITY('$1')} AND e.is_demo = false AND e.status <> 'draft'
@@ -209,21 +212,34 @@ export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: P
           status = CASE WHEN $9 THEN 'cancelled' WHEN status = 'cancelled' THEN 'published' ELSE status END,
           cancel_reason = CASE WHEN $9 THEN 'Cancelled by source' ELSE NULL END,
           rescheduled_from = CASE WHEN starts_at <> $5::timestamptz THEN starts_at ELSE rescheduled_from END,
-          last_verified_at = now(), import_batch_id = $10, updated_at = now() WHERE id = $1`,
+          last_verified_at = now(), import_batch_id = $10, updated_at = now(),
+          visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`,
         [prev.id, r.title, r.description, r.description.slice(0, 280), r.startsAt, r.endsAt, r.venue, r.url, r.cancelled, batch.id]);
       results.push({ sourceRecordId: r.sourceRecordId, action: 'updated', eventId: prev.id, previous: prev });
     } else if (r.action === 'unchanged' && r.matchId) {
-      await cx.query(`UPDATE events SET last_verified_at = now() WHERE id = $1`, [r.matchId]); // freshness: confirmed by the source
+      // Freshness: confirmed by the source (or by a merged second source).
+      await cx.query(`UPDATE events SET last_verified_at = now(), visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`, [r.matchId]);
+      if (r.reasons.includes('linked')) await cx.query(`UPDATE event_source_links SET last_seen_at = now(), source_url = coalesce($3, source_url) WHERE graph_source_id = $1 AND source_record_id = $2`, [src.id, r.sourceRecordId, r.url]);
       results.push({ sourceRecordId: r.sourceRecordId, action: 'confirmed', eventId: r.matchId });
+    } else if (r.action === 'duplicate' && r.matchId) {
+      // Merge: the existing event keeps its own provenance; this source is recorded as another listing of it.
+      const ins = await cx.query(`INSERT INTO event_source_links(event_id, graph_source_id, source_record_id, source_url, import_batch_id) VALUES ($1,$2,$3,$4,$5)
+        ON CONFLICT (graph_source_id, source_record_id) DO NOTHING RETURNING event_id`, [r.matchId, src.id, r.sourceRecordId, r.url ?? src.canonical_url, batch.id]);
+      if (ins.rowCount) {
+        await cx.query(`UPDATE events SET last_verified_at = now(), visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`, [r.matchId]);
+        results.push({ sourceRecordId: r.sourceRecordId, action: 'linked', eventId: r.matchId, sourceId: src.id });
+      }
     }
   }
   return results;
 }
 
 export async function rollbackResults(cx: pg.PoolClient, results: any[]) {
-  let removed = 0, hidden = 0, restored = 0;
+  let removed = 0, hidden = 0, restored = 0, unlinked = 0;
   for (const r of [...results].reverse()) {
-    if (r.action === 'created') {
+    if (r.action === 'linked') {
+      unlinked += (await cx.query('DELETE FROM event_source_links WHERE graph_source_id = $1 AND source_record_id = $2', [r.sourceId, r.sourceRecordId])).rowCount ?? 0;
+    } else if (r.action === 'created') {
       // Keep members' RSVPs meaningful: an event someone responded to is cancelled, not deleted.
       const used = (await cx.query('SELECT 1 FROM rsvps WHERE event_id = $1 LIMIT 1', [r.eventId])).rowCount;
       if (used) { await cx.query(`UPDATE events SET status = 'cancelled', cancel_reason = 'Import rolled back', updated_at = now() WHERE id = $1`, [r.eventId]); hidden++; }
@@ -236,7 +252,34 @@ export async function rollbackResults(cx: pg.PoolClient, results: any[]) {
       restored++;
     }
   }
-  return { removed, hidden, restored };
+  return { removed, hidden, restored, unlinked };
+}
+
+/** Days without confirmation after which an imported event is unlisted (2× the event freshness window). */
+export const STALE_HIDE_DAYS = 28;
+
+/**
+ * Stale auto-hide (§2.1): an upcoming imported event that no enabled source has confirmed recently (or whose
+ * source was switched off) is unlisted — removed from discovery, search, hubs and sitemaps but still reachable by
+ * link with its freshness marked. It is relisted as soon as an enabled source confirms it again. Nothing is deleted.
+ */
+export async function staleSweep() {
+  const confirmedElsewhere = `EXISTS (SELECT 1 FROM event_source_links l JOIN graph_sources s2 ON s2.id = l.graph_source_id
+      WHERE l.event_id = e.id AND s2.enabled AND l.last_seen_at > now() - make_interval(days => ${STALE_HIDE_DAYS}))`;
+  const hidden = await pool.query(`UPDATE events e SET visibility = 'unlisted', stale_hidden_at = now() FROM graph_sources s
+    WHERE s.id = e.graph_source_id AND e.visibility = 'public' AND e.stale_hidden_at IS NULL AND e.status = 'published' AND e.starts_at > now()
+      AND (NOT s.enabled OR coalesce(e.last_verified_at, e.first_seen_at, e.created_at) < now() - make_interval(days => ${STALE_HIDE_DAYS}))
+      AND NOT ${confirmedElsewhere}`);
+  const relisted = await pool.query(`UPDATE events e SET visibility = 'public', stale_hidden_at = NULL FROM graph_sources s
+    WHERE s.id = e.graph_source_id AND e.stale_hidden_at IS NOT NULL AND e.visibility = 'unlisted'
+      AND ((s.enabled AND coalesce(e.last_verified_at, e.first_seen_at, e.created_at) >= now() - make_interval(days => ${STALE_HIDE_DAYS})) OR ${confirmedElsewhere})`);
+  return { hidden: hidden.rowCount ?? 0, relisted: relisted.rowCount ?? 0 };
+}
+
+/** Other sources that also list an event (merged duplicates), for public provenance. */
+export async function alsoListedBy(eventId: string) {
+  return q<{ name: string; url: string | null; last_seen_at: string }>(`SELECT s.name, l.source_url AS url, l.last_seen_at FROM event_source_links l JOIN graph_sources s ON s.id = l.graph_source_id
+    WHERE l.event_id = $1 AND s.enabled ORDER BY l.first_seen_at`, [eventId]);
 }
 
 export async function recentBatches(sourceId: string) {

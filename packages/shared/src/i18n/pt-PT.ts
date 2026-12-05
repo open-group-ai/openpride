@@ -246,7 +246,14 @@ export const pt = {
     "corrupt_image": "Não foi possível ler a imagem.",
     "corrupt_pdf": "Não foi possível ler o PDF.",
     "pdf_no_text": "Este PDF não tem texto legível (é uma digitalização). Carregue antes uma imagem do cartaz.",
-    "event_cancelled": "Este evento foi cancelado."
+    "event_cancelled": "Este evento foi cancelado.",
+    "overlap": "Já tem um turno a essa hora.",
+    "shift_cap": "Atingiu o limite de turnos para este evento.",
+    "closed": "As inscrições para este turno estão fechadas.",
+    "already_appealed": "Já recorreu desta decisão.",
+    "slots_below_filled": "Não pode ter menos vagas do que pessoas inscritas.",
+    "shift_end_before_start": "O fim do turno tem de ser depois do início.",
+    "group_restricted": "Este grupo foi restringido pela moderação. Não é possível publicar."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -700,7 +707,11 @@ export const pt = {
     "discussionHint": "Visível publicamente. Não partilhes dados pessoais.",
     "posted": "Publicado.",
     "signInToDiscuss": "Inicia sessão para participar na discussão.",
-    "noDiscussion": "Ainda não há mensagens. Sê a primeira pessoa a perguntar."
+    "noDiscussion": "Ainda não há mensagens. Sê a primeira pessoa a perguntar.",
+    "volunteerCap": "Pode inscrever-se em até {n} {n|turno|turnos} neste evento. Turnos sobrepostos não são permitidos.",
+    "volunteerNoOverlap": "Turnos sobrepostos não são permitidos.",
+    "staleUnlisted": "A fonte deste evento não o confirma há algum tempo, por isso deixou de aparecer nas listas. Confirme os detalhes com a organização antes de ir.",
+    "alsoListedBy": "Também listado por"
   },
   "orgs": {
     "title": "Organizações",
@@ -1108,7 +1119,9 @@ export const pt = {
       "event_announcement": "Anúncio de «{title}»: {body}",
       "generic": "Tens uma nova notificação.",
       "event_reminder": "Lembrete: “{title}” começa {startsAt}",
-      "digest_ready": "O seu resumo: {n} {n|evento|eventos} do que segue"
+      "digest_ready": "O seu resumo: {n} {n|evento|eventos} do que segue",
+      "volunteer_message": "Voluntariado em “{title}”: {body}",
+      "volunteer_shift_changed": "O horário do seu turno em “{title}” mudou."
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -1291,7 +1304,21 @@ export const pt = {
       "slots": "Vagas",
       "shiftStart": "Início do turno",
       "shiftEnd": "Fim do turno",
-      "roster": "Inscritos"
+      "roster": "Inscritos",
+      "cap": "Turnos por pessoa",
+      "capHint": "Turnos sobrepostos são sempre recusados.",
+      "capNone": "Sem limite",
+      "capN": "Até {n}",
+      "capSaved": "Limite guardado.",
+      "fewer": "Menos uma vaga em {title}",
+      "more": "Mais uma vaga em {title}",
+      "message": "Mensagem a voluntários",
+      "messageHint": "Chega como notificação na app. Os contactos dos voluntários ficam privados.",
+      "messageTo": "Para",
+      "allVolunteers": "Todos os voluntários",
+      "messageBody": "Mensagem",
+      "send": "Enviar",
+      "messageSent": "Enviada a {n} {n|pessoa|pessoas}."
     },
     "verification": {
       "unverified": "Não verificada",
@@ -1896,7 +1923,7 @@ export const pt = {
           "create": "Novo",
           "update": "Atualizar",
           "unchanged": "Sem alterações",
-          "duplicate": "Possível duplicado",
+          "duplicate": "Juntar a evento existente",
           "expired": "Passado",
           "invalid": "Ignorado"
         },
@@ -1920,8 +1947,10 @@ export const pt = {
           "endsAt": "fim",
           "venue": "local",
           "description": "descrição",
-          "status": "estado"
-        }
+          "status": "estado",
+          "linked": "já junto a outro evento"
+        },
+        "mergeHint": "Eventos repetidos de outra fonte não são criados de novo: ficam ligados ao evento existente, com a origem guardada."
       },
       "s": {
         "name": "Nome",

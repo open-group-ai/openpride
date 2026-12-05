@@ -159,9 +159,9 @@ export function BlocksTab() {
   const { t } = useApp();
   const q = useQuery<{ blocks: { id: string; kind: string; display_name: string }[] }>('/me/blocks');
   const { pending, run } = useAction();
-  const unblock = async (id: string) => {
-    const r = await run(id, () => del(`/me/blocks/${id}`), t('me.blocks.unblocked'));
-    if (r) q.setData((d) => d && ({ blocks: d.blocks.filter((b) => b.id !== id) }));
+  const unblock = async (id: string, kind: string) => {
+    const r = await run(id + kind, () => del(`/me/blocks/${id}?kind=${kind === 'mute' ? 'mute' : 'block'}`), t('me.blocks.unblocked'));
+    if (r) q.setData((d) => d && ({ blocks: d.blocks.filter((b) => !(b.id === id && b.kind === kind)) }));
   };
   return (
     <div className="flex flex-col gap-4 max-w-3xl">
@@ -170,9 +170,9 @@ export function BlocksTab() {
         {(d) => d.blocks.length ? (
           <ul className="flex flex-col gap-2">
             {d.blocks.map((b) => (
-              <li key={b.id} className="card p-4 flex items-center justify-between gap-3">
+              <li key={b.id + b.kind} className="card p-4 flex items-center justify-between gap-3">
                 <div><p className="font-semibold">{b.display_name}</p><p className="text-sub text-[13px]">{t(`me.blocks.kind.${b.kind === 'mute' ? 'mute' : 'block'}`)}</p></div>
-                <button type="button" className="btn btn-sm btn-outline" disabled={pending === b.id} onClick={() => unblock(b.id)}>
+                <button type="button" className="btn btn-sm btn-outline" disabled={pending === b.id + b.kind} onClick={() => unblock(b.id, b.kind)}>
                   {b.kind === 'mute' ? t('me.blocks.unmute') : t('me.blocks.unblock')}
                 </button>
               </li>

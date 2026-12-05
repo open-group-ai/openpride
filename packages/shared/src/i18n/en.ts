@@ -248,7 +248,14 @@ export const en: Messages = {
     "corrupt_image": "The image could not be read.",
     "corrupt_pdf": "The PDF could not be read.",
     "pdf_no_text": "This PDF has no readable text (it is a scan). Upload an image of the poster instead.",
-    "event_cancelled": "This event was cancelled."
+    "event_cancelled": "This event was cancelled.",
+    "overlap": "You already have a shift at that time.",
+    "shift_cap": "You have reached the shift limit for this event.",
+    "closed": "Signups for this shift are closed.",
+    "already_appealed": "You have already appealed this decision.",
+    "slots_below_filled": "You can't have fewer spots than people signed up.",
+    "shift_end_before_start": "The shift must end after it starts.",
+    "group_restricted": "This group was restricted by moderators. Posting is turned off."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -702,7 +709,11 @@ export const en: Messages = {
     "discussionHint": "Publicly visible. Don't share personal data.",
     "posted": "Posted.",
     "signInToDiscuss": "Sign in to join the discussion.",
-    "noDiscussion": "No messages yet. Be the first to ask."
+    "noDiscussion": "No messages yet. Be the first to ask.",
+    "volunteerCap": "You can sign up for up to {n} {n|shift|shifts} at this event. Overlapping shifts are not allowed.",
+    "volunteerNoOverlap": "Overlapping shifts are not allowed.",
+    "staleUnlisted": "Its source hasn't confirmed this event for a while, so it no longer appears in listings. Check the details with the organizer before you go.",
+    "alsoListedBy": "Also listed by"
   },
   "orgs": {
     "title": "Organisations",
@@ -1110,7 +1121,9 @@ export const en: Messages = {
       "event_announcement": "Announcement for “{title}”: {body}",
       "generic": "You have a new notification.",
       "event_reminder": "Reminder: “{title}” starts {startsAt}",
-      "digest_ready": "Your digest: {n} upcoming {n|event|events} from what you follow"
+      "digest_ready": "Your digest: {n} upcoming {n|event|events} from what you follow",
+      "volunteer_message": "Volunteers at “{title}”: {body}",
+      "volunteer_shift_changed": "The time of your shift at “{title}” changed."
     },
     "orgRoles": {
       "owner": "owner",
@@ -1293,7 +1306,21 @@ export const en: Messages = {
       "slots": "Spots",
       "shiftStart": "Shift start",
       "shiftEnd": "Shift end",
-      "roster": "Signed up"
+      "roster": "Signed up",
+      "cap": "Shifts per person",
+      "capHint": "Overlapping shifts are always refused.",
+      "capNone": "No limit",
+      "capN": "Up to {n}",
+      "capSaved": "Limit saved.",
+      "fewer": "One fewer spot for {title}",
+      "more": "One more spot for {title}",
+      "message": "Message volunteers",
+      "messageHint": "Arrives as an in-app notification. Volunteers' contact details stay private.",
+      "messageTo": "To",
+      "allVolunteers": "All volunteers",
+      "messageBody": "Message",
+      "send": "Send",
+      "messageSent": "Sent to {n} {n|person|people}."
     },
     "verification": {
       "unverified": "Unverified",
@@ -1898,7 +1925,7 @@ export const en: Messages = {
           "create": "New",
           "update": "Update",
           "unchanged": "Unchanged",
-          "duplicate": "Possible duplicate",
+          "duplicate": "Merge into existing",
           "expired": "Past",
           "invalid": "Skipped"
         },
@@ -1922,8 +1949,10 @@ export const en: Messages = {
           "endsAt": "end",
           "venue": "venue",
           "description": "description",
-          "status": "status"
-        }
+          "status": "status",
+          "linked": "already merged"
+        },
+        "mergeHint": "Repeats from another source are not created again: they are linked to the existing event and their source is kept."
       },
       "s": {
         "name": "Name",

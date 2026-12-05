@@ -1,4 +1,5 @@
 import { config } from './config.ts';
+import { staleSweep } from './lib/sourceImport.ts';
 import { pool, q } from './db.ts';
 import { deliverMail, mailEnabled } from './lib/mail.ts';
 import { ingestAll, summarizePending } from './lib/news.ts';
@@ -66,6 +67,7 @@ const jobs: Job[] = [
   { name: 'workflows', everyMs: 60_000, run: resumeStaleWorkflows, last: 0, busy: false },
   { name: 'reminders', everyMs: 10 * 60_000, run: runReminders, last: 0, busy: false },
   { name: 'digests', everyMs: 15 * 60_000, run: runDigests, last: 0, busy: false },
+  { name: 'stale_sweep', everyMs: 60 * 60_000, run: staleSweep, last: 0, busy: false },
   { name: 'cleanup', everyMs: 6 * 60 * 60_000, run: cleanup, last: 0, busy: false },
 ];
 
