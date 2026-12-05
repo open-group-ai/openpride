@@ -247,7 +247,8 @@ export const es: Messages = {
     "empty_file": "El archivo está vacío.",
     "corrupt_image": "No se pudo leer la imagen.",
     "corrupt_pdf": "No se pudo leer el PDF.",
-    "pdf_no_text": "Este PDF no tiene texto legible (es un escaneo). Sube mejor una imagen del cartel."
+    "pdf_no_text": "Este PDF no tiene texto legible (es un escaneo). Sube mejor una imagen del cartel.",
+    "event_cancelled": "Este evento fue cancelado."
   },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
@@ -1260,7 +1261,9 @@ export const es: Messages = {
       "going": "Van",
       "waitlist": "En lista de espera",
       "saves": "Guardados",
-      "volunteers": "Voluntariado"
+      "volunteers": "Voluntariado",
+      "views30": "Visitas (30 días)",
+      "measured": "Recuentos reales: las visitas excluyen robots y a tu equipo."
     },
     "status": {
       "draft": "Borrador",
@@ -1289,7 +1292,8 @@ export const es: Messages = {
       "roleTitle": "Nombre del puesto",
       "slots": "Plazas",
       "shiftStart": "Inicio del turno",
-      "shiftEnd": "Fin del turno"
+      "shiftEnd": "Fin del turno",
+      "roster": "Inscritos"
     },
     "verification": {
       "unverified": "Sin verificar",
@@ -1492,6 +1496,18 @@ export const es: Messages = {
         "approved": "Aprobar",
         "exported": "Marcar como publicado"
       }
+    },
+    "repeat": {
+      "title": "Repetir evento",
+      "intro": "Crea las próximas fechas como borradores a la misma hora local (incluido el cambio de hora). Publica cada una cuando esté lista.",
+      "every": "Repetir",
+      "weekly": "Cada semana",
+      "biweekly": "Cada 2 semanas",
+      "monthly": "Cada mes",
+      "count": "Cuántas fechas",
+      "create": "Crear borradores",
+      "done": "{n} {n|borrador creado|borradores creados}.",
+      "skipped": "{n} ya existía(n)."
     }
   },
   "admin": {
@@ -2563,5 +2579,68 @@ export const es: Messages = {
     "done": "Hecho. No recibirás más el resumen.",
     "doneAll": "Hecho. Todas las alertas están desactivadas.",
     "invalid": "Este enlace ya no es válido. Puedes gestionar las alertas en tu perfil."
+  },
+  "partner": {
+    "open": "Resumen",
+    "title": "Panel de socio",
+    "next": "Próximos pasos",
+    "allGood": "Todo está al día. Nada necesita tu atención ahora.",
+    "actions": {
+      "review_corrections": "Revisar {n} {n|corrección abierta|correcciones abiertas} sugerida(s) por la comunidad",
+      "refresh_listings": "Confirmar {n} {n|evento|eventos} sin actualizar desde hace más de {days} días",
+      "publish_drafts": "Revisar y publicar {n} {n|borrador|borradores}",
+      "approve_social": "Aprobar {n} {n|publicación social|publicaciones sociales} en espera",
+      "add_event": "Añadir el próximo evento — no hay eventos publicados próximos",
+      "request_verification": "Solicitar la verificación desde la página pública",
+      "add_volunteer_roles": "Crear funciones de voluntariado para {n} {n|evento concurrido|eventos concurridos}"
+    },
+    "tiles": {
+      "upcoming": "Próximos eventos",
+      "going": "Asistencias confirmadas",
+      "saves": "Guardados",
+      "views30": "Visitas (30 días)",
+      "corrections": "Correcciones abiertas"
+    },
+    "measured": "Medido a partir de registros reales: respuestas, guardados y visitas a las páginas de eventos (sin robots ni visitas del equipo). 30 días anteriores: {prev} visitas. Nada es estimado.",
+    "corrections": "Correcciones sugeridas",
+    "noCorrections": "No hay correcciones abiertas.",
+    "correctionsHint": "Actualiza el evento; el equipo editorial cierra la corrección tras comprobarla.",
+    "correctionKind": {
+      "correction": "Corrección",
+      "duplicate": "Duplicado",
+      "stale": "Desactualizado"
+    },
+    "viewListing": "Ver el evento",
+    "listings": "Eventos y borradores",
+    "noEvents": "Aún no hay eventos próximos ni borradores.",
+    "stale": "Sin actualizar desde hace {days}+ días",
+    "openCorrections": "{n} {n|corrección|correcciones}",
+    "eventStats": "{going} van · {saves} guardados · {views} visitas (30 d)",
+    "calendar": "Calendario de contenidos",
+    "noSocial": "Aún no hay borradores sociales. Créalos desde un evento publicado.",
+    "calendarHint": "OpenPride nunca publica en redes sociales por ti: copia el texto aprobado y publícalo desde tu cuenta.",
+    "unscheduled": "Sin fecha",
+    "history": "Historial del equipo",
+    "noHistory": "Aún no hay actividad registrada.",
+    "actorKind": {
+      "agent": "Asistente (borrador)",
+      "system": "Sistema",
+      "admin": "Equipo de OpenPride",
+      "user": "Miembro"
+    },
+    "audit": {
+      "org_created": "creó la organización",
+      "org_updated": "actualizó la organización",
+      "org_member_set": "cambió un rol del equipo",
+      "org_member_removed": "eliminó a un miembro del equipo",
+      "org_claim_submitted": "solicitó la gestión de la organización",
+      "event_created": "creó el evento",
+      "event_updated": "actualizó el evento",
+      "event_published": "publicó el evento",
+      "event_cancelled": "canceló el evento",
+      "event_announced": "envió un aviso",
+      "event_draft_deleted": "eliminó un borrador",
+      "event_repeated": "creó las siguientes fechas"
+    }
   }
 };

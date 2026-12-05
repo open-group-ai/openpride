@@ -9,7 +9,7 @@ import type { EventDetail as Ev, Post, VolunteerRole } from '../lib/types';
 import { EventBadges, priceLabel, sourceName } from '../components/EventCard';
 import { PostCard } from '../components/PostCard';
 import { ReportButton } from '../components/ReportDialog';
-import { ProvenancePanel, eventProvenance } from '../components/Provenance';
+import { ProvenancePanel, TrustBadge, eventProvenance } from '../components/Provenance';
 import { AddToPassport } from './me/Passport';
 import { Async, ErrorState, Loading, SignInPrompt } from '../components/ui';
 import { track } from '../lib/analytics';
@@ -155,6 +155,7 @@ export default function EventDetail() {
         <article>
           <EventBadges e={{ ...e, rsvp: d.viewer.rsvp ?? undefined }} />
           <h1 className="text-[30px] sm:text-[40px] font-extrabold mt-2 leading-tight">{e.title}</h1>
+          <TrustBadge p={eventProvenance(e)} className="mt-2" />
           {e.summary && <p className="text-[18px] text-sub mt-3">{e.summary}</p>}
           {e.is_demo && <p className="notice notice-warn mt-4">{t('event.demoNotice')}</p>}
           {e.rescheduled_from && e.status !== 'cancelled' && <p className="notice notice-warn mt-4">{t('event.rescheduledFrom', { date: fmtDateTime(e.rescheduled_from, locale, e.timezone) })}</p>}

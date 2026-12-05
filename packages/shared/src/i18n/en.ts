@@ -247,7 +247,8 @@ export const en: Messages = {
     "empty_file": "The file is empty.",
     "corrupt_image": "The image could not be read.",
     "corrupt_pdf": "The PDF could not be read.",
-    "pdf_no_text": "This PDF has no readable text (it is a scan). Upload an image of the poster instead."
+    "pdf_no_text": "This PDF has no readable text (it is a scan). Upload an image of the poster instead.",
+    "event_cancelled": "This event was cancelled."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -1260,7 +1261,9 @@ export const en: Messages = {
       "going": "Going",
       "waitlist": "On the waitlist",
       "saves": "Saved",
-      "volunteers": "Volunteering"
+      "volunteers": "Volunteering",
+      "views30": "Views (30 days)",
+      "measured": "Real counts: views exclude bots and your team."
     },
     "status": {
       "draft": "Draft",
@@ -1289,7 +1292,8 @@ export const en: Messages = {
       "roleTitle": "Role name",
       "slots": "Spots",
       "shiftStart": "Shift start",
-      "shiftEnd": "Shift end"
+      "shiftEnd": "Shift end",
+      "roster": "Signed up"
     },
     "verification": {
       "unverified": "Unverified",
@@ -1492,6 +1496,18 @@ export const en: Messages = {
         "approved": "Approve",
         "exported": "Mark as posted"
       }
+    },
+    "repeat": {
+      "title": "Repeat event",
+      "intro": "Creates the next dates as drafts at the same local time (daylight saving included). Publish each one when it is ready.",
+      "every": "Repeat",
+      "weekly": "Every week",
+      "biweekly": "Every 2 weeks",
+      "monthly": "Every month",
+      "count": "How many",
+      "create": "Create drafts",
+      "done": "{n} {n|draft|drafts} created.",
+      "skipped": "{n} already existed."
     }
   },
   "admin": {
@@ -2563,5 +2579,68 @@ export const en: Messages = {
     "done": "Done. You will not receive the digest any more.",
     "doneAll": "Done. All alerts are off.",
     "invalid": "This link is no longer valid. You can manage alerts in your profile."
+  },
+  "partner": {
+    "open": "Overview",
+    "title": "Partner overview",
+    "next": "Next steps",
+    "allGood": "Everything is up to date. Nothing needs your attention right now.",
+    "actions": {
+      "review_corrections": "Review {n} open {n|correction|corrections} suggested by the community",
+      "refresh_listings": "Confirm {n} {n|listing|listings} not updated in over {days} days",
+      "publish_drafts": "Review and publish {n} {n|draft|drafts}",
+      "approve_social": "Approve {n} social {n|draft|drafts} awaiting approval",
+      "add_event": "Add your next event — there are no upcoming published events",
+      "request_verification": "Request verification from your public page",
+      "add_volunteer_roles": "Add volunteer roles to {n} busy {n|event|events}"
+    },
+    "tiles": {
+      "upcoming": "Upcoming events",
+      "going": "Going",
+      "saves": "Saved",
+      "views30": "Views (30 days)",
+      "corrections": "Open corrections"
+    },
+    "measured": "Measured from real records: RSVPs, saves and event page views (excluding bots and your team). Previous 30 days: {prev} views. Nothing is estimated.",
+    "corrections": "Suggested corrections",
+    "noCorrections": "There are no open corrections.",
+    "correctionsHint": "Update the listing; the editorial team closes the correction after checking it.",
+    "correctionKind": {
+      "correction": "Correction",
+      "duplicate": "Duplicate",
+      "stale": "Out of date"
+    },
+    "viewListing": "View listing",
+    "listings": "Listings and drafts",
+    "noEvents": "No upcoming events or drafts yet.",
+    "stale": "Not updated in {days}+ days",
+    "openCorrections": "{n} {n|correction|corrections}",
+    "eventStats": "{going} going · {saves} saved · {views} views (30 d)",
+    "calendar": "Content calendar",
+    "noSocial": "No social drafts yet. Create them from a published event.",
+    "calendarHint": "OpenPride never posts to social networks for you: copy the approved text and post it from your account.",
+    "unscheduled": "Unscheduled",
+    "history": "Team history",
+    "noHistory": "No recorded activity yet.",
+    "actorKind": {
+      "agent": "Assistant (draft)",
+      "system": "System",
+      "admin": "OpenPride team",
+      "user": "Member"
+    },
+    "audit": {
+      "org_created": "created the organization",
+      "org_updated": "updated the organization",
+      "org_member_set": "changed a team role",
+      "org_member_removed": "removed a team member",
+      "org_claim_submitted": "submitted a claim",
+      "event_created": "created the event",
+      "event_updated": "updated the event",
+      "event_published": "published the event",
+      "event_cancelled": "cancelled the event",
+      "event_announced": "sent an announcement",
+      "event_draft_deleted": "deleted a draft",
+      "event_repeated": "created next occurrences"
+    }
   }
 };

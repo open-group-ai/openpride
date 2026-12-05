@@ -428,7 +428,9 @@ type Manage = {
   roles: { id: string; title: string; description: string; shift_start: string | null; shift_end: string | null; slots: number; filled: number }[];
   attendees: { id: string; display_name: string; status: string; created_at: string }[];
   drafts: { id: string; platform: string; body: string; hashtags: string[] | null; alt_text: string | null; status: string; planned_for: string | null; created_at: string }[];
-  analytics: { going: number; waitlist: number; saves: number; volunteerSlots: number; volunteerFilled: number };
+  analytics: { going: number; waitlist: number; saves: number; volunteerSlots: number; volunteerFilled: number; views30?: number };
+  volunteers?: { role_id: string; display_name: string; created_at: string }[];
+  series?: { id: string; slug: string; starts_at: string; status: string }[];
 };
 
 function Actions({ data, reload }: { data: Manage; reload: () => void }) {
@@ -509,6 +511,7 @@ function Roles({ data, reload }: { data: Manage; reload: () => void }) {
                 <p className="font-semibold">{x.title}</p>
                 {x.description && <p className="text-sub text-[14px]">{x.description}</p>}
                 <p className="text-sub text-[13px]">{x.shift_start ? fmtDateTime(x.shift_start, locale, tz) : ''}{x.shift_end ? ` – ${fmtDateTime(x.shift_end, locale, tz)}` : ''}</p>
+                {(() => { const names = (data.volunteers ?? []).filter((v) => v.role_id === x.id).map((v) => v.display_name); return names.length ? <p className="text-[13px] mt-1"><span className="font-semibold">{t('organize.roles.roster')}:</span> {names.join(', ')}</p> : null; })()}
               </div>
               <span className="badge">{t('organize.roles.filled', { filled: x.filled, slots: x.slots })}</span>
               <button type="button" className="btn btn-sm btn-ghost" aria-label={t('organize.roles.delete', { title: x.title })} disabled={pending === x.id}
@@ -621,6 +624,48 @@ function Social({ data, reload }: { data: Manage; reload: () => void }) {
   );
 }
 
+/** Recurring events: create the next occurrences as drafts (same local time, DST-safe); each is published separately. */
+function Repeat({ data, reload }: { data: Manage; reload: () => void }) {
+  const { t, locale, toast, errorText } = useApp();
+  const [interval, setIv] = useState<'weekly' | 'biweekly' | 'monthly'>('weekly');
+  const [count, setCount] = useState('4');
+  const [busy, setBusy] = useState(false);
+  const tz = data.event.timezone || browserTz();
+  const series = data.series ?? [];
+  return (
+    <Section title={t('organize.repeat.title')}>
+      <p className="text-sub text-[14px] mb-3">{t('organize.repeat.intro')}</p>
+      {series.length > 0 && (
+        <ul className="grid gap-2 mb-4" role="list">
+          {series.map((x) => (
+            <li key={x.id} className="card p-3 flex flex-wrap items-center gap-3">
+              <span className="flex-1 min-w-0">{fmtDateTime(x.starts_at, locale, tz)}</span>
+              <StatusBadge status={x.status} />
+              <Link to={`/organize/events/${x.id}`} className="btn btn-sm btn-outline">{t('organize.manage')}</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="card p-4 flex flex-wrap items-end gap-3" onSubmit={async (ev) => {
+        ev.preventDefault(); setBusy(true);
+        try {
+          const r = await post<{ created: unknown[]; skipped: number }>(`/organize/events/${data.event.id}/repeat`, { interval, count: Number(count) });
+          toast(t('organize.repeat.done', { n: r.created.length }) + (r.skipped ? ` ${t('organize.repeat.skipped', { n: r.skipped })}` : ''));
+          reload();
+        } catch (e) { toast(errorText(e), 'error'); } finally { setBusy(false); }
+      }}>
+        <Field label={t('organize.repeat.every')}>{(p) => (
+          <select {...p} className="input" value={interval} onChange={(e) => setIv(e.target.value as typeof interval)}>
+            {(['weekly', 'biweekly', 'monthly'] as const).map((k) => <option key={k} value={k}>{t(`organize.repeat.${k}`)}</option>)}
+          </select>)}
+        </Field>
+        <Field label={t('organize.repeat.count')}>{(p) => <input {...p} type="number" min={1} max={12} className="input w-24" value={count} onChange={(e) => setCount(e.target.value)} />}</Field>
+        <button type="submit" className="btn btn-outline" disabled={busy}>{t('organize.repeat.create')}</button>
+      </form>
+    </Section>
+  );
+}
+
 function ManageEvent({ id }: { id: string }) {
   const { t } = useApp();
   const [n, setN] = useState(0);
@@ -641,6 +686,7 @@ function ManageEvent({ id }: { id: string }) {
   const stats: [string, string | number][] = [
     [t('organize.stats.going'), e.capacity ? `${a.going}/${e.capacity}` : a.going], [t('organize.stats.waitlist'), a.waitlist],
     [t('organize.stats.saves'), a.saves], [t('organize.stats.volunteers'), `${a.volunteerFilled}/${a.volunteerSlots}`],
+    ...(e.status === 'published' ? [[t('organize.stats.views30'), a.views30 ?? 0] as [string, number]] : []),
   ];
   return (
     <div className="container-op max-w-4xl">
@@ -648,11 +694,13 @@ function ManageEvent({ id }: { id: string }) {
         title={e.title} subtitle={<span className="flex flex-wrap gap-2 items-center"><StatusBadge status={e.status} />{e.is_demo && <span className="badge badge-warn">{t('common.demo')}</span>}{e.cancel_reason && <span>{t('organize.event.cancelReason', { reason: e.cancel_reason })}</span>}</span>}
         actions={<Actions data={data} reload={reload} />} />
       {e.status === 'draft' && <p className="notice notice-warn mb-4">{t('organize.event.draftBanner')}</p>}
-      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+      <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-2">
         {stats.map(([k, v]) => <div key={k} className="card p-4"><dt className="text-sub text-[13px]">{k}</dt><dd className="text-[24px] font-extrabold">{v}</dd></div>)}
       </dl>
+      <p className="hint mb-8">{t('organize.stats.measured')}</p>
       <h2 className="text-[22px] font-bold mb-4">{t('organize.event.details')}</h2>
       <EventForm key={`${e.id}-${e.updated_at}`} initial={initial} eventId={e.id} onSaved={reload} />
+      {e.status !== 'cancelled' && e.source_kind === 'organizer' && <Repeat data={data} reload={reload} />}
       <Roles data={data} reload={reload} />
       <Attendees data={data} />
       <Social data={data} reload={reload} />

@@ -245,7 +245,8 @@ export const pt = {
     "empty_file": "O ficheiro está vazio.",
     "corrupt_image": "Não foi possível ler a imagem.",
     "corrupt_pdf": "Não foi possível ler o PDF.",
-    "pdf_no_text": "Este PDF não tem texto legível (é uma digitalização). Carregue antes uma imagem do cartaz."
+    "pdf_no_text": "Este PDF não tem texto legível (é uma digitalização). Carregue antes uma imagem do cartaz.",
+    "event_cancelled": "Este evento foi cancelado."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -1258,7 +1259,9 @@ export const pt = {
       "going": "Vão",
       "waitlist": "Em lista de espera",
       "saves": "Guardados",
-      "volunteers": "Voluntariado"
+      "volunteers": "Voluntariado",
+      "views30": "Visitas (30 dias)",
+      "measured": "Contagens reais: as visitas excluem robôs e a sua equipa."
     },
     "status": {
       "draft": "Rascunho",
@@ -1287,7 +1290,8 @@ export const pt = {
       "roleTitle": "Nome da função",
       "slots": "Vagas",
       "shiftStart": "Início do turno",
-      "shiftEnd": "Fim do turno"
+      "shiftEnd": "Fim do turno",
+      "roster": "Inscritos"
     },
     "verification": {
       "unverified": "Não verificada",
@@ -1490,6 +1494,18 @@ export const pt = {
         "approved": "Aprovar",
         "exported": "Marcar como publicado"
       }
+    },
+    "repeat": {
+      "title": "Repetir evento",
+      "intro": "Cria as próximas datas como rascunhos, à mesma hora local (incluindo mudanças de hora). Publique cada uma quando estiver pronta.",
+      "every": "Repetir",
+      "weekly": "Todas as semanas",
+      "biweekly": "De 2 em 2 semanas",
+      "monthly": "Todos os meses",
+      "count": "Quantas datas",
+      "create": "Criar rascunhos",
+      "done": "{n} {n|rascunho criado|rascunhos criados}.",
+      "skipped": "{n} já existia(m)."
     }
   },
   "admin": {
@@ -2561,5 +2577,68 @@ export const pt = {
     "done": "Feito. Não vai receber mais o resumo.",
     "doneAll": "Feito. Todos os alertas estão desligados.",
     "invalid": "Este link já não é válido. Pode gerir alertas no seu perfil."
+  },
+  "partner": {
+    "open": "Visão geral",
+    "title": "Painel de parceiro",
+    "next": "Próximos passos",
+    "allGood": "Está tudo em dia. Nada precisa da sua atenção agora.",
+    "actions": {
+      "review_corrections": "Rever {n} {n|correção aberta|correções abertas} sugerida(s) pela comunidade",
+      "refresh_listings": "Confirmar {n} {n|evento|eventos} sem atualização há mais de {days} dias",
+      "publish_drafts": "Rever e publicar {n} {n|rascunho|rascunhos}",
+      "approve_social": "Aprovar {n} {n|publicação social|publicações sociais} em espera",
+      "add_event": "Adicionar o próximo evento — não há eventos publicados futuros",
+      "request_verification": "Pedir a verificação da organização na página pública",
+      "add_volunteer_roles": "Criar funções de voluntariado para {n} {n|evento concorrido|eventos concorridos}"
+    },
+    "tiles": {
+      "upcoming": "Próximos eventos",
+      "going": "Presenças confirmadas",
+      "saves": "Guardados",
+      "views30": "Visitas (30 dias)",
+      "corrections": "Correções abertas"
+    },
+    "measured": "Números medidos a partir de registos reais: respostas, guardados e visitas às páginas dos eventos (sem robôs nem visitas da equipa). 30 dias anteriores: {prev} visitas. Nada é estimado.",
+    "corrections": "Correções sugeridas",
+    "noCorrections": "Não há correções abertas.",
+    "correctionsHint": "Atualize o evento e a equipa editorial fecha a correção depois de a verificar.",
+    "correctionKind": {
+      "correction": "Correção",
+      "duplicate": "Duplicado",
+      "stale": "Desatualizado"
+    },
+    "viewListing": "Ver o evento",
+    "listings": "Eventos e rascunhos",
+    "noEvents": "Ainda não há eventos futuros nem rascunhos.",
+    "stale": "Sem atualização há {days}+ dias",
+    "openCorrections": "{n} {n|correção|correções}",
+    "eventStats": "{going} vão · {saves} guardados · {views} visitas (30 d)",
+    "calendar": "Calendário de conteúdos",
+    "noSocial": "Ainda não há rascunhos sociais. Crie-os a partir de um evento publicado.",
+    "calendarHint": "O OpenPride não publica nas redes sociais por si: copie o texto aprovado e publique na sua conta.",
+    "unscheduled": "Sem data",
+    "history": "Histórico da equipa",
+    "noHistory": "Ainda não há atividade registada.",
+    "actorKind": {
+      "agent": "Assistente (rascunho)",
+      "system": "Sistema",
+      "admin": "Equipa OpenPride",
+      "user": "Membro"
+    },
+    "audit": {
+      "org_created": "criou a organização",
+      "org_updated": "atualizou a organização",
+      "org_member_set": "alterou uma função na equipa",
+      "org_member_removed": "removeu um membro da equipa",
+      "org_claim_submitted": "pediu a gestão da organização",
+      "event_created": "criou o evento",
+      "event_updated": "atualizou o evento",
+      "event_published": "publicou o evento",
+      "event_cancelled": "cancelou o evento",
+      "event_announced": "enviou um aviso",
+      "event_draft_deleted": "apagou um rascunho",
+      "event_repeated": "criou datas seguintes"
+    }
   }
 };
