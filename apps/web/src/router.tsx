@@ -1,4 +1,4 @@
-import { createBrowserRouter, useRouteError, isRouteErrorResponse, Link } from 'react-router';
+import { createBrowserRouter, redirect, useRouteError, isRouteErrorResponse, Link } from 'react-router';
 import type { ComponentType } from 'react';
 import { Layout } from './components/Layout';
 import { useT } from './lib/app';
@@ -33,6 +33,13 @@ export const router = createBrowserRouter([
       { index: true, ...page(() => import('./pages/Home')) },
       { path: 'discover', ...page(() => import('./pages/Discover')) },
       { path: 'events/:slug', ...page(() => import('./pages/EventDetail')) },
+      { path: 'cities', ...page(() => import('./pages/cities/Cities')) },
+      { path: 'cities/:slug', ...page(() => import('./pages/cities/CityHub')) },
+      { path: 'places', ...page(() => import('./pages/cities/Places')) },
+      { path: 'places/:slug', ...page(() => import('./pages/cities/PlaceDetail')) },
+      { path: 'passport/shared/:token', ...page(() => import('./pages/PassportShared')) },
+      { path: 'plan-invites/:token', ...page(() => import('./pages/PlanJoin')) },
+      { path: 'plans/join/:token', loader: ({ params }) => redirect(`/plan-invites/${encodeURIComponent(params.token ?? '')}`) },
       { path: 'organizations', ...page(() => import('./pages/Organizations')) },
       { path: 'organizations/:slug', ...page(() => import('./pages/OrganizationDetail')) },
       { path: 'resources', ...page(() => import('./pages/Resources')) },
@@ -43,6 +50,7 @@ export const router = createBrowserRouter([
       { path: 'news/:id', ...page(() => import('./pages/NewsDetail')) },
       { path: 'concierge', ...page(() => import('./pages/Concierge')) },
       { path: 'me', ...page(() => import('./pages/me/MyLife')) },
+      { path: 'me/plans/:id', ...page(() => import('./pages/me/PlanDetail')) },
       { path: 'me/:tab', ...page(() => import('./pages/me/MyLife')) },
       { path: 'organize', ...page(() => import('./pages/organize/Organize')) },
       { path: 'organize/events/new', ...page(() => import('./pages/organize/EventEditor')) },

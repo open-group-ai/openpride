@@ -11,7 +11,7 @@ import { Async, Dialog, Empty, Field, Section } from '../../components/ui';
 /* ------------------------------ helpers ------------------------------ */
 
 /** Dialog that requires a note/reason (min 3 chars) before confirming. */
-function NoteDialog({ open, title, body, label, confirm, danger, onClose, onConfirm, children }: {
+export function NoteDialog({ open, title, body, label, confirm, danger, onClose, onConfirm, children }: {
   open: boolean; title: string; body?: ReactNode; label: string; confirm: string; danger?: boolean; onClose: () => void;
   onConfirm: (note: string) => Promise<unknown>; children?: ReactNode;
 }) {
@@ -37,7 +37,7 @@ function NoteDialog({ open, title, body, label, confirm, danger, onClose, onConf
   );
 }
 
-function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {
+export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: boolean }) {
   const { t } = useApp();
   if (empty) return <p className="text-sub">{t('admin.empty')}</p>;
   return (
