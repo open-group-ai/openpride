@@ -612,7 +612,7 @@ Status: PENDING. Gate A and Gate B items are delivered and verified in productio
 - **Drive:** to_do.md files updated in place via the NSVX service account (same file IDs, read-back verified). Landing 1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ · Web App 13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK · iOS 1adefb29gPw44_45yO8zw99xZEUSUdjQQ.
 
 **Still open, with evidence and next action:**
-1. **Web Push delivery (OP-EVO-015)** — implemented and configured (VAPID keys in server env only). Automated Chrome refuses push registration with "permission denied" in headless shell, Chrome headless and headed-under-Xvfb modes. Next: manual check in a normal browser via /me/notifications → enable → Send test; the endpoint reports the provider's real result.
+1. **Web Push (OP-EVO-015)** — *update 2026-12-05:* real end-to-end delivery is verified on dev and production with `deploy/qa/push-verify.mjs`: subscribe to Mozilla autopush, provider returns 201, push received and decrypted, then cleanup. Only the browser's service-worker display path is not automated, because automated Chrome refuses push registration. A manual glance in a normal browser is optional.
 2. **Apple push / Sign in with Apple** — need Apple credentials (registry: not_configured).
 3. **OP-EVO-008 production pilot city** — needs a verified partner inventory and human admin verification; no content will be fabricated. Production shows the honest empty state.
 4. **OP-EVO-016 monetization** — no approved payment provider; legal and App Store gates are pending under the global monetization policy.
