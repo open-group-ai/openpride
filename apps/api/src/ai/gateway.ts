@@ -18,7 +18,8 @@ export function aiConfigured() { return !!config.inference.token; }
 
 /** Gateway image input (IN-APPS-INFERENCE-CONTRACT): ≤ 8 images, ≤ 1 MiB each, magic bytes checked server-side. */
 export type GatewayImage = { mime: 'image/jpeg' | 'image/png' | 'image/webp'; data_base64: string };
-export type InferOpts = { maxTokens?: number; document?: boolean; images?: GatewayImage[] };
+/** `check` validates the model text inside the usage record, so parse/schema failures are logged with a reason. */
+export type InferOpts = { maxTokens?: number; document?: boolean; images?: GatewayImage[]; check?: (text: string) => string | null };
 
 export async function infer(purpose: Purpose, system: string, prompt: string, opts: InferOpts = {}): Promise<string> {
   if (!config.inference.token) throw new AiUnavailable('not_configured');
@@ -42,6 +43,8 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
     tin = j.usage?.input_tokens ?? 0; tout = j.usage?.output_tokens ?? 0;
     ok = typeof j.text === 'string';
     if (!ok) { err = 'no_text'; throw new AiUnavailable(err); }
+    const bad = opts.check?.(j.text);
+    if (bad) { ok = false; err = j.stop_reason === 'max_tokens' || j.finish_reason === 'length' ? `${bad}_truncated` : bad; throw new AiUnavailable(err); }
     return j.text as string;
   } catch (e: any) {
     if (!err) err = e?.name === 'AbortError' ? 'timeout' : 'network';
@@ -56,14 +59,20 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
 
 /** Ask for JSON, parse strictly against a schema. Untrusted model output never bypasses validation. */
 export async function inferJson<T>(purpose: Purpose, schema: z.ZodType<T>, system: string, prompt: string, opts: InferOpts = {}): Promise<T> {
-  const text = await infer(purpose, `${system}\nRespond with a single compact JSON object only. No markdown.`, prompt, opts);
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new AiUnavailable('no_json');
-  let parsed: unknown;
-  try { parsed = JSON.parse(m[0]); } catch { throw new AiUnavailable('bad_json'); }
-  const r = schema.safeParse(parsed);
-  if (!r.success) throw new AiUnavailable('schema_mismatch');
-  return r.data;
+  let out: T | undefined;
+  await infer(purpose, `${system}\nRespond with a single compact JSON object only. No markdown.`, prompt, {
+    ...opts,
+    check: (text) => {
+      const m = text.match(/\{[\s\S]*\}/);
+      if (!m) return 'no_json';
+      let parsed: unknown;
+      try { parsed = JSON.parse(m[0]); } catch { return 'bad_json'; }
+      const r = schema.safeParse(parsed);
+      if (!r.success) return 'schema_mismatch';
+      out = r.data; return null;
+    },
+  });
+  return out as T;
 }
 
 export const UNTRUSTED_NOTE =

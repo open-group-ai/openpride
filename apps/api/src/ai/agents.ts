@@ -167,8 +167,8 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
 /* Event Creation Agent — text/poster/link → draft with uncertain fields */
 /* ------------------------------------------------------------------ */
 const draftSchema = z.object({
-  title: z.string().max(140).nullable(),
-  summary: z.string().max(280).nullable().optional(),
+  title: z.string().transform((s) => s.slice(0, 140)).nullable().optional(),
+  summary: z.string().transform((s) => s.slice(0, 280)).nullable().optional(),
   category: z.string().nullable().optional(),
   starts_at: z.string().nullable().optional(),
   ends_at: z.string().nullable().optional(),
@@ -180,11 +180,11 @@ const draftSchema = z.object({
   cost_min: z.number().nullable().optional(),
   currency: z.string().nullable().optional(),
   ticket_url: z.string().nullable().optional(),
-  accessibility: z.array(z.string()).optional(),
+  accessibility: z.array(z.string()).nullable().optional(),
   age_suitability: z.string().nullable().optional(),
-  uncertain: z.array(z.string()).optional(),
+  uncertain: z.array(z.string()).nullable().optional(),
   /** Short verbatim snippet from the material supporting each filled field, so organizers can check it. */
-  evidence: z.record(z.string(), z.string().max(200)).optional(),
+  evidence: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 export async function extractEventDraft(input: { text?: string; url?: string; images?: GatewayImage[] }) {
@@ -192,8 +192,8 @@ export async function extractEventDraft(input: { text?: string; url?: string; im
   if (input.url) source += `\n${await fetchPublicText(input.url)}`;
   const d = await inferJson('event.extract', draftSchema,
     `Extract a single event from the provided material for an LGBTQ+ community events platform. ${UNTRUSTED_NOTE}
-Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2. In "evidence", map each field you filled to a short verbatim quote (max 120 chars) from the material that supports it; omit fields you inferred without a quote and list them in "uncertain".${input.images?.length ? ' The material includes an image (e.g. a poster); read its text carefully.' : ''}`,
-    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 900, images: input.images });
+Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2. In "evidence", map each field you filled to a short verbatim quote string (max 80 chars) from the material that supports it; omit fields you inferred without a quote and list them in "uncertain".${input.images?.length ? ' The material includes an image (e.g. a poster); read its text carefully.' : ''}`,
+    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 1024, images: input.images });
   const required = ['title', 'starts_at', 'city', 'country', 'category'] as const;
   const missing = required.filter((k) => !d[k]);
   const uncertain = Array.from(new Set([...(d.uncertain ?? []), ...missing]));
@@ -203,7 +203,7 @@ Only use facts present in the material. Use null for anything not stated. List e
   for (const [k, v] of Object.entries(d.evidence ?? {})) if ((d as any)[k] != null && typeof v === 'string' && v.trim()) evidence[k] = v.trim().slice(0, 200);
   for (const k of ['title', 'starts_at', 'ends_at', 'venue_name', 'city', 'cost_min', 'ticket_url'] as const) if (d[k] != null && !evidence[k] && !uncertain.includes(k)) uncertain.push(k);
   delete d.evidence;
-  return { draft: d, uncertain, missing, evidence };
+  return { draft: { ...d, title: d.title ?? null }, uncertain, missing, evidence };
 }
 
 /** Fetch only public http(s) pages (SSRF-guarded at DNS/connect time) and return plain text. */
