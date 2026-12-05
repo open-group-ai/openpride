@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CheckCircle2, ExternalLink, History, Info, LifeBuoy, RotateCcw, Send, Sparkles, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, ExternalLink, PlayCircle, History, Info, LifeBuoy, RotateCcw, Send, Sparkles, Trash2, XCircle } from 'lucide-react';
 import { del, get, post } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtDateTime, fmtRelative } from '../lib/format';
 import type { ConciergeResult, ProposedAction, Receipt } from '../lib/types';
 import { EventCard } from '../components/EventCard';
-import { Dialog, SignInPrompt, Spinner } from '../components/ui';
+import { Dialog, SignInPrompt, Spinner, Tabs } from '../components/ui';
+import { isWorkflow, WorkflowsPanel, type WorkflowName } from './concierge/Workflows';
 import { CrisisBanner } from './Resources';
 
 type Msg =
@@ -94,7 +95,7 @@ function Actions({ m, active, onReceipt, onCancelled }: { m: Extract<Msg, { role
   );
 }
 
-function AssistantMessage({ m, active, onChip, update }: { m: Extract<Msg, { role: 'assistant' }>; active: boolean; onChip: (text: string) => void; update: (p: Partial<Extract<Msg, { role: 'assistant' }>>) => void }) {
+function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extract<Msg, { role: 'assistant' }>; active: boolean; onChip: (text: string) => void; update: (p: Partial<Extract<Msg, { role: 'assistant' }>>) => void; onWorkflow: (w: WorkflowName, city?: string) => void }) {
   const { t } = useApp();
   const r = m.result;
   const cities = useQuery<{ cities: { city: string }[] }>(r?.missing.includes('city') && active ? '/cities' : null);
@@ -157,6 +158,12 @@ function AssistantMessage({ m, active, onChip, update }: { m: Extract<Msg, { rol
             {r.steps.map((s, i) => <li key={i}>{s.ok ? '✓' : '✗'} {t(`concierge.steps.${s.label}`)}</li>)}
           </ul>
         </details>
+      )}
+      {active && r && isWorkflow(r.suggestedWorkflow) && (
+        <div className="card p-3 flex flex-wrap items-center gap-2 text-[14px]">
+          <span className="text-sub">{t('workflows.suggested')}</span>
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => onWorkflow(r.suggestedWorkflow as WorkflowName, typeof r.intent.city === 'string' ? r.intent.city : undefined)}><PlayCircle size={16} aria-hidden />{t(`workflows.name.${r.suggestedWorkflow}`)}</button>
+        </div>
       )}
       <Actions m={m} active={active} onReceipt={(rc) => update({ receipt: rc })} onCancelled={() => update({ cancelled: true })} />
     </div>
@@ -245,6 +252,17 @@ export default function Concierge() {
     setRunId(r.id);
   }
 
+  const wfParam = sp.get('workflow');
+  const tab: 'chat' | 'workflows' = sp.get('tab') === 'workflows' || isWorkflow(wfParam) ? 'workflows' : 'chat';
+  function openWorkflow(w: WorkflowName | null, city?: string) {
+    const n = new URLSearchParams({ tab: 'workflows' });
+    if (w) n.set('workflow', w);
+    const c = city ?? sp.get('city');
+    if (c) n.set('city', c);
+    setSp(n);
+  }
+  const setTab = (v: 'chat' | 'workflows') => (v === 'chat' ? setSp({}) : openWorkflow(null));
+
   const examples = ['home.conciergeEx1', 'home.conciergeEx2', 'home.conciergeEx3', 'concierge.ex4'];
 
   return (
@@ -262,6 +280,10 @@ export default function Concierge() {
 
       <div className="notice text-[14px] flex gap-2"><Info size={16} className="shrink-0 mt-0.5" aria-hidden /><span>{t('concierge.promise')}</span></div>
 
+      <div className="mt-5"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }]} /></div>
+      {tab === 'workflows' ? (
+        <div className="mt-5 mb-8"><WorkflowsPanel key={wfParam ?? 'none'} selected={isWorkflow(wfParam) ? wfParam : null} prefill={{ city: sp.get('city') ?? undefined }} onSelect={(w) => openWorkflow(w)} /></div>
+      ) : (<>
       <section className="mt-5 flex flex-col gap-5" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('concierge.conversation')}>
         {msgs.length === 0 && !busy && (
           <div className="card p-6">
@@ -275,7 +297,7 @@ export default function Concierge() {
             <span className="sr-only">{t('concierge.youSaid')} </span>{m.text}
           </div>
         ) : (
-          <div key={m.id} className="max-w-full"><AssistantMessage m={m} active={m.id === lastAssistant && !!m.runId} onChip={send} update={update(m.id)} /></div>
+          <div key={m.id} className="max-w-full"><AssistantMessage m={m} active={m.id === lastAssistant && !!m.runId} onChip={send} update={update(m.id)} onWorkflow={openWorkflow} /></div>
         ))}
         {busy && <Spinner label={t('concierge.thinking')} />}
         <div ref={endRef} />
@@ -290,6 +312,7 @@ export default function Concierge() {
       </form>
       {err && <p className="err mt-2" role="alert">{err}</p>}
       <p className="hint mt-3">{t('concierge.footerNote')} <Link to="/privacy" className="link">{t('footer.privacy')}</Link></p>
+      </>)}
       {user && <HistoryDialog open={histOpen} onClose={() => setHistOpen(false)} onLoad={loadRun} />}
     </div>
   );
