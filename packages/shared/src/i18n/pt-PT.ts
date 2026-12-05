@@ -1293,6 +1293,7 @@ export const pt = {
       "run": "Preencher rascunho",
       "working": "A ler…",
       "applied": "Rascunho preenchido. Revê os campos assinalados.",
+      "fromWorkflow": "Rascunho do Concierge carregado no formulário. Nada foi guardado nem publicado — revê e guarda quando quiseres.",
       "reviewTitle": "Revisão obrigatória",
       "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado."
     },
@@ -2210,7 +2211,7 @@ export const pt = {
     "ruleBased": "Extraído com regras simples (IA não configurada). Revê cada campo.",
     "duplicates": "{n} {n|possível duplicado|possíveis duplicados}",
     "neverPublish": "Os rascunhos nunca são publicados automaticamente.",
-    "openForm": "Abrir o formulário de organizador",
+    "openForm": "Abrir este rascunho no formulário de organizador",
     "disclosure": "Conteúdo patrocinado ou de parceria tem de ser identificado como tal.",
     "capKey": {
       "campaigns": "Campanhas",

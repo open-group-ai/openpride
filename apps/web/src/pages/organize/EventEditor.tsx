@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Sparkles, Trash2 } from 'lucide-react';
 import { EVENT_CATEGORIES, eventInputSchema } from '@openpride/shared';
 import { ApiError, del, get, patch, post, put } from '../../lib/api';
@@ -133,7 +133,27 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
   const errMsg = (k: string) => t(`organize.event.errors.${ERR_FIELDS.includes(k) ? k : 'generic'}`);
   const uc = (k: FKey) => (uncertain.has(k) ? ' input-uncertain' : '');
 
-  function applyDraft(d: Record<string, any>, unc: string[]) {
+  // A Concierge organize_event run can hand its draft over via router state. It only prefills the form; nothing is saved or published.
+  const location = useLocation();
+  const handoff = useRef(false);
+  useEffect(() => {
+    if (eventId || handoff.current) return;
+    const st = location.state as { workflowDraft?: unknown; uncertain?: unknown } | null;
+    const raw = st?.workflowDraft;
+    if (!raw || typeof raw !== 'object') return;
+    handoff.current = true;
+    const d: Record<string, any> = {};
+    for (const k of Object.keys(DRAFT_TO_FORM)) {
+      const v = (raw as Record<string, unknown>)[k];
+      if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') d[k] = v;
+      else if (k === 'accessibility' && Array.isArray(v)) d[k] = v.filter((x) => typeof x === 'string');
+    }
+    const unc = Array.isArray(st?.uncertain) ? (st!.uncertain as unknown[]).filter((x): x is string => typeof x === 'string') : [];
+    applyDraft(d, unc, t('organize.extract.fromWorkflow'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [eventId]);
+
+  function applyDraft(d: Record<string, any>, unc: string[], message?: string) {
     const next = { ...f };
     const tz = typeof d.timezone === 'string' && TIMEZONES.includes(d.timezone) ? d.timezone : f.timezone;
     next.timezone = tz;
@@ -154,7 +174,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
     const u = new Set<FKey>();
     for (const name of unc) { const key = DRAFT_TO_FORM[name] ?? API_TO_FORM[name]; if (key) u.add(key); }
     setUncertain(u);
-    toast(t('organize.extract.applied'), 'info');
+    toast(message ?? t('organize.extract.applied'), 'info');
     document.getElementById('event-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -200,7 +220,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
 
   return (
     <>
-      {!eventId && <ExtractPanel onDraft={applyDraft} />}
+      {!eventId && <ExtractPanel onDraft={(d, u) => applyDraft(d, u)} />}
       {uncertain.size > 0 && (
         <div className="notice notice-warn mb-4" role="status">
           <p className="font-semibold">{t('organize.extract.reviewTitle')}</p>

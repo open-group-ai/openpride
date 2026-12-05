@@ -1295,6 +1295,7 @@ export const en: Messages = {
       "run": "Fill in draft",
       "working": "Reading…",
       "applied": "Draft filled in. Review the highlighted fields.",
+      "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published — review it and save when ready.",
       "reviewTitle": "Review required",
       "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published."
     },
@@ -2212,7 +2213,7 @@ export const en: Messages = {
     "ruleBased": "Extracted with simple rules (AI not configured). Check every field.",
     "duplicates": "{n} possible {n|duplicate|duplicates}",
     "neverPublish": "Drafts are never published automatically.",
-    "openForm": "Open the organizer form",
+    "openForm": "Open this draft in the organizer form",
     "disclosure": "Sponsored or partnership content must be labelled as such.",
     "capKey": {
       "campaigns": "Campaigns",

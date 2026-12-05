@@ -1295,6 +1295,7 @@ export const es: Messages = {
       "run": "Rellenar borrador",
       "working": "Leyendo…",
       "applied": "Borrador rellenado. Revisa los campos marcados.",
+      "fromWorkflow": "Borrador del Concierge cargado en el formulario. No se ha guardado ni publicado nada: revísalo y guárdalo cuando quieras.",
       "reviewTitle": "Revisión obligatoria",
       "reviewBody": "La IA no está segura de {n} {n|campo|campos}, marcados en amarillo. Confírmalos antes de guardar. No se ha publicado nada."
     },
@@ -2212,7 +2213,7 @@ export const es: Messages = {
     "ruleBased": "Extraído con reglas simples (IA no configurada). Revisa cada campo.",
     "duplicates": "{n} {n|posible duplicado|posibles duplicados}",
     "neverPublish": "Los borradores nunca se publican automáticamente.",
-    "openForm": "Abrir el formulario de organizador",
+    "openForm": "Abrir este borrador en el formulario de organizador",
     "disclosure": "El contenido patrocinado o de colaboración debe identificarse como tal.",
     "capKey": {
       "campaigns": "Campañas",
