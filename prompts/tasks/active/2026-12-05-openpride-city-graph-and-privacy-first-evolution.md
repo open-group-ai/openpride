@@ -1,6 +1,6 @@
 # OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
 
-Status: PENDING (2026-12-05) — follow-on task; Gate A/B verified in production, Gate C open. See Execution Handoff — Pending.
+Status: ACTIVE (2026-12-05, second pass) — resumed after first production release to deliver OP-EVO-015/017/019 and web/iOS gaps; baseline OP-2026-12-05-01 stays in pending/ (App Store blocked).
 
 ### Ownership and sequencing (2026-12-05)
 - Executor: the same Claude Code session that executes the baseline OP-2026-12-05-01, so there is a single owner and no concurrent edits or competing releases.
