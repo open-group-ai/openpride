@@ -139,9 +139,9 @@ export function SignInPrompt({ text }: { text?: string }) {
   );
 }
 
-export function Section({ title, action, children, className = '' }: { title: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+export function Section({ title, action, children, className = '', id }: { title: ReactNode; action?: ReactNode; children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`mt-10 ${className}`}>
+    <section id={id} className={`mt-10 scroll-mt-24 ${className}`}>
       <div className="flex items-end justify-between gap-3 mb-4">
         <h2 className="text-[22px] font-bold">{title}</h2>
         {action}

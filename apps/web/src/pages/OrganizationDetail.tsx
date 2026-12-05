@@ -7,6 +7,7 @@ import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem, Group, Org } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
 import { ReportButton } from '../components/ReportDialog';
+import { ProvenancePanel, orgProvenance } from '../components/Provenance';
 import { Async, DemoBadge, Dialog, Empty, Field, Section } from '../components/ui';
 import { VerificationBadge } from './Organizations';
 
@@ -84,6 +85,7 @@ export default function OrganizationDetail() {
                   <ReportButton kind="organization" id={o.id} />
                 </div>
               </header>
+              <ProvenancePanel p={orgProvenance(o)} kind="organization" entityId={o.id} title={o.name} className="mt-4" />
               <Section title={t('orgs.events')}>
                 {d.events.length ? <EventGrid events={d.events} /> : <Empty title={t('orgs.noEvents')} />}
               </Section>

@@ -1,0 +1,44 @@
+import { Link } from 'react-router';
+import { Building2, CalendarDays, MapPin } from 'lucide-react';
+import { useApp } from '../../lib/app';
+import { useDocumentTitle, useQuery } from '../../lib/hooks';
+import type { CityHubSummary } from '../../lib/types';
+import { ExploreNav } from '../../components/ExploreNav';
+import { Async, DemoBadge, Empty, PageHeader } from '../../components/ui';
+
+export function LaunchBadge({ s }: { s: string }) {
+  const { t } = useApp();
+  return <span className={`badge ${s === 'live' ? 'badge-ok' : s === 'pilot' ? 'badge-accent' : 'badge-warn'}`} title={t(`cities.launchHint.${s}`)}>{t(`cities.launch.${s}`)}</span>;
+}
+
+export default function Cities() {
+  const { t } = useApp();
+  useDocumentTitle(t('cities.title'));
+  const q = useQuery<{ hubs: CityHubSummary[] }>('/cities');
+  return (
+    <div className="container-op">
+      <ExploreNav />
+      <PageHeader title={t('cities.title')} subtitle={t('cities.subtitle')} />
+      <Async q={q}>
+        {(d) => d.hubs.length ? (
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {d.hubs.map((c) => (
+              <li key={c.id} className="card p-5 flex flex-col gap-3 relative hover:border-accent-line">
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="text-[20px] font-bold"><Link to={`/cities/${c.slug}`} className="after:absolute after:inset-0 hover:underline">{c.name}</Link></h2>
+                  <span className="flex gap-1.5 flex-wrap justify-end"><LaunchBadge s={c.launch_status} /><DemoBadge show={c.is_demo} /></span>
+                </div>
+                <p className="text-sub text-[14px] flex items-center gap-1.5"><MapPin size={14} aria-hidden />{c.country} · {c.timezone}</p>
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
+                  <span className="inline-flex items-center gap-1.5"><CalendarDays size={15} className="text-accent" aria-hidden />{t('cities.upcomingCount', { n: c.upcoming_events })}</span>
+                  <span className="inline-flex items-center gap-1.5"><Building2 size={15} className="text-accent" aria-hidden />{t('cities.placesCount', { n: c.places })}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : <Empty icon={<MapPin size={28} />} title={t('cities.empty')} body={t('cities.emptyBody')} action={<Link to="/discover" className="btn btn-primary">{t('explore.events')}</Link>} />}
+      </Async>
+      <p className="hint mt-6 max-w-2xl">{t('cities.launchNote')}</p>
+    </div>
+  );
+}

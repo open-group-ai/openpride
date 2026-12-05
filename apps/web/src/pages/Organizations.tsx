@@ -7,6 +7,7 @@ import { useApp } from '../lib/app';
 import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import type { Org } from '../lib/types';
 import { Async, DemoBadge, Empty, PageHeader } from '../components/ui';
+import { ExploreNav } from '../components/ExploreNav';
 
 export function VerificationBadge({ v }: { v: string | null | undefined }) {
   const { t } = useApp();
@@ -24,6 +25,7 @@ export default function Organizations() {
   const res = useQuery<{ organizations: Org[] }>(`/organizations${qs({ q: dq, kind, queerOwned })}`);
   return (
     <div className="container-op">
+      <ExploreNav />
       <PageHeader title={t('orgs.title')} subtitle={t('orgs.subtitle')} actions={<Link to="/organize/orgs/new" className="btn btn-outline btn-sm">{t('orgs.add')}</Link>} />
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center mb-5">
         <label className="sr-only" htmlFor="org-q">{t('common.search')}</label>

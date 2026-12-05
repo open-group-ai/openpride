@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
+import { isExplorePath } from './ExploreNav';
 import { Bell, Building2, ChevronDown, Compass, Home, LogOut, Monitor, Moon, Newspaper, Settings, Shield, Sparkles, Sun, User, Users, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared';
 import { useApp, type ThemePref } from '../lib/app';
@@ -77,14 +78,19 @@ function AccountMenu() {
 
 const PRIMARY = [
   { to: '/', key: 'home', icon: Home, end: true },
-  { to: '/discover', key: 'discover', icon: Compass },
+  { to: '/discover', key: 'explore', icon: Compass },
   { to: '/community', key: 'community', icon: Users },
   { to: '/news', key: 'news', icon: Newspaper },
   { to: '/me', key: 'myLife', icon: CalendarHeart },
 ] as const;
 
+/** Explore stays highlighted across its sections (events, cities, places, organizations, resources); News keeps its own tab. */
+const navActive = (key: string, isActive: boolean, pathname: string) =>
+  key === 'explore' ? isExplorePath(pathname) && !pathname.startsWith('/news') : isActive;
+
 function Header() {
   const { user, t, ready } = useApp();
+  const { pathname } = useLocation();
   const unread = user?.unreadNotifications ?? 0;
   return (
     <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-md border-b border-line">
@@ -93,7 +99,7 @@ function Header() {
         <Link to="/" className="shrink-0 rounded-lg" aria-label={t('nav.homeAria')}><Logo /></Link>
         <nav aria-label={t('nav.primary')} className="hidden min-[900px]:flex items-center gap-1 ml-4">
           {PRIMARY.map((n) => (
-            <NavLink key={n.to} to={n.to} end={'end' in n} className={({ isActive }) => `px-3 min-h-[44px] inline-flex items-center rounded-full text-[15px] font-semibold ${isActive ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
+            <NavLink key={n.to} to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `px-3 min-h-[44px] inline-flex items-center rounded-full text-[15px] font-semibold ${navActive(n.key, isActive, pathname) ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
               {t(`nav.${n.key}`)}
             </NavLink>
           ))}
@@ -124,13 +130,14 @@ function Header() {
 
 function BottomNav() {
   const { t } = useApp();
+  const { pathname } = useLocation();
   return (
     <nav aria-label={t('nav.primary')} className="bottom-nav min-[900px]:hidden">
       <ul className="grid grid-cols-5">
         {PRIMARY.map((n) => (
           <li key={n.to}>
-            <NavLink to={n.to} end={'end' in n} className={({ isActive }) => `flex flex-col items-center justify-center gap-0.5 min-h-[58px] text-[11px] font-semibold rounded-[18px] ${isActive ? 'text-accent' : 'text-sub'}`}>
-              {({ isActive }) => (<><n.icon size={22} aria-hidden strokeWidth={isActive ? 2.4 : 1.8} /><span>{t(`nav.${n.key}`)}</span></>)}
+            <NavLink to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `flex flex-col items-center justify-center gap-0.5 min-h-[58px] text-[11px] font-semibold rounded-[18px] ${navActive(n.key, isActive, pathname) ? 'text-accent' : 'text-sub'}`}>
+              {({ isActive }) => (<><n.icon size={22} aria-hidden strokeWidth={navActive(n.key, isActive, pathname) ? 2.4 : 1.8} /><span>{t(`nav.${n.key}`)}</span></>)}
             </NavLink>
           </li>
         ))}

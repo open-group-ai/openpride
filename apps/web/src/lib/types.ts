@@ -62,6 +62,7 @@ export type ProposedAction =
 export type ConciergeResult = {
   runId: string | null; reply: string; ai: boolean; signedIn: boolean; intent: Record<string, unknown>;
   events: EventItem[]; resources: Resource[]; news: NewsItem[]; proposedActions: ProposedAction[]; missing: string[]; steps: { label: string; ok: boolean }[];
+  suggestedWorkflow?: string | null;
 };
 
 export type Receipt = { executedAt: string; results: { action: string; ok: boolean; detail: Record<string, any> }[] };
@@ -72,3 +73,92 @@ export type Plan = {
 };
 
 export type Integration = { app: string; status: string; capabilities: unknown; detail: Record<string, unknown> | null; checked_at: string | null };
+
+/* ---------------- City Graph ---------------- */
+export type TrustStatus = 'source_verified' | 'org_claimed' | 'community_reported' | 'unverified';
+export type Freshness = 'fresh' | 'aging' | 'stale' | 'unknown';
+export type Provenance = {
+  sourceProvider: string; sourceId: string | null; canonicalUrl: string | null; attribution: string | null; license: string | null;
+  /** Absent when the endpoint does not report a trust status. */
+  trustStatus?: TrustStatus; verifiedAt: string | null; lastCheckedAt: string | null; nextReviewAt: string | null; freshness: Freshness;
+};
+export type AccessAttr = { value: boolean; evidence: string; checkedAt?: string };
+
+export type CityHubSummary = {
+  id: string; slug: string; name: string; country: string; timezone: string; locale: string; currency: string; lat: number | null; lng: number | null;
+  launch_status: 'development' | 'pilot' | 'live'; is_demo: boolean; places: number; upcoming_events: number;
+};
+
+export type Place = {
+  id: string; slug: string; name: string; kind: string; description: string; city_id: string; neighborhood_id: string | null; neighborhood: string | null; neighborhood_slug: string | null;
+  org_id: string | null; address: string | null; lat: number | null; lng: number | null; website: string | null; languages: string[]; accessibility: Record<string, AccessAttr>;
+  queer_owned: boolean; status: string; is_demo: boolean; updated_at: string; provenance: Provenance;
+  city_slug?: string; city_name?: string; timezone?: string; currency?: string; human_verified?: boolean;
+};
+
+export type CityQuality = {
+  score: number; completeness: number; freshness: number; sourceConfidence: number; listings: number; minimumListings: number; meetsMinimumDensity: boolean; basis: string;
+};
+
+export type CityHub = {
+  city: { id: string; slug: string; name: string; aliases: string[]; country: string; timezone: string; locale: string; currency: string; lat: number | null; lng: number | null; launch_status: string; is_demo: boolean };
+  neighborhoods: { id: string; slug: string; name: string; lat: number | null; lng: number | null }[];
+  filters: { accessible: boolean };
+  thisWeek: (EventItem & { provenance?: Provenance })[]; free: (EventItem & { provenance?: Provenance })[]; places: Place[];
+  organizations: (Org & { provenance: Provenance })[]; resources: (Resource & { provenance: Provenance })[]; news: NewsItem[];
+  counts: { events: number; places: number; organizations: number; resources: number };
+  freshness: { fresh: number; aging: number; stale: number; unknown: number; lastCheckedAt: string | null; oldestCheckedAt: string | null; policyDays: Record<string, number> };
+  quality: CityQuality;
+};
+
+export type MapPoint = { kind: 'event' | 'place'; id: string; slug: string; name: string; category: string; starts_at?: string; lat: number; lng: number; is_demo: boolean };
+
+/* ---------------- Passport ---------------- */
+export type PassportKind = 'saved' | 'experience' | 'note' | 'checkin_self' | 'milestone';
+export type PassportEntry = {
+  id: string; kind: PassportKind; ref_kind: string | null; ref_id: string | null; title: string; body: string; occurred_on: string | null;
+  attestation: string; shared: boolean; shared_at: string | null; created_at: string; updated_at: string;
+};
+export type PassportSettings = { enabled: boolean; paused: boolean; retention_days: number | null; updated_at: string | null };
+
+/* ---------------- Collaborative plans ---------------- */
+export type PlanItem = {
+  id: string; kind: 'event' | 'place' | 'note'; ref_id: string | null; note: string; starts_at: string | null; ends_at: string | null; position: number; created_at: string;
+  added_by_me: boolean; title: string | null; slug: string | null; event_starts_at: string | null; event_ends_at: string | null; venue_name: string | null; city: string | null;
+  is_free: boolean | null; cost_min: number | string | null; currency: string | null; event_accessibility: string[] | null; ticket_url: string | null; source_url: string | null;
+  source_kind: string | null; event_status: string | null; place_address: string | null; place_kind: string | null; place_accessibility: Record<string, AccessAttr> | null;
+  score: number; up: number; down: number; my_vote: number | null;
+};
+export type PlanMember = {
+  self: boolean; participant: number; display_name: string | null; account_type: string | null; status: string | null;
+  show_profile?: boolean; show_attendance?: boolean; is_owner: boolean;
+};
+export type PlanInvite = { id: string; expires_at: string; revoked_at: string | null; max_uses: number; uses: number; created_at: string; state: 'ok' | 'expired' | 'revoked' | 'exhausted' };
+export type PlanDetail = {
+  plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean };
+  role: 'owner' | 'member' | 'invited';
+  me?: { show_profile: boolean; show_attendance: boolean; status: string } | null;
+  items: PlanItem[]; members: PlanMember[]; invites: PlanInvite[];
+};
+
+/* ---------------- Concierge workflows ---------------- */
+export type WorkflowState = 'planning' | 'awaiting_confirmation' | 'executing' | 'verifying' | 'completed' | 'failed' | 'cancelled';
+export type WorkflowStep = {
+  seq: number; phase: 'plan' | 'execute'; tool: string; state: string; requires_confirmation: boolean; input: any; output: any; attempts: number; error: string | null;
+  started_at: string | null; finished_at: string | null;
+};
+export type WorkflowProposal = { seq: number; tool: string; input: any; label: string; scope: string; provider: string; requiresConfirmation: boolean };
+export type WorkflowReceiptAction = {
+  at: string | null; seq: number; tool: string; error: string | null; state: string; result: Record<string, any> | null; attempts: number; provider: string;
+  verification: { ok: boolean; evidence: Record<string, any> | null } | null;
+};
+export type WorkflowReceipt = {
+  final: string; actions: WorkflowReceiptAction[]; workflow: string; generatedAt: string;
+  authorization: { method: string; userId?: string; confirmedAt: string | null } | null;
+};
+export type WorkflowRun = {
+  id: string; workflow: string; state: WorkflowState; status: string; input: Record<string, unknown>;
+  output: { reply: string; outcome: string; missing: string[]; findings: Record<string, any>; proposals: WorkflowProposal[] } | null;
+  receipt: WorkflowReceipt | null; error: string | null; attempts: number; max_attempts: number; confirmed_at: string | null; cancel_requested_at: string | null;
+  created_at: string; updated_at: string; steps?: WorkflowStep[];
+};

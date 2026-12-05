@@ -8,6 +8,7 @@ import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
 import { Empty, ErrorState, Loading, PageHeader } from '../components/ui';
+import { ExploreNav } from '../components/ExploreNav';
 
 const PAGE = 24;
 const BOOL_KEYS = ['free', 'family', 'alcoholFree', 'accessible'] as const;
@@ -64,6 +65,7 @@ export default function Discover() {
 
   return (
     <div className="container-op">
+      <ExploreNav />
       <PageHeader title={t('discover.title')} subtitle={t('discover.subtitle')}
         actions={<Link to="/organizations" className="btn btn-outline btn-sm">{t('discover.organizations')}</Link>} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">

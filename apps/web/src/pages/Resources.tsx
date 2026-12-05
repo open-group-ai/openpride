@@ -8,6 +8,8 @@ import { useAction, useDebounced, useDocumentTitle, useQuery } from '../lib/hook
 import { fmtDate } from '../lib/format';
 import type { Resource } from '../lib/types';
 import { Async, DemoBadge, Empty, PageHeader } from '../components/ui';
+import { ExploreNav } from '../components/ExploreNav';
+import { SuggestCorrection, TrustBadge, resourceProvenance } from '../components/Provenance';
 
 export function CrisisBanner() {
   const { t } = useApp();
@@ -45,6 +47,7 @@ export default function Resources() {
   const res = useQuery<{ resources: Resource[] }>(`/resources${qs({ category, q: dq })}`);
   return (
     <div className="container-op">
+      <ExploreNav />
       <PageHeader title={t('resources.title')} subtitle={t('resources.subtitle')} />
       <CrisisBanner />
       <div className="flex flex-col gap-3 mt-6">
@@ -71,6 +74,7 @@ export default function Resources() {
                   {r.eligibility && <p className="text-[14px] text-sub">{t('resources.eligibility', { text: r.eligibility })}</p>}
                   {r.contact && <p className="text-[14px]">{t('resources.contact', { text: r.contact })}</p>}
                   {r.languages?.length > 0 && <p className="text-[13px] text-sub">{t('event.languages')}: {r.languages.join(', ')}</p>}
+                  <span className="flex flex-wrap items-center gap-2"><TrustBadge p={resourceProvenance(r)} /><SuggestCorrection kind="resource" entityId={r.id} title={r.name} className="link text-[13px] min-h-[32px]" /></span>
                   <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
                     <a href={r.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">{t('resources.visit')}<ExternalLink size={14} aria-hidden /></a>
                     <SaveResource id={r.id} />
