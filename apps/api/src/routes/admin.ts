@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { applyHide, targetOwner } from '../lib/moderation.ts';
 import { z } from 'zod';
 import { one, pool, q, tx } from '../db.ts';
 import { requireRole } from '../auth.ts';
@@ -10,17 +11,6 @@ import { ingestSource } from '../lib/news.ts';
 const page = (qs: any) => ({ limit: Math.min(Number(qs.limit) || 50, 200), offset: Math.max(Number(qs.offset) || 0, 0) });
 
 /** Hide or restore reported content. Returns false when the target kind cannot be hidden. */
-async function applyHide(kind: string, id: string, hide: boolean) {
-  const val = hide ? 'now()' : 'NULL';
-  if (kind === 'post') await pool.query(`UPDATE posts SET hidden_at = ${val} WHERE id::text = $1`, [id]);
-  else if (kind === 'comment') await pool.query(`UPDATE comments SET hidden_at = ${val} WHERE id::text = $1`, [id]);
-  else if (kind === 'event') await pool.query(`UPDATE events SET visibility = ${hide ? `'private'` : `'public'`} WHERE id::text = $1`, [id]);
-  else if (kind === 'news') await pool.query(`UPDATE news_items SET status = ${hide ? `'review'` : `'published'`} WHERE id::text = $1`, [id]);
-  else if (kind === 'user') await pool.query(`UPDATE users SET suspended_at = ${val} WHERE id::text = $1`, [id]);
-  else return false;
-  return true;
-}
-
 export function adminRoutes(app: FastifyInstance) {
   app.get('/api/v1/admin/overview', async (req, reply) => {
     if (!requireRole(req, reply, 'moderator')) return;
@@ -156,26 +146,26 @@ export function adminRoutes(app: FastifyInstance) {
     if (!r) return reply.code(404).send({ error: 'not_found' });
     if (r.status !== 'open') return reply.code(409).send({ error: 'already_resolved' });
     let affectedUser: string | null = null;
+    let restore: Record<string, unknown> | null = null;
     if (p.data.action === 'hide') {
-      if (!(await applyHide(r.target_kind, r.target_id, true))) return reply.code(400).send({ error: 'cannot_hide_kind' });
+      const prior = await applyHide(r.target_kind, r.target_id, true);
+      if (prior === false) return reply.code(400).send({ error: 'cannot_hide_kind' });
+      restore = prior;
     } else if (p.data.action === 'suspend_author') {
       if (!a.roles.includes('admin')) return reply.code(403).send({ error: 'admin_required' });
-      const tbl = { post: 'posts', comment: 'comments' }[r.target_kind as 'post' | 'comment'];
-      affectedUser = r.target_kind === 'user' ? r.target_id
-        : tbl ? (await one<{ author_id: string }>(`SELECT author_id FROM ${tbl} WHERE id::text = $1`, [r.target_id]))?.author_id ?? null : null;
+      affectedUser = await targetOwner(r.target_kind, r.target_id);
       if (!affectedUser) return reply.code(400).send({ error: 'no_author' });
       await applyHide('user', affectedUser, true);
       await pool.query('DELETE FROM sessions WHERE user_id = $1', [affectedUser]);
-      if (tbl) await applyHide(r.target_kind, r.target_id, true);
+      if (r.target_kind === 'post' || r.target_kind === 'comment') await applyHide(r.target_kind, r.target_id, true);
     }
     const status = p.data.action === 'dismiss' ? 'dismissed' : 'actioned';
-    // Resolve every open report on the same target together.
-    await pool.query(`UPDATE reports SET status = $3, resolution = $4, resolved_by = $5, resolved_at = now() WHERE target_kind = $1 AND target_id = $2 AND status = 'open'`,
-      [r.target_kind, r.target_id, status, `${p.data.action}: ${p.data.note}`, a.id]);
+    // Resolve every open report on the same target together; remember the prior state for appeals.
+    await pool.query(`UPDATE reports SET status = $3, resolution = $4, resolved_by = $5, resolved_at = now(), restore = $6 WHERE target_kind = $1 AND target_id = $2 AND status = 'open'`,
+      [r.target_kind, r.target_id, status, `${p.data.action}: ${p.data.note}`, a.id, restore]);
     if (r.reporter_id) await notify(r.reporter_id, 'report.resolved', { reportId: id, outcome: status });
     if (status === 'actioned') {
-      const owner = affectedUser ?? (r.target_kind === 'post' || r.target_kind === 'comment'
-        ? (await one<{ author_id: string }>(`SELECT author_id FROM ${r.target_kind === 'post' ? 'posts' : 'comments'} WHERE id::text = $1`, [r.target_id]))?.author_id : null);
+      const owner = affectedUser ?? await targetOwner(r.target_kind, r.target_id);
       if (owner) await notify(owner, 'moderation.action', { reportId: id, kind: r.target_kind, action: p.data.action, canAppeal: true });
     }
     await audit(a.id, `moderation.${p.data.action}`, { kind: r.target_kind, id: r.target_id }, { reportId: id, note: p.data.note }, 'admin');
@@ -194,9 +184,9 @@ export function adminRoutes(app: FastifyInstance) {
     const ap = await one<{ user_id: string; report_id: string }>(`UPDATE appeals SET status = $2 WHERE id = $1 AND status = 'open' RETURNING user_id, report_id`, [id, p.data.decision]);
     if (!ap) return reply.code(409).send({ error: 'already_decided' });
     if (p.data.decision === 'overturned') {
-      const r = await one<{ target_kind: string; target_id: string; resolution: string }>('SELECT target_kind, target_id, resolution FROM reports WHERE id = $1', [ap.report_id]);
+      const r = await one<{ target_kind: string; target_id: string; resolution: string; restore: Record<string, unknown> | null }>('SELECT target_kind, target_id, resolution, restore FROM reports WHERE id = $1', [ap.report_id]);
       if (r) {
-        await applyHide(r.target_kind, r.target_id, false);
+        await applyHide(r.target_kind, r.target_id, false, r.restore);
         if (r.resolution?.startsWith('suspend_author')) await applyHide('user', ap.user_id, false);
       }
     }

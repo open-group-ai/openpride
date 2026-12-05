@@ -119,7 +119,7 @@ const cityOverview = defineTool({
     const city = await one('SELECT id, name, aliases, country FROM cities WHERE id = $1', [i.cityId]);
     const stats = await cityQuality(city);
     const orgs = await q(`SELECT o.id, o.slug, o.name, o.kind, o.website, o.source_provider, o.source_id, o.source_attribution, o.data_license, o.trust_status, o.verified_at, o.last_checked_at, o.next_review_at
-      FROM organizations o WHERE (o.city_id = $1 OR lower(o.city) = ANY($2::text[])) AND ${isProd ? 'o.is_demo = false' : 'true'} ORDER BY o.name LIMIT 10`,
+      FROM organizations o WHERE (o.city_id = $1 OR lower(o.city) = ANY($2::text[])) AND o.hidden_at IS NULL AND ${isProd ? 'o.is_demo = false' : 'true'} ORDER BY o.name LIMIT 10`,
       [i.cityId, [city.name, ...(city.aliases ?? [])].map((s: string) => s.toLowerCase())]);
     return { counts: stats.counts, freshness: stats.freshness, quality: stats.quality,
       organizations: orgs.map((o) => ({ id: o.id, slug: o.slug, name: o.name, kind: o.kind, provenance: provenanceOf('organization', o) })) };

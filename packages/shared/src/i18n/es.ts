@@ -248,7 +248,14 @@ export const es: Messages = {
     "corrupt_image": "No se pudo leer la imagen.",
     "corrupt_pdf": "No se pudo leer el PDF.",
     "pdf_no_text": "Este PDF no tiene texto legible (es un escaneo). Sube mejor una imagen del cartel.",
-    "event_cancelled": "Este evento fue cancelado."
+    "event_cancelled": "Este evento fue cancelado.",
+    "overlap": "Ya tienes un turno a esa hora.",
+    "shift_cap": "Has alcanzado el límite de turnos de este evento.",
+    "closed": "Las inscripciones para este turno están cerradas.",
+    "already_appealed": "Ya has recurrido esta decisión.",
+    "slots_below_filled": "No puedes tener menos plazas que personas apuntadas.",
+    "shift_end_before_start": "El turno debe terminar después de empezar.",
+    "group_restricted": "Este grupo fue restringido por la moderación. No se puede publicar."
   },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
@@ -702,7 +709,11 @@ export const es: Messages = {
     "discussionHint": "Visible públicamente. No compartas datos personales.",
     "posted": "Publicado.",
     "signInToDiscuss": "Inicia sesión para participar en el debate.",
-    "noDiscussion": "Aún no hay mensajes. Sé la primera persona en preguntar."
+    "noDiscussion": "Aún no hay mensajes. Sé la primera persona en preguntar.",
+    "volunteerCap": "Puedes apuntarte a hasta {n} {n|turno|turnos} en este evento. No se permiten turnos solapados.",
+    "volunteerNoOverlap": "No se permiten turnos solapados.",
+    "staleUnlisted": "Su fuente no ha confirmado este evento desde hace tiempo, así que ya no aparece en los listados. Confirma los detalles con la organización antes de ir.",
+    "alsoListedBy": "También publicado por"
   },
   "orgs": {
     "title": "Organizaciones",
@@ -1110,7 +1121,9 @@ export const es: Messages = {
       "event_announcement": "Anuncio de «{title}»: {body}",
       "generic": "Tienes una nueva notificación.",
       "event_reminder": "Recordatorio: «{title}» empieza {startsAt}",
-      "digest_ready": "Tu resumen: {n} {n|evento|eventos} de lo que sigues"
+      "digest_ready": "Tu resumen: {n} {n|evento|eventos} de lo que sigues",
+      "volunteer_message": "Voluntariado en “{title}”: {body}",
+      "volunteer_shift_changed": "Ha cambiado el horario de tu turno en “{title}”."
     },
     "orgRoles": {
       "owner": "propietario",
@@ -1293,7 +1306,21 @@ export const es: Messages = {
       "slots": "Plazas",
       "shiftStart": "Inicio del turno",
       "shiftEnd": "Fin del turno",
-      "roster": "Inscritos"
+      "roster": "Inscritos",
+      "cap": "Turnos por persona",
+      "capHint": "Los turnos solapados siempre se rechazan.",
+      "capNone": "Sin límite",
+      "capN": "Hasta {n}",
+      "capSaved": "Límite guardado.",
+      "fewer": "Una plaza menos en {title}",
+      "more": "Una plaza más en {title}",
+      "message": "Mensaje a voluntarios",
+      "messageHint": "Llega como notificación en la app. Los contactos de los voluntarios siguen siendo privados.",
+      "messageTo": "Para",
+      "allVolunteers": "Todos los voluntarios",
+      "messageBody": "Mensaje",
+      "send": "Enviar",
+      "messageSent": "Enviado a {n} {n|persona|personas}."
     },
     "verification": {
       "unverified": "Sin verificar",
@@ -1898,7 +1925,7 @@ export const es: Messages = {
           "create": "Nuevo",
           "update": "Actualizar",
           "unchanged": "Sin cambios",
-          "duplicate": "Posible duplicado",
+          "duplicate": "Unir a evento existente",
           "expired": "Pasado",
           "invalid": "Omitido"
         },
@@ -1922,8 +1949,10 @@ export const es: Messages = {
           "endsAt": "fin",
           "venue": "lugar",
           "description": "descripción",
-          "status": "estado"
-        }
+          "status": "estado",
+          "linked": "ya unido a otro evento"
+        },
+        "mergeHint": "Los repetidos de otra fuente no se crean de nuevo: se enlazan al evento existente y se guarda su origen."
       },
       "s": {
         "name": "Nombre",

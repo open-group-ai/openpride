@@ -8,7 +8,7 @@ import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
-import { applyAllowedFields, commitRows, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, summarize, type PlannedRow } from '../lib/sourceImport.ts';
+import { applyAllowedFields, commitRows, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
 import { tx } from '../db.ts';
 import { EVENT_CATEGORIES } from '@openpride/shared';
@@ -210,6 +210,8 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (!sets.length) return reply.code(400).send({ error: 'nothing_to_update' });
     const r = await one(`UPDATE graph_sources SET ${sets.join(', ')}, updated_at = now() WHERE id = $1 RETURNING id, enabled, terms_reviewed_at`, vals);
     if (!r) return reply.code(404).send({ error: 'not_found' });
+    // The kill switch takes effect at once: unlist (or relist) that source's upcoming events now, not at the next sweep.
+    if (d.enabled !== undefined) await staleSweep();
     await audit(a.id, d.enabled === false ? 'source.disabled' : d.enabled === true ? 'source.enabled' : 'source.updated', { kind: 'graph_source', id }, { fields: Object.keys(map).filter((k) => map[k] !== undefined), reason: d.disabledReason ?? null }, 'admin');
     return { source: r };
   });

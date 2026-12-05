@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { Mic, MicOff, Sparkles, Trash2 } from 'lucide-react';
+import { Mic, MicOff, Minus, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, eventInputSchema } from '@openpride/shared';
 import { ApiError, del, get, patch, post, put } from '../../lib/api';
 import { useApp } from '../../lib/app';
@@ -497,12 +497,24 @@ function Actions({ data, reload }: { data: Manage; reload: () => void }) {
 }
 
 function Roles({ data, reload }: { data: Manage; reload: () => void }) {
-  const { t, locale } = useApp();
+  const { t, locale, toast } = useApp();
   const { pending, run } = useAction();
   const tz = data.event.timezone || browserTz();
   const [r, setR] = useState({ title: '', description: '', start: '', end: '', slots: '1' });
+  const [msg, setMsg] = useState({ body: '', roleId: '' });
+  const cap = (data.event as { volunteer_shift_cap?: number | null }).volunteer_shift_cap ?? null;
+  const setSlots = async (id: string, slots: number) => { if (await run(id, () => patch(`/organize/roles/${id}`, { slots }))) reload(); };
+  const filledTotal = data.roles.reduce((n, x) => n + x.filled, 0);
   return (
     <Section title={t('organize.roles.title')}>
+      <div className="flex flex-wrap items-end gap-3 mb-4">
+        <Field label={t('organize.roles.cap')} hint={t('organize.roles.capHint')}>{(p) => (
+          <select {...p} className="input w-auto" value={cap ?? ''} disabled={pending === 'cap'}
+            onChange={async (e) => { const v = e.target.value ? Number(e.target.value) : null; if (await run('cap', () => put(`/organize/events/${data.event.id}/volunteer-settings`, { shiftCap: v }), t('organize.roles.capSaved'))) reload(); }}>
+            <option value="">{t('organize.roles.capNone')}</option>
+            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{t('organize.roles.capN', { n })}</option>)}
+          </select>)}</Field>
+      </div>
       {data.roles.length === 0 ? <p className="text-sub mb-4">{t('organize.roles.none')}</p> : (
         <ul className="grid gap-2 mb-4" role="list">
           {data.roles.map((x) => (
@@ -513,7 +525,11 @@ function Roles({ data, reload }: { data: Manage; reload: () => void }) {
                 <p className="text-sub text-[13px]">{x.shift_start ? fmtDateTime(x.shift_start, locale, tz) : ''}{x.shift_end ? ` – ${fmtDateTime(x.shift_end, locale, tz)}` : ''}</p>
                 {(() => { const names = (data.volunteers ?? []).filter((v) => v.role_id === x.id).map((v) => v.display_name); return names.length ? <p className="text-[13px] mt-1"><span className="font-semibold">{t('organize.roles.roster')}:</span> {names.join(', ')}</p> : null; })()}
               </div>
-              <span className="badge">{t('organize.roles.filled', { filled: x.filled, slots: x.slots })}</span>
+              <div className="flex items-center gap-1" role="group" aria-label={t('organize.roles.slots')}>
+                <button type="button" className="btn btn-sm btn-ghost" aria-label={t('organize.roles.fewer', { title: x.title })} disabled={!!pending || x.slots <= Math.max(1, x.filled)} onClick={() => setSlots(x.id, x.slots - 1)}><Minus size={14} aria-hidden /></button>
+                <span className="badge whitespace-nowrap">{t('organize.roles.filled', { filled: x.filled, slots: x.slots })}</span>
+                <button type="button" className="btn btn-sm btn-ghost" aria-label={t('organize.roles.more', { title: x.title })} disabled={!!pending || x.slots >= 500} onClick={() => setSlots(x.id, x.slots + 1)}><Plus size={14} aria-hidden /></button>
+              </div>
               <button type="button" className="btn btn-sm btn-ghost" aria-label={t('organize.roles.delete', { title: x.title })} disabled={pending === x.id}
                 onClick={async () => { if (await run(x.id, () => del(`/organize/roles/${x.id}`))) reload(); }}><Trash2 size={16} aria-hidden /></button>
             </li>
@@ -537,6 +553,23 @@ function Roles({ data, reload }: { data: Manage; reload: () => void }) {
         </div>
         <div><button type="submit" className="btn btn-outline" disabled={pending === 'role'}>{t('common.add')}</button></div>
       </form>
+      {filledTotal > 0 && (
+        <form className="card p-4 grid gap-3 mt-4" onSubmit={async (e) => {
+          e.preventDefault();
+          const res = await run('msg', () => post<{ recipients: number }>(`/organize/events/${data.event.id}/volunteers/message`, { body: msg.body.trim(), roleId: msg.roleId || null }));
+          if (res) { toast(t('organize.roles.messageSent', { n: res.recipients })); setMsg({ body: '', roleId: '' }); }
+        }}>
+          <h3 className="font-semibold">{t('organize.roles.message')}</h3>
+          <p className="hint">{t('organize.roles.messageHint')}</p>
+          <Field label={t('organize.roles.messageTo')}>{(p) => (
+            <select {...p} className="input" value={msg.roleId} onChange={(e) => setMsg({ ...msg, roleId: e.target.value })}>
+              <option value="">{t('organize.roles.allVolunteers')}</option>
+              {data.roles.filter((x) => x.filled > 0).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+            </select>)}</Field>
+          <Field label={t('organize.roles.messageBody')} required>{(p) => <textarea {...p} className="input min-h-[88px]" minLength={3} maxLength={1000} required value={msg.body} onChange={(e) => setMsg({ ...msg, body: e.target.value })} />}</Field>
+          <div><button type="submit" className="btn btn-outline" disabled={pending === 'msg' || msg.body.trim().length < 3}>{t('organize.roles.send')}</button></div>
+        </form>
+      )}
     </Section>
   );
 }

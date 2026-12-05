@@ -169,7 +169,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
     catch (e) { err(e); } finally { setBusy(false); }
   };
   const s = preview?.batch.summary ?? {};
-  const n = (s.create ?? 0) + (s.update ?? 0);
+  const n = (s.create ?? 0) + (s.update ?? 0) + (s.duplicate ?? 0);
   const reason = (r: ImpRow) => r.reasons.map((x) => t(`admin.launch.imp.r.${x}`)).join(', ') + (r.matchTitle ? ` “${r.matchTitle}”` : '');
   return (
     <Dialog open onClose={onClose} wide title={t('admin.launch.imp.title', { name: src.name })}
@@ -202,6 +202,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
           </div>
           <p className={`text-[13px] mb-3 ${preview.termsReviewed ? 'text-sub' : 'text-[color:var(--danger)]'}`}>
             {!preview.termsReviewed ? t('admin.launch.imp.termsFirst') : n === 0 ? t('admin.launch.imp.nothing') : t('admin.launch.imp.commitHint')}</p>
+          {(s.duplicate ?? 0) > 0 && <p className="hint mb-3">{t('admin.launch.imp.mergeHint')}</p>}
           <ul className="card divide-y divide-[color:var(--line)] max-h-[50vh] overflow-y-auto">
             {(preview.batch.rows ?? []).map((r, i) => (
               <li key={`${r.sourceRecordId}-${i}`} className="p-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">

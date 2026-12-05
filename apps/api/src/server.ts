@@ -51,7 +51,7 @@ async function metaFor(path: string): Promise<{ title: string; description: stri
     return n ? { title: `${n.title} · ${n.name} · OpenPride`, description: n.d } : null;
   }
   if (kind === 'organizations') {
-    const o = await one(`SELECT name, description FROM organizations WHERE slug = $1 ${demo}`, [ref]);
+    const o = await one(`SELECT name, description FROM organizations WHERE slug = $1 AND hidden_at IS NULL ${demo}`, [ref]);
     return o ? { title: `${o.name} · OpenPride`, description: o.description.slice(0, 200) } : null;
   }
   if (kind === 'groups') {
@@ -135,7 +135,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
   app.get('/sitemap.xml', async (_req, reply) => {
     const events = await q(`SELECT slug, updated_at FROM events WHERE status = 'published' AND visibility = 'public' AND is_demo = false AND starts_at > now() - interval '30 days' ORDER BY starts_at LIMIT 5000`);
-    const orgs = await q(`SELECT slug, updated_at FROM organizations WHERE is_demo = false LIMIT 5000`);
+    const orgs = await q(`SELECT slug, updated_at FROM organizations WHERE is_demo = false AND hidden_at IS NULL LIMIT 5000`);
     const urls = ['/', '/discover', '/news', '/community', '/resources', '/about', '/safety', '/privacy', '/terms', '/pricing']
       .map((p) => `<url><loc>${config.publicUrl}${p}</loc></url>`)
       .concat(events.map((e) => `<url><loc>${config.publicUrl}/events/${escHtml(e.slug)}</loc><lastmod>${new Date(e.updated_at).toISOString()}</lastmod></url>`))

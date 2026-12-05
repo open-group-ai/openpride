@@ -114,6 +114,12 @@ test('import: preview → commit needs reviewed terms → update/reschedule/canc
   assert.equal(ev[0].source_attribution, 'Partner Org'); assert.ok(ev[0].first_seen_at && ev[0].last_verified_at);
   const src = (await pool.query('SELECT health, last_success_at FROM graph_sources WHERE id = $1', [srcId])).rows[0];
   assert.equal(src.health, 'ok'); assert.ok(src.last_success_at);
+  // Merge: the duplicate row is linked to the existing event, keeping this source's record id; re-imports confirm the link.
+  const link = (await pool.query(`SELECT e.slug FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.graph_source_id = $1 AND l.source_record_id = 'a-1@partner'`, [srcId])).rows;
+  assert.deepEqual(link.map((x: any) => x.slug), [`${slug}-existing`]);
+  const again = (await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics2 })).json().batch;
+  assert.equal(again.summary.duplicate, 0); assert.deepEqual(again.rows.find((x: any) => x.sourceRecordId === 'a-1@partner').reasons, ['linked']);
+  assert.deepEqual((await call('GET', `/api/v1/events/${slug}-existing`, admin)).json().event.also_listed_by.map((x: any) => x.name), ['Partner ICS']);
 
   // Second batch: the source reschedules and then cancels a-3.
   const ics3 = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a-3@partner\r\nSUMMARY:Trans support circle\r\nDTSTART:${y}0704T170000Z\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR`;
@@ -129,11 +135,11 @@ test('import: preview → commit needs reviewed terms → update/reschedule/canc
   row = (await pool.query('SELECT status, starts_at, rescheduled_from FROM events WHERE id = $1', [ev[0].id])).rows[0];
   assert.equal(row.status, 'published'); assert.equal(row.starts_at.toISOString(), `${y}-07-03T17:00:00.000Z`); assert.equal(row.rescheduled_from, null);
   r = await call('POST', `/api/v1/admin/imports/${b1.id}/rollback`, admin, { reason: 'Undo pilot import' });
-  assert.equal(r.statusCode, 200); assert.equal(r.json().counts.removed, 1);
+  assert.equal(r.statusCode, 200); assert.equal(r.json().counts.removed, 1); assert.equal(r.json().counts.unlinked, 1);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM events WHERE graph_source_id = $1', [srcId])).rows[0].n, 0);
   assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/rollback`, admin, { reason: 'again' })).statusCode, 409);
   const hist = (await call('GET', `/api/v1/admin/sources/${srcId}/imports`, admin)).json().batches;
-  assert.deepEqual(hist.map((b: any) => b.status), ['rolled_back', 'rolled_back']);
+  assert.deepEqual(hist.filter((b: any) => b.status !== 'preview').map((b: any) => b.status), ['rolled_back', 'rolled_back']);
 });
 
 test('import: disabled sources, national sources and allowed fields are enforced', { skip }, async () => {

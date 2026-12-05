@@ -66,13 +66,14 @@ function RsvpBox({ d, onChange }: { d: Detail; onChange: (rsvp: string | null) =
   );
 }
 
-function VolunteerRoles({ roles, onChange }: { roles: VolunteerRole[]; onChange: () => void }) {
+function VolunteerRoles({ roles, cap, onChange }: { roles: VolunteerRole[]; cap?: number | null; onChange: () => void }) {
   const { t, user, locale } = useApp();
   const { run, pending } = useAction();
   if (!roles.length) return null;
   return (
     <section className="mt-10">
-      <h2 className="text-[20px] font-bold mb-3">{t('event.volunteer')}</h2>
+      <h2 className="text-[20px] font-bold mb-1">{t('event.volunteer')}</h2>
+      <p className="text-[14px] text-sub mb-3">{cap ? t('event.volunteerCap', { n: cap }) : t('event.volunteerNoOverlap')}</p>
       <ul className="grid gap-3 sm:grid-cols-2">
         {roles.map((r) => (
           <li key={r.id} className="card p-4 flex flex-col gap-2">
@@ -158,6 +159,7 @@ export default function EventDetail() {
           <TrustBadge p={eventProvenance(e)} className="mt-2" />
           {e.summary && <p className="text-[18px] text-sub mt-3">{e.summary}</p>}
           {e.is_demo && <p className="notice notice-warn mt-4">{t('event.demoNotice')}</p>}
+          {e.stale_unlisted && <p className="notice notice-warn mt-4" role="status">{t('event.staleUnlisted')}</p>}
           {e.rescheduled_from && e.status !== 'cancelled' && <p className="notice notice-warn mt-4">{t('event.rescheduledFrom', { date: fmtDateTime(e.rescheduled_from, locale, e.timezone) })}</p>}
           {e.image_url && <img src={e.image_url} alt={e.image_alt ?? ''} className="mt-6 w-full rounded-[18px] max-h-[420px] object-cover" />}
           {e.description ? <div className="mt-6 text-[16px] leading-relaxed whitespace-pre-line break-words">{e.description}</div> : null}
@@ -170,7 +172,7 @@ export default function EventDetail() {
               {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ') || t('common.none')}</dd></div>
           </dl>
 
-          <VolunteerRoles roles={d.volunteerRoles} onChange={q.reload} />
+          <VolunteerRoles roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
           {e.visibility !== 'private' && <Discussion eventId={e.id} published={e.status === 'published'} />}
         </article>
 
@@ -207,6 +209,8 @@ export default function EventDetail() {
               <Link to={`/organizations/${e.org_slug}`} className="link">{e.org_name}</Link>
               {e.org_verification === 'verified' && <span className="badge badge-ok ml-2"><ShieldCheck size={12} aria-hidden />{t('orgs.verified')}</span>}</p>}
             {e.source_kind !== 'organizer' && <p className="text-sub">{t('event.importedFrom', { source: sourceName(e.source_kind) })}</p>}
+            {!!e.also_listed_by?.length && <p className="text-sub">{t('event.alsoListedBy')}{' '}
+              {e.also_listed_by.map((s, i) => <span key={s.name}>{i > 0 && ', '}{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="link">{s.name}</a> : s.name}</span>)}</p>}
             <p className="text-sub">{t('event.safetyHint')} <Link to="/safety" className="link">{t('footer.safety')}</Link></p>
           </div>
           <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />

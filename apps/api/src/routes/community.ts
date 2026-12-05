@@ -6,6 +6,7 @@ import { one, pool, q, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
 import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
+import { isBlockedBy } from '../lib/moderation.ts';
 
 type Membership = { role: string; status: string } | null;
 async function membership(groupId: string, userId?: string | null): Promise<Membership> {
@@ -118,7 +119,8 @@ export function communityRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`ginvite:${u.id}`, 50, 86400))) return reply.code(429).send({ error: 'rate_limited' });
     const t = await one<{ id: string }>('SELECT id FROM users WHERE email = $1', [p.data.email]);
     const g = await one<{ name: string }>('SELECT name FROM groups WHERE id = $1', [id]);
-    if (t && !(await one('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [id, t.id]))) {
+    // Someone who blocked the inviter never receives their invitations (same response either way).
+    if (t && !(await isBlockedBy(t.id, u.id)) && !(await one('SELECT 1 FROM group_members WHERE group_id = $1 AND user_id = $2', [id, t.id]))) {
       await pool.query(`INSERT INTO group_members(group_id, user_id, status) VALUES ($1,$2,'invited')`, [id, t.id]);
       await notify(t.id, 'group.invited', { groupId: id, group: g?.name });
     }
@@ -140,6 +142,7 @@ export function communityRoutes(app: FastifyInstance) {
     if (!p.data.groupId) return reply.code(400).send({ error: 'group_required' });
     const m = await membership(p.data.groupId, u.id);
     if (!isActive(m)) return reply.code(403).send({ error: 'members_only' });
+    if (await one('SELECT 1 FROM groups WHERE id = $1 AND hidden_at IS NOT NULL', [p.data.groupId])) return reply.code(403).send({ error: 'group_restricted' });
     if (p.data.kind === 'announcement' && !isMod(m)) return reply.code(403).send({ error: 'moderators_only' });
     if (p.data.kind === 'poll' && !p.data.pollOptions) return reply.code(400).send({ error: 'poll_options_required' });
     const r = await one(`INSERT INTO posts(author_id, group_id, event_id, kind, body, poll_options, image_url, alt_text) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, created_at`,
@@ -157,14 +160,17 @@ export function communityRoutes(app: FastifyInstance) {
   });
 
   async function canReadPost(postId: string, userId: string | null) {
-    const p = await one<{ group_id: string | null; visibility: string | null; event_public: boolean | null }>(`SELECT p.group_id, g.visibility,
-      (e.id IS NOT NULL AND e.visibility = 'public' AND e.status <> 'draft') AS event_public
-      FROM posts p LEFT JOIN groups g ON g.id = p.group_id LEFT JOIN events e ON e.id = p.event_id WHERE p.id = $1 AND p.deleted_at IS NULL`, [postId]);
+    const p = await one<{ group_id: string | null; visibility: string | null; event_public: boolean | null; author_id: string; group_hidden: boolean }>(`SELECT p.group_id, g.visibility, p.author_id,
+      (e.id IS NOT NULL AND e.visibility = 'public' AND e.status <> 'draft') AS event_public, (g.hidden_at IS NOT NULL) AS group_hidden
+      FROM posts p LEFT JOIN groups g ON g.id = p.group_id LEFT JOIN events e ON e.id = p.event_id WHERE p.id = $1 AND p.deleted_at IS NULL AND p.hidden_at IS NULL`, [postId]);
     if (!p) return null;
+    // A member the author has blocked cannot comment, react or vote on that author's posts.
+    const blocked = !!userId && (await isBlockedBy(p.author_id, userId));
     // Event discussions have no group: readable when the event is public; any signed-in member may participate.
-    if (!p.group_id) return p.event_public ? { ...p, read: true, write: !!userId } : null;
+    if (!p.group_id) return p.event_public ? { ...p, read: true, write: !!userId && !blocked } : null;
     const m = await membership(p.group_id, userId);
-    return { ...p, read: p.visibility === 'public' || isActive(m), write: isActive(m) };
+    // A group hidden by moderators is frozen: members can read, nobody can add to it.
+    return { ...p, read: p.visibility === 'public' || isActive(m), write: isActive(m) && !blocked && !p.group_hidden };
   }
   app.get('/api/v1/posts/:id/comments', async (req, reply) => {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
@@ -213,8 +219,8 @@ export function communityRoutes(app: FastifyInstance) {
     const { id } = req.params as any;
     const p = z.object({ body: z.string().trim().min(1).max(2000) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`post:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const e = await one<{ visibility: string }>(`SELECT visibility FROM events WHERE id = $1 AND status = 'published'`, [id]);
-    if (!e || e.visibility === 'private') return reply.code(404).send({ error: 'not_found' });
+    const e = await one<{ visibility: string; created_by: string }>(`SELECT visibility, created_by FROM events WHERE id = $1 AND status = 'published'`, [id]);
+    if (!e || e.visibility === 'private' || (await isBlockedBy(e.created_by, u.id))) return reply.code(404).send({ error: 'not_found' });
     return one(`INSERT INTO posts(author_id, event_id, kind, body) VALUES ($1,$2,'post',$3) RETURNING id, created_at`, [u.id, id, p.data.body]);
   });
 }
