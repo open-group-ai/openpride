@@ -1,0 +1,267 @@
+import type { FastifyInstance } from 'fastify';
+import { planInviteInputSchema, planItemInputSchema, planItemPatchSchema, planMemberPrefsSchema, planVoteSchema } from '@openpride/shared';
+import { config, isProd } from '../config.ts';
+import { one, pool, q, tx, type Q } from '../db.ts';
+import { requireUser } from '../auth.ts';
+import { audit, notify } from '../lib/audit.ts';
+import { isUuid, rateLimit } from '../lib/security.ts';
+import { hashLinkToken, inviteExpiry, inviteState, isLinkToken, newLinkToken } from '../lib/linkTokens.ts';
+import { icsForPlan } from '../lib/ics.ts';
+
+/**
+ * Shared group plans. A plan is visible only to its owner and its members; plans never appear
+ * in public discovery, search, sitemaps or maps. Participants control their own visibility.
+ */
+export type PlanRole = 'owner' | 'member' | 'invited';
+
+export async function planAccess(planId: string, userId: string, c: Q = pool): Promise<{ plan: any; role: PlanRole } | null> {
+  if (!isUuid(planId)) return null;
+  const plan = await one(`SELECT p.id, p.owner_id, p.title, p.notes, p.starts_on, p.ends_on, p.city_id, p.event_ids, p.created_by_agent_run, p.created_at, p.updated_at,
+      m.status AS member_status FROM plans p LEFT JOIN plan_members m ON m.plan_id = p.id AND m.user_id = $2 WHERE p.id = $1`, [planId, userId], c);
+  if (!plan) return null;
+  if (plan.owner_id === userId) return { plan, role: 'owner' };
+  if (plan.member_status === 'accepted') return { plan, role: 'member' };
+  if (plan.member_status === 'invited') return { plan, role: 'invited' };
+  return null;
+}
+
+const demoOk = (alias: string) => (isProd ? `${alias}.is_demo = false` : 'true');
+
+/** Validate that a referenced event/place is public before it enters a plan. */
+export async function refIsPublic(kind: 'event' | 'place' | 'note', id: string | null | undefined, c: Q = pool) {
+  if (kind === 'note') return true;
+  if (!id) return false;
+  if (kind === 'event') return !!(await one(`SELECT 1 FROM events e WHERE id = $1 AND status IN ('published','cancelled') AND visibility <> 'private' AND ${demoOk('e')}`, [id], c));
+  return !!(await one(`SELECT 1 FROM places p WHERE id = $1 AND status = 'active' AND ${demoOk('p')}`, [id], c));
+}
+
+/** Items with resolved public details, vote tallies and the viewer's own vote. */
+export async function planItems(planId: string, viewerId: string) {
+  return q(`SELECT i.id, i.kind, i.ref_id, i.note, i.starts_at, i.ends_at, i.position, i.created_at, (i.added_by = $2) AS added_by_me,
+      coalesce(e.title, pl.name) AS title, coalesce(e.slug, pl.slug) AS slug,
+      e.starts_at AS event_starts_at, e.ends_at AS event_ends_at, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.accessibility AS event_accessibility,
+      e.ticket_url, e.source_url, e.source_kind, e.status AS event_status, pl.address AS place_address, pl.kind AS place_kind, pl.accessibility AS place_accessibility,
+      coalesce((SELECT sum(value)::int FROM plan_votes v WHERE v.plan_item_id = i.id), 0) AS score,
+      (SELECT count(*)::int FROM plan_votes v WHERE v.plan_item_id = i.id AND v.value = 1) AS up,
+      (SELECT count(*)::int FROM plan_votes v WHERE v.plan_item_id = i.id AND v.value = -1) AS down,
+      (SELECT value FROM plan_votes v WHERE v.plan_item_id = i.id AND v.user_id = $2) AS my_vote
+    FROM plan_items i
+    LEFT JOIN events e ON i.kind = 'event' AND e.id = i.ref_id AND e.visibility <> 'private'
+    LEFT JOIN places pl ON i.kind = 'place' AND pl.id = i.ref_id AND pl.status = 'active'
+    WHERE i.plan_id = $1 ORDER BY coalesce(i.starts_at, e.starts_at) NULLS LAST, i.position, i.created_at`, [planId, viewerId]);
+}
+
+/** Members as the viewer may see them: each participant controls profile and attendance visibility. */
+export async function planMembersView(planId: string, ownerId: string, viewerId: string) {
+  const rows = await q(`SELECT m.user_id, m.status, m.show_profile, m.show_attendance, u.display_name, u.account_type FROM plan_members m JOIN users u ON u.id = m.user_id
+    WHERE m.plan_id = $1 AND m.status <> 'declined' ORDER BY m.created_at`, [planId]);
+  const members = rows.map((m, i) => {
+    const self = m.user_id === viewerId;
+    return {
+      self, participant: i + 1,
+      display_name: self || m.show_profile ? m.display_name : null,
+      account_type: self || m.show_profile ? m.account_type : null,
+      status: self || m.show_attendance ? m.status : null,
+      show_profile: self ? m.show_profile : undefined, show_attendance: self ? m.show_attendance : undefined,
+      is_owner: false,
+    };
+  });
+  // The owner shared the plan, so members see the owner's display name.
+  const owner = await one<{ display_name: string; account_type: string }>('SELECT display_name, account_type FROM users WHERE id = $1', [ownerId]);
+  return [{ self: ownerId === viewerId, participant: 0, display_name: owner?.display_name ?? null, account_type: owner?.account_type ?? null, status: 'owner', show_profile: undefined, show_attendance: undefined, is_owner: true }, ...members];
+}
+
+async function syncEventIds(planId: string, c: Q = pool) {
+  // Keep the legacy plans.event_ids array in step with event items for existing clients.
+  await c.query(`UPDATE plans SET event_ids = coalesce((SELECT array_agg(ref_id ORDER BY position) FROM plan_items WHERE plan_id = $1 AND kind = 'event'), '{}'), updated_at = now() WHERE id = $1`, [planId]);
+}
+
+export async function addPlanItem(planId: string, userId: string, d: { kind: 'event' | 'place' | 'note'; refId?: string | null; note?: string; startsAt?: string | null; endsAt?: string | null; position?: number }, c: Q = pool) {
+  const pos = d.position ?? ((await one<{ n: number }>('SELECT coalesce(max(position), -1)::int + 1 AS n FROM plan_items WHERE plan_id = $1', [planId], c))?.n ?? 0);
+  const row = await one<{ id: string }>(`INSERT INTO plan_items(plan_id, kind, ref_id, note, starts_at, ends_at, position, added_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    [planId, d.kind, d.kind === 'note' ? null : d.refId, d.note ?? '', d.startsAt ?? null, d.endsAt ?? null, pos, userId], c);
+  if (d.kind === 'event') await syncEventIds(planId, c);
+  return row!.id;
+}
+
+export function planRoutes(app: FastifyInstance) {
+  app.get('/api/v1/plans/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc) return reply.code(404).send({ error: 'not_found' });
+    const { plan, role } = acc;
+    if (role === 'invited') return { plan: { id: plan.id, title: plan.title, starts_on: plan.starts_on }, role, items: [], members: [], invites: [] };
+    const me = role === 'owner' ? null : await one('SELECT show_profile, show_attendance, status FROM plan_members WHERE plan_id = $1 AND user_id = $2', [plan.id, u.id]);
+    const invites = role === 'owner' ? await q(`SELECT id, expires_at, revoked_at, max_uses, uses, created_at FROM plan_invites WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 20`, [plan.id]) : [];
+    const { owner_id, member_status, ...pub } = plan;
+    return {
+      plan: { ...pub, by_assistant: !!plan.created_by_agent_run }, role, me,
+      items: await planItems(plan.id, u.id),
+      members: await planMembersView(plan.id, owner_id, u.id),
+      invites: invites.map((i) => ({ ...i, state: inviteState(i) })),
+    };
+  });
+
+  app.post('/api/v1/plans/:id/items', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc || acc.role === 'invited') return reply.code(404).send({ error: 'not_found' });
+    const p = planItemInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`plan-item:${u.id}`, 200, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    if (!(await refIsPublic(p.data.kind, p.data.refId))) return reply.code(404).send({ error: 'ref_not_found' });
+    if ((await one<{ n: number }>('SELECT count(*)::int AS n FROM plan_items WHERE plan_id = $1', [acc.plan.id]))!.n >= 100) return reply.code(409).send({ error: 'plan_full' });
+    const id = await addPlanItem(acc.plan.id, u.id, p.data);
+    return reply.code(201).send({ id });
+  });
+
+  app.patch('/api/v1/plans/:id/items/:itemId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, itemId } = req.params as any;
+    const acc = await planAccess(id, u.id);
+    if (!acc || acc.role === 'invited' || !isUuid(itemId)) return reply.code(404).send({ error: 'not_found' });
+    const p = planItemPatchSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const body = (req.body ?? {}) as object;
+    const has = (k: string) => Object.hasOwn(body, k);
+    const r = await pool.query(`UPDATE plan_items SET note = coalesce($3, note),
+        starts_at = CASE WHEN $6 THEN $4::timestamptz ELSE starts_at END, ends_at = CASE WHEN $7 THEN $5::timestamptz ELSE ends_at END,
+        position = coalesce($8, position)
+      WHERE id = $2 AND plan_id = $1`, [acc.plan.id, itemId, p.data.note ?? null, p.data.startsAt ?? null, p.data.endsAt ?? null, has('startsAt'), has('endsAt'), p.data.position ?? null])
+      .catch((e) => { if (e.code === '23514') return { rowCount: -1 }; throw e; });
+    if (r.rowCount === -1) return reply.code(400).send({ error: 'ends_before_start' });
+    if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
+    return { ok: true };
+  });
+
+  app.delete('/api/v1/plans/:id/items/:itemId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, itemId } = req.params as any;
+    const acc = await planAccess(id, u.id);
+    if (!acc || acc.role === 'invited' || !isUuid(itemId)) return reply.code(404).send({ error: 'not_found' });
+    // Owners can remove anything; members only what they added.
+    const r = await pool.query(`DELETE FROM plan_items WHERE id = $2 AND plan_id = $1 AND ($3 OR added_by = $4) RETURNING kind`, [acc.plan.id, itemId, acc.role === 'owner', u.id]);
+    if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
+    await syncEventIds(acc.plan.id);
+    return { ok: true };
+  });
+
+  app.put('/api/v1/plans/:id/items/:itemId/vote', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, itemId } = req.params as any;
+    const acc = await planAccess(id, u.id);
+    if (!acc || acc.role === 'invited' || !isUuid(itemId)) return reply.code(404).send({ error: 'not_found' });
+    const p = planVoteSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await one('SELECT 1 FROM plan_items WHERE id = $1 AND plan_id = $2', [itemId, acc.plan.id]))) return reply.code(404).send({ error: 'not_found' });
+    if (p.data.value === 0) await pool.query('DELETE FROM plan_votes WHERE plan_item_id = $1 AND user_id = $2', [itemId, u.id]);
+    else await pool.query(`INSERT INTO plan_votes(plan_item_id, user_id, value) VALUES ($1,$2,$3) ON CONFLICT (plan_item_id, user_id) DO UPDATE SET value = $3, created_at = now()`, [itemId, u.id, p.data.value]);
+    const t = await one(`SELECT coalesce(sum(value),0)::int AS score, count(*) FILTER (WHERE value = 1)::int AS up, count(*) FILTER (WHERE value = -1)::int AS down FROM plan_votes WHERE plan_item_id = $1`, [itemId]);
+    return { ...t, my_vote: p.data.value || null };
+  });
+
+  /* Invite links: expiring, revocable, use-limited. Only the sha256 of the token is stored. */
+  app.post('/api/v1/plans/:id/invites', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc || acc.role !== 'owner') return reply.code(404).send({ error: 'not_found' });
+    const p = planInviteInputSchema.safeParse(req.body ?? {}); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`plan-invite-link:${u.id}`, 30, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await createInviteLink(acc.plan.id, u.id, p.data.expiresInHours, p.data.maxUses);
+    return reply.code(201).send(r);
+  });
+  app.get('/api/v1/plans/:id/invites', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc || acc.role !== 'owner') return reply.code(404).send({ error: 'not_found' });
+    const invites = await q(`SELECT id, expires_at, revoked_at, max_uses, uses, created_at FROM plan_invites WHERE plan_id = $1 ORDER BY created_at DESC`, [acc.plan.id]);
+    return { invites: invites.map((i) => ({ ...i, state: inviteState(i) })) };
+  });
+  app.delete('/api/v1/plans/:id/invites/:inviteId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, inviteId } = req.params as any;
+    const acc = await planAccess(id, u.id);
+    if (!acc || acc.role !== 'owner' || !isUuid(inviteId)) return reply.code(404).send({ error: 'not_found' });
+    const r = await pool.query('UPDATE plan_invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 AND plan_id = $2', [inviteId, acc.plan.id]);
+    if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
+    await audit(u.id, 'plan.invite_revoked', { kind: 'plan', id: acc.plan.id }, { invite: inviteId });
+    return { ok: true };
+  });
+
+  /** Minimal preview for a link holder (title and validity only). */
+  app.get('/api/v1/plan-invites/:token', async (req, reply) => {
+    const { token } = req.params as any;
+    if (!isLinkToken(token)) return reply.code(404).send({ error: 'not_found' });
+    if (!(await rateLimit(`plan-invite-view:${req.ip}`, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const i = await one(`SELECT i.expires_at, i.revoked_at, i.max_uses, i.uses, p.title, p.starts_on FROM plan_invites i JOIN plans p ON p.id = i.plan_id WHERE i.token_hash = $1`, [hashLinkToken(token)]);
+    if (!i) return reply.code(404).send({ error: 'not_found' });
+    const state = inviteState(i);
+    return { state, plan: state === 'ok' ? { title: i.title, starts_on: i.starts_on } : null, expires_at: i.expires_at };
+  });
+
+  app.post('/api/v1/plan-invites/:token/join', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { token } = req.params as any;
+    if (!isLinkToken(token)) return reply.code(404).send({ error: 'not_found' });
+    if (!(await rateLimit(`plan-join:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await tx(async (c) => {
+      const i = (await c.query(`SELECT i.id, i.plan_id, i.expires_at, i.revoked_at, i.max_uses, i.uses, p.owner_id FROM plan_invites i JOIN plans p ON p.id = i.plan_id
+        WHERE i.token_hash = $1 FOR UPDATE OF i`, [hashLinkToken(token)])).rows[0];
+      if (!i) return { error: 'not_found' as const };
+      if (i.owner_id === u.id) return { planId: i.plan_id as string, already: true };
+      const existing = (await c.query('SELECT status FROM plan_members WHERE plan_id = $1 AND user_id = $2', [i.plan_id, u.id])).rows[0];
+      if (existing?.status === 'accepted') return { planId: i.plan_id as string, already: true };
+      const state = inviteState(i);
+      if (state !== 'ok') return { error: state };
+      if ((await c.query('SELECT 1 FROM blocks WHERE user_id = $1 AND blocked_id = $2', [i.owner_id, u.id])).rowCount) return { error: 'not_found' as const };
+      await c.query('UPDATE plan_invites SET uses = uses + 1 WHERE id = $1', [i.id]);
+      await c.query(`INSERT INTO plan_members(plan_id, user_id, status, joined_via) VALUES ($1,$2,'accepted','link')
+        ON CONFLICT (plan_id, user_id) DO UPDATE SET status = 'accepted', joined_via = 'link'`, [i.plan_id, u.id]);
+      return { planId: i.plan_id as string, already: false, owner: i.owner_id as string };
+    });
+    if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 410).send({ error: r.error });
+    if (!r.already && r.owner) await notify(r.owner, 'plan.joined', { planId: r.planId });
+    return { planId: r.planId, joined: !r.already };
+  });
+
+  app.patch('/api/v1/plans/:id/me', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc || acc.role === 'owner') return reply.code(acc ? 409 : 404).send({ error: acc ? 'owner_has_no_member_prefs' : 'not_found' });
+    const p = planMemberPrefsSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const row = await one(`UPDATE plan_members SET show_profile = coalesce($3, show_profile), show_attendance = coalesce($4, show_attendance)
+      WHERE plan_id = $1 AND user_id = $2 RETURNING show_profile, show_attendance, status`, [acc.plan.id, u.id, p.data.showProfile ?? null, p.data.showAttendance ?? null]);
+    return { me: row };
+  });
+
+  app.post('/api/v1/plans/:id/leave', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc) return reply.code(404).send({ error: 'not_found' });
+    if (acc.role === 'owner') return reply.code(409).send({ error: 'owner_cannot_leave' });
+    await pool.query('DELETE FROM plan_votes WHERE user_id = $2 AND plan_item_id IN (SELECT id FROM plan_items WHERE plan_id = $1)', [acc.plan.id, u.id]);
+    await pool.query('DELETE FROM plan_members WHERE plan_id = $1 AND user_id = $2', [acc.plan.id, u.id]);
+    return { ok: true };
+  });
+
+  /** Calendar export of the plan's timed items (members only). */
+  app.get('/api/v1/plans/:id/calendar.ics', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc || acc.role === 'invited') return reply.code(404).send({ error: 'not_found' });
+    const items = await planItems(acc.plan.id, u.id);
+    const ics = icsForPlan(acc.plan, items.map((i) => ({
+      id: i.id, title: i.title ?? (i.note || acc.plan.title), starts_at: i.starts_at ?? i.event_starts_at, ends_at: i.ends_at ?? i.event_ends_at,
+      location: [i.venue_name ?? i.place_address, i.city].filter(Boolean).join(', ') || null, note: i.note || null,
+      url: i.kind === 'event' && i.slug ? `${config.publicUrl}/events/${i.slug}` : i.kind === 'place' && i.slug ? `${config.publicUrl}/places/${i.slug}` : null,
+    })));
+    reply.header('content-type', 'text/calendar; charset=utf-8').header('content-disposition', 'attachment; filename="openpride-plan.ics"');
+    return ics;
+  });
+}
+
+export async function createInviteLink(planId: string, userId: string, expiresInHours = 72, maxUses = 10, c: Q = pool) {
+  const t = newLinkToken();
+  const expires = inviteExpiry(expiresInHours);
+  const row = await one<{ id: string }>(`INSERT INTO plan_invites(plan_id, token_hash, expires_at, max_uses, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+    [planId, t.hash, expires, maxUses, userId], c);
+  await audit(userId, 'plan.invite_link_created', { kind: 'plan', id: planId }, { invite: row!.id, maxUses, expiresAt: expires.toISOString() }, 'user', c);
+  return { id: row!.id, token: t.raw, url: `${config.publicUrl}/plan-invites/${t.raw}`, expiresAt: expires.toISOString(), maxUses };
+}

@@ -1,0 +1,76 @@
+import { Link } from 'react-router';
+import { Accessibility, Baby, CupSoda, MapPin } from 'lucide-react';
+import { useApp } from '../lib/app';
+import { dayParts, fmtDateTime, fmtMoney } from '../lib/format';
+import type { EventItem } from '../lib/types';
+import { DemoBadge } from './ui';
+
+export function priceLabel(e: Pick<EventItem, 'is_free' | 'cost_min' | 'cost_max' | 'currency'>, locale: string, t: (k: string, v?: any) => string) {
+  if (e.is_free) return t('event.free');
+  const min = fmtMoney(e.cost_min, e.currency, locale);
+  const max = fmtMoney(e.cost_max, e.currency, locale);
+  if (min && max && min !== max) return `${min}–${max}`;
+  if (min) return t('event.fromPrice', { price: min });
+  return t('event.paid');
+}
+
+export function EventBadges({ e }: { e: EventItem }) {
+  const { t } = useApp();
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <DemoBadge show={e.is_demo} />
+      {e.status === 'cancelled' && <span className="badge badge-danger">{t('event.cancelled')}</span>}
+      {e.rescheduled_from && e.status !== 'cancelled' && <span className="badge badge-warn">{t('event.rescheduled')}</span>}
+      {e.source_kind !== 'organizer' && <span className="badge">{t('event.sourceLabel', { source: sourceName(e.source_kind) })}</span>}
+      {e.rsvp === 'going' && <span className="badge badge-ok">{t('event.youreGoing')}</span>}
+      {e.rsvp === 'waitlist' && <span className="badge badge-warn">{t('event.onWaitlist')}</span>}
+    </div>
+  );
+}
+
+export const sourceName = (k: string) => (k === 'openparty' ? 'OpenParty' : k.charAt(0).toUpperCase() + k.slice(1));
+
+export function EventCard({ e, compact }: { e: EventItem; compact?: boolean }) {
+  const { t, locale } = useApp();
+  const d = dayParts(e.starts_at, locale, e.timezone);
+  return (
+    <article className="card group relative flex gap-4 p-4 hover:border-sub/40 transition-colors">
+      <div className="flex flex-col items-center justify-center shrink-0 w-14 h-16 rounded-[14px] bg-accent-soft text-accent" aria-hidden>
+        <span className="text-[11px] font-bold uppercase tracking-wide">{d.month}</span>
+        <span className="text-[22px] font-extrabold leading-none">{d.day}</span>
+      </div>
+      <div className="min-w-0 flex-1 flex flex-col gap-1">
+        <EventBadges e={e} />
+        <h3 className="text-[17px] font-bold leading-snug">
+          <Link to={`/events/${e.slug}`} className="after:absolute after:inset-0 after:content-[''] focus-visible:outline-none">
+            {e.title}
+          </Link>
+        </h3>
+        <p className="text-sub text-[14px]">
+          <time dateTime={e.starts_at}>{fmtDateTime(e.starts_at, locale, e.timezone)}</time>
+        </p>
+        <p className="text-sub text-[14px] flex items-center gap-1 min-w-0">
+          <MapPin size={14} aria-hidden className="shrink-0" />
+          <span className="truncate">{[e.venue_name, e.city].filter(Boolean).join(' · ')}</span>
+        </p>
+        {!compact && e.summary && <p className="text-[14px] line-clamp-2 mt-1">{e.summary}</p>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[13px] text-sub">
+          <span className="font-semibold text-ink">{priceLabel(e, locale, t)}</span>
+          <span>{t(`categories.${e.category}`)}</span>
+          {e.family_friendly && <span className="inline-flex items-center gap-1"><Baby size={14} aria-hidden />{t('event.familyFriendly')}</span>}
+          {e.alcohol_free && <span className="inline-flex items-center gap-1"><CupSoda size={14} aria-hidden />{t('event.alcoholFree')}</span>}
+          {e.accessibility?.length > 0 && <span className="inline-flex items-center gap-1"><Accessibility size={14} aria-hidden />{t('event.accessible')}</span>}
+          {e.org_name && <span className="truncate">{e.org_name}</span>}
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function EventGrid({ events, compact }: { events: EventItem[]; compact?: boolean }) {
+  return (
+    <ul className="grid gap-3 md:grid-cols-2" role="list">
+      {events.map((e) => <li key={e.id}><EventCard e={e} compact={compact} /></li>)}
+    </ul>
+  );
+}

@@ -1,0 +1,178 @@
+import type { FastifyInstance } from 'fastify';
+import { isProd } from '../config.ts';
+import { one, q } from '../db.ts';
+import { PUBLIC_EVENT_COLS, searchEvents, searchNews, searchResources, type EventFilters } from '../lib/discovery.ts';
+import { listCapabilities, listIntegrations } from '../lib/integrations.ts';
+import { isUuid } from '../lib/security.ts';
+import { provenanceOf } from '../lib/cityGraph.ts';
+
+/** Provenance block for a public record (reads only provenance columns' source row; nothing private is returned). */
+async function provenanceFor(kind: 'event' | 'organization' | 'resource', table: string, id: string) {
+  const r = await one(`SELECT * FROM ${table} WHERE id = $1`, [id]);
+  return r ? provenanceOf(kind, r) : null;
+}
+import { icsForEvents } from '../lib/ics.ts';
+
+const bool = (v: unknown) => v === 'true' || v === '1';
+const demoFilter = (alias: string) => (isProd ? `${alias}.is_demo = false` : 'true');
+
+export function filtersFrom(qs: any): EventFilters {
+  const bbox = typeof qs.bbox === 'string' ? qs.bbox.split(',').map(Number) : null;
+  return {
+    q: qs.q?.slice(0, 80) || undefined, city: qs.city?.slice(0, 80) || undefined, category: qs.category || undefined,
+    from: qs.from || undefined, to: qs.to || undefined, free: bool(qs.free), maxCost: qs.maxCost ? Number(qs.maxCost) : undefined,
+    accessible: bool(qs.accessible), alcoholFree: bool(qs.alcoholFree), family: bool(qs.family), age: qs.age || undefined,
+    language: qs.language || undefined, bbox: bbox && bbox.length === 4 && bbox.every(Number.isFinite) ? (bbox as any) : undefined,
+    limit: qs.limit ? Number(qs.limit) : undefined, offset: qs.offset ? Number(qs.offset) : undefined,
+  };
+}
+
+/** Viewer-aware profile projection honouring each field's visibility setting. */
+export function projectProfile(u: any, viewer: { id: string } | null, isSelf: boolean) {
+  const vis = u.visibility ?? {};
+  const can = (field: string) => isSelf || vis[field] === 'public' || (vis[field] === 'members' && !!viewer);
+  return {
+    id: u.id, display_name: u.display_name, avatar_url: u.avatar_url, account_type: u.account_type,
+    chosen_name: can('chosen_name') ? u.chosen_name : null, pronouns: can('pronouns') ? u.pronouns : null,
+    bio: can('bio') ? u.bio : null, interests: can('interests') ? u.interests : [], languages: can('languages') ? u.languages : [],
+    city: can('city') ? u.city : null,
+  };
+}
+
+export function publicRoutes(app: FastifyInstance) {
+  app.get('/api/v1/events', async (req) => {
+    const f = filtersFrom(req.query);
+    return { events: await searchEvents(f) };
+  });
+
+  app.get('/api/v1/events/:ref', async (req, reply) => {
+    const { ref } = req.params as { ref: string };
+    const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+                         WHERE ${isUuid(ref) ? 'e.id = $1' : 'e.slug = $1'} AND ${demoFilter('e')}`, [ref]);
+    if (!e) return reply.code(404).send({ error: 'not_found' });
+    const viewer = req.user;
+    const isOrganizer = !!viewer && (e.created_by === viewer.id || !!(e.org_id && await one(`SELECT 1 FROM org_members WHERE org_id = $1 AND user_id = $2`, [e.org_id, viewer.id])));
+    const myRsvp = viewer ? await one<{ status: string }>(`SELECT status FROM rsvps WHERE event_id = $1 AND user_id = $2`, [e.id, viewer.id]) : null;
+    // Private events: visible only to organisers and current attendees.
+    if (e.visibility === 'private' && !isOrganizer && myRsvp?.status !== 'going') return reply.code(404).send({ error: 'not_found' });
+    if (e.status === 'draft' && !isOrganizer) return reply.code(404).send({ error: 'not_found' });
+    const canSeeAddress = isOrganizer || myRsvp?.status === 'going';
+    const { address_private, created_by, ...pub } = e;
+    const volunteer = await q(`SELECT r.id, r.title, r.description, r.shift_start, r.shift_end, r.slots,
+        (SELECT count(*)::int FROM volunteer_signups s WHERE s.role_id = r.id) AS filled,
+        EXISTS(SELECT 1 FROM volunteer_signups s WHERE s.role_id = r.id AND s.user_id = $2) AS mine
+      FROM volunteer_roles r WHERE r.event_id = $1 ORDER BY r.shift_start NULLS LAST`, [e.id, viewer?.id ?? null]);
+    const waitlist = await one<{ n: number }>(`SELECT count(*)::int AS n FROM rsvps WHERE event_id = $1 AND status = 'waitlist'`, [e.id]);
+    const saved = viewer ? !!(await one(`SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = 'event' AND ref_id = $2`, [viewer.id, e.id])) : false;
+    return {
+      event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id) },
+      viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved },
+      waitlist: waitlist?.n ?? 0, volunteerRoles: volunteer,
+    };
+  });
+
+  app.get('/api/v1/events/:id/calendar.ics', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return reply.code(404).send();
+    const rows = await searchEvents({ ids: [id], limit: 1 });
+    if (!rows.length) return reply.code(404).send();
+    reply.header('content-type', 'text/calendar; charset=utf-8').header('content-disposition', `attachment; filename="${rows[0].slug}.ics"`);
+    return icsForEvents(rows);
+  });
+
+  // GET /api/v1/cities lives in routes/cities.ts (legacy `cities` shape preserved there).
+
+  app.get('/api/v1/organizations', async (req) => {
+    const qs = req.query as any; const params: unknown[] = []; const w = [demoFilter('o')];
+    if (qs.kind) { params.push(qs.kind); w.push(`o.kind = $${params.length}`); }
+    if (qs.city) { params.push(qs.city); w.push(`lower(o.city) = lower($${params.length})`); }
+    if (qs.q) { params.push(`%${qs.q}%`); w.push(`o.name ILIKE $${params.length}`); }
+    if (bool(qs.queerOwned)) w.push('o.queer_owned = true');
+    return { organizations: await q(`SELECT o.id, o.slug, o.name, o.kind, o.description, o.website, o.city, o.country, o.logo_url, o.queer_owned, o.verification, o.is_demo,
+      (SELECT count(*)::int FROM follows f WHERE f.target_kind='organization' AND f.target_id=o.id) AS followers
+      FROM organizations o WHERE ${w.join(' AND ')} ORDER BY o.verification = 'verified' DESC, o.name LIMIT 100`, params) };
+  });
+
+  app.get('/api/v1/organizations/:slug', async (req, reply) => {
+    const { slug } = req.params as { slug: string };
+    const o = await one(`SELECT id, slug, name, kind, description, website, city, country, contact_public, logo_url, queer_owned, verification, is_demo, created_at
+                         FROM organizations o WHERE slug = $1 AND ${demoFilter('o')}`, [slug]);
+    if (!o) return reply.code(404).send({ error: 'not_found' });
+    const events = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+      WHERE e.org_id = $1 AND e.status IN ('published','cancelled') AND e.visibility = 'public' AND e.starts_at > now() - interval '1 day' ORDER BY e.starts_at LIMIT 20`, [o.id]);
+    const groups = await q(`SELECT id, slug, name, description, visibility FROM groups WHERE org_id = $1 AND visibility = 'public'`, [o.id]);
+    const viewer = req.user;
+    const role = viewer ? (await one<{ role: string }>('SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2', [o.id, viewer.id]))?.role ?? null : null;
+    const following = viewer ? !!(await one(`SELECT 1 FROM follows WHERE user_id = $1 AND target_kind = 'organization' AND target_id = $2`, [viewer.id, o.id])) : false;
+    return { organization: { ...o, provenance: await provenanceFor('organization', 'organizations', o.id) }, events, groups, viewer: { role, following } };
+  });
+
+  // Groups: private and invite-only groups never appear in public listings, search or sitemaps.
+  app.get('/api/v1/groups', async (req) => {
+    const qs = req.query as any; const params: unknown[] = []; const w = [`g.visibility = 'public'`, demoFilter('g')];
+    if (qs.city) { params.push(qs.city); w.push(`lower(g.city) = lower($${params.length})`); }
+    if (qs.q) { params.push(`%${qs.q}%`); w.push(`g.name ILIKE $${params.length}`); }
+    const mine = req.user ? await q(`SELECT g.id, g.slug, g.name, g.description, g.visibility, g.city, g.topic, m.role,
+        (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id AND x.status = 'active') AS members
+        FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = $1 AND m.status = 'active' ORDER BY g.name`, [req.user.id]) : [];
+    return {
+      groups: await q(`SELECT g.id, g.slug, g.name, g.description, g.visibility, g.city, g.topic, g.is_demo,
+        (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id AND x.status = 'active') AS members
+        FROM groups g WHERE ${w.join(' AND ')} ORDER BY members DESC, g.name LIMIT 100`, params),
+      mine,
+    };
+  });
+
+  app.get('/api/v1/resources', async (req) => {
+    const qs = req.query as any;
+    const rows = await searchResources({ q: qs.q, category: qs.category, geography: qs.geography });
+    const full = rows.length ? await q(`SELECT * FROM resources WHERE id = ANY($1::uuid[])`, [rows.map((r) => r.id)]) : [];
+    return { resources: rows.map((r) => ({ ...r, provenance: provenanceOf('resource', full.find((f) => f.id === r.id) ?? r) })) };
+  });
+
+  app.get('/api/v1/news', async (req) => {
+    const qs = req.query as any;
+    return { news: await searchNews({ q: qs.q, topic: qs.topic, region: qs.region, kind: qs.kind, limit: Number(qs.limit ?? 30), offset: Number(qs.offset ?? 0) }) };
+  });
+  app.get('/api/v1/news/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const n = await one(`SELECT n.id, n.url, n.title, n.published_at, n.language, n.region, n.topics, n.kind, n.excerpt, n.summary, n.summary_translations, n.status, n.updated_at, n.cluster_key,
+      s.name AS source_name, s.homepage AS source_homepage, s.owner AS source_owner, s.access_method FROM news_items n JOIN news_sources s ON s.id = n.source_id
+      WHERE n.id = $1 AND n.status IN ('published','retracted') AND s.review_status = 'approved'`, [id]);
+    if (!n) return reply.code(404).send({ error: 'not_found' });
+    const corrections = await q('SELECT note, kind, created_at FROM news_corrections WHERE item_id = $1 ORDER BY created_at', [id]);
+    const related = n.cluster_key ? await q(`SELECT n2.id, n2.title, s.name AS source_name, n2.published_at FROM news_items n2 JOIN news_sources s ON s.id = n2.source_id
+      WHERE n2.cluster_key = $1 AND n2.id <> $2 AND n2.status = 'published' LIMIT 5`, [n.cluster_key, id]) : [];
+    return { news: n, corrections, related };
+  });
+  app.get('/api/v1/news-sources', async () => ({
+    sources: await q(`SELECT id, name, owner, homepage, type, geography, language, topics, default_kind, reliability_notes, access_method, last_fetched_at,
+      (last_error IS NULL) AS healthy FROM news_sources WHERE review_status = 'approved' ORDER BY name`),
+  }));
+
+  app.get('/api/v1/profiles/:id', async (req, reply) => {
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const u = await one('SELECT id, display_name, chosen_name, pronouns, bio, interests, languages, city, avatar_url, visibility, account_type FROM users WHERE id = $1 AND suspended_at IS NULL', [id]);
+    if (!u) return reply.code(404).send({ error: 'not_found' });
+    if (req.user && (await one('SELECT 1 FROM blocks WHERE user_id = $1 AND blocked_id = $2 AND kind = $3', [id, req.user.id, 'block']))) return reply.code(404).send({ error: 'not_found' });
+    return { profile: projectProfile(u, req.user, req.user?.id === id) };
+  });
+
+  app.get('/api/v1/search', async (req) => {
+    const s = String((req.query as any).q ?? '').slice(0, 80);
+    if (s.length < 2) return { events: [], organizations: [], groups: [], news: [], resources: [] };
+    const like = `%${s}%`;
+    const [events, organizations, groups, news, resources] = await Promise.all([
+      searchEvents({ q: s, limit: 8 }),
+      q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE name ILIKE $1 AND ${demoFilter('o')} LIMIT 8`, [like]),
+      q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
+      searchNews({ q: s, limit: 8 }),
+      searchResources({ q: s, limit: 8 }),
+    ]);
+    return { events, organizations, groups, news, resources };
+  });
+
+  app.get('/api/v1/integrations', async () => ({ integrations: await listIntegrations(), capabilities: await listCapabilities() }));
+}

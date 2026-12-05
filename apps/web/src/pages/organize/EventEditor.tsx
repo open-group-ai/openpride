@@ -1,0 +1,574 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import { Sparkles, Trash2 } from 'lucide-react';
+import { EVENT_CATEGORIES, eventInputSchema } from '@openpride/shared';
+import { ApiError, del, get, patch, post, put } from '../../lib/api';
+import { useApp } from '../../lib/app';
+import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
+import { TIMEZONES, browserTz, fmtDateTime, isoToLocalInput, localInputToIso } from '../../lib/format';
+import { CopyButton, Dialog, ErrorState, Field, Loading, PageHeader, RequireAuth, Section } from '../../components/ui';
+import { StatusBadge } from './shared';
+
+const ACCESSIBILITY = ['step_free', 'accessible_toilet', 'sign_language', 'quiet_space', 'seating', 'captions'] as const;
+const PLATFORMS = ['instagram', 'bluesky', 'linkedin', 'facebook', 'threads', 'tiktok'] as const;
+const DRAFT_STATUSES = ['draft', 'pending_approval', 'approved', 'exported'] as const;
+
+type Form = {
+  title: string; summary: string; description: string; category: string; start: string; end: string; timezone: string; venueName: string;
+  city: string; country: string; addressPrivate: string; visibility: string; accessibility: string[]; ageSuitability: string; isFree: boolean;
+  costMin: string; costMax: string; currency: string; alcoholFree: boolean; familyFriendly: boolean; languages: string; capacity: string;
+  ticketUrl: string; sourceUrl: string; orgId: string; imageUrl: string; imageAlt: string;
+};
+type FKey = keyof Form;
+
+const emptyForm = (): Form => ({
+  title: '', summary: '', description: '', category: 'community', start: '', end: '', timezone: browserTz(), venueName: '', city: '', country: 'PT',
+  addressPrivate: '', visibility: 'public', accessibility: [], ageSuitability: 'all', isFree: true, costMin: '', costMax: '', currency: 'EUR',
+  alcoholFree: false, familyFriendly: false, languages: '', capacity: '', ticketUrl: '', sourceUrl: '', orgId: '', imageUrl: '', imageAlt: '',
+});
+
+/** API field name (camelCase input schema) → form key. */
+const API_TO_FORM: Record<string, FKey> = {
+  title: 'title', summary: 'summary', description: 'description', category: 'category', startsAt: 'start', endsAt: 'end', timezone: 'timezone',
+  venueName: 'venueName', city: 'city', country: 'country', addressPrivate: 'addressPrivate', visibility: 'visibility', accessibility: 'accessibility',
+  ageSuitability: 'ageSuitability', isFree: 'isFree', costMin: 'costMin', costMax: 'costMax', currency: 'currency', alcoholFree: 'alcoholFree',
+  familyFriendly: 'familyFriendly', languages: 'languages', capacity: 'capacity', ticketUrl: 'ticketUrl', sourceUrl: 'sourceUrl', orgId: 'orgId',
+  imageUrl: 'imageUrl', imageAlt: 'imageAlt',
+};
+/** AI draft (snake_case) → form key. */
+const DRAFT_TO_FORM: Record<string, FKey> = {
+  title: 'title', summary: 'summary', category: 'category', starts_at: 'start', ends_at: 'end', timezone: 'timezone', venue_name: 'venueName', city: 'city',
+  country: 'country', is_free: 'isFree', cost_min: 'costMin', currency: 'currency', ticket_url: 'ticketUrl', accessibility: 'accessibility', age_suitability: 'ageSuitability',
+};
+const ERR_FIELDS = ['title', 'summary', 'description', 'category', 'start', 'end', 'timezone', 'city', 'country', 'costMin', 'costMax', 'currency', 'capacity', 'ticketUrl', 'sourceUrl', 'imageUrl', 'imageAlt', 'languages', 'venueName', 'addressPrivate'];
+
+const nul = (s: string) => (s.trim() ? s.trim() : null);
+const num = (s: string) => (s.trim() === '' ? null : Number(s));
+
+function formFromEvent(e: any): Form {
+  const tz = e.timezone || browserTz();
+  return {
+    title: e.title ?? '', summary: e.summary ?? '', description: e.description ?? '', category: e.category ?? 'community',
+    start: isoToLocalInput(e.starts_at, tz), end: isoToLocalInput(e.ends_at, tz), timezone: tz, venueName: e.venue_name ?? '', city: e.city ?? '',
+    country: e.country ?? '', addressPrivate: e.address_private ?? '', visibility: e.visibility ?? 'public', accessibility: e.accessibility ?? [],
+    ageSuitability: e.age_suitability ?? 'all', isFree: !!e.is_free, costMin: e.cost_min != null ? String(e.cost_min) : '', costMax: e.cost_max != null ? String(e.cost_max) : '',
+    currency: e.currency ?? 'EUR', alcoholFree: !!e.alcohol_free, familyFriendly: !!e.family_friendly, languages: (e.languages ?? []).join(', '),
+    capacity: e.capacity != null ? String(e.capacity) : '', ticketUrl: e.ticket_url ?? '', sourceUrl: e.source_url ?? '', orgId: e.org_id ?? '',
+    imageUrl: e.image_url ?? '', imageAlt: e.image_alt ?? '',
+  };
+}
+
+function toBody(f: Form) {
+  return {
+    title: f.title.trim(), summary: f.summary.trim(), description: f.description.trim(), category: f.category,
+    startsAt: localInputToIso(f.start, f.timezone) ?? '', endsAt: f.end ? localInputToIso(f.end, f.timezone) : null, timezone: f.timezone,
+    venueName: nul(f.venueName), city: f.city.trim(), country: f.country.trim().toUpperCase(), addressPrivate: nul(f.addressPrivate),
+    visibility: f.visibility, accessibility: f.accessibility, ageSuitability: f.ageSuitability, isFree: f.isFree,
+    costMin: f.isFree ? null : num(f.costMin), costMax: f.isFree ? null : num(f.costMax), currency: (f.currency.trim() || 'EUR').toUpperCase(),
+    alcoholFree: f.alcoholFree, familyFriendly: f.familyFriendly, languages: f.languages.split(',').map((s) => s.trim()).filter(Boolean),
+    capacity: f.capacity.trim() ? Math.round(Number(f.capacity)) : null, ticketUrl: nul(f.ticketUrl), sourceUrl: nul(f.sourceUrl), orgId: f.orgId || null,
+    imageUrl: nul(f.imageUrl), imageAlt: nul(f.imageAlt),
+  };
+}
+
+/* ------------------------------ Extract panel ------------------------------ */
+function ExtractPanel({ onDraft }: { onDraft: (draft: Record<string, any>, uncertain: string[]) => void }) {
+  const { t, errorText } = useApp();
+  const [mode, setMode] = useState<'text' | 'url'>('text');
+  const [text, setText] = useState('');
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <section className="card p-5 mb-6 bg-accent-soft border-accent-line" aria-labelledby="extract-h">
+      <h2 id="extract-h" className="font-bold text-[18px] flex items-center gap-2"><Sparkles size={18} aria-hidden />{t('organize.extract.title')}</h2>
+      <p className="text-sub text-[14px] mt-1">{t('organize.extract.intro')}</p>
+      <div className="flex gap-2 mt-3" role="radiogroup" aria-label={t('organize.extract.title')}>
+        <button type="button" role="radio" aria-checked={mode === 'text'} className={`chip ${mode === 'text' ? 'is-active' : ''}`} onClick={() => setMode('text')}>{t('organize.extract.fromText')}</button>
+        <button type="button" role="radio" aria-checked={mode === 'url'} className={`chip ${mode === 'url' ? 'is-active' : ''}`} onClick={() => setMode('url')}>{t('organize.extract.fromLink')}</button>
+      </div>
+      <form className="mt-3 grid gap-3" onSubmit={async (e) => {
+        e.preventDefault(); setErr(null);
+        const body = mode === 'text' ? { text: text.trim() } : { url: url.trim() };
+        if (!(mode === 'text' ? text.trim() : url.trim())) return;
+        setBusy(true);
+        try {
+          const r = await post<{ draft: Record<string, any>; uncertain: string[] }>('/organize/extract', body);
+          onDraft(r.draft, r.uncertain ?? []);
+        } catch (ex) { setErr(errorText(ex)); }
+        finally { setBusy(false); }
+      }}>
+        {mode === 'text' ? (
+          <Field label={t('organize.extract.textLabel')}>
+            {(p) => <textarea {...p} className="input" rows={5} maxLength={12000} value={text} onChange={(e) => setText(e.target.value)} />}
+          </Field>
+        ) : (
+          <Field label={t('organize.extract.urlLabel')} hint={t('organize.extract.urlHint')}>
+            {(p) => <input {...p} type="url" className="input" value={url} onChange={(e) => setUrl(e.target.value)} />}
+          </Field>
+        )}
+        {err && <p className="err" role="alert">{err}</p>}
+        <div><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('organize.extract.working') : t('organize.extract.run')}</button></div>
+      </form>
+    </section>
+  );
+}
+
+/* ------------------------------ Event form ------------------------------ */
+function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: string; onSaved?: () => void }) {
+  const { t, errorText, toast } = useApp();
+  const nav = useNavigate();
+  const [f, setF] = useState<Form>(initial);
+  const [errors, setErrors] = useState<Partial<Record<FKey, string>>>({});
+  const [uncertain, setUncertain] = useState<Set<FKey>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [formErr, setFormErr] = useState<string | null>(null);
+  const orgs = useQuery<{ orgs: { id: string; name: string; role: string }[] }>('/me/orgs');
+  const editableOrgs = (orgs.data?.orgs ?? []).filter((o) => ['owner', 'admin', 'editor'].includes(o.role));
+
+  const set = <K extends FKey>(k: K, v: Form[K]) => {
+    setF((x) => ({ ...x, [k]: v }));
+    if (uncertain.has(k)) setUncertain((u) => { const n = new Set(u); n.delete(k); return n; });
+  };
+  const errMsg = (k: string) => t(`organize.event.errors.${ERR_FIELDS.includes(k) ? k : 'generic'}`);
+  const uc = (k: FKey) => (uncertain.has(k) ? ' input-uncertain' : '');
+
+  function applyDraft(d: Record<string, any>, unc: string[]) {
+    const next = { ...f };
+    const tz = typeof d.timezone === 'string' && TIMEZONES.includes(d.timezone) ? d.timezone : f.timezone;
+    next.timezone = tz;
+    for (const [k, key] of Object.entries(DRAFT_TO_FORM)) {
+      const v = d[k];
+      if (v === null || v === undefined || k === 'timezone') continue;
+      if (key === 'start' || key === 'end') next[key] = isoToLocalInput(String(v), tz);
+      else if (key === 'isFree') next.isFree = !!v;
+      else if (key === 'costMin') next.costMin = String(v);
+      else if (key === 'accessibility') next.accessibility = (v as string[]).filter((a) => (ACCESSIBILITY as readonly string[]).includes(a));
+      else if (key === 'category') { if ((EVENT_CATEGORIES as readonly string[]).includes(v)) next.category = v; }
+      else if (key === 'ageSuitability') { if (['all', '16+', '18+'].includes(v)) next.ageSuitability = v; }
+      else if (key === 'country') next.country = String(v).slice(0, 2).toUpperCase();
+      else (next as any)[key] = String(v);
+    }
+    if (d.cost_min != null && Number(d.cost_min) > 0) next.isFree = false;
+    setF(next);
+    const u = new Set<FKey>();
+    for (const name of unc) { const key = DRAFT_TO_FORM[name] ?? API_TO_FORM[name]; if (key) u.add(key); }
+    setUncertain(u);
+    toast(t('organize.extract.applied'), 'info');
+    document.getElementById('event-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setFormErr(null);
+    const body = toBody(f);
+    const p = eventInputSchema.safeParse(body);
+    const errs: Partial<Record<FKey, string>> = {};
+    if (!f.start) errs.start = errMsg('start');
+    if (!p.success) for (const i of p.error.issues) { const k = API_TO_FORM[String(i.path[0])]; if (k && !errs[k]) errs[k] = errMsg(k); }
+    if (body.endsAt && body.startsAt && new Date(body.endsAt) <= new Date(body.startsAt)) errs.end = t('errors.ends_before_start');
+    setErrors(errs);
+    if (Object.keys(errs).length) { setFormErr(t('errors.invalid')); return; }
+    setBusy(true);
+    try {
+      if (eventId) {
+        const r = await put<{ ok: boolean; rescheduled: boolean }>(`/organize/events/${eventId}`, body);
+        toast(r.rescheduled ? t('organize.event.savedRescheduled') : t('organize.event.saved'));
+        onSaved?.();
+      } else {
+        const r = await post<{ id: string }>('/organize/events', body);
+        toast(t('organize.event.draftCreated'));
+        nav(`/organize/events/${r.id}`, { replace: true });
+      }
+    } catch (ex) {
+      if (ex instanceof ApiError && Array.isArray(ex.body.issues)) {
+        const e2: Partial<Record<FKey, string>> = {};
+        for (const path of ex.body.issues as string[]) { const k = API_TO_FORM[path.split('.')[0]]; if (k) e2[k] = errMsg(k); }
+        setErrors(e2);
+      }
+      if (ex instanceof ApiError && ex.code === 'ends_before_start') setErrors({ end: t('errors.ends_before_start') });
+      setFormErr(errorText(ex));
+    } finally { setBusy(false); }
+  }
+
+  const text = (k: FKey, label: string, opts: { required?: boolean; hint?: string; type?: string; max?: number; area?: boolean; className?: string } = {}) => (
+    <Field label={label} required={opts.required} hint={opts.hint} error={errors[k]}>
+      {(p) => opts.area
+        ? <textarea {...p} className={`input${uc(k)}`} maxLength={opts.max} value={f[k] as string} onChange={(e) => set(k, e.target.value as any)} />
+        : <input {...p} type={opts.type ?? 'text'} className={`input${uc(k)} ${opts.className ?? ''}`} maxLength={opts.max} value={f[k] as string} onChange={(e) => set(k, e.target.value as any)} />}
+    </Field>
+  );
+
+  return (
+    <>
+      {!eventId && <ExtractPanel onDraft={applyDraft} />}
+      {uncertain.size > 0 && (
+        <div className="notice notice-warn mb-4" role="status">
+          <p className="font-semibold">{t('organize.extract.reviewTitle')}</p>
+          <p>{t('organize.extract.reviewBody', { n: uncertain.size })}</p>
+        </div>
+      )}
+      <form id="event-form" onSubmit={submit} noValidate className="grid gap-6">
+        <fieldset className="card p-5 grid gap-4">
+          <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionBasics')}</legend>
+          {text('title', t('organize.event.title'), { required: true, max: 140 })}
+          {text('summary', t('organize.event.summary'), { max: 280, hint: t('organize.event.summaryHint') })}
+          {text('description', t('common.description'), { area: true, max: 8000 })}
+          <Field label={t('organize.event.category')} required error={errors.category}>
+            {(p) => <select {...p} className={`input${uc('category')}`} value={f.category} onChange={(e) => set('category', e.target.value)}>
+              {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}
+            </select>}
+          </Field>
+          {editableOrgs.length > 0 && (
+            <Field label={t('organize.event.org')} hint={eventId ? t('organize.event.orgLocked') : t('organize.event.orgHint')}>
+              {(p) => <select {...p} className="input" value={f.orgId} disabled={!!eventId} onChange={(e) => set('orgId', e.target.value)}>
+                <option value="">{t('organize.event.personal')}</option>
+                {editableOrgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+              </select>}
+            </Field>
+          )}
+        </fieldset>
+
+        <fieldset className="card p-5 grid gap-4">
+          <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionWhen')}</legend>
+          <Field label={t('organize.event.timezone')} required error={errors.timezone}>
+            {(p) => <select {...p} className={`input${uc('timezone')}`} value={f.timezone} onChange={(e) => set('timezone', e.target.value)}>
+              {(TIMEZONES.includes(f.timezone) ? TIMEZONES : [f.timezone, ...TIMEZONES]).map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>}
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {text('start', t('organize.event.start'), { required: true, type: 'datetime-local', hint: t('organize.event.inTimezone', { tz: f.timezone }) })}
+            {text('end', t('organize.event.end'), { type: 'datetime-local' })}
+          </div>
+        </fieldset>
+
+        <fieldset className="card p-5 grid gap-4">
+          <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionWhere')}</legend>
+          {text('venueName', t('organize.event.venue'), { max: 140 })}
+          <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+            {text('city', t('common.city'), { required: true, max: 80 })}
+            {text('country', t('common.country'), { required: true, max: 2, hint: t('organize.countryHint'), className: 'uppercase' })}
+          </div>
+          {text('addressPrivate', t('organize.event.addressPrivate'), { max: 240, hint: t('organize.event.addressPrivateHint') })}
+        </fieldset>
+
+        <fieldset className="card p-5 grid gap-4">
+          <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionAccess')}</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={t('common.visibility')}>
+              {(p) => <select {...p} className="input" value={f.visibility} onChange={(e) => set('visibility', e.target.value)}>
+                {['public', 'unlisted', 'private'].map((v) => <option key={v} value={v}>{t(`visibility.${v}`)}</option>)}
+              </select>}
+            </Field>
+            <Field label={t('organize.event.age')}>
+              {(p) => <select {...p} className={`input${uc('ageSuitability')}`} value={f.ageSuitability} onChange={(e) => set('ageSuitability', e.target.value)}>
+                <option value="all">{t('organize.event.ageAll')}</option><option value="16+">16+</option><option value="18+">18+</option>
+              </select>}
+            </Field>
+          </div>
+          <fieldset className={`rounded-[14px] p-3 border border-line${uncertain.has('accessibility') ? ' input-uncertain' : ''}`}>
+            <legend className="label px-1">{t('organize.event.accessibility')}</legend>
+            <div className="grid sm:grid-cols-2 gap-x-4">
+              {ACCESSIBILITY.map((a) => (
+                <label key={a} className="check">
+                  <input type="checkbox" checked={f.accessibility.includes(a)}
+                    onChange={(e) => set('accessibility', e.target.checked ? [...f.accessibility, a] : f.accessibility.filter((x) => x !== a))} />
+                  {t(`organize.access.${a}`)}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="flex flex-wrap gap-x-6">
+            <label className="check"><input type="checkbox" checked={f.alcoholFree} onChange={(e) => set('alcoholFree', e.target.checked)} />{t('organize.event.alcoholFree')}</label>
+            <label className="check"><input type="checkbox" checked={f.familyFriendly} onChange={(e) => set('familyFriendly', e.target.checked)} />{t('organize.event.familyFriendly')}</label>
+          </div>
+          {text('languages', t('organize.event.languages'), { hint: t('organize.event.languagesHint') })}
+          {text('capacity', t('organize.event.capacity'), { type: 'number', hint: t('organize.event.capacityHint') })}
+        </fieldset>
+
+        <fieldset className="card p-5 grid gap-4">
+          <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionPrice')}</legend>
+          <label className={`check${uc('isFree')}`}><input type="checkbox" checked={f.isFree} onChange={(e) => set('isFree', e.target.checked)} />{t('organize.event.isFree')}</label>
+          {!f.isFree && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {text('costMin', t('organize.event.costMin'), { type: 'number' })}
+              {text('costMax', t('organize.event.costMax'), { type: 'number' })}
+              {text('currency', t('organize.event.currency'), { max: 3, className: 'uppercase' })}
+            </div>
+          )}
+          {text('ticketUrl', t('organize.event.ticketUrl'), { type: 'url', hint: 'https://…' })}
+          {text('sourceUrl', t('organize.event.sourceUrl'), { type: 'url', hint: t('organize.event.sourceUrlHint') })}
+        </fieldset>
+
+        <fieldset className="card p-5 grid gap-4">
+          <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionImage')}</legend>
+          {text('imageUrl', t('organize.event.imageUrl'), { type: 'url', hint: 'https://…' })}
+          {text('imageAlt', t('organize.event.imageAlt'), { max: 240, hint: t('organize.event.imageAltHint') })}
+        </fieldset>
+
+        {formErr && <p className="err" role="alert">{formErr}</p>}
+        <div className="flex flex-wrap gap-2 justify-end">
+          <Link to="/organize" className="btn btn-ghost">{t('common.cancel')}</Link>
+          <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('common.saving') : eventId ? t('organize.event.saveChanges') : t('organize.event.saveDraft')}</button>
+        </div>
+        {!eventId && <p className="hint text-right">{t('organize.event.draftNote')}</p>}
+      </form>
+    </>
+  );
+}
+
+/* ------------------------------ Manage existing ------------------------------ */
+type Manage = {
+  event: any;
+  roles: { id: string; title: string; description: string; shift_start: string | null; shift_end: string | null; slots: number; filled: number }[];
+  attendees: { id: string; display_name: string; status: string; created_at: string }[];
+  drafts: { id: string; platform: string; body: string; hashtags: string[] | null; alt_text: string | null; status: string; planned_for: string | null; created_at: string }[];
+  analytics: { going: number; waitlist: number; saves: number; volunteerSlots: number; volunteerFilled: number };
+};
+
+function Actions({ data, reload }: { data: Manage; reload: () => void }) {
+  const { t, toast } = useApp();
+  const nav = useNavigate();
+  const { pending, run } = useAction();
+  const [dlg, setDlg] = useState<null | 'cancel' | 'announce' | 'delete'>(null);
+  const [text, setText] = useState('');
+  const e = data.event;
+  const close = () => { setDlg(null); setText(''); };
+  return (
+    <div className="flex flex-wrap gap-2">
+      {e.status !== 'draft' && <Link to={`/events/${e.slug}`} className="btn btn-outline btn-sm">{t('organize.publicPage')}</Link>}
+      {e.status === 'draft' && (
+        <button type="button" className="btn btn-primary btn-sm" disabled={pending === 'publish'}
+          onClick={async () => { if (await run('publish', () => post(`/organize/events/${e.id}/publish`), t('organize.event.published'))) reload(); }}>
+          {t('organize.event.publish')}
+        </button>
+      )}
+      {e.status === 'published' && <button type="button" className="btn btn-outline btn-sm" onClick={() => setDlg('announce')}>{t('organize.event.announce')}</button>}
+      {e.status === 'published' && <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setDlg('cancel')}>{t('organize.event.cancelEvent')}</button>}
+      {e.status === 'draft' && <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setDlg('delete')}><Trash2 size={16} aria-hidden />{t('organize.event.deleteDraft')}</button>}
+
+      <Dialog open={dlg === 'cancel'} onClose={close} title={t('organize.event.cancelTitle')}
+        footer={<>
+          <button type="button" className="btn btn-ghost" onClick={close}>{t('common.back')}</button>
+          <button type="button" className="btn btn-danger" disabled={text.trim().length < 3 || pending === 'cancel'}
+            onClick={async () => { const r = await run('cancel', () => post<{ notified: number }>(`/organize/events/${e.id}/cancel`, { reason: text.trim() })); if (r) { toast(t('organize.event.cancelledNotified', { n: r.notified })); close(); reload(); } }}>
+            {t('organize.event.confirmCancel')}
+          </button>
+        </>}>
+        <p className="text-sub mb-3">{t('organize.event.cancelBody')}</p>
+        <Field label={t('common.reason')} required hint={t('organize.event.reasonHint')}>
+          {(p) => <textarea {...p} className="input" maxLength={500} value={text} onChange={(ev) => setText(ev.target.value)} />}
+        </Field>
+      </Dialog>
+
+      <Dialog open={dlg === 'announce'} onClose={close} title={t('organize.event.announceTitle')}
+        footer={<>
+          <button type="button" className="btn btn-ghost" onClick={close}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-primary" disabled={text.trim().length < 3 || pending === 'announce'}
+            onClick={async () => { const r = await run('announce', () => post<{ notified: number }>(`/organize/events/${e.id}/announce`, { body: text.trim() })); if (r) { toast(t('organize.event.announcedNotified', { n: r.notified })); close(); } }}>
+            {t('organize.event.sendAnnouncement')}
+          </button>
+        </>}>
+        <p className="text-sub mb-3">{t('organize.event.announceBody')}</p>
+        <Field label={t('organize.event.message')} required>
+          {(p) => <textarea {...p} className="input" maxLength={1000} value={text} onChange={(ev) => setText(ev.target.value)} />}
+        </Field>
+      </Dialog>
+
+      <Dialog open={dlg === 'delete'} onClose={close} title={t('organize.event.deleteTitle')}
+        footer={<>
+          <button type="button" className="btn btn-ghost" onClick={close}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-danger" disabled={pending === 'delete'}
+            onClick={async () => { if (await run('delete', () => del(`/organize/events/${e.id}`), t('organize.event.deleted'))) nav('/organize'); }}>
+            {t('common.delete')}
+          </button>
+        </>}>
+        <p>{t('organize.event.deleteBody')}</p>
+      </Dialog>
+    </div>
+  );
+}
+
+function Roles({ data, reload }: { data: Manage; reload: () => void }) {
+  const { t, locale } = useApp();
+  const { pending, run } = useAction();
+  const tz = data.event.timezone || browserTz();
+  const [r, setR] = useState({ title: '', description: '', start: '', end: '', slots: '1' });
+  return (
+    <Section title={t('organize.roles.title')}>
+      {data.roles.length === 0 ? <p className="text-sub mb-4">{t('organize.roles.none')}</p> : (
+        <ul className="grid gap-2 mb-4" role="list">
+          {data.roles.map((x) => (
+            <li key={x.id} className="card p-4 flex items-start gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="font-semibold">{x.title}</p>
+                {x.description && <p className="text-sub text-[14px]">{x.description}</p>}
+                <p className="text-sub text-[13px]">{x.shift_start ? fmtDateTime(x.shift_start, locale, tz) : ''}{x.shift_end ? ` – ${fmtDateTime(x.shift_end, locale, tz)}` : ''}</p>
+              </div>
+              <span className="badge">{t('organize.roles.filled', { filled: x.filled, slots: x.slots })}</span>
+              <button type="button" className="btn btn-sm btn-ghost" aria-label={t('organize.roles.delete', { title: x.title })} disabled={pending === x.id}
+                onClick={async () => { if (await run(x.id, () => del(`/organize/roles/${x.id}`))) reload(); }}><Trash2 size={16} aria-hidden /></button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form className="card p-4 grid gap-3" onSubmit={async (e) => {
+        e.preventDefault();
+        const body = { title: r.title.trim(), description: r.description.trim(), shiftStart: r.start ? localInputToIso(r.start, tz) : null, shiftEnd: r.end ? localInputToIso(r.end, tz) : null, slots: Number(r.slots) || 1 };
+        if (await run('role', () => post(`/organize/events/${data.event.id}/roles`, body), t('organize.roles.added'))) { setR({ title: '', description: '', start: '', end: '', slots: '1' }); reload(); }
+      }}>
+        <h3 className="font-semibold">{t('organize.roles.add')}</h3>
+        <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+          <Field label={t('organize.roles.roleTitle')} required>{(p) => <input {...p} className="input" minLength={2} maxLength={100} required value={r.title} onChange={(e) => setR({ ...r, title: e.target.value })} />}</Field>
+          <Field label={t('organize.roles.slots')} required>{(p) => <input {...p} type="number" min={1} max={500} className="input" required value={r.slots} onChange={(e) => setR({ ...r, slots: e.target.value })} />}</Field>
+        </div>
+        <Field label={t('common.description')}>{(p) => <input {...p} className="input" maxLength={1000} value={r.description} onChange={(e) => setR({ ...r, description: e.target.value })} />}</Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('organize.roles.shiftStart')} hint={tz}>{(p) => <input {...p} type="datetime-local" className="input" value={r.start} onChange={(e) => setR({ ...r, start: e.target.value })} />}</Field>
+          <Field label={t('organize.roles.shiftEnd')}>{(p) => <input {...p} type="datetime-local" className="input" value={r.end} onChange={(e) => setR({ ...r, end: e.target.value })} />}</Field>
+        </div>
+        <div><button type="submit" className="btn btn-outline" disabled={pending === 'role'}>{t('common.add')}</button></div>
+      </form>
+    </Section>
+  );
+}
+
+function Attendees({ data }: { data: Manage }) {
+  const { t, locale } = useApp();
+  return (
+    <Section title={t('organize.attendees.title')}>
+      <p className="hint mb-3">{t('organize.attendees.privacy')}</p>
+      {data.attendees.length === 0 ? <p className="text-sub">{t('organize.attendees.none')}</p> : (
+        <div className="card overflow-x-auto">
+          <table className="table">
+            <thead><tr><th scope="col">{t('common.name')}</th><th scope="col">{t('common.status')}</th><th scope="col">{t('common.date')}</th></tr></thead>
+            <tbody>
+              {data.attendees.map((a) => (
+                <tr key={a.id}><td>{a.display_name}</td><td><span className={`badge ${a.status === 'going' ? 'badge-ok' : 'badge-warn'}`}>{t(`organize.attendees.${a.status === 'going' ? 'going' : 'waitlist'}`)}</span></td><td>{fmtDateTime(a.created_at, locale)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function SocialDraft({ d, reload }: { d: Manage['drafts'][number]; reload: () => void }) {
+  const { t } = useApp();
+  const { pending, run } = useAction();
+  const [body, setBody] = useState(d.body);
+  const tags = (d.hashtags ?? []).map((h) => (h.startsWith('#') ? h : `#${h}`)).join(' ');
+  return (
+    <li className="card p-4 grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">{t(`organize.social.platforms.${d.platform}`)}</span>
+        <span className="badge">{t(`organize.social.status.${d.status}`)}</span>
+      </div>
+      <Field label={t('organize.social.text')}>
+        {(p) => <textarea {...p} className="input" rows={5} maxLength={3000} value={body} onChange={(e) => setBody(e.target.value)} />}
+      </Field>
+      {tags && <p className="text-[14px] text-sub">{tags}</p>}
+      {d.alt_text && <p className="text-[13px] text-sub">{t('organize.social.altText')}: {d.alt_text}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="btn btn-sm btn-outline" disabled={body === d.body || pending === 'save'}
+          onClick={async () => { if (await run('save', () => patch(`/organize/social/${d.id}`, { body }), t('common.saved'))) reload(); }}>{t('common.save')}</button>
+        <CopyButton text={tags ? `${body}\n\n${tags}` : body} label={t('organize.social.copy')} />
+        {DRAFT_STATUSES.filter((s) => s !== d.status && s !== 'draft').map((s) => (
+          <button key={s} type="button" className="btn btn-sm btn-ghost" disabled={pending === s}
+            onClick={async () => { if (await run(s, () => patch(`/organize/social/${d.id}`, { status: s }), t('common.saved'))) reload(); }}>
+            {t(`organize.social.mark.${s}`)}
+          </button>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+function Social({ data, reload }: { data: Manage; reload: () => void }) {
+  const { t, locale } = useApp();
+  const { pending, run } = useAction();
+  const [platform, setPlatform] = useState<string>('instagram');
+  const [lang, setLang] = useState<string>(locale);
+  return (
+    <Section title={t('organize.social.title')}>
+      <p className="notice notice-accent mb-4">{t('organize.social.neverAuto')}</p>
+      {!data.event.org_id ? <p className="text-sub">{t('errors.org_required')}</p> : data.event.status !== 'published' ? <p className="text-sub">{t('errors.publish_first')}</p> : (
+        <form className="card p-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end mb-4" onSubmit={async (e) => {
+          e.preventDefault();
+          if (await run('gen', () => post(`/organize/events/${data.event.id}/social`, { platform, locale: lang }), t('organize.social.generated'))) reload();
+        }}>
+          <Field label={t('organize.social.platform')}>
+            {(p) => <select {...p} className="input" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+              {PLATFORMS.map((x) => <option key={x} value={x}>{t(`organize.social.platforms.${x}`)}</option>)}
+            </select>}
+          </Field>
+          <Field label={t('organize.social.language')}>
+            {(p) => <select {...p} className="input" value={lang} onChange={(e) => setLang(e.target.value)}>
+              <option value="pt-PT">Português</option><option value="en">English</option><option value="es">Español</option>
+            </select>}
+          </Field>
+          <button type="submit" className="btn btn-primary" disabled={pending === 'gen'}><Sparkles size={16} aria-hidden />{pending === 'gen' ? t('organize.social.generating') : t('organize.social.generate')}</button>
+        </form>
+      )}
+      {data.drafts.length > 0 && <ul className="grid gap-3" role="list">{data.drafts.map((d) => <SocialDraft key={d.id} d={d} reload={reload} />)}</ul>}
+    </Section>
+  );
+}
+
+function ManageEvent({ id }: { id: string }) {
+  const { t } = useApp();
+  const [n, setN] = useState(0);
+  const [data, setData] = useState<Manage | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const reload = () => setN((x) => x + 1);
+  useEffect(() => {
+    let alive = true;
+    get<Manage>(`/organize/events/${id}`).then((d) => { if (alive) { setData(d); setErr(null); } }).catch((e) => { if (alive) setErr(e); });
+    return () => { alive = false; };
+  }, [id, n]);
+  const initial = useMemo(() => (data ? formFromEvent(data.event) : null), [data?.event?.id, data?.event?.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useDocumentTitle(data?.event?.title ?? t('organize.event.manageTitle'));
+
+  if (err && !data) return <div className="container-op py-10"><ErrorState error={err} onRetry={reload} /></div>;
+  if (!data || !initial) return <div className="container-op py-10"><Loading /></div>;
+  const a = data.analytics; const e = data.event;
+  const stats: [string, string | number][] = [
+    [t('organize.stats.going'), e.capacity ? `${a.going}/${e.capacity}` : a.going], [t('organize.stats.waitlist'), a.waitlist],
+    [t('organize.stats.saves'), a.saves], [t('organize.stats.volunteers'), `${a.volunteerFilled}/${a.volunteerSlots}`],
+  ];
+  return (
+    <div className="container-op max-w-4xl">
+      <PageHeader eyebrow={<Link to="/organize" className="hover:underline">← {t('organize.title')}</Link>}
+        title={e.title} subtitle={<span className="flex flex-wrap gap-2 items-center"><StatusBadge status={e.status} />{e.is_demo && <span className="badge badge-warn">{t('common.demo')}</span>}{e.cancel_reason && <span>{t('organize.event.cancelReason', { reason: e.cancel_reason })}</span>}</span>}
+        actions={<Actions data={data} reload={reload} />} />
+      {e.status === 'draft' && <p className="notice notice-warn mb-4">{t('organize.event.draftBanner')}</p>}
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+        {stats.map(([k, v]) => <div key={k} className="card p-4"><dt className="text-sub text-[13px]">{k}</dt><dd className="text-[24px] font-extrabold">{v}</dd></div>)}
+      </dl>
+      <h2 className="text-[22px] font-bold mb-4">{t('organize.event.details')}</h2>
+      <EventForm key={`${e.id}-${e.updated_at}`} initial={initial} eventId={e.id} onSaved={reload} />
+      <Roles data={data} reload={reload} />
+      <Attendees data={data} />
+      <Social data={data} reload={reload} />
+    </div>
+  );
+}
+
+function EditorInner() {
+  const { id } = useParams();
+  const { t } = useApp();
+  useDocumentTitle(id ? null : t('organize.event.newTitle'));
+  const initial = useMemo(emptyForm, []);
+  if (id) return <ManageEvent id={id} />;
+  return (
+    <div className="container-op max-w-4xl">
+      <PageHeader eyebrow={<Link to="/organize" className="hover:underline">← {t('organize.title')}</Link>} title={t('organize.event.newTitle')} subtitle={t('organize.event.newSubtitle')} />
+      <EventForm initial={initial} />
+    </div>
+  );
+}
+
+export default function EventEditor() {
+  return <RequireAuth><EditorInner /></RequireAuth>;
+}
+

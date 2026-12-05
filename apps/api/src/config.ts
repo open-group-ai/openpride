@@ -1,0 +1,40 @@
+import { readFileSync } from 'node:fs';
+
+function readToken(path: string | undefined): string | null {
+  if (!path) return null;
+  try { return readFileSync(path, 'utf8').trim() || null; } catch { return null; }
+}
+
+const env = process.env;
+export const config = {
+  env: (env.OPENPRIDE_ENV ?? 'development') as 'development' | 'production' | 'test',
+  port: Number(env.PORT ?? 29911),
+  host: env.HOST ?? '127.0.0.1',
+  databaseUrl: env.DATABASE_URL ?? 'postgresql:///openpride_dev',
+  publicUrl: (env.PUBLIC_URL ?? 'http://localhost:29911').replace(/\/$/, ''),
+  webDist: env.WEB_DIST ?? new URL('../../web/dist', import.meta.url).pathname,
+  revision: env.REVISION ?? 'dev',
+  builtAt: env.BUILT_AT ?? null,
+  inference: {
+    url: env.INFERENCE_URL ?? 'http://127.0.0.1:8600/internal/inference/route',
+    app: env.INFERENCE_APP ?? 'openpride-dev',
+    token: readToken(env.INFERENCE_TOKEN_FILE),
+    timeoutMs: Number(env.INFERENCE_TIMEOUT_MS ?? 15000),
+  },
+  openparty: {
+    baseUrl: env.OPENPARTY_BASE_URL ?? 'https://app.openparty.run/api/v1',
+    webUrl: env.OPENPARTY_WEB_URL ?? 'https://app.openparty.run',
+  },
+  openmedia: {
+    baseUrl: env.OPENMEDIA_BASE_URL ?? 'https://app.openmedia.run/api/v1',
+    webUrl: env.OPENMEDIA_WEB_URL ?? 'https://openmedia.run',
+  },
+  mail: {
+    // Mail delivery is only enabled when an approved SMTP relay is configured.
+    smtpUrl: env.SMTP_URL ?? null,
+    from: env.MAIL_FROM ?? 'OpenPride <no-reply@openpride.run>',
+  },
+  admins: (env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+  cookieSecure: env.COOKIE_SECURE !== 'false',
+};
+export const isProd = config.env === 'production';

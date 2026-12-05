@@ -1,0 +1,304 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { eventInputSchema, orgInputSchema, type EventInput } from '@openpride/shared';
+import { config } from '../config.ts';
+import { one, pool, q, tx } from '../db.ts';
+import { requireUser, type SessionUser } from '../auth.ts';
+import { audit, notify } from '../lib/audit.ts';
+import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
+import { AiUnavailable } from '../ai/gateway.ts';
+import { draftSocial, extractEventDraft } from '../ai/agents.ts';
+
+const ORG_EDIT = ['owner', 'admin', 'editor'];
+
+export async function orgRole(orgId: string, userId: string): Promise<string | null> {
+  const r = await one<{ role: string }>('SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2', [orgId, userId]);
+  return r?.role ?? null;
+}
+
+/** Can this user edit this event? Personal events: creator. Org events: org owner/admin/editor. Admins always. */
+export async function canEditEvent(eventId: string, u: SessionUser) {
+  const e = await one<{ id: string; org_id: string | null; created_by: string | null; source_kind: string }>('SELECT id, org_id, created_by, source_kind FROM events WHERE id = $1', [eventId]);
+  if (!e) return null;
+  if (e.source_kind !== 'organizer') return { e, ok: u.roles.includes('admin') };
+  if (u.roles.includes('admin')) return { e, ok: true };
+  if (e.org_id) return { e, ok: ORG_EDIT.includes((await orgRole(e.org_id, u.id)) ?? '') };
+  return { e, ok: e.created_by === u.id };
+}
+
+function eventValues(d: EventInput) {
+  return [d.title, d.summary, d.description, d.category, d.startsAt, d.endsAt ?? null, d.timezone, d.venueName ?? null, d.city, d.country.toUpperCase(),
+    d.lat ?? null, d.lng ?? null, d.addressPrivate ?? null, d.visibility, d.accessibility, d.ageSuitability, d.isFree, d.costMin ?? null, d.costMax ?? null,
+    d.currency.toUpperCase(), d.alcoholFree, d.familyFriendly, d.languages, d.capacity ?? null, d.ticketUrl ?? null, d.sourceUrl ?? null, d.imageUrl ?? null, d.imageAlt ?? null];
+}
+const EVENT_COLS = ['title', 'summary', 'description', 'category', 'starts_at', 'ends_at', 'timezone', 'venue_name', 'city', 'country', 'lat', 'lng', 'address_private',
+  'visibility', 'accessibility', 'age_suitability', 'is_free', 'cost_min', 'cost_max', 'currency', 'alcohol_free', 'family_friendly', 'languages', 'capacity',
+  'ticket_url', 'source_url', 'image_url', 'image_alt'];
+
+/** Notify everyone with an active RSVP (going/waitlist). Used for cancellations, reschedules and announcements. */
+async function notifyAttendees(eventId: string, kind: string, payload: Record<string, unknown>) {
+  const rows = await q<{ user_id: string }>(`SELECT user_id FROM rsvps WHERE event_id = $1 AND status IN ('going','waitlist')`, [eventId]);
+  for (const r of rows) await notify(r.user_id, kind, { eventId, ...payload });
+  return rows.length;
+}
+
+export function organizeRoutes(app: FastifyInstance) {
+  /* Organizations */
+  app.post('/api/v1/orgs', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = orgInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    if (!(await rateLimit(`org:${u.id}`, 3, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    const d = p.data;
+    const o = await tx(async (c) => {
+      const o = (await c.query(`INSERT INTO organizations(slug, name, kind, description, website, city, country, contact_public, queer_owned, verification, created_by)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'owner_claimed',$10) RETURNING id, slug`,
+        [uniqueSlug(d.name), d.name, d.kind, d.description, d.website ?? null, d.city ?? null, d.country?.toUpperCase() ?? null, d.contactPublic ?? null, d.queerOwned, u.id])).rows[0];
+      await c.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'owner')`, [o.id, u.id]);
+      return o;
+    });
+    await audit(u.id, 'org.created', { kind: 'organization', id: o.id });
+    return o;
+  });
+  app.patch('/api/v1/orgs/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    if (!['owner', 'admin'].includes((await orgRole(id, u.id)) ?? '')) return reply.code(403).send({ error: 'forbidden' });
+    const p = orgInputSchema.partial().safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    // Only fields actually sent are updated (partial() would otherwise re-apply defaults); empty strings clear optional text.
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const d = p.data as Record<string, any>;
+    const cols: Record<string, string> = { name: 'name', kind: 'kind', description: 'description', website: 'website', city: 'city', country: 'country', contactPublic: 'contact_public', queerOwned: 'queer_owned' };
+    const sets: string[] = []; const vals: unknown[] = [id];
+    for (const [k, col] of Object.entries(cols)) {
+      if (!Object.hasOwn(body, k)) continue;
+      let v = d[k]; if (k === 'country' && typeof v === 'string') v = v.toUpperCase();
+      if (v === '' && ['website', 'city', 'contactPublic'].includes(k)) v = null;
+      vals.push(v ?? null); sets.push(`${col} = $${vals.length}`);
+    }
+    if (sets.length) await pool.query(`UPDATE organizations SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
+    await audit(u.id, 'org.updated', { kind: 'organization', id });
+    return { ok: true };
+  });
+  app.get('/api/v1/me/orgs', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    return { orgs: await q(`SELECT o.id, o.slug, o.name, o.kind, o.verification, m.role FROM org_members m JOIN organizations o ON o.id = m.org_id WHERE m.user_id = $1 ORDER BY o.name`, [u.id]) };
+  });
+  app.get('/api/v1/orgs/:id/members', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    if (!(await orgRole(id, u.id))) return reply.code(403).send({ error: 'forbidden' });
+    return { members: await q(`SELECT u.id, u.display_name, m.role FROM org_members m JOIN users u ON u.id = m.user_id WHERE m.org_id = $1 ORDER BY m.role`, [id]) };
+  });
+  app.post('/api/v1/orgs/:id/members', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any;
+    const p = z.object({ email: z.string().trim().toLowerCase().email(), role: z.enum(['admin', 'editor', 'volunteer_lead']) }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!['owner', 'admin'].includes((await orgRole(id, u.id)) ?? '')) return reply.code(403).send({ error: 'forbidden' });
+    const t = await one<{ id: string }>('SELECT id FROM users WHERE email = $1', [p.data.email]);
+    if (!t) return reply.code(404).send({ error: 'user_not_found' }); // organisers need the teammate to have an account first
+    await pool.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,$3) ON CONFLICT (org_id, user_id) DO UPDATE SET role = $3 WHERE org_members.role <> 'owner'`, [id, t.id, p.data.role]);
+    await notify(t.id, 'org.added', { orgId: id, role: p.data.role });
+    await audit(u.id, 'org.member_set', { kind: 'organization', id }, { member: t.id, role: p.data.role });
+    return { ok: true };
+  });
+  app.delete('/api/v1/orgs/:id/members/:userId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, userId } = req.params as any;
+    if (!['owner', 'admin'].includes((await orgRole(id, u.id)) ?? '') && userId !== u.id) return reply.code(403).send({ error: 'forbidden' });
+    if ((await orgRole(id, userId)) === 'owner') return reply.code(409).send({ error: 'cannot_remove_owner' });
+    await pool.query('DELETE FROM org_members WHERE org_id = $1 AND user_id = $2', [id, userId]);
+    await audit(u.id, 'org.member_removed', { kind: 'organization', id }, { member: userId });
+    return { ok: true };
+  });
+  app.post('/api/v1/orgs/:id/claim', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ evidence: z.string().trim().min(20).max(2000) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`claim:${u.id}`, 5, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    if (!(await one('SELECT 1 FROM organizations WHERE id = $1', [id]))) return reply.code(404).send({ error: 'not_found' });
+    if (await one(`SELECT 1 FROM org_claims WHERE org_id = $1 AND user_id = $2 AND status = 'open'`, [id, u.id])) return reply.code(409).send({ error: 'claim_open' });
+    const c = await one('INSERT INTO org_claims(org_id, user_id, evidence) VALUES ($1,$2,$3) RETURNING id, status', [id, u.id, p.data.evidence]);
+    await audit(u.id, 'org.claim_submitted', { kind: 'organization', id });
+    return c;
+  });
+
+  /* Events */
+  app.get('/api/v1/organize/events', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const events = await q(`SELECT e.id, e.slug, e.title, e.status, e.visibility, e.starts_at, e.city, e.capacity, e.org_id, o.name AS org_name,
+        (SELECT count(*)::int FROM rsvps r WHERE r.event_id = e.id AND r.status = 'going') AS going,
+        (SELECT count(*)::int FROM rsvps r WHERE r.event_id = e.id AND r.status = 'waitlist') AS waitlist,
+        (SELECT count(*)::int FROM saved_items s WHERE s.kind = 'event' AND s.ref_id = e.id::text) AS saves
+      FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+      WHERE e.source_kind = 'organizer' AND (e.created_by = $1 OR e.org_id IN (SELECT org_id FROM org_members WHERE user_id = $1 AND role IN ('owner','admin','editor')))
+      ORDER BY e.starts_at DESC LIMIT 200`, [u.id]);
+    return { events };
+  });
+  app.get('/api/v1/organize/events/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const event = await one('SELECT * FROM events WHERE id = $1', [id]);
+    const roles = await q(`SELECT r.*, (SELECT count(*)::int FROM volunteer_signups s WHERE s.role_id = r.id) AS filled FROM volunteer_roles r WHERE r.event_id = $1 ORDER BY r.shift_start NULLS LAST`, [id]);
+    const attendees = await q(`SELECT u.id, u.display_name, r.status, r.created_at FROM rsvps r JOIN users u ON u.id = r.user_id WHERE r.event_id = $1 AND r.status <> 'cancelled' ORDER BY r.status, r.created_at`, [id]);
+    const drafts = await q('SELECT id, platform, body, hashtags, alt_text, status, planned_for, created_at FROM social_drafts WHERE event_id = $1 ORDER BY created_at DESC', [id]);
+    const analytics = {
+      going: attendees.filter((a) => a.status === 'going').length,
+      waitlist: attendees.filter((a) => a.status === 'waitlist').length,
+      saves: (await one<{ n: number }>(`SELECT count(*)::int n FROM saved_items WHERE kind = 'event' AND ref_id = $1`, [id]))!.n,
+      volunteerSlots: roles.reduce((s, r) => s + r.slots, 0),
+      volunteerFilled: roles.reduce((s, r) => s + r.filled, 0),
+    };
+    return { event, roles, attendees, drafts, analytics };
+  });
+  app.post('/api/v1/organize/events', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = eventInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    if (!(await rateLimit(`event:${u.id}`, 20, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    const d = p.data;
+    if (d.orgId && !ORG_EDIT.includes((await orgRole(d.orgId, u.id)) ?? '')) return reply.code(403).send({ error: 'not_org_editor' });
+    if (d.endsAt && new Date(d.endsAt) <= new Date(d.startsAt)) return reply.code(400).send({ error: 'ends_before_start' });
+    const vals = eventValues(d);
+    const ph = vals.map((_, i) => `$${i + 4}`).join(',');
+    const e = await one(`INSERT INTO events(slug, org_id, created_by, ${EVENT_COLS.join(',')}) VALUES ($1,$2,$3,${ph}) RETURNING id, slug, status`, [uniqueSlug(d.title), d.orgId ?? null, u.id, ...vals]);
+    await audit(u.id, 'event.created', { kind: 'event', id: e.id });
+    return e;
+  });
+  app.put('/api/v1/organize/events/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = eventInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const d = p.data;
+    if (d.endsAt && new Date(d.endsAt) <= new Date(d.startsAt)) return reply.code(400).send({ error: 'ends_before_start' });
+    const before = await one<{ starts_at: Date; status: string; capacity: number | null }>('SELECT starts_at, status, capacity FROM events WHERE id = $1', [id]);
+    const vals = eventValues(d);
+    const sets = EVENT_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ');
+    await pool.query(`UPDATE events SET ${sets}, updated_at = now(), last_verified_at = now() WHERE id = $1`, [id, ...vals]);
+    const moved = before && before.status === 'published' && new Date(before.starts_at).getTime() !== new Date(d.startsAt).getTime();
+    if (moved) {
+      await pool.query('UPDATE events SET rescheduled_from = $2 WHERE id = $1', [id, before!.starts_at]);
+      await notifyAttendees(id, 'event.rescheduled', { title: d.title, startsAt: d.startsAt });
+    }
+    await audit(u.id, moved ? 'event.rescheduled' : 'event.updated', { kind: 'event', id });
+    return { ok: true, rescheduled: !!moved };
+  });
+  app.post('/api/v1/organize/events/:id/publish', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const me = await one<{ email_verified_at: Date | null }>('SELECT email_verified_at FROM users WHERE id = $1', [u.id]);
+    if (!me?.email_verified_at && !u.roles.includes('admin')) return reply.code(403).send({ error: 'email_unverified' });
+    const r = await one(`UPDATE events SET status = 'published', last_verified_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft' AND starts_at > now() RETURNING id, slug, status`, [id]);
+    if (!r) return reply.code(409).send({ error: 'not_publishable' });
+    await audit(u.id, 'event.published', { kind: 'event', id });
+    return r;
+  });
+  app.post('/api/v1/organize/events/:id/cancel', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ reason: z.string().trim().min(3).max(500) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const r = await one(`UPDATE events SET status = 'cancelled', cancel_reason = $2, updated_at = now() WHERE id = $1 AND status = 'published' RETURNING title`, [id, p.data.reason]);
+    if (!r) return reply.code(409).send({ error: 'not_cancellable' });
+    const n = await notifyAttendees(id, 'event.cancelled', { title: r.title, reason: p.data.reason });
+    await audit(u.id, 'event.cancelled', { kind: 'event', id }, { notified: n });
+    return { ok: true, notified: n };
+  });
+  app.delete('/api/v1/organize/events/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const r = await one(`DELETE FROM events WHERE id = $1 AND status = 'draft' RETURNING id`, [id]);
+    if (!r) return reply.code(409).send({ error: 'only_drafts_deletable' });
+    await audit(u.id, 'event.draft_deleted', { kind: 'event', id });
+    return { ok: true };
+  });
+  app.post('/api/v1/organize/events/:id/announce', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ body: z.string().trim().min(3).max(1000) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`announce:${id}`, 5, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    const e = await one<{ title: string }>('SELECT title FROM events WHERE id = $1', [id]);
+    await pool.query(`INSERT INTO posts(author_id, event_id, kind, body) VALUES ($1,$2,'announcement',$3)`, [u.id, id, p.data.body]);
+    const n = await notifyAttendees(id, 'event.announcement', { title: e?.title, body: p.data.body.slice(0, 280) });
+    await audit(u.id, 'event.announced', { kind: 'event', id }, { notified: n });
+    return { ok: true, notified: n };
+  });
+
+  /* Volunteer roles */
+  app.post('/api/v1/organize/events/:id/roles', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ title: z.string().trim().min(2).max(100), description: z.string().max(1000).default(''), shiftStart: z.string().datetime({ offset: true }).nullable().optional(),
+      shiftEnd: z.string().datetime({ offset: true }).nullable().optional(), slots: z.number().int().min(1).max(500) }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    return one('INSERT INTO volunteer_roles(event_id, title, description, shift_start, shift_end, slots) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+      [id, p.data.title, p.data.description, p.data.shiftStart ?? null, p.data.shiftEnd ?? null, p.data.slots]);
+  });
+  app.delete('/api/v1/organize/roles/:roleId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const r = await one<{ event_id: string }>('SELECT event_id FROM volunteer_roles WHERE id = $1', [(req.params as any).roleId]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(r.event_id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    await pool.query('DELETE FROM volunteer_roles WHERE id = $1', [(req.params as any).roleId]);
+    return { ok: true };
+  });
+
+  /* AI: event extraction (draft only — never publishes) */
+  app.post('/api/v1/organize/extract', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = z.object({ text: z.string().max(12000).optional(), url: z.string().url().max(500).optional() }).refine((v) => v.text || v.url).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`extract:${u.id}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    try {
+      const r = await extractEventDraft(p.data);
+      await audit(u.id, 'agent.event_extracted', null, { uncertain: r.uncertain.length }, 'agent');
+      return r;
+    } catch (e) {
+      if (e instanceof AiUnavailable) return reply.code(503).send({ error: 'ai_unavailable' });
+      if ((e as Error).message?.startsWith('fetch_')) return reply.code(400).send({ error: (e as Error).message });
+      throw e;
+    }
+  });
+
+  /* Social drafts (copy/export only — no auto-posting) */
+  app.post('/api/v1/organize/events/:id/social', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ platform: z.enum(['instagram', 'bluesky', 'linkedin', 'facebook', 'threads', 'tiktok']), locale: z.enum(['pt-PT', 'en', 'es']).default('pt-PT') }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const e = await one('SELECT id, slug, title, summary, starts_at, city, venue_name, org_id, status FROM events WHERE id = $1', [id]);
+    if (!e.org_id) return reply.code(400).send({ error: 'org_required' });
+    if (e.status !== 'published') return reply.code(409).send({ error: 'publish_first' });
+    if (!(await rateLimit(`social:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    try {
+      const d = await draftSocial(p.data.platform, { ...e, starts_at: new Date(e.starts_at).toISOString(), url: `${config.publicUrl}/events/${e.slug}` }, p.data.locale);
+      const r = await one(`INSERT INTO social_drafts(org_id, author_id, event_id, platform, body, hashtags, alt_text) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, platform, body, hashtags, alt_text, status`,
+        [e.org_id, u.id, id, p.data.platform, d.body, d.hashtags, d.alt_text ?? null]);
+      await audit(u.id, 'agent.social_drafted', { kind: 'event', id }, { platform: p.data.platform }, 'agent');
+      return r;
+    } catch (err) {
+      if (err instanceof AiUnavailable) return reply.code(503).send({ error: 'ai_unavailable' });
+      throw err;
+    }
+  });
+  app.patch('/api/v1/organize/social/:draftId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = z.object({ body: z.string().max(3000).optional(), status: z.enum(['draft', 'pending_approval', 'approved', 'exported']).optional(), plannedFor: z.string().datetime({ offset: true }).nullable().optional() }).safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const d = await one<{ org_id: string | null }>('SELECT org_id FROM social_drafts WHERE id = $1', [(req.params as any).draftId]);
+    if (!d || !d.org_id) return reply.code(404).send({ error: 'not_found' });
+    const role = await orgRole(d.org_id, u.id);
+    if (!ORG_EDIT.includes(role ?? '')) return reply.code(404).send({ error: 'not_found' });
+    if (p.data.status === 'approved' && !['owner', 'admin'].includes(role!)) return reply.code(403).send({ error: 'approver_required' });
+    await pool.query(`UPDATE social_drafts SET body = COALESCE($2, body), status = COALESCE($3, status), planned_for = CASE WHEN $4::boolean THEN $5 ELSE planned_for END,
+      approved_by = CASE WHEN $3 = 'approved' THEN $6 ELSE approved_by END, updated_at = now() WHERE id = $1`,
+      [(req.params as any).draftId, p.data.body ?? null, p.data.status ?? null, p.data.plannedFor !== undefined, p.data.plannedFor ?? null, u.id]);
+    return { ok: true };
+  });
+}

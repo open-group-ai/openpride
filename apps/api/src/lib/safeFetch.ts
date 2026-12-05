@@ -1,0 +1,95 @@
+import { lookup as dnsLookup } from 'node:dns';
+import { request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
+import { isIP } from 'node:net';
+
+/** True only for globally routable unicast addresses (blocks loopback, private, link-local, CGNAT, ULA, multicast, metadata). */
+export function isPublicAddress(addr: string): boolean {
+  const v = isIP(addr);
+  if (v === 4) {
+    const [a, b] = addr.split('.').map(Number);
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && (b === 168 || (b === 0))) return false;
+    if (a === 198 && (b === 18 || b === 19)) return false;
+    return true;
+  }
+  if (v === 6) {
+    const s = addr.toLowerCase();
+    if (s === '::' || s === '::1') return false;
+    if (s.startsWith('::ffff:')) return isPublicAddress(s.slice(7));
+    if (/^(fc|fd|fe8|fe9|fea|feb|ff)/.test(s)) return false;
+    return true;
+  }
+  return false;
+}
+
+/** DNS lookup that refuses non-public addresses at connect time (also defeats DNS rebinding). */
+function guardedLookup(hostname: string, options: any, cb: any) {
+  dnsLookup(hostname, { ...options, all: true }, (err, addrs: any) => {
+    if (err) return cb(err);
+    const list = (Array.isArray(addrs) ? addrs : [{ address: addrs, family: options?.family ?? 4 }]) as { address: string; family: number }[];
+    const ok = list.filter((a) => isPublicAddress(a.address));
+    if (!ok.length || ok.length !== list.length) return cb(Object.assign(new Error('blocked_address'), { code: 'EBLOCKED' }));
+    if (options?.all) return cb(null, ok);
+    cb(null, ok[0].address, ok[0].family);
+  });
+}
+
+/** GET a public http(s) URL as text with SSRF protection, size/time limits and validated redirects. */
+export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number; accept?: string } = {}): Promise<{ status: number; contentType: string; body: string } | null> {
+  const { timeoutMs = 8000, maxBytes = 400_000, maxRedirects = 3 } = opts;
+  let current = raw;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    let u: URL;
+    try { u = new URL(current); } catch { return null; }
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    if (u.username || u.password) return null;
+    if (isIP(u.hostname.replace(/^\[|\]$/g, '')) && !isPublicAddress(u.hostname.replace(/^\[|\]$/g, ''))) return null;
+    const res = await new Promise<{ status: number; location?: string; contentType: string; body: string } | null>((resolve) => {
+      const req = (u.protocol === 'https:' ? httpsRequest : httpRequest)(u, {
+        method: 'GET', lookup: guardedLookup as any, timeout: timeoutMs,
+        headers: { 'user-agent': 'OpenPrideBot/1.0 (+https://openpride.run)', accept: opts.accept ?? 'text/html,text/plain;q=0.9,*/*;q=0.1' },
+      }, (r) => {
+        const status = r.statusCode ?? 0;
+        if (status >= 300 && status < 400 && r.headers.location) { r.resume(); return resolve({ status, location: r.headers.location, contentType: '', body: '' }); }
+        let size = 0; const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => { size += c.length; if (size > maxBytes) { r.destroy(); return; } chunks.push(c); });
+        r.on('close', () => resolve({ status, contentType: String(r.headers['content-type'] ?? ''), body: Buffer.concat(chunks).toString('utf8') }));
+        r.on('error', () => resolve(null));
+      });
+      req.on('timeout', () => req.destroy());
+      req.on('error', () => resolve(null));
+      req.end();
+    });
+    if (!res) return null;
+    if (res.location) { current = new URL(res.location, u).toString(); continue; }
+    return { status: res.status, contentType: res.contentType, body: res.body };
+  }
+  return null;
+}
+
+/** Remove script/style blocks and tags to get plain text (output is text only, never rendered as HTML). */
+export function htmlToText(html: string): string {
+  let out = '';
+  let i = 0;
+  const lower = html.toLowerCase();
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    if (lt === -1) { out += html.slice(i); break; }
+    out += html.slice(i, lt) + ' ';
+    for (const tag of ['script', 'style']) {
+      if (lower.startsWith('<' + tag, lt)) {
+        const end = lower.indexOf('</' + tag, lt);
+        i = end === -1 ? html.length : end;
+        break;
+      }
+    }
+    if (i > lt) { const gt = html.indexOf('>', i); i = gt === -1 ? html.length : gt + 1; continue; }
+    const gt = html.indexOf('>', lt);
+    i = gt === -1 ? html.length : gt + 1;
+  }
+  return out.replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+}

@@ -1,0 +1,47 @@
+# OpenPride CI — self-hosted ONLY (open-group-super-cluster runner group); never GitHub-hosted runners.
+# Incremental by policy: typecheck + focused unit tests only for the packages a change touches. Never the full suite,
+# never scheduled. Runner-local caches only.
+name: ci
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  affected:
+    # Never run fork code on a persistent self-hosted runner.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: [self-hosted, Linux, X64, grow-ci, open-group-super-cluster]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: changed areas
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          base="$BASE"; git cat-file -e "$base" 2>/dev/null || base=$(git rev-parse HEAD~1)
+          files=$(git diff --name-only "$base" HEAD)
+          echo "$files"
+          echo "api=$(echo "$files" | grep -qE '^(apps/api|packages/shared)/' && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+          echo "web=$(echo "$files" | grep -qE '^(apps/web|packages/shared)/' && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+          echo "deps=$(echo "$files" | grep -qE '(package\.json|pnpm-lock\.yaml)$' && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+      - name: install (offline-first)
+        if: steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1'
+        run: corepack pnpm install --frozen-lockfile --prefer-offline
+      - name: api typecheck + focused tests
+        if: steps.changed.outputs.api == '1'
+        run: |
+          corepack pnpm --filter @openpride/api typecheck
+          cd apps/api && node --experimental-strip-types --test test/unit.test.ts
+      - name: web typecheck + build
+        if: steps.changed.outputs.web == '1'
+        run: corepack pnpm --filter @openpride/web build

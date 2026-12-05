@@ -1,0 +1,77 @@
+import { createBrowserRouter, redirect, useRouteError, isRouteErrorResponse, Link } from 'react-router';
+import type { ComponentType } from 'react';
+import { Layout } from './components/Layout';
+import { useT } from './lib/app';
+
+type Mod = { default: ComponentType };
+const page = (load: () => Promise<Mod>) => ({ lazy: async () => ({ Component: (await load()).default }) });
+
+function RouteError() {
+  const err = useRouteError();
+  const t = useT();
+  // A stale chunk after a deploy: reload once to fetch the new build.
+  const msg = err instanceof Error ? err.message : '';
+  if (/dynamically imported module|Importing a module script failed/i.test(msg) && !sessionStorage.getItem('op.reloaded')) {
+    sessionStorage.setItem('op.reloaded', '1');
+    window.location.reload();
+    return null;
+  }
+  return (
+    <div className="container-op py-20 text-center flex flex-col items-center gap-4">
+      <h1 className="text-[28px] font-extrabold">{isRouteErrorResponse(err) && err.status === 404 ? t('notFound.title') : t('errors.generic')}</h1>
+      <Link to="/" className="btn btn-primary">{t('notFound.home')}</Link>
+    </div>
+  );
+}
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    Component: Layout,
+    ErrorBoundary: RouteError,
+    children: [
+      { index: true, ...page(() => import('./pages/Home')) },
+      { path: 'discover', ...page(() => import('./pages/Discover')) },
+      { path: 'events/:slug', ...page(() => import('./pages/EventDetail')) },
+      { path: 'cities', ...page(() => import('./pages/cities/Cities')) },
+      { path: 'cities/:slug', ...page(() => import('./pages/cities/CityHub')) },
+      { path: 'places', ...page(() => import('./pages/cities/Places')) },
+      { path: 'places/:slug', ...page(() => import('./pages/cities/PlaceDetail')) },
+      { path: 'passport/shared/:token', ...page(() => import('./pages/PassportShared')) },
+      { path: 'plan-invites/:token', ...page(() => import('./pages/PlanJoin')) },
+      { path: 'plans/join/:token', loader: ({ params }) => redirect(`/plan-invites/${encodeURIComponent(params.token ?? '')}`) },
+      { path: 'organizations', ...page(() => import('./pages/Organizations')) },
+      { path: 'organizations/:slug', ...page(() => import('./pages/OrganizationDetail')) },
+      { path: 'resources', ...page(() => import('./pages/Resources')) },
+      { path: 'community', ...page(() => import('./pages/Community')) },
+      { path: 'groups/:slug', ...page(() => import('./pages/Group')) },
+      { path: 'news', ...page(() => import('./pages/News')) },
+      { path: 'news/sources', ...page(() => import('./pages/NewsSources')) },
+      { path: 'news/:id', ...page(() => import('./pages/NewsDetail')) },
+      { path: 'concierge', ...page(() => import('./pages/Concierge')) },
+      { path: 'me', ...page(() => import('./pages/me/MyLife')) },
+      { path: 'me/plans/:id', ...page(() => import('./pages/me/PlanDetail')) },
+      { path: 'me/:tab', ...page(() => import('./pages/me/MyLife')) },
+      { path: 'organize', ...page(() => import('./pages/organize/Organize')) },
+      { path: 'organize/events/new', ...page(() => import('./pages/organize/EventEditor')) },
+      { path: 'organize/events/:id', ...page(() => import('./pages/organize/EventEditor')) },
+      { path: 'organize/orgs/new', ...page(() => import('./pages/organize/OrgEditor')) },
+      { path: 'organize/orgs/:id', ...page(() => import('./pages/organize/OrgEditor')) },
+      { path: 'admin', ...page(() => import('./pages/admin/Admin')) },
+      { path: 'admin/:tab', ...page(() => import('./pages/admin/Admin')) },
+      { path: 'signin', ...page(() => import('./pages/auth/SignIn')) },
+      { path: 'signup', ...page(() => import('./pages/auth/SignUp')) },
+      { path: 'auth/forgot', ...page(() => import('./pages/auth/Forgot')) },
+      { path: 'auth/magic-link', ...page(() => import('./pages/auth/MagicRequest')) },
+      { path: 'auth/magic', ...page(() => import('./pages/auth/MagicVerify')) },
+      { path: 'auth/verify', ...page(() => import('./pages/auth/MagicVerify')) },
+      { path: 'auth/reset', ...page(() => import('./pages/auth/Reset')) },
+      { path: 'about', ...page(() => import('./pages/static/About')) },
+      { path: 'safety', ...page(() => import('./pages/static/Safety')) },
+      { path: 'privacy', ...page(() => import('./pages/static/Privacy')) },
+      { path: 'terms', ...page(() => import('./pages/static/Terms')) },
+      { path: 'pricing', ...page(() => import('./pages/static/Pricing')) },
+      { path: '*', ...page(() => import('./pages/NotFound')) },
+    ],
+  },
+]);
