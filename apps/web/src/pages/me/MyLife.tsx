@@ -12,6 +12,7 @@ import { PassportTab } from './Passport';
 import { notificationText } from '../../lib/notifications';
 import { ProfileTab } from './Profile';
 import { BlocksTab, ModerationTab, PrivacyTab } from './Privacy';
+import { CalendarFeedPanel, PushPanel } from './Connectors';
 
 const TABS = ['overview', 'saved', 'passport', 'plans', 'calendar', 'notifications', 'profile', 'privacy', 'blocks', 'moderation'] as const;
 type Tab = (typeof TABS)[number];
@@ -199,6 +200,7 @@ function Calendar() {
         </div>
         <a href="/api/v1/me/calendar.ics" className="btn btn-outline" download><Download size={18} aria-hidden />{t('me.calendar.icsDownload')}</a>
       </div>
+      <CalendarFeedPanel />
       <Async q={q}>
         {(d) => {
           if (!d.events.length) return <Empty title={t('me.calendar.empty')} body={t('me.calendar.emptyBody')} action={<Link to="/discover" className="btn btn-primary">{t('me.overview.discover')}</Link>} />;
@@ -266,6 +268,7 @@ function Notifications() {
   };
   return (
     <div className="flex flex-col gap-4">
+      <PushPanel />
       <div className="flex items-center justify-between gap-3">
         <p className="text-sub">{unread ? t('me.notifications.unread', { n: unread }) : t('me.notifications.noneUnread')}</p>
         <button type="button" className="btn btn-sm btn-outline" disabled={!unread || pending === 'read'} onClick={markAll}>{t('me.notifications.markAll')}</button>

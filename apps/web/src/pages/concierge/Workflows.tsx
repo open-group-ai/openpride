@@ -10,6 +10,7 @@ import type { Place, Provenance, WorkflowProposal, WorkflowRun, WorkflowState } 
 import { TrustBadge } from '../../components/Provenance';
 import { CopyButton, DemoBadge, Field, SignInPrompt, Spinner } from '../../components/ui';
 import { PlaceCard } from '../cities/shared';
+import { track } from '../../lib/analytics';
 
 export const WORKFLOWS = ['plan_weekend', 'plan_with_friends', 'explore_city', 'find_resource', 'organize_event', 'creator_campaign'] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
@@ -101,6 +102,7 @@ function WorkflowForm({ name, prefill, onStarted }: { name: WorkflowName; prefil
     setErr(null); setBusy(true);
     try {
       const r = await post<{ run: WorkflowRun }>(`/concierge/workflows/${name}`, { input: i, locale, idempotencyKey: crypto.randomUUID() });
+      track('workflow_started');
       onStarted(r.run);
     } catch (x) {
       setErr(x instanceof ApiError && x.code === 'invalid_input' ? t('workflows.err.invalid') : errorText(x));

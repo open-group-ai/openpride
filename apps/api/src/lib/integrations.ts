@@ -1,6 +1,7 @@
 import { config } from '../config.ts';
 import { pool, q } from '../db.ts';
 import { aiConfigured } from '../ai/gateway.ts';
+import { pushConfigured } from './push.ts';
 import { uniqueSlug } from './security.ts';
 
 /**
@@ -68,6 +69,21 @@ export function openMediaCapabilities(health: { ok: boolean; status: number }): 
   };
 }
 
+/** Pure mapping for OpenPride's own standards-based connectors (unit-tested). */
+export function connectorCapabilities(vapidConfigured: boolean): { status: string; rows: CapabilityRow[] } {
+  const apple = 'Needs Apple Developer credentials (APNs key / Sign in with Apple service ID) that are not configured.';
+  return {
+    status: vapidConfigured ? 'available' : 'partial',
+    rows: [
+      { capability: 'calendar_feed', status: 'available', detail: 'Private, revocable iCalendar subscription URL per member (webcal / Google Calendar / Apple Calendar).' },
+      { capability: 'web_push', status: vapidConfigured ? 'available' : 'not_configured',
+        detail: vapidConfigured ? 'Web Push via VAPID; generic notification copy only.' : 'VAPID keys (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT) are not configured.' },
+      { capability: 'apple_push', status: 'not_configured', detail: apple },
+      { capability: 'apple_sign_in', status: 'not_configured', detail: apple },
+    ],
+  };
+}
+
 export async function checkIntegrations() {
   const op = await getJson(`${config.openparty.baseUrl}/health`);
   const opEvents = op.ok ? await getJson(`${config.openparty.baseUrl}/events?limit=1`) : { ok: false, status: 0 };
@@ -85,6 +101,10 @@ export async function checkIntegrations() {
     { capability: 'concierge', status: ai ? 'available' : 'not_configured', detail: 'Intent and explanation; deterministic fallback otherwise.' },
     { capability: 'extraction', status: ai ? 'available' : 'not_configured', detail: 'Event draft extraction; manual form otherwise.' },
   ], 'Shared Open Group In-Apps-Inference gateway with a dedicated openpride project.');
+
+  const cc = connectorCapabilities(pushConfigured());
+  await writeApp('connectors', cc.status, cc.rows,
+    'Standards-based member connectors: private calendar subscription (iCalendar) and Web Push (VAPID). Apple services need Apple credentials that are not configured.');
 
   for (const [app, detail] of [
     ['opencare', 'Optional chosen-family circles. No member-consented linking contract verified yet.'],

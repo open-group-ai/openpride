@@ -34,6 +34,12 @@ export const config = {
     smtpUrl: env.SMTP_URL ?? null,
     from: env.MAIL_FROM ?? 'OpenPride <no-reply@openpride.run>',
   },
+  // Web Push (VAPID). Optional: when any value is missing, push is reported as not_configured and the UI hides it.
+  vapid: {
+    publicKey: env.VAPID_PUBLIC_KEY?.trim() || null,
+    privateKey: env.VAPID_PRIVATE_KEY?.trim() || null,
+    subject: env.VAPID_SUBJECT?.trim() || null,
+  },
   admins: (env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   cookieSecure: env.COOKIE_SECURE !== 'false',
 };

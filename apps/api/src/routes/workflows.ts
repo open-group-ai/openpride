@@ -2,11 +2,20 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { WORKFLOW_NAMES, workflowConfirmSchema, workflowInputSchemas, workflowStartSchema } from '@openpride/shared';
 import { q } from '../db.ts';
+import { trackServer } from '../lib/analytics.ts';
 import { requireUser } from '../auth.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
 import { toolRegistryView } from '../ai/tools.ts';
 import { WORKFLOWS } from '../ai/workflowDefs.ts';
 import { cancelWorkflow, confirmWorkflow, getRun, resumeWorkflow, startWorkflow, RUN_COLS } from '../ai/workflows.ts';
+
+/** Aggregate counters for a run that just reached `completed` (plans created by the run are counted too). */
+function trackCompletion(run: any, userId: string, req: { headers: any }) {
+  if (run?.state !== 'completed') return;
+  trackServer('workflow_completed', userId, req);
+  const plans = (run.receipt?.actions ?? []).filter((a: any) => a.tool === 'plans.create_private' && a.state === 'succeeded').length;
+  trackServer('plan_created', userId, req, plans);
+}
 
 /** Concierge workflow API: plan → confirm → execute → verify → receipt, with resume and cancel. */
 export function workflowRoutes(app: FastifyInstance) {
@@ -25,6 +34,7 @@ export function workflowRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`workflow:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const r = await startWorkflow((req.params as any).name, u.id, p.data.input, { locale: p.data.locale ?? u.locale ?? 'pt-PT', idempotencyKey: p.data.idempotencyKey });
     if ('error' in r) return reply.code(r.error === 'unknown_workflow' ? 404 : 400).send(r);
+    if (!r.replayed) trackCompletion(r.run, u.id, req);
     return reply.code(r.replayed ? 200 : 201).send(r);
   });
 
@@ -49,6 +59,7 @@ export function workflowRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`workflow-exec:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const r = await confirmWorkflow(id, u.id, p.data.steps);
     if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 409).send(r);
+    trackCompletion(r.run, u.id, req);
     return r;
   });
 
@@ -58,6 +69,7 @@ export function workflowRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`workflow-exec:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const r = await resumeWorkflow(id, u.id);
     if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 409).send(r);
+    trackCompletion((r as any).run, u.id, req);
     return r;
   });
 

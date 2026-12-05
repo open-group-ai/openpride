@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { trackServer } from '../lib/analytics.ts';
 import { z } from 'zod';
 import { passportEntryInputSchema, passportEntryPatchSchema, passportSettingsSchema } from '@openpride/shared';
 import { config } from '../config.ts';
@@ -59,6 +60,7 @@ export function passportRoutes(app: FastifyInstance) {
     const entry = await one(`INSERT INTO passport_entries(user_id, kind, ref_kind, ref_id, title, body, occurred_on, attestation)
       VALUES ($1,$2,$3,$4,$5,$6,$7,'self_reported') RETURNING ${ENTRY_COLS}`,
       [u.id, d.kind, d.refKind ?? null, d.refId ?? null, d.title, d.body, d.occurredOn ?? null]);
+    trackServer('passport_entry_saved', u.id, req);
     return reply.code(201).send({ entry });
   });
 

@@ -164,6 +164,10 @@ export const pt = {
     }
   },
   "errors": {
+    "not_configured": "Esta funcionalidade não está configurada neste servidor.",
+    "endpoint_not_allowed": "O serviço push deste navegador não é suportado.",
+    "too_many_subscriptions": "Há demasiados dispositivos com notificações ativas. Desativa um primeiro.",
+    "no_subscriptions": "Não foi encontrada nenhuma subscrição de notificações ativa.",
     "generic": "Algo correu mal. Tenta novamente.",
     "network": "Sem ligação. Verifica a tua internet e tenta novamente.",
     "server_error": "Erro no servidor. Tenta novamente daqui a pouco.",
@@ -389,7 +393,9 @@ export const pt = {
       "i2": "Perfil opcional: nome escolhido, pronomes, biografia, interesses, idiomas e cidade — só se decidires preenchê-los.",
       "i3": "Atividade: inscrições em eventos, itens guardados, planos, grupos, publicações, comentários e denúncias.",
       "i4": "Segurança: sessões ativas, tipo de navegador e histórico de acessos, para proteger a tua conta.",
-      "i5": "Pedidos ao Pride Concierge e os respetivos resultados, se tiveres sessão iniciada."
+      "i5": "Pedidos ao Pride Concierge e os respetivos resultados, se tiveres sessão iniciada.",
+      "i6": "Estatísticas do produto: apenas totais diários anónimos por tipo de ação (por exemplo, quantas páginas de eventos foram vistas). Não guardamos conta, endereço IP, dispositivo nem texto. Os membros com sessão iniciada só são contados se aceitarem as estatísticas de utilização; contas de demonstração e teste e navegadores que enviam Do Not Track ou Global Privacy Control nunca são contados.",
+      "i7": "Ligações que escolhes: uma ligação privada do calendário (guardamos apenas uma impressão digital dela; quem tiver a ligação pode ver os teus eventos do calendário) e, se as ativares, subscrições de notificações push do navegador. Podes revogar ambas a qualquer momento."
     },
     "s3": {
       "title": "Porque os tratamos (bases legais)",
@@ -641,6 +647,7 @@ export const pt = {
     "savedToast": "Guardado na tua lista.",
     "unsaved": "Removido dos guardados.",
     "addToCalendar": "Adicionar ao calendário",
+    "addToGoogle": "Google Calendar",
     "manage": "Gerir evento",
     "organisedBy": "Organizado por",
     "importedFrom": "Importado de {source}.",
@@ -1032,7 +1039,7 @@ export const pt = {
     },
     "calendar": {
       "icsTitle": "Exportar para o teu calendário",
-      "icsBody": "Descarrega um ficheiro .ics com os eventos em que te inscreveste ou guardaste. Funciona enquanto tiveres sessão iniciada neste navegador; ainda não é um endereço público de subscrição, por isso volta a descarregar quando houver novidades.",
+      "icsBody": "Descarrega um ficheiro .ics com os eventos em que te inscreveste ou que guardaste. Para um calendário que se atualiza sozinho, usa a ligação de subscrição privada abaixo.",
       "icsDownload": "Descarregar .ics",
       "empty": "O teu calendário está vazio",
       "emptyBody": "Inscreve-te ou guarda eventos para os veres aqui por data.",
@@ -1432,6 +1439,28 @@ export const pt = {
     }
   },
   "admin": {
+    "analytics": {
+      "note": "Apenas contagens diárias agregadas: não guardamos IDs de utilizadores, endereços IP, user agents nem texto livre. Ficam excluídas as contas de demonstração, teste e operadas por IA, os membros que não aceitaram as estatísticas de utilização e os navegadores que enviam Do Not Track ou Global Privacy Control.",
+      "range": "Período",
+      "lastDays": "Últimos {n} dias",
+      "emptyTitle": "Ainda sem dados",
+      "emptyBody": "Nada foi contado neste período. As contagens aparecem quando visitantes reais usarem o site.",
+      "total": "{n} eventos contados nos últimos {days} dias.",
+      "ev": {
+        "page_view": "Visualização de página",
+        "search_performed": "Pesquisa",
+        "event_saved": "Evento guardado",
+        "rsvp_submitted": "Inscrição",
+        "plan_created": "Plano criado",
+        "plan_invite_joined": "Convite de plano aceite",
+        "workflow_started": "Fluxo do Concierge iniciado",
+        "workflow_completed": "Fluxo do Concierge concluído",
+        "passport_entry_saved": "Entrada do passaporte guardada",
+        "calendar_feed_enabled": "Subscrição do calendário ativada",
+        "push_enabled": "Notificações ativadas",
+        "signup_completed": "Registo concluído"
+      }
+    },
     "title": "Administração",
     "subtitle": "Moderação, conteúdos editoriais e operação da plataforma. Todas as ações ficam registadas.",
     "sections": "Secções da administração",
@@ -1441,6 +1470,7 @@ export const pt = {
     "saved": "Guardado.",
     "noteHint": "Obrigatório (mínimo 3 caracteres). Fica no registo de auditoria.",
     "tabs": {
+      "analytics": "Estatísticas",
       "overview": "Resumo",
       "users": "Utilizadores",
       "orgs": "Organizações",
@@ -2242,5 +2272,56 @@ export const pt = {
       "start_in_past": "A data de início já passou",
       "ends_before_start": "O fim é antes do início"
     }
+  },
+  "push": {
+    "title": "OpenPride",
+    "body": "Tens uma nova notificação. Abre o OpenPride para a veres.",
+    "testTitle": "Notificação de teste do OpenPride",
+    "testBody": "As notificações push estão a funcionar neste dispositivo."
+  },
+  "connectors": {
+    "calendar": {
+      "title": "Subscrição privada do calendário",
+      "body": "Subscreve uma vez no Google Calendar, Calendário da Apple ou Outlook e os teus eventos do OpenPride (inscritos e guardados) ficam sempre atualizados.",
+      "warning": "Qualquer pessoa com esta ligação pode ver esses eventos. Mantém-na privada e roda-a ou revoga-a se tiver sido partilhada.",
+      "consent": "Compreendo que qualquer pessoa que tenha a ligação pode ver os eventos do meu calendário OpenPride.",
+      "create": "Criar ligação privada",
+      "created": "Ligação privada do calendário criada.",
+      "activeSince": "Ligação ativa desde {date}.",
+      "onceHint": "Copia ou adiciona a ligação agora: por segurança, só é mostrada uma vez.",
+      "urlLabel": "Ligação privada do calendário",
+      "copy": "Copiar ligação",
+      "openWebcal": "Abrir na app de calendário",
+      "addGoogle": "Adicionar ao Google Calendar",
+      "hiddenHint": "A ligação só é mostrada quando é criada. Para a adicionar a outro calendário, roda-a para obteres uma nova.",
+      "rotate": "Rodar ligação",
+      "rotateConfirm": "Criar uma nova ligação? A atual deixa de funcionar de imediato e os calendários que a usam deixam de atualizar.",
+      "rotated": "Nova ligação criada. A anterior já não funciona.",
+      "revoke": "Revogar ligação",
+      "revokeConfirm": "Revogar a ligação privada do calendário? Os calendários que a usam deixam de atualizar.",
+      "revoked": "Ligação do calendário revogada."
+    },
+    "push": {
+      "title": "Notificações neste dispositivo",
+      "body": "Recebe uma notificação neste navegador quando algo precisar da tua atenção. As notificações nunca mostram nomes, títulos de eventos nem mensagens, por isso são seguras no ecrã de bloqueio.",
+      "enable": "Ativar notificações",
+      "disable": "Desativar neste dispositivo",
+      "enabled": "Notificações ativadas neste dispositivo.",
+      "disabled": "Notificações desativadas neste dispositivo.",
+      "denied": "As notificações não foram permitidas. Podes mudar isto nas definições do navegador.",
+      "failed": "Este navegador não conseguiu subscrever as notificações.",
+      "blocked": "As notificações do OpenPride estão bloqueadas neste navegador. Permite-as nas definições do navegador para as ativares aqui.",
+      "unsupported": "Este navegador não suporta notificações web.",
+      "test": "Enviar teste",
+      "testOk": "Teste enviado: o serviço push aceitou {n} de {total}.",
+      "testFailed": "Teste não entregue ({n} de {total} aceites). O serviço push respondeu: {error}",
+      "noSubscriptions": "Não foi encontrada nenhuma subscrição de notificações ativa. Desativa e volta a ativar as notificações."
+    }
+  },
+  "maps": {
+    "label": "Abrir o local numa app de mapas",
+    "osm": "OpenStreetMap",
+    "apple": "Mapas da Apple",
+    "google": "Google Maps"
   }
 };

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { trackServer } from '../lib/analytics.ts';
 import { z } from 'zod';
 import { conciergeInputSchema, proposedActionSchema, type ProposedAction } from '@openpride/shared';
 import { one, pool, q } from '../db.ts';
@@ -90,6 +91,7 @@ export function conciergeRoutes(app: FastifyInstance) {
       const receipt = { executedAt: new Date().toISOString(), results };
       await pool.query(`UPDATE agent_runs SET status = 'completed', receipt = $2, updated_at = now() WHERE id = $1`, [runId, JSON.stringify(receipt)]);
       await audit(u.id, 'agent.actions_confirmed', { kind: 'agent_run', id: runId }, { count: results.length, ok: results.filter((r) => r.ok).length }, 'agent');
+      trackServer('plan_created', u.id, req, results.filter((r) => r.action === 'create_plan' && r.ok).length);
       return receipt;
     } catch (e) {
       await pool.query(`UPDATE agent_runs SET status = 'failed', error = $2, updated_at = now() WHERE id = $1`, [runId, String((e as Error).message).slice(0, 300)]);
