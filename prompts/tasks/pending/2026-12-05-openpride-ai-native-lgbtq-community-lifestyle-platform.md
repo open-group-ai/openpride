@@ -1019,3 +1019,19 @@ Status: PENDING. The web app, API, admin console and first production release ar
 
 ### Addendum (2026-12-05, follow-on second pass)
 The iOS app moved to `a723de4` (47/47 XCTest on mac128) with the shared-passport viewer, add-to-plan, iPad layout and screenshots, and event-time-zone parity. Production is now `2ea4dce`. The App Store blocker is unchanged: the App ID and App Store provisioning profile for `run.openpride.app` are missing, and submission goes through the authorized release owner only.
+
+### Addendum (2026-12-05, iOS signing prerequisites resolved)
+OP-IOS-001 has moved from "missing App ID/profile" to "ready for Boss":
+- Created through the App Store Connect API (key S77HL65NM4; authorized by the global CLAUDE.md "App Store Connect setup"):
+  - bundle ID `run.openpride.app` (resource FTB5FTH238) with the ASSOCIATED_DOMAINS capability;
+  - App Store profile "GrupoOpen AppStore openpride" (S493K3DUT5, UUID 98d33afc-38d9-450c-acef-75a5d448ae17, ACTIVE, expires 2027-10-26), using distribution certificate 4Q2S89ZV93, whose key is in mac128's ci-signing keychain.
+- Built a signed Release archive on mac128 from `openpride-ios` develop `a723de4`: version 1.0.0, build 202612050002.
+  - `~/OpenPride-build/OpenPride-202612050002.xcarchive` and `~/OpenPride-build/OpenPride-202612050002.ipa` (sha256 aa65849876b74355061aa68a7ff2f5d87a6c4fd5f6aaac66422cb6adadea990b).
+  - Signature verified (`codesign --verify --deep --strict`): Apple Distribution, team 4W6N6K8TQ9, entitlements applinks:openpride.run and applinks:dev.openpride.run, `beta-reports-active` true.
+- Note: `xcodebuild -exportArchive` re-signing fails over SSH because the ci-signing keychain isn't in the default search list. The IPA was packaged from the already-signed archive (Payload zip) rather than changing global keychain settings.
+- Remaining, through Boss only:
+  1. Create the App Store Connect app record for `run.openpride.app`. Apple's API cannot create app records; it needs the App Store Connect web UI. Name, SKU, primary language pt-PT.
+  2. Upload the IPA (altool or Transporter with the ASC API key).
+  3. Complete the App Privacy, age rating and review information, with the reviewer demo account per the global AGENTS.md demo-account rules.
+  4. Submit for App Review and verify Apple received it.
+- Boss runs on the master host, which is offline (last seen about 165 h ago), so nothing was uploaded or submitted.
