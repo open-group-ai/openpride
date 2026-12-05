@@ -255,7 +255,9 @@ export const es: Messages = {
     "already_appealed": "Ya has recurrido esta decisión.",
     "slots_below_filled": "No puedes tener menos plazas que personas apuntadas.",
     "shift_end_before_start": "El turno debe terminar después de empezar.",
-    "group_restricted": "Este grupo fue restringido por la moderación. No se puede publicar."
+    "group_restricted": "Este grupo fue restringido por la moderación. No se puede publicar.",
+    "owner_only": "Solo la persona propietaria de la organización puede gestionar administradores.",
+    "cannot_change_owner": "No se puede cambiar el rol de la persona propietaria."
   },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
@@ -1124,7 +1126,9 @@ export const es: Messages = {
       "digest_ready": "Tu resumen: {n} {n|evento|eventos} de lo que sigues",
       "volunteer_message": "Voluntariado en “{title}”: {body}",
       "volunteer_shift_changed": "Ha cambiado el horario de tu turno en “{title}”.",
-      "source_changes_pending": "La fuente «{title}» tiene {n} {n|cambio|cambios} pendientes de revisión. Abre Admin › Lanzamiento de ciudad para previsualizar e importar."
+      "source_changes_pending": "La fuente «{title}» tiene {n} {n|cambio|cambios} pendientes de revisión. Abre Admin › Lanzamiento de ciudad para previsualizar e importar.",
+      "org_invited": "Te invitaron al equipo de «{title}» como {role}. Acepta o rechaza en Organizar.",
+      "org_invite_accepted": "{from} aceptó tu invitación y se unió al equipo como {role}."
     },
     "orgRoles": {
       "owner": "propietario",
@@ -1364,7 +1368,16 @@ export const es: Messages = {
         "country": "Usa el código de país de 2 letras.",
         "contactPublic": "El contacto puede tener hasta 200 caracteres.",
         "queerOwned": "Valor no válido."
-      }
+      },
+      "leave": "Salir del equipo",
+      "pendingInvites": "Invitaciones pendientes",
+      "inviteExpires": "caduca el {date}",
+      "revokeInvite": "Cancelar invitación",
+      "inviteRevoked": "Invitación cancelada.",
+      "inviteSent": "Invitación enviada. Entra en el equipo cuando la acepte.",
+      "roleUpdated": "Rol actualizado.",
+      "inviteHint": "Recibe una invitación para aceptar. Si aún no tiene cuenta, la invitación le espera cuando se registre con este email (válida 14 días).",
+      "invite": "Invitar"
     },
     "extract": {
       "title": "Crear a partir de texto, cartel o enlace",
@@ -1536,6 +1549,14 @@ export const es: Messages = {
       "create": "Crear borradores",
       "done": "{n} {n|borrador creado|borradores creados}.",
       "skipped": "{n} ya existía(n)."
+    },
+    "invites": {
+      "title": "Invitaciones a equipos",
+      "line": "{from} te invitó a {org} como {role}.",
+      "accept": "Aceptar",
+      "decline": "Rechazar",
+      "joined": "Te uniste al equipo.",
+      "declined": "Invitación rechazada."
     }
   },
   "admin": {
@@ -2679,7 +2700,12 @@ export const es: Messages = {
       "event_cancelled": "canceló el evento",
       "event_announced": "envió un aviso",
       "event_draft_deleted": "eliminó un borrador",
-      "event_repeated": "creó las siguientes fechas"
+      "event_repeated": "creó las siguientes fechas",
+      "org_member_role_changed": "cambió un rol del equipo",
+      "org_member_invited": "invitó a alguien al equipo",
+      "org_invite_revoked": "canceló una invitación",
+      "org_invite_accepted": "aceptó una invitación y se unió",
+      "org_invite_declined": "rechazó una invitación"
     }
   }
 };
