@@ -18,6 +18,7 @@ import { cityRoutes } from './routes/cities.ts';
 import { passportRoutes } from './routes/passport.ts';
 import { planRoutes } from './routes/plans.ts';
 import { adminGraphRoutes } from './routes/admin-graph.ts';
+import { activationRoutes } from './routes/activation.ts';
 import { workflowRoutes } from './routes/workflows.ts';
 import { connectorRoutes } from './routes/connectors.ts';
 import { analyticsRoutes } from './routes/analytics.ts';
@@ -114,7 +115,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   app.get('/api/v1/revision', async () => ({ revision: config.revision, builtAt: config.builtAt, env: config.env }));
 
   authRoutes(app); publicRoutes(app); memberRoutes(app); communityRoutes(app); organizeRoutes(app); conciergeRoutes(app); adminRoutes(app);
-  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app);
+  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app); activationRoutes(app);
 
   /* Universal links (iOS) */
   app.get('/.well-known/apple-app-site-association', async (_req, reply) => {

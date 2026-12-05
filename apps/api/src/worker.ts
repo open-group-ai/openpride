@@ -6,6 +6,7 @@ import { checkIntegrations, syncOpenPartyEvents } from './lib/integrations.ts';
 import { applyPassportRetention } from './routes/passport.ts';
 import { resumeStaleWorkflows } from './ai/workflows.ts';
 import { cleanupRateLimits } from './lib/security.ts';
+import { runDigests, runReminders } from './lib/activation.ts';
 
 const log = (event: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), event, ...data }));
 
@@ -59,6 +60,8 @@ const jobs: Job[] = [
   { name: 'news_summaries', everyMs: 10 * 60_000, run: () => summarizePending(10), last: Date.now(), busy: false },
   { name: 'openparty', everyMs: 60 * 60_000, run: syncOpenPartyEvents, last: 0, busy: false },
   { name: 'workflows', everyMs: 60_000, run: resumeStaleWorkflows, last: 0, busy: false },
+  { name: 'reminders', everyMs: 10 * 60_000, run: runReminders, last: 0, busy: false },
+  { name: 'digests', everyMs: 15 * 60_000, run: runDigests, last: 0, busy: false },
   { name: 'cleanup', everyMs: 6 * 60 * 60_000, run: cleanup, last: 0, busy: false },
 ];
 

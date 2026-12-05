@@ -237,7 +237,9 @@ export const es: Messages = {
     "passport_disabled": "Tu Pasaporte está desactivado.",
     "ref_not_found": "Ese elemento ya no está disponible públicamente.",
     "plan_full": "Este plan ya tiene el máximo de 100 elementos.",
-    "owner_cannot_leave": "Quien creó el plan no puede salir; puedes borrarlo."
+    "owner_cannot_leave": "Quien creó el plan no puede salir; puedes borrarlo.",
+    "unknown_city": "Esa ciudad no existe.",
+    "invalid_token": "Este enlace ya no es válido."
   },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
@@ -582,7 +584,21 @@ export const es: Messages = {
     "managePlans": "Gestionar planes",
     "groupActivity": "Actividad en tus grupos",
     "noGroupActivity": "Sin novedades en tus grupos.",
-    "noNotifications": "Sin notificaciones."
+    "noNotifications": "Sin notificaciones.",
+    "forYou": "Para ti",
+    "forYouHint": "Según lo que elegiste seguir.",
+    "forYouEmpty": "Nada en las próximas dos semanas para lo que sigues. Prueba a seguir más temas o una ciudad.",
+    "why": {
+      "org": "Organización que sigues",
+      "city": "En {city}",
+      "category": "Sigues {topic}",
+      "accessible": "Accesibilidad confirmada"
+    },
+    "personalise": "Cuéntanos qué buscas",
+    "personaliseBody": "Elige una ciudad y algunos temas en 30 segundos. Opcional.",
+    "personaliseCta": "Personalizar",
+    "dismiss": "Ahora no",
+    "editFollows": "Editar lo que sigo"
   },
   "discover": {
     "title": "Descubrir eventos",
@@ -1083,7 +1099,9 @@ export const es: Messages = {
       "event_cancelled": "«{title}» se ha cancelado. Motivo: {reason}",
       "event_rescheduled": "«{title}» ha cambiado de fecha: {startsAt}.",
       "event_announcement": "Anuncio de «{title}»: {body}",
-      "generic": "Tienes una nueva notificación."
+      "generic": "Tienes una nueva notificación.",
+      "event_reminder": "Recordatorio: «{title}» empieza {startsAt}",
+      "digest_ready": "Tu resumen: {n} {n|evento|eventos} de lo que sigues"
     },
     "orgRoles": {
       "owner": "propietario",
@@ -1122,7 +1140,15 @@ export const es: Messages = {
       },
       "quietHint": "Durante el periodo de silencio no enviamos alertas.",
       "save": "Guardar perfil",
-      "saved": "Perfil guardado."
+      "saved": "Perfil guardado.",
+      "reminders": "Recordatorio 24 horas antes de eventos a los que voy",
+      "eventChanges": "Alertas push cuando un evento al que voy cambia o se cancela",
+      "alertsHint": "Las notificaciones en la app siempre quedan en tu bandeja. Las horas de silencio solo pausan el push.",
+      "digestPreview": "Si el resumen saliera ahora tendría {n} {n|evento|eventos}.",
+      "digestEmpty": "Si nada coincide con lo que sigues, no enviamos nada.",
+      "follows": "Lo que sigo",
+      "followsNone": "Aún no sigues ciudades, temas ni organizaciones.",
+      "unfollow": "Dejar de seguir {name}"
     },
     "privacy": {
       "intro": "Tú controlas tus datos. Nunca los vendemos y puedes exportarlos o eliminar la cuenta en cualquier momento.",
@@ -1469,7 +1495,11 @@ export const es: Messages = {
         "passport_entry_saved": "Entrada del pasaporte guardada",
         "calendar_feed_enabled": "Suscripción al calendario activada",
         "push_enabled": "Notificaciones activadas",
-        "signup_completed": "Registro completado"
+        "signup_completed": "Registro completado",
+        "onboarding_completed": "Bienvenida completada",
+        "onboarding_skipped": "Bienvenida omitida",
+        "topic_followed": "Tema seguido",
+        "alerts_unsubscribed": "Alertas canceladas"
       }
     },
     "title": "Administración",
@@ -2064,7 +2094,10 @@ export const es: Messages = {
     "mapPlace": "Lugar",
     "openOsm": "Abrir zona en OpenStreetMap",
     "osm": "Ver en OpenStreetMap",
-    "coarse": "ubicación aproximada"
+    "coarse": "ubicación aproximada",
+    "follow": "Seguir ciudad",
+    "following": "Siguiendo",
+    "followSignIn": "Inicia sesión para seguir"
   },
   "places": {
     "title": "Lugares",
@@ -2470,5 +2503,46 @@ export const es: Messages = {
     "osm": "OpenStreetMap",
     "apple": "Mapas de Apple",
     "google": "Google Maps"
+  },
+  "welcome": {
+    "title": "Personaliza OpenPride",
+    "sub": "Tres elecciones rápidas para mostrarte primero lo que te interesa. Todo es opcional.",
+    "privacy": "Nunca pedimos pronombres, identidad de género, orientación ni estado civil. Puedes cambiarlo o borrarlo todo en tu perfil.",
+    "city": "Ciudad",
+    "cityAny": "Ninguna en particular",
+    "cityNone": "Aún no hay guías de ciudad abiertas. Puedes seguir temas igualmente.",
+    "topics": "Temas que seguir",
+    "topicsHint": "Se usan para recomendaciones y para el resumen, si lo activas.",
+    "access": "Accesibilidad",
+    "accessHint": "Priorizamos eventos donde la organización confirmó estas características.",
+    "role": "¿Cómo usarás OpenPride? (opcional)",
+    "roleHint": "Solo cambia lo que mostramos primero. No concede permisos.",
+    "roles": {
+      "member": "Descubrir y participar",
+      "organizer": "Organizar eventos",
+      "organization": "Representar una organización o espacio",
+      "creator": "Crear contenido",
+      "visitor": "Estoy de visita"
+    },
+    "roleNone": "Prefiero no decirlo",
+    "language": "Idioma",
+    "save": "Guardar y continuar",
+    "skip": "Omitir",
+    "saved": "Preferencias guardadas."
+  },
+  "digest": {
+    "subject": "OpenPride: {n} {n|evento|eventos} de lo que sigues",
+    "intro": "Próximos eventos de las ciudades, temas y organizaciones que sigues:",
+    "why": "Recibes esto porque activaste el resumen. Cambia lo que sigues o la frecuencia:",
+    "unsubscribe": "Cancelar el resumen:"
+  },
+  "unsubscribe": {
+    "title": "Cancelar alertas",
+    "body": "Confirma para dejar de recibir el resumen por correo.",
+    "digest": "Cancelar el resumen",
+    "all": "Desactivar todas las alertas",
+    "done": "Hecho. No recibirás más el resumen.",
+    "doneAll": "Hecho. Todas las alertas están desactivadas.",
+    "invalid": "Este enlace ya no es válido. Puedes gestionar las alertas en tu perfil."
   }
 };

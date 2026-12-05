@@ -235,7 +235,9 @@ export const pt = {
     "passport_disabled": "O teu Passaporte está desativado.",
     "ref_not_found": "Esse item já não está disponível publicamente.",
     "plan_full": "Este plano já tem o máximo de 100 itens.",
-    "owner_cannot_leave": "Quem criou o plano não pode sair; podes apagá-lo."
+    "owner_cannot_leave": "Quem criou o plano não pode sair; podes apagá-lo.",
+    "unknown_city": "Essa cidade não existe.",
+    "invalid_token": "Este link já não é válido."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -580,7 +582,21 @@ export const pt = {
     "managePlans": "Gerir planos",
     "groupActivity": "Atividade nos teus grupos",
     "noGroupActivity": "Sem novidades nos teus grupos.",
-    "noNotifications": "Sem notificações."
+    "noNotifications": "Sem notificações.",
+    "forYou": "Para si",
+    "forYouHint": "Com base no que escolheu seguir.",
+    "forYouEmpty": "Nada nas próximas duas semanas para o que segue. Experimente seguir mais temas ou uma cidade.",
+    "why": {
+      "org": "Organização que segue",
+      "city": "Em {city}",
+      "category": "Segue {topic}",
+      "accessible": "Acessibilidade confirmada"
+    },
+    "personalise": "Mostre-nos o que procura",
+    "personaliseBody": "Escolha uma cidade e alguns temas em 30 segundos. Opcional.",
+    "personaliseCta": "Personalizar",
+    "dismiss": "Agora não",
+    "editFollows": "Editar o que sigo"
   },
   "discover": {
     "title": "Descobrir eventos",
@@ -1081,7 +1097,9 @@ export const pt = {
       "event_cancelled": "«{title}» foi cancelado. Motivo: {reason}",
       "event_rescheduled": "«{title}» mudou de data: {startsAt}.",
       "event_announcement": "Anúncio de «{title}»: {body}",
-      "generic": "Tens uma nova notificação."
+      "generic": "Tens uma nova notificação.",
+      "event_reminder": "Lembrete: “{title}” começa {startsAt}",
+      "digest_ready": "O seu resumo: {n} {n|evento|eventos} do que segue"
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -1120,7 +1138,15 @@ export const pt = {
       },
       "quietHint": "Durante o período de silêncio não enviamos alertas.",
       "save": "Guardar perfil",
-      "saved": "Perfil guardado."
+      "saved": "Perfil guardado.",
+      "reminders": "Lembrete 24 horas antes de eventos a que vou",
+      "eventChanges": "Alertas push quando um evento a que vou muda ou é cancelado",
+      "alertsHint": "As notificações na app ficam sempre na sua caixa. As horas de silêncio só suspendem o push.",
+      "digestPreview": "Se o resumo saísse agora teria {n} {n|evento|eventos}.",
+      "digestEmpty": "Se nada corresponder ao que segue, não enviamos nada.",
+      "follows": "O que sigo",
+      "followsNone": "Ainda não segue cidades, temas ou organizações.",
+      "unfollow": "Deixar de seguir {name}"
     },
     "privacy": {
       "intro": "Tu controlas os teus dados. Nunca os vendemos e podes exportá-los ou apagar a conta a qualquer momento.",
@@ -1467,7 +1493,11 @@ export const pt = {
         "passport_entry_saved": "Entrada do passaporte guardada",
         "calendar_feed_enabled": "Subscrição do calendário ativada",
         "push_enabled": "Notificações ativadas",
-        "signup_completed": "Registo concluído"
+        "signup_completed": "Registo concluído",
+        "onboarding_completed": "Boas-vindas concluídas",
+        "onboarding_skipped": "Boas-vindas ignoradas",
+        "topic_followed": "Tema seguido",
+        "alerts_unsubscribed": "Alertas cancelados"
       }
     },
     "title": "Administração",
@@ -2062,7 +2092,10 @@ export const pt = {
     "mapPlace": "Local",
     "openOsm": "Abrir zona no OpenStreetMap",
     "osm": "Ver no OpenStreetMap",
-    "coarse": "localização aproximada"
+    "coarse": "localização aproximada",
+    "follow": "Seguir cidade",
+    "following": "A seguir",
+    "followSignIn": "Entre para seguir"
   },
   "places": {
     "title": "Locais",
@@ -2468,5 +2501,46 @@ export const pt = {
     "osm": "OpenStreetMap",
     "apple": "Mapas da Apple",
     "google": "Google Maps"
+  },
+  "welcome": {
+    "title": "Personalize o OpenPride",
+    "sub": "Três escolhas rápidas para mostrarmos primeiro o que lhe interessa. Tudo é opcional.",
+    "privacy": "Nunca pedimos pronomes, identidade de género, orientação ou estado civil. Pode mudar ou apagar tudo no seu perfil.",
+    "city": "Cidade",
+    "cityAny": "Nenhuma em particular",
+    "cityNone": "Ainda não há guias de cidade abertos. Pode seguir temas na mesma.",
+    "topics": "Temas a seguir",
+    "topicsHint": "Usados para recomendações e para o resumo, se o ativar.",
+    "access": "Acessibilidade",
+    "accessHint": "Damos prioridade a eventos onde o organizador confirmou estes recursos.",
+    "role": "Como vai usar o OpenPride? (opcional)",
+    "roleHint": "Só muda o que mostramos primeiro. Não dá permissões.",
+    "roles": {
+      "member": "Descobrir e participar",
+      "organizer": "Organizar eventos",
+      "organization": "Representar uma organização ou espaço",
+      "creator": "Criar conteúdos",
+      "visitor": "Estou de visita"
+    },
+    "roleNone": "Prefiro não dizer",
+    "language": "Idioma",
+    "save": "Guardar e continuar",
+    "skip": "Saltar",
+    "saved": "Preferências guardadas."
+  },
+  "digest": {
+    "subject": "OpenPride: {n} {n|evento|eventos} do que segue",
+    "intro": "Próximos eventos das cidades, temas e organizações que segue:",
+    "why": "Recebe isto porque ativou o resumo. Mude o que segue ou a frequência:",
+    "unsubscribe": "Cancelar o resumo:"
+  },
+  "unsubscribe": {
+    "title": "Cancelar alertas",
+    "body": "Confirme para deixar de receber o resumo por email.",
+    "digest": "Cancelar o resumo",
+    "all": "Cancelar todos os alertas",
+    "done": "Feito. Não vai receber mais o resumo.",
+    "doneAll": "Feito. Todos os alertas estão desligados.",
+    "invalid": "Este link já não é válido. Pode gerir alertas no seu perfil."
   }
 };

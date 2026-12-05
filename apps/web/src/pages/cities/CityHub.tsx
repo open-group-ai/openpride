@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { Accessibility, ExternalLink, Gauge, LifeBuoy, List, Map as MapIcon, Sparkles } from 'lucide-react';
+import { del, put } from '../../lib/api';
+import { Accessibility, Bell, BellRing, ExternalLink, Gauge, LifeBuoy, List, Map as MapIcon, Sparkles } from 'lucide-react';
 import { useApp } from '../../lib/app';
 import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import { fmtRelative } from '../../lib/format';
@@ -55,6 +57,23 @@ function MapView({ slug, name }: { slug: string; name: string }) {
   );
 }
 
+/** Follow a city (topic follow). Guests get a sign-in link; the state comes from the member's own follows. */
+function FollowCity({ slug }: { slug: string }) {
+  const { t, user, toast, errorText } = useApp();
+  const follows = useQuery<{ cities: { slug: string }[] }>(user ? '/me/follows' : null);
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (follows.data) setOn(follows.data.cities.some((c) => c.slug === slug)); }, [follows.data, slug]);
+  if (!user) return <Link to={`/signin?next=${encodeURIComponent(`/cities/${slug}`)}`} className="chip"><Bell size={16} aria-hidden />{t('cities.followSignIn')}</Link>;
+  return (
+    <button type="button" className="chip" aria-pressed={on} disabled={busy || follows.loading} onClick={async () => {
+      setBusy(true);
+      try { if (on) await del(`/me/follows/city/${encodeURIComponent(slug)}`); else await put(`/me/follows/city/${encodeURIComponent(slug)}`); setOn(!on); }
+      catch (e) { toast(errorText(e), 'error'); } finally { setBusy(false); }
+    }}>{on ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}{on ? t('cities.following') : t('cities.follow')}</button>
+  );
+}
+
 export default function CityHub() {
   const { slug = '' } = useParams();
   const { t } = useApp();
@@ -80,6 +99,7 @@ export default function CityHub() {
               <p className="text-sub max-w-2xl">{t('cities.hubSubtitle', { city: d.city.name })}</p>
               {d.city.launch_status === 'development' && <p className="notice notice-warn text-[14px]">{t('cities.devNotice')}</p>}
               <div className="flex flex-wrap items-center gap-2">
+                <FollowCity slug={d.city.slug} />
                 <button type="button" className="chip" aria-pressed={accessible} onClick={() => set('accessible', accessible ? null : 'true')}>
                   <Accessibility size={16} aria-hidden />{t('cities.accessibleOnly')}
                 </button>

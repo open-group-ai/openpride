@@ -39,7 +39,8 @@ export default function SignUp() {
     try {
       const r = await post<{ user: Me; csrf: string }>('/auth/signup', p.data);
       signedIn(r.user, r.csrf);
-      nav(next, { replace: true });
+      // Optional, skippable personalization before continuing to where the person was going.
+      nav(`/welcome?next=${encodeURIComponent(next)}`, { replace: true });
     } catch (ex) {
       setBusy(false);
       if (ex instanceof ApiError && ex.code === 'email_in_use') { setErrs({ email: errorText(ex) }); return; }

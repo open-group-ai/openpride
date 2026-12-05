@@ -237,7 +237,9 @@ export const en: Messages = {
     "passport_disabled": "Your Passport is turned off.",
     "ref_not_found": "That item is no longer publicly available.",
     "plan_full": "This plan already has the maximum of 100 items.",
-    "owner_cannot_leave": "The plan’s creator can’t leave; you can delete it instead."
+    "owner_cannot_leave": "The plan’s creator can’t leave; you can delete it instead.",
+    "unknown_city": "That city does not exist.",
+    "invalid_token": "This link is no longer valid."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -582,7 +584,21 @@ export const en: Messages = {
     "managePlans": "Manage plans",
     "groupActivity": "Activity in your groups",
     "noGroupActivity": "Nothing new in your groups.",
-    "noNotifications": "No notifications."
+    "noNotifications": "No notifications.",
+    "forYou": "For you",
+    "forYouHint": "Based on what you chose to follow.",
+    "forYouEmpty": "Nothing in the next two weeks for what you follow. Try following more topics or a city.",
+    "why": {
+      "org": "Organization you follow",
+      "city": "In {city}",
+      "category": "You follow {topic}",
+      "accessible": "Confirmed accessibility"
+    },
+    "personalise": "Tell us what you are looking for",
+    "personaliseBody": "Pick a city and a few topics in 30 seconds. Optional.",
+    "personaliseCta": "Personalize",
+    "dismiss": "Not now",
+    "editFollows": "Edit what I follow"
   },
   "discover": {
     "title": "Discover events",
@@ -1083,7 +1099,9 @@ export const en: Messages = {
       "event_cancelled": "“{title}” has been cancelled. Reason: {reason}",
       "event_rescheduled": "“{title}” has a new date: {startsAt}.",
       "event_announcement": "Announcement for “{title}”: {body}",
-      "generic": "You have a new notification."
+      "generic": "You have a new notification.",
+      "event_reminder": "Reminder: “{title}” starts {startsAt}",
+      "digest_ready": "Your digest: {n} upcoming {n|event|events} from what you follow"
     },
     "orgRoles": {
       "owner": "owner",
@@ -1122,7 +1140,15 @@ export const en: Messages = {
       },
       "quietHint": "We don't send alerts during quiet hours.",
       "save": "Save profile",
-      "saved": "Profile saved."
+      "saved": "Profile saved.",
+      "reminders": "Reminder 24 hours before events I am going to",
+      "eventChanges": "Push alerts when an event I am going to changes or is cancelled",
+      "alertsHint": "In-app notifications always stay in your inbox. Quiet hours only pause push.",
+      "digestPreview": "If the digest went out now it would have {n} {n|event|events}.",
+      "digestEmpty": "If nothing matches what you follow, we send nothing.",
+      "follows": "What I follow",
+      "followsNone": "You do not follow any cities, topics or organizations yet.",
+      "unfollow": "Unfollow {name}"
     },
     "privacy": {
       "intro": "You control your data. We never sell it, and you can export it or delete your account at any time.",
@@ -1469,7 +1495,11 @@ export const en: Messages = {
         "passport_entry_saved": "Passport entry saved",
         "calendar_feed_enabled": "Calendar feed enabled",
         "push_enabled": "Notifications enabled",
-        "signup_completed": "Sign-up completed"
+        "signup_completed": "Sign-up completed",
+        "onboarding_completed": "Onboarding completed",
+        "onboarding_skipped": "Onboarding skipped",
+        "topic_followed": "Topic followed",
+        "alerts_unsubscribed": "Alerts unsubscribed"
       }
     },
     "title": "Administration",
@@ -2064,7 +2094,10 @@ export const en: Messages = {
     "mapPlace": "Place",
     "openOsm": "Open area in OpenStreetMap",
     "osm": "View on OpenStreetMap",
-    "coarse": "approximate location"
+    "coarse": "approximate location",
+    "follow": "Follow city",
+    "following": "Following",
+    "followSignIn": "Sign in to follow"
   },
   "places": {
     "title": "Places",
@@ -2470,5 +2503,46 @@ export const en: Messages = {
     "osm": "OpenStreetMap",
     "apple": "Apple Maps",
     "google": "Google Maps"
+  },
+  "welcome": {
+    "title": "Make OpenPride yours",
+    "sub": "Three quick choices so we show what matters to you first. Everything is optional.",
+    "privacy": "We never ask for pronouns, gender identity, orientation or relationship status. You can change or clear everything in your profile.",
+    "city": "City",
+    "cityAny": "No particular city",
+    "cityNone": "No city guides are open yet. You can still follow topics.",
+    "topics": "Topics to follow",
+    "topicsHint": "Used for recommendations and for the digest, if you turn it on.",
+    "access": "Accessibility",
+    "accessHint": "We prioritise events where the organizer confirmed these features.",
+    "role": "How will you use OpenPride? (optional)",
+    "roleHint": "Only changes what we show first. It grants no permissions.",
+    "roles": {
+      "member": "Discover and take part",
+      "organizer": "Organize events",
+      "organization": "Represent an organization or venue",
+      "creator": "Create content",
+      "visitor": "I am visiting"
+    },
+    "roleNone": "Prefer not to say",
+    "language": "Language",
+    "save": "Save and continue",
+    "skip": "Skip",
+    "saved": "Preferences saved."
+  },
+  "digest": {
+    "subject": "OpenPride: {n} upcoming {n|event|events} you follow",
+    "intro": "Upcoming events from the cities, topics and organizations you follow:",
+    "why": "You get this because you turned on the digest. Change what you follow or how often:",
+    "unsubscribe": "Unsubscribe from the digest:"
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe",
+    "body": "Confirm to stop receiving the email digest.",
+    "digest": "Unsubscribe from the digest",
+    "all": "Turn off all alerts",
+    "done": "Done. You will not receive the digest any more.",
+    "doneAll": "Done. All alerts are off.",
+    "invalid": "This link is no longer valid. You can manage alerts in your profile."
   }
 };
