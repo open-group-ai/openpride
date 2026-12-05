@@ -1,0 +1,10 @@
+[Unit]
+Description=Run OpenPride QA every 4 hours
+
+[Timer]
+OnCalendar=00/4:17
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
