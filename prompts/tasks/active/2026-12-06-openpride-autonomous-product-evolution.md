@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** PENDING — first execution pass 2026-12-06 delivered City Launch Studio (prod 07d9913) and branch protection; see Execution Handoff below.  
+**Status:** ACTIVE — second execution pass started 2026-12-06 (import pipeline, onboarding, multimodal intake).  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
