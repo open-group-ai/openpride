@@ -35,7 +35,12 @@ export async function cleanupRateLimits() {
 }
 
 export function slugify(s: string): string {
-  return s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'item';
+  let out = s.slice(0, 500).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  let a = 0, b = out.length;
+  while (a < b && out[a] === '-') a++;
+  while (b > a && out[b - 1] === '-') b--;
+  out = out.slice(a, b).slice(0, 60);
+  return out || 'item';
 }
 export const uniqueSlug = (s: string) => `${slugify(s)}-${randomBytes(3).toString('hex')}`;
 export const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);

@@ -27,13 +27,18 @@ export type Intent = z.infer<typeof intentSchema>;
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 /** Deterministic fallback parser so the concierge still works when AI is unavailable. */
+/** "create/organise … event" without a backtracking-prone regex. */
+function createsEvent(m: string): boolean {
+  const verb = m.search(/create|organi[sz]e|criar|crear/);
+  return verb !== -1 && /event/.test(m.slice(verb));
+}
 export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
   const m = msg.toLowerCase();
   const intent: Intent['intent'] =
     /(plan|weekend|fim de semana|fin de semana|itinerar)/.test(m) ? 'plan'
     : /(help|support|ajuda|ayuda|legal|housing|crisis|apoio|apoyo|resource|recurso)/.test(m) ? 'find_resources'
     : /(news|notícias|noticias)/.test(m) ? 'news'
-    : /(create|organi[sz]e|criar|crear).*(event|evento)/.test(m) ? 'create_event'
+    : createsEvent(m) ? 'create_event'
     : 'discover_events';
   const cats = EVENT_CATEGORIES.filter((c) => m.includes(c));
   const cityM = msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
