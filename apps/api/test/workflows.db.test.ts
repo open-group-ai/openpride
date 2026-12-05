@@ -40,7 +40,7 @@ test('plan_with_friends: plan → confirm → execute → verify → receipt; id
     assert.equal(done.run.receipt.authorization.method, 'explicit_member_confirmation');
     assert.ok(done.run.receipt.actions.every((a: any) => a.verification?.ok));
     const inviteSeq = run.output.proposals[1].seq;
-    assert.match(done.returnedOnce[inviteSeq].url, /\/plans\/join\//); // link returned once…
+    assert.match(done.returnedOnce[inviteSeq].url, /\/plan-invites\//); // link returned once…
     assert.doesNotMatch(JSON.stringify(done.run.receipt), /plans\/join/); // …but never stored in the receipt
     const planId = done.run.receipt.actions[0].result.planId;
     assert.equal((await planAccess(planId, user))?.role, 'owner');
