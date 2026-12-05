@@ -33,6 +33,8 @@ set -euo pipefail
 ENV=$1 REL=$2 U=$3 PORT=$4 SHA=$5
 D=/srv/openpride/$ENV
 PREV=$(readlink -f "$D/current" 2>/dev/null || true)
+# Release files are owned by the deploy user; give the app user group read access.
+sudo chgrp -R "$U" "$D/releases/$REL" && sudo chmod -R g+rX,o-rwx "$D/releases/$REL"
 run() { sudo -u "$U" bash -c "set -a; . /etc/openpride/$ENV.env; set +a; cd $D/releases/$REL && $*"; }
 run /opt/node/24/bin/node apps/api/dist/migrate.js
 run /opt/node/24/bin/node apps/api/dist/seed.js
