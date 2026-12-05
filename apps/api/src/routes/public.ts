@@ -1,3 +1,4 @@
+import { countableView, recordEventView } from '../lib/partner.ts';
 import type { FastifyInstance } from 'fastify';
 import { isProd } from '../config.ts';
 import { one, q } from '../db.ts';
@@ -57,6 +58,8 @@ export function publicRoutes(app: FastifyInstance) {
     if (e.visibility === 'private' && !isOrganizer && myRsvp?.status !== 'going') return reply.code(404).send({ error: 'not_found' });
     if (e.status === 'draft' && !isOrganizer) return reply.code(404).send({ error: 'not_found' });
     const canSeeAddress = isOrganizer || myRsvp?.status === 'going';
+    // Measured partner analytics: aggregate daily count of real (non-bot, non-organizer) detail views.
+    if (e.status === 'published' && !isOrganizer && countableView(req.headers['user-agent'], (req.headers['sec-purpose'] ?? req.headers.purpose) as string | undefined)) recordEventView(e.id).catch(() => {});
     const { address_private, created_by, ...pub } = e;
     const volunteer = await q(`SELECT r.id, r.title, r.description, r.shift_start, r.shift_end, r.slots,
         (SELECT count(*)::int FROM volunteer_signups s WHERE s.role_id = r.id) AS filled,

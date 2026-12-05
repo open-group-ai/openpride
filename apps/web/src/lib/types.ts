@@ -3,8 +3,8 @@
 export type Me = {
   id: string; email: string; display_name: string; chosen_name: string | null; pronouns: string | null; bio: string | null;
   interests: string[]; languages: string[]; city: string | null; avatar_url: string | null; locale: string | null;
-  visibility: Record<string, 'public' | 'members' | 'private'>; onboarding: { goals: string[]; done: boolean } | null;
-  notification_prefs: { quietStart: string | null; quietEnd: string | null; digest: 'off' | 'daily' | 'weekly' } | null;
+  visibility: Record<string, 'public' | 'members' | 'private'>; onboarding: { goals?: string[]; done: boolean; skipped?: boolean; role?: string | null; accessibility?: string[] } | null;
+  notification_prefs: { quietStart: string | null; quietEnd: string | null; digest: 'off' | 'daily' | 'weekly'; reminders?: boolean; eventChanges?: boolean } | null;
   roles: string[]; account_type: string; plan: string; email_verified_at: string | null; created_at: string;
   organizations: { id: string; slug: string; name: string; kind: string; verification: string; role: string }[];
   unreadNotifications: number;

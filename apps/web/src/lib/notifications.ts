@@ -2,14 +2,14 @@ import { fmtDateTime } from './format';
 import type { Notification } from './types';
 
 const NOTIF_KINDS = ['rsvp.promoted', 'plan.invited', 'group.join_request', 'group.approved', 'group.invited', 'org.added', 'org.claim_approved', 'org.claim_rejected',
-  'report.resolved', 'moderation.action', 'appeal.decided', 'event.cancelled', 'event.rescheduled', 'event.announcement'];
+  'report.resolved', 'moderation.action', 'appeal.decided', 'event.cancelled', 'event.rescheduled', 'event.announcement', 'event.reminder', 'digest.ready'];
 
 export function notificationText(n: Notification, t: (k: string, v?: Record<string, string | number>) => string, locale: string) {
   const p = n.payload ?? {};
   const vars: Record<string, string | number> = {
     title: p.title ?? '', group: p.group ?? '', from: p.from ?? '', role: p.role ? t(`me.orgRoles.${p.role}`) : '',
     outcome: p.outcome ? t(`me.outcome.${p.outcome}`) : '', decision: p.decision ? t(`me.decision.${p.decision}`) : '',
-    reason: p.reason ?? '', body: p.body ?? '', startsAt: p.startsAt ? fmtDateTime(p.startsAt, locale) : '',
+    reason: p.reason ?? '', body: p.body ?? '', n: typeof p.count === 'number' ? p.count : 0, startsAt: p.startsAt ? fmtDateTime(p.startsAt, locale) : '',
   };
   const key = NOTIF_KINDS.includes(n.kind) ? `me.notif.${n.kind.replace(/\./g, '_')}` : 'me.notif.generic';
   return t(key, vars);

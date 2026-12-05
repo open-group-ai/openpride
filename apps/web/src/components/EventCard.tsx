@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Accessibility, Baby, CupSoda, MapPin } from 'lucide-react';
 import { useApp } from '../lib/app';
@@ -30,7 +31,7 @@ export function EventBadges({ e }: { e: EventItem }) {
 
 export const sourceName = (k: string) => (k === 'openparty' ? 'OpenParty' : k.charAt(0).toUpperCase() + k.slice(1));
 
-export function EventCard({ e, compact }: { e: EventItem; compact?: boolean }) {
+export function EventCard({ e, compact, note }: { e: EventItem; compact?: boolean; note?: ReactNode }) {
   const { t, locale } = useApp();
   const d = dayParts(e.starts_at, locale, e.timezone);
   return (
@@ -62,15 +63,16 @@ export function EventCard({ e, compact }: { e: EventItem; compact?: boolean }) {
           {e.accessibility?.length > 0 && <span className="inline-flex items-center gap-1"><Accessibility size={14} aria-hidden />{t('event.accessible')}</span>}
           {e.org_name && <span className="truncate">{e.org_name}</span>}
         </div>
+        {note && <p className="text-[13px] text-accent font-semibold mt-1 break-words">{note}</p>}
       </div>
     </article>
   );
 }
 
-export function EventGrid({ events, compact }: { events: EventItem[]; compact?: boolean }) {
+export function EventGrid<E extends EventItem>({ events, compact, note }: { events: E[]; compact?: boolean; note?: (e: E) => ReactNode }) {
   return (
     <ul className="grid gap-3 md:grid-cols-2" role="list">
-      {events.map((e) => <li key={e.id}><EventCard e={e} compact={compact} /></li>)}
+      {events.map((e) => <li key={e.id}><EventCard e={e} compact={compact} note={note?.(e)} /></li>)}
     </ul>
   );
 }

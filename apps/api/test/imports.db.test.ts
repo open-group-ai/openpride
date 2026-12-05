@@ -1,0 +1,150 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+
+// OP-EVO-2026-12-06-01 §2.1 source import pipeline: parsers, time zones, preview/commit/rollback, dedup.
+const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
+process.env.OPENPRIDE_ENV ??= 'test';
+const { parseIcs, parseCsv, zonedToUtc, validateRow, applyAllowedFields } = await import('../src/lib/sourceImport.ts');
+
+const y = new Date().getUTCFullYear() + 1;
+test('time zones: Lisbon wall-clock to UTC across DST', () => {
+  assert.equal(zonedToUtc(y, 7, 1, 20, 0, 0, 'Europe/Lisbon').toISOString(), `${y}-07-01T19:00:00.000Z`);
+  assert.equal(zonedToUtc(y, 1, 15, 20, 0, 0, 'Europe/Lisbon').toISOString(), `${y}-01-15T20:00:00.000Z`);
+  assert.equal(zonedToUtc(y, 7, 1, 20, 0, 0, 'Europe/Madrid').toISOString(), `${y}-07-01T18:00:00.000Z`);
+});
+
+const ICS = [
+  'BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:a-1@partner', 'SUMMARY:Queer book club\\, July', 'DTSTART;TZID=Europe/Lisbon:' + y + '0701T190000',
+  'DTEND;TZID=Europe/Lisbon:' + y + '0701T210000', 'LOCATION:Livraria Exemplo', 'URL:https://partner.example.org/e/1', 'CATEGORIES:culture',
+  'DESCRIPTION:Monthly meet-up.\\nAll welcome.', ' Continued line.', 'END:VEVENT',
+  'BEGIN:VEVENT', 'UID:a-2@partner', 'SUMMARY:Run club', 'DTSTART:' + y + '0702T080000Z', 'STATUS:CANCELLED', 'END:VEVENT',
+  'END:VCALENDAR',
+].join('\r\n');
+
+test('ICS: TZID, UTC, folding, escapes, categories, cancellation', () => {
+  const rows = parseIcs(ICS, 'Europe/Lisbon', 'community');
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].title, 'Queer book club, July');
+  assert.equal(rows[0].startsAt, `${y}-07-01T18:00:00.000Z`);
+  assert.equal(rows[0].category, 'culture');
+  assert.equal(rows[0].description, 'Monthly meet-up.\nAll welcome.Continued line.');
+  assert.equal(rows[1].startsAt, `${y}-07-02T08:00:00.000Z`);
+  assert.equal(rows[1].cancelled, true); assert.equal(rows[1].category, 'community');
+});
+
+test('CSV: quoted fields, header aliases, local times, price', () => {
+  const csv = `Título,Data,Local,Link,Preço,Categoria\n"Drag brunch, Porto",${y}-08-10 12:30,"Café ""Arco""",https://p.example.org/b,"12,50",party\nPicnic,${y}-08-11,Parque,,grátis,\n`;
+  const { rows, mapping } = parseCsv(csv, 'Europe/Lisbon', 'community');
+  assert.deepEqual(Object.keys(mapping).sort(), ['category', 'price', 'start', 'title', 'url', 'venue']);
+  assert.equal(rows[0].title, 'Drag brunch, Porto'); assert.equal(rows[0].venue, 'Café "Arco"');
+  assert.equal(rows[0].startsAt, `${y}-08-10T11:30:00.000Z`); assert.equal(rows[0].costMin, 12.5); assert.equal(rows[0].isFree, false);
+  assert.equal(rows[1].isFree, true); assert.equal(rows[1].category, 'community'); assert.match(rows[1].sourceRecordId, /^h:/);
+});
+
+test('validation and allowed fields', () => {
+  const base = parseIcs(ICS, 'Europe/Lisbon', 'community')[0];
+  assert.deepEqual(validateRow(base), []);
+  assert.deepEqual(validateRow({ ...base, startsAt: '2001-01-01T00:00:00Z', endsAt: null }), ['past']);
+  assert.ok(validateRow({ ...base, url: 'javascript:alert(1)' }).includes('url'));
+  const limited = applyAllowedFields(base, ['title', 'start']);
+  assert.equal(limited.description, ''); assert.equal(limited.venue, null); assert.equal(limited.url, null);
+});
+
+/* ---------------- HTTP + database ---------------- */
+let app: any; let pool: any;
+const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
+const users: string[] = []; let cityId = ''; let srcId = '';
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const slug = `imptest-${stamp}`;
+async function mkUser(type: string) {
+  const id = (await pool.query(`INSERT INTO users(email, display_name, account_type, roles) VALUES ($1,'Import test',$2,'{member,admin}') RETURNING id`,
+    [`imp-${type}-${randomBytes(4).toString('hex')}@mail.pt`, type])).rows[0].id;
+  users.push(id);
+  const raw = randomBytes(24).toString('base64url'); const csrf = randomBytes(12).toString('base64url');
+  await pool.query(`INSERT INTO sessions(id, user_id, csrf, expires_at) VALUES ($1,$2,$3, now() + interval '1 day')`, [sha(raw), id, csrf]);
+  return { id, headers: { cookie: `__Host-op_session=${raw}`, 'x-csrf-token': csrf } };
+}
+const call = (method: string, url: string, u: any, payload?: unknown) => app.inject({ method, url, headers: u?.headers, payload });
+const skip = !enabled && 'no local test database';
+
+before(async () => {
+  if (!enabled) return;
+  ({ pool } = await import('../src/db.ts'));
+  await (await import('../src/migrate.ts')).migrate();
+  app = await (await import('../src/server.ts')).buildServer();
+  cityId = (await pool.query(`INSERT INTO cities(slug, name, country, timezone, locale, currency) VALUES ($1,$2,'PT','Europe/Lisbon','pt-PT','EUR') RETURNING id`, [slug, `Importville ${stamp}`])).rows[0].id;
+});
+after(async () => {
+  if (!enabled) return;
+  await pool.query('DELETE FROM events WHERE city_id = $1', [cityId]);
+  await pool.query('DELETE FROM graph_sources WHERE city_id = $1', [cityId]);
+  await pool.query('DELETE FROM cities WHERE id = $1', [cityId]);
+  await pool.query('DELETE FROM users WHERE id = ANY($1)', [users]);
+  await app.close();
+});
+
+test('import: preview → commit needs reviewed terms → update/reschedule/cancel → rollback', { skip }, async () => {
+  const admin = await mkUser('real'); const bot = await mkUser('ai');
+  srcId = (await call('POST', '/api/v1/admin/sources', admin, { citySlug: slug, name: 'Partner ICS', kind: 'ics', owner: 'Partner Org', canonicalUrl: 'https://partner.example.org/cal.ics' })).json().id;
+  assert.equal((await call('POST', `/api/v1/admin/sources/${srcId}/imports`, bot, { inputKind: 'ics', text: ICS })).statusCode, 403);
+
+  // An existing event from another source that the first ICS row duplicates.
+  await pool.query(`INSERT INTO events(slug, title, category, starts_at, timezone, city, country, status, city_id) VALUES ($1,'Queer Book Club July','culture',$2,'Europe/Lisbon','Importville','PT','published',$3)`,
+    [`${slug}-existing`, `${y}-07-01T18:15:00Z`, cityId]);
+  const ics2 = ICS.replace('BEGIN:VEVENT\r\nUID:a-1@partner', 'BEGIN:VEVENT\r\nUID:a-3@partner\r\nSUMMARY:Trans support circle\r\nDTSTART:' + y + '0703T170000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a-1@partner')
+    + '\r\nBEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Last year\r\nDTSTART:20010101T100000Z\r\nEND:VEVENT';
+  let r = await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics2 });
+  assert.equal(r.statusCode, 201); assert.equal(r.json().termsReviewed, false);
+  const b1 = r.json().batch;
+  assert.deepEqual({ ...b1.summary, total: undefined, truncated: undefined }, { create: 1, update: 0, unchanged: 0, duplicate: 1, expired: 1, invalid: 1, total: undefined, truncated: undefined });
+  assert.equal(b1.rows.find((x: any) => x.action === 'duplicate').sourceRecordId, 'a-1@partner');
+  assert.deepEqual(b1.rows.find((x: any) => x.sourceRecordId === 'a-2@partner').reasons, ['cancelled_new']);
+
+  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin);
+  assert.equal(r.statusCode, 409); assert.equal(r.json().error, 'terms_not_reviewed');
+  await call('PATCH', `/api/v1/admin/sources/${srcId}`, admin, { license: 'Partner data agreement' });
+  await call('POST', `/api/v1/admin/sources/${srcId}/terms-review`, admin, { evidence: 'Signed agreement' });
+  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin);
+  assert.equal(r.statusCode, 200); assert.equal(r.json().batch.status, 'committed'); assert.equal(r.json().batch.events, 1);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin)).statusCode, 409); // idempotent: no double commit
+  const ev = (await pool.query(`SELECT id, status, trust_status, source_kind, source_id, source_attribution, data_license, last_verified_at, first_seen_at FROM events WHERE graph_source_id = $1`, [srcId])).rows;
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].source_id, 'a-3@partner'); assert.equal(ev[0].source_kind, 'import'); assert.equal(ev[0].data_license, 'Partner data agreement');
+  assert.equal(ev[0].source_attribution, 'Partner Org'); assert.ok(ev[0].first_seen_at && ev[0].last_verified_at);
+  const src = (await pool.query('SELECT health, last_success_at FROM graph_sources WHERE id = $1', [srcId])).rows[0];
+  assert.equal(src.health, 'ok'); assert.ok(src.last_success_at);
+
+  // Second batch: the source reschedules and then cancels a-3.
+  const ics3 = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a-3@partner\r\nSUMMARY:Trans support circle\r\nDTSTART:${y}0704T170000Z\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const b2 = (await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics3 })).json().batch;
+  assert.equal(b2.summary.update, 1); assert.deepEqual(b2.rows[0].reasons.sort(), ['startsAt', 'status']);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin)).statusCode, 200);
+  let row = (await pool.query('SELECT status, cancel_reason, starts_at, rescheduled_from FROM events WHERE id = $1', [ev[0].id])).rows[0];
+  assert.equal(row.status, 'cancelled'); assert.equal(row.cancel_reason, 'Cancelled by source');
+  assert.equal(row.starts_at.toISOString(), `${y}-07-04T17:00:00.000Z`); assert.equal(row.rescheduled_from.toISOString(), `${y}-07-03T17:00:00.000Z`);
+
+  // Roll back batch 2 → previous state restored; roll back batch 1 → created event removed.
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b2.id}/rollback`, admin, { reason: 'Partner sent wrong file' })).statusCode, 200);
+  row = (await pool.query('SELECT status, starts_at, rescheduled_from FROM events WHERE id = $1', [ev[0].id])).rows[0];
+  assert.equal(row.status, 'published'); assert.equal(row.starts_at.toISOString(), `${y}-07-03T17:00:00.000Z`); assert.equal(row.rescheduled_from, null);
+  r = await call('POST', `/api/v1/admin/imports/${b1.id}/rollback`, admin, { reason: 'Undo pilot import' });
+  assert.equal(r.statusCode, 200); assert.equal(r.json().counts.removed, 1);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM events WHERE graph_source_id = $1', [srcId])).rows[0].n, 0);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/rollback`, admin, { reason: 'again' })).statusCode, 409);
+  const hist = (await call('GET', `/api/v1/admin/sources/${srcId}/imports`, admin)).json().batches;
+  assert.deepEqual(hist.map((b: any) => b.status), ['rolled_back', 'rolled_back']);
+});
+
+test('import: disabled sources, national sources and allowed fields are enforced', { skip }, async () => {
+  const admin = await mkUser('real');
+  const nat = (await call('POST', '/api/v1/admin/sources', admin, { name: 'National', kind: 'csv', owner: 'Nat', canonicalUrl: 'https://n.example.org/x.csv' })).json().id;
+  assert.equal((await call('POST', `/api/v1/admin/sources/${nat}/imports`, admin, { inputKind: 'csv', text: 'title,start\nA,2099-01-01' })).json().error, 'city_required');
+  await pool.query('DELETE FROM graph_sources WHERE id = $1', [nat]);
+  const lim = (await call('POST', '/api/v1/admin/sources', admin, { citySlug: slug, name: 'Limited', kind: 'csv', owner: 'Lim', canonicalUrl: 'https://l.example.org/x.csv', allowedFields: ['title', 'start'] })).json().id;
+  let r = await call('POST', `/api/v1/admin/sources/${lim}/imports`, admin, { inputKind: 'csv', text: `title,start,venue,description\nPride quiz,${y}-09-01 20:00,Bar X,Long text` });
+  assert.equal(r.statusCode, 201); assert.equal(r.json().batch.rows[0].venue, null); assert.equal(r.json().batch.rows[0].description, '');
+  await call('PATCH', `/api/v1/admin/sources/${lim}`, admin, { enabled: false, disabledReason: 'Paused' });
+  assert.equal((await call('POST', `/api/v1/admin/sources/${lim}/imports`, admin, { inputKind: 'csv', text: 'title,start\nA,2099-01-01' })).json().error, 'source_disabled');
+  assert.equal((await call('POST', `/api/v1/admin/imports/${r.json().batch.id}/commit`, admin)).json().error, 'source_disabled');
+});

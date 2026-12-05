@@ -2,6 +2,7 @@ import webpush from 'web-push';
 import { t } from '@openpride/shared';
 import { config } from '../config.ts';
 import { one, pool, q } from '../db.ts';
+import { pushAllowed } from './activation.ts';
 
 /** Standards-based Web Push (RFC 8030 + VAPID). Enabled only when all three VAPID values are configured. */
 export const pushConfigured = () => !!(config.vapid.publicKey && config.vapid.privateKey && config.vapid.subject);
@@ -51,6 +52,7 @@ export function pushForNotification(userId: string, kind: string): void {
   if (!pushConfigured()) return;
   (async () => {
     const u = await one<{ locale: string | null }>('SELECT u.locale FROM users u WHERE u.id = $1 AND EXISTS (SELECT 1 FROM push_subscriptions s WHERE s.user_id = u.id)', [userId]);
-    if (u) await sendPushToUser(userId, payloadForNotification(kind, u.locale));
+    // Member alert settings and quiet hours apply to push only; the in-app notification is always kept.
+    if (u && (await pushAllowed(userId, kind))) await sendPushToUser(userId, payloadForNotification(kind, u.locale));
   })().catch(() => {});
 }

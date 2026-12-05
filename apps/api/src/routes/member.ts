@@ -6,6 +6,7 @@ import { requireUser } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
 import { isUuid, rateLimit, sha256, token } from '../lib/security.ts';
 import { PUBLIC_EVENT_COLS } from '../lib/discovery.ts';
+import { forYou } from '../lib/activation.ts';
 import { icsForEvents } from '../lib/ics.ts';
 import { triageReport } from '../ai/agents.ts';
 import { trackServer } from '../lib/analytics.ts';
@@ -53,7 +54,7 @@ export function memberRoutes(app: FastifyInstance) {
   app.get('/api/v1/me/home', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const me = await one<{ city: string | null; interests: string[] }>('SELECT city, interests FROM users WHERE id = $1', [u.id]);
-    const [going, saved, plans, followedOrgEvents, groupsActivity, notifications] = await Promise.all([
+    const [going, saved, plans, followedOrgEvents, groupsActivity, notifications, recommended] = await Promise.all([
       q(`SELECT ${PUBLIC_EVENT_COLS}, r.status AS rsvp FROM rsvps r JOIN events e ON e.id = r.event_id LEFT JOIN organizations o ON o.id = e.org_id
          WHERE r.user_id = $1 AND r.status IN ('going','waitlist') AND e.starts_at > now() - interval '6 hours' ORDER BY e.starts_at LIMIT 10`, [u.id]),
       q(`SELECT ${PUBLIC_EVENT_COLS} FROM saved_items s JOIN events e ON e.id::text = s.ref_id LEFT JOIN organizations o ON o.id = e.org_id
@@ -66,8 +67,9 @@ export function memberRoutes(app: FastifyInstance) {
          WHERE p.deleted_at IS NULL AND p.hidden_at IS NULL AND p.author_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id = $1)
          ORDER BY p.created_at DESC LIMIT 6`, [u.id]),
       q('SELECT id, kind, payload, read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 5', [u.id]),
+      forYou(u.id, 14, 8),
     ]);
-    return { city: me?.city ?? null, going, saved, plans, followedOrgEvents, groupsActivity, notifications };
+    return { city: me?.city ?? null, going, saved, plans, followedOrgEvents, groupsActivity, notifications, forYou: recommended };
   });
 
   app.get('/api/v1/me/saved', async (req, reply) => {

@@ -16,7 +16,12 @@ export class AiUnavailable extends Error {}
 
 export function aiConfigured() { return !!config.inference.token; }
 
-export async function infer(purpose: Purpose, system: string, prompt: string, opts: { maxTokens?: number; document?: boolean; images?: string[] } = {}): Promise<string> {
+/** Gateway image input (IN-APPS-INFERENCE-CONTRACT): ≤ 8 images, ≤ 1 MiB each, magic bytes checked server-side. */
+export type GatewayImage = { mime: 'image/jpeg' | 'image/png' | 'image/webp'; data_base64: string };
+/** `check` validates the model text inside the usage record, so parse/schema failures are logged with a reason. */
+export type InferOpts = { maxTokens?: number; document?: boolean; images?: GatewayImage[]; check?: (text: string) => string | null };
+
+export async function infer(purpose: Purpose, system: string, prompt: string, opts: InferOpts = {}): Promise<string> {
   if (!config.inference.token) throw new AiUnavailable('not_configured');
   const started = Date.now();
   let ok = false; let model = 'unknown'; let provider = 'unknown'; let tin = 0; let tout = 0; let fallback = false; let err: string | null = null;
@@ -29,7 +34,7 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
       body: JSON.stringify({
         profile: opts.document ? 'document-extraction' : 'in-apps-inference', content_rating: 'general',
         system, prompt: prompt.slice(0, 24_000), max_tokens: Math.min(opts.maxTokens ?? 256, opts.document ? 1024 : 256),
-        ...(opts.images?.length ? { images: opts.images } : {}),
+        ...(opts.images?.length ? { images: opts.images.slice(0, 8) } : {}),
       }),
     }).finally(() => clearTimeout(t));
     if (!res.ok) { err = `http_${res.status}`; throw new AiUnavailable(err); }
@@ -38,6 +43,8 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
     tin = j.usage?.input_tokens ?? 0; tout = j.usage?.output_tokens ?? 0;
     ok = typeof j.text === 'string';
     if (!ok) { err = 'no_text'; throw new AiUnavailable(err); }
+    const bad = opts.check?.(j.text);
+    if (bad) { ok = false; err = j.stop_reason === 'max_tokens' || j.finish_reason === 'length' ? `${bad}_truncated` : bad; throw new AiUnavailable(err); }
     return j.text as string;
   } catch (e: any) {
     if (!err) err = e?.name === 'AbortError' ? 'timeout' : 'network';
@@ -51,15 +58,21 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
 }
 
 /** Ask for JSON, parse strictly against a schema. Untrusted model output never bypasses validation. */
-export async function inferJson<T>(purpose: Purpose, schema: z.ZodType<T>, system: string, prompt: string, opts: { maxTokens?: number; document?: boolean } = {}): Promise<T> {
-  const text = await infer(purpose, `${system}\nRespond with a single compact JSON object only. No markdown.`, prompt, opts);
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) throw new AiUnavailable('no_json');
-  let parsed: unknown;
-  try { parsed = JSON.parse(m[0]); } catch { throw new AiUnavailable('bad_json'); }
-  const r = schema.safeParse(parsed);
-  if (!r.success) throw new AiUnavailable('schema_mismatch');
-  return r.data;
+export async function inferJson<T>(purpose: Purpose, schema: z.ZodType<T>, system: string, prompt: string, opts: InferOpts = {}): Promise<T> {
+  let out: T | undefined;
+  await infer(purpose, `${system}\nRespond with a single compact JSON object only. No markdown.`, prompt, {
+    ...opts,
+    check: (text) => {
+      const m = text.match(/\{[\s\S]*\}/);
+      if (!m) return 'no_json';
+      let parsed: unknown;
+      try { parsed = JSON.parse(m[0]); } catch { return 'bad_json'; }
+      const r = schema.safeParse(parsed);
+      if (!r.success) return `schema_mismatch:${r.error.issues.slice(0, 3).map((i) => i.path.join('.') || i.code).join(',')}`.slice(0, 120); // field paths only, never content
+      out = r.data; return null;
+    },
+  });
+  return out as T;
 }
 
 export const UNTRUSTED_NOTE =

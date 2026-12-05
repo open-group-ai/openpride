@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { put } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
 import { ArrowRight, CalendarHeart, Compass, EyeOff, HeartHandshake, Lock, MessageCircle, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useApp } from '../lib/app';
@@ -123,7 +124,28 @@ type HomeData = {
   city: string | null; going: EventItem[]; saved: EventItem[]; plans: { id: string; title: string; starts_on: string | null; items: number | null }[];
   followedOrgEvents: EventItem[]; groupsActivity: { id: string; body: string; kind: string; created_at: string; group_name: string; group_slug: string; author: string }[];
   notifications: Notification[];
+  forYou: (EventItem & { why: ('org' | 'city' | 'category' | 'accessible')[] })[];
 };
+
+function PersonaliseCard() {
+  const { t, setUser, toast, errorText } = useApp();
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="card p-5 mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="personalise-h">
+      <div className="min-w-0">
+        <h2 id="personalise-h" className="font-bold text-[18px]">{t('home.personalise')}</h2>
+        <p className="text-sub text-[15px]">{t('home.personaliseBody')}</p>
+      </div>
+      <div className="flex flex-wrap gap-2 shrink-0">
+        <Link to="/welcome?next=%2F" className="btn btn-primary">{t('home.personaliseCta')}</Link>
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={async () => {
+          setBusy(true);
+          try { setUser((await put('/me/onboarding', { skipped: true })).user); } catch (e) { toast(errorText(e), 'error'); setBusy(false); }
+        }}>{t('home.dismiss')}</button>
+      </div>
+    </section>
+  );
+}
 
 function MemberHome() {
   const { t, user, locale } = useApp();
@@ -137,15 +159,24 @@ function MemberHome() {
         <p className="text-sub mt-1">{t('home.memberSub')}</p>
       </header>
       <div className="mt-5"><ConciergeBox /></div>
+      {user && !user.onboarding?.done && <PersonaliseCard />}
       <Async q={home}>
         {(d) => (
           <>
+            {(d.forYou.length > 0 || user?.onboarding?.done) && (
+              <Section title={t('home.forYou')} action={<Link to="/welcome?next=%2F" className="link text-[15px]">{t('home.editFollows')}</Link>}>
+                {d.forYou.length ? <>
+                  <p className="text-sub text-[14px] -mt-2 mb-3">{t('home.forYouHint')}</p>
+                  <EventGrid events={d.forYou} compact note={(e) => e.why.map((w) => t(`home.why.${w}`, { city: e.city ?? '', topic: t(`categories.${e.category}`) })).join(' · ')} />
+                </> : <p className="text-sub text-[15px]">{t('home.forYouEmpty')}</p>}
+              </Section>
+            )}
             <Section title={t('home.yourUpcoming')} action={<Link to="/me" className="link text-[15px]">{t('nav.myLife')}</Link>}>
               {d.going.length ? <EventGrid events={d.going} compact /> : <Empty title={t('home.noRsvps')} action={<Link to="/discover" className="btn btn-outline">{t('home.ctaDiscover')}</Link>} />}
             </Section>
             {d.saved.length > 0 && <Section title={t('home.saved')}><EventGrid events={d.saved} compact /></Section>}
             <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
-              {!d.city && <p className="notice mb-3 text-[14px]">{t('home.setCity')} <Link to="/me/profile" className="link">{t('nav.profile')}</Link></p>}
+              {!d.city && <p className="notice mb-3 text-[14px]">{t('home.setCity')} <Link to="/welcome?next=%2F" className="link">{t('home.personaliseCta')}</Link></p>}
               <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />}</Async>
             </Section>
             {d.followedOrgEvents.length > 0 && <Section title={t('home.fromFollowed')}><EventGrid events={d.followedOrgEvents} compact /></Section>}

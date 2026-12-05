@@ -65,6 +65,7 @@ function OrganizeHome() {
                       <h2 className="font-bold text-[17px] truncate">{o.name}</h2>
                       <p className="text-sub text-[14px]">{t(`organize.kinds.${o.kind}`)} · {t(`organize.roles.${o.role}`)} · {t(`organize.verification.${o.verification}`)}</p>
                     </div>
+                    <Link to={`/organize/orgs/${o.id}/overview`} className="btn btn-sm btn-primary">{t('partner.open')}</Link>
                     <Link to={`/organizations/${o.slug}`} className="btn btn-sm btn-ghost">{t('organize.publicPage')}</Link>
                     {['owner', 'admin'].includes(o.role) && <Link to={`/organize/orgs/${o.id}`} className="btn btn-sm btn-outline">{t('common.edit')}</Link>}
                   </li>

@@ -42,7 +42,9 @@ function normaliseLocale(l: string | null | undefined): Locale | null {
 }
 
 function initialLocale(): Locale {
-  return normaliseLocale(store.get('op.locale')) ?? 'pt-PT';
+  // A persisted manual choice wins; otherwise the first supported browser language; Portugal-first default.
+  const browser = typeof navigator !== 'undefined' ? [...(navigator.languages ?? []), navigator.language] : [];
+  return normaliseLocale(store.get('op.locale')) ?? browser.map(normaliseLocale).find((l): l is Locale => !!l) ?? 'pt-PT';
 }
 
 export function applyTheme(pref: ThemePref) {

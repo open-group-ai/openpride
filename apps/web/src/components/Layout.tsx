@@ -195,7 +195,7 @@ export function Layout() {
       <Header />
       <RouteFocus />
       <PageViews />
-      <main id="main" tabIndex={-1} className="outline-none min-h-[60vh]">
+      <main id="main" tabIndex={-1} className="outline-none min-h-[calc(100svh-4rem)]">
         <Suspense fallback={<div className="container-op py-16"><Spinner /></div>}>
           <Outlet />
         </Suspense>

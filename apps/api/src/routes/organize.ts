@@ -6,7 +6,8 @@ import { one, pool, q, tx } from '../db.ts';
 import { requireUser, type SessionUser } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
 import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
-import { AiUnavailable } from '../ai/gateway.ts';
+import { AiUnavailable, type GatewayImage } from '../ai/gateway.ts';
+import { IntakeError, prepareFile, type PreparedFile } from '../lib/intake.ts';
 import { draftSocial, extractEventDraft } from '../ai/agents.ts';
 
 const ORG_EDIT = ['owner', 'admin', 'editor'];
@@ -35,9 +36,10 @@ const EVENT_COLS = ['title', 'summary', 'description', 'category', 'starts_at', 
   'visibility', 'accessibility', 'age_suitability', 'is_free', 'cost_min', 'cost_max', 'currency', 'alcohol_free', 'family_friendly', 'languages', 'capacity',
   'ticket_url', 'source_url', 'image_url', 'image_alt'];
 
-/** Notify everyone with an active RSVP (going/waitlist). Used for cancellations, reschedules and announcements. */
+/** Notify everyone with an active RSVP (going/waitlist) and every signed-up volunteer, once each. Used for cancellations, reschedules and announcements. */
 async function notifyAttendees(eventId: string, kind: string, payload: Record<string, unknown>) {
-  const rows = await q<{ user_id: string }>(`SELECT user_id FROM rsvps WHERE event_id = $1 AND status IN ('going','waitlist')`, [eventId]);
+  const rows = await q<{ user_id: string }>(`SELECT user_id FROM rsvps WHERE event_id = $1 AND status IN ('going','waitlist')
+    UNION SELECT s.user_id FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id WHERE r.event_id = $1`, [eventId]);
   for (const r of rows) await notify(r.user_id, kind, { eventId, ...payload });
   return rows.length;
 }
@@ -143,14 +145,19 @@ export function organizeRoutes(app: FastifyInstance) {
     const roles = await q(`SELECT r.*, (SELECT count(*)::int FROM volunteer_signups s WHERE s.role_id = r.id) AS filled FROM volunteer_roles r WHERE r.event_id = $1 ORDER BY r.shift_start NULLS LAST`, [id]);
     const attendees = await q(`SELECT u.id, u.display_name, r.status, r.created_at FROM rsvps r JOIN users u ON u.id = r.user_id WHERE r.event_id = $1 AND r.status <> 'cancelled' ORDER BY r.status, r.created_at`, [id]);
     const drafts = await q('SELECT id, platform, body, hashtags, alt_text, status, planned_for, created_at FROM social_drafts WHERE event_id = $1 ORDER BY created_at DESC', [id]);
+    // Volunteer roster for the team only: display names, never emails.
+    const volunteers = await q(`SELECT s.role_id, u.display_name, s.created_at FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id JOIN users u ON u.id = s.user_id
+      WHERE r.event_id = $1 ORDER BY s.created_at`, [id]);
+    const series = event.series_id ? await q(`SELECT id, slug, starts_at, status FROM events WHERE series_id = $1 AND id <> $2 ORDER BY starts_at LIMIT 24`, [event.series_id, id]) : [];
     const analytics = {
       going: attendees.filter((a) => a.status === 'going').length,
       waitlist: attendees.filter((a) => a.status === 'waitlist').length,
       saves: (await one<{ n: number }>(`SELECT count(*)::int n FROM saved_items WHERE kind = 'event' AND ref_id = $1`, [id]))!.n,
       volunteerSlots: roles.reduce((s, r) => s + r.slots, 0),
       volunteerFilled: roles.reduce((s, r) => s + r.filled, 0),
+      views30: (await one<{ n: number }>(`SELECT coalesce(sum(views), 0)::int n FROM event_views_daily WHERE event_id = $1 AND day > current_date - 30`, [id]))!.n,
     };
-    return { event, roles, attendees, drafts, analytics };
+    return { event, roles, attendees, drafts, analytics, volunteers, series };
   });
   app.post('/api/v1/organize/events', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
@@ -249,16 +256,25 @@ export function organizeRoutes(app: FastifyInstance) {
   });
 
   /* AI: event extraction (draft only — never publishes) */
-  app.post('/api/v1/organize/extract', async (req, reply) => {
+  // Files (poster image or PDF) are processed in memory and never stored; image metadata is stripped first.
+  app.post('/api/v1/organize/extract', { bodyLimit: 2 * 1024 * 1024 }, async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    const p = z.object({ text: z.string().max(12000).optional(), url: z.string().url().max(500).optional() }).refine((v) => v.text || v.url).safeParse(req.body);
+    const p = z.object({
+      text: z.string().max(12000).optional(), url: z.string().url().max(500).optional(),
+      file: z.object({ name: z.string().max(200).optional(), mime: z.string().max(60), data_base64: z.string().max(1_960_000) }).optional(),
+    }).refine((v) => v.text || v.url || v.file).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`extract:${u.id}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     try {
-      const r = await extractEventDraft(p.data);
-      await audit(u.id, 'agent.event_extracted', null, { uncertain: r.uncertain.length }, 'agent');
-      return r;
+      let prepared: PreparedFile | null = null;
+      if (p.data.file) prepared = await prepareFile(p.data.file.mime, p.data.file.data_base64);
+      const text = [p.data.text, prepared?.kind === 'pdf' ? prepared.text : ''].filter(Boolean).join('\n\n') || undefined;
+      const r = await extractEventDraft({ text, url: p.data.url, images: prepared?.kind === 'image' ? [prepared.image as GatewayImage] : undefined });
+      const source = prepared ? (prepared.kind === 'pdf' ? 'pdf' : 'image') : p.data.url ? 'url' : 'text';
+      await audit(u.id, 'agent.event_extracted', null, { uncertain: r.uncertain.length, source, metadataRemoved: prepared?.kind === 'image' ? prepared.metadataRemoved : undefined }, 'agent');
+      return { ...r, source, file: prepared ? (prepared.kind === 'pdf' ? { kind: 'pdf', pages: prepared.pages } : { kind: 'image', metadataRemoved: prepared.metadataRemoved }) : null };
     } catch (e) {
+      if (e instanceof IntakeError) return reply.code(400).send({ error: e.message });
       if (e instanceof AiUnavailable) return reply.code(503).send({ error: 'ai_unavailable' });
       if ((e as Error).message?.startsWith('fetch_')) return reply.code(400).send({ error: (e as Error).message });
       throw e;

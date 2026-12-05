@@ -17,7 +17,7 @@ OpenPride brings together community discovery, events, news and culture, social 
 
 [OP-2026-12-05-01 — Full autonomous app creation and implementation specification](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks (OP-2026-12-05-01, `2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md`; check active/, pending/ and completed/ for its current state))
 
-Status (2026-12-05): production live at https://openpride.run (main `2ea4dce`, verified; first release `5c52b73`) and development at https://dev.openpride.run (`develop`). Web app, API, admin console, City Graph, Pride Passport, Group Plans and Concierge workflows, calendar/maps connectors, privacy-safe analytics and 4-hourly QA are delivered; the iOS app is built and tested but App Store submission is externally blocked. Both tasks — baseline OP-2026-12-05-01 and follow-on OP-EVO-2026-12-05-01 — are in `prompts/tasks/pending/` with dated Execution Handoffs. Task files under `prompts/tasks/` are the authoritative status record.
+Status (2026-12-06): production live at https://openpride.run (main `07d9913`, verified — City Launch Studio; earlier releases `2ea4dce`, `5c52b73`) and development at https://dev.openpride.run (`develop`). Web app, API, admin console, City Graph, Pride Passport, Group Plans and Concierge workflows, calendar/maps connectors, privacy-safe analytics and 4-hourly QA are delivered; the iOS app is built and tested but App Store submission is externally blocked. The baseline OP-2026-12-05-01, follow-on OP-EVO-2026-12-05-01 and product-evolution task OP-EVO-2026-12-06-01 are in `prompts/tasks/pending/` with dated Execution Handoffs. Task files under `prompts/tasks/` are the authoritative status record.
 
 ## Repositories
 

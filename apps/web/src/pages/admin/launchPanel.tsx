@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
-import { GRAPH_SOURCE_KINDS, SOURCE_REFRESH_POLICIES } from '@openpride/shared';
+import { EVENT_CATEGORIES, GRAPH_SOURCE_KINDS, SOURCE_REFRESH_POLICIES } from '@openpride/shared';
 import { ApiError, del, patch, post, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useQuery } from '../../lib/hooks';
-import { fmtRelative } from '../../lib/format';
+import { fmtDateTime, fmtRelative } from '../../lib/format';
 import { Async, Dialog, Field } from '../../components/ui';
 import { NoteDialog, Table } from './panels';
 
@@ -90,6 +90,7 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
   const [adding, setAdding] = useState(false);
   const [review, setReview] = useState<Source | null>(null);
   const [off, setOff] = useState<Source | null>(null);
+  const [imp, setImp] = useState<Source | null>(null);
   const done = (msg: string) => { toast(msg); q.reload(); };
   return (
     <section className="mt-6" aria-labelledby="sources-h">
@@ -115,6 +116,7 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
                   {!s.enabled && s.disabled_reason && <p className="text-sub text-[13px] mt-1 break-words">{t('admin.launch.s.reason')}: {s.disabled_reason}</p>}
                 </div>
                 {canEdit && <div className="flex flex-wrap gap-2 shrink-0">
+                  {s.city_slug && s.enabled && <button type="button" className="btn btn-sm btn-primary" onClick={() => setImp(s)}>{t('admin.launch.imp.open')}</button>}
                   {!s.terms_reviewed_at && <button type="button" className="btn btn-sm btn-outline" onClick={() => s.license ? setReview(s) : toast(t('admin.launch.s.needLicense'), 'error')}>{t('admin.launch.s.review')}</button>}
                   {s.enabled
                     ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOff(s)}>{t('admin.launch.s.disable')}</button>
@@ -127,6 +129,7 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
           </ul>
         )}
       </Async>
+      {imp && <ImportDialog src={imp} onClose={() => { setImp(null); q.reload(); }} />}
       <SourceDialog open={adding} slug={slug} onClose={() => setAdding(false)} onDone={() => { setAdding(false); done(t('admin.launch.s.created')); }} />
       <NoteDialog open={!!review} title={t('admin.launch.s.reviewTitle', { name: review?.name ?? '' })} body={t('admin.launch.s.reviewBody')}
         label={t('admin.launch.s.evidence')} confirm={t('admin.launch.s.review')} onClose={() => setReview(null)}
@@ -141,6 +144,95 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
           catch (e) { toast(humanErr(e, t, errorText), 'error'); }
         }} />
     </section>
+  );
+}
+
+type ImpRow = { sourceRecordId: string; title: string; startsAt: string; action: string; reasons: string[]; matchTitle?: string };
+type Batch = { id: string; status: string; summary: Record<string, number>; created_at: string; rows?: ImpRow[] };
+const ACTION_TONE: Record<string, string> = { create: 'badge-ok', update: 'badge-ok', duplicate: 'badge-warn', invalid: 'badge-danger', expired: '', unchanged: '' };
+
+/** Source import (§2.1): paste or fetch ICS/CSV → preview with dedup → human commit → rollback. */
+function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
+  const { t, locale, toast, errorText } = useApp();
+  const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);
+  const [kind, setKind] = useState<'ics' | 'csv'>(src.kind === 'csv' ? 'csv' : 'ics');
+  const [text, setText] = useState('');
+  const [fetchUrl, setFetchUrl] = useState(false);
+  const [category, setCategory] = useState('community');
+  const [preview, setPreview] = useState<{ batch: Batch; termsReviewed: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [undo, setUndo] = useState<Batch | null>(null);
+  const err = (e: unknown) => toast(humanErr(e, t, errorText), 'error');
+  const run = async () => {
+    setBusy(true);
+    try { setPreview(await post(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...(fetchUrl ? { fetch: true } : { text }), defaultCategory: category })); }
+    catch (e) { err(e); } finally { setBusy(false); }
+  };
+  const s = preview?.batch.summary ?? {};
+  const n = (s.create ?? 0) + (s.update ?? 0);
+  const reason = (r: ImpRow) => r.reasons.map((x) => t(`admin.launch.imp.r.${x}`)).join(', ') + (r.matchTitle ? ` “${r.matchTitle}”` : '');
+  return (
+    <Dialog open onClose={onClose} wide title={t('admin.launch.imp.title', { name: src.name })}
+      footer={preview ? <>
+        <button type="button" className="btn btn-ghost" onClick={() => setPreview(null)}>{t('admin.launch.imp.back')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || n === 0 || !preview.termsReviewed} onClick={async () => {
+          setBusy(true);
+          try { await post(`/admin/imports/${preview.batch.id}/commit`); toast(t('admin.launch.imp.committed', { c: s.create ?? 0, u: s.update ?? 0 })); setPreview(null); setText(''); hist.reload(); }
+          catch (e) { err(e); } finally { setBusy(false); }
+        }}>{t('admin.launch.imp.commit', { n })}</button>
+      </> : <>
+        <button type="button" className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || (!fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
+      </>}>
+      {!preview ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t('admin.launch.imp.format')}>{(p) => (
+            <select {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as 'ics' | 'csv')}><option value="ics">ICS</option><option value="csv">CSV</option></select>)}</Field>
+          <Field label={t('admin.launch.imp.category')}>{(p) => (
+            <select {...p} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
+              {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</select>)}</Field>
+          <label className="check sm:col-span-2"><input type="checkbox" checked={fetchUrl} onChange={(e) => setFetchUrl(e.target.checked)} /> <span className="min-w-0 break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</span></label>
+          {!fetchUrl && <div className="sm:col-span-2"><Field label={t('admin.launch.imp.paste')} hint={t('admin.launch.imp.pasteHint')}>{(p) => (
+            <textarea {...p} className="input font-mono text-[13px]" rows={8} maxLength={900000} value={text} onChange={(e) => setText(e.target.value)} />)}</Field></div>}
+        </div>
+      ) : (
+        <div>
+          <div className="flex flex-wrap gap-2 mb-3" aria-live="polite">
+            {Object.entries(ACTION_TONE).map(([k, tone]) => (s[k] ?? 0) > 0 && <span key={k} className={`badge ${tone}`}>{t(`admin.launch.imp.a.${k}`)}: {s[k]}</span>)}
+          </div>
+          <p className={`text-[13px] mb-3 ${preview.termsReviewed ? 'text-sub' : 'text-[color:var(--danger)]'}`}>
+            {!preview.termsReviewed ? t('admin.launch.imp.termsFirst') : n === 0 ? t('admin.launch.imp.nothing') : t('admin.launch.imp.commitHint')}</p>
+          <ul className="card divide-y divide-[color:var(--line)] max-h-[50vh] overflow-y-auto">
+            {(preview.batch.rows ?? []).map((r, i) => (
+              <li key={`${r.sourceRecordId}-${i}`} className="p-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
+                <span className={`badge shrink-0 self-start ${ACTION_TONE[r.action] ?? ''}`}>{t(`admin.launch.imp.a.${r.action}`)}</span>
+                <div className="min-w-0">
+                  <p className="font-semibold break-words">{r.title || '—'}</p>
+                  <p className="text-sub text-[13px]">{r.startsAt ? fmtDateTime(r.startsAt, locale) : '—'}{r.reasons.length > 0 && <> · <span className="break-words">{reason(r)}</span></>}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <h3 className="font-bold mt-5 mb-2">{t('admin.launch.imp.history')}</h3>
+      <Async q={hist}>{(d) => d.batches.filter((b) => b.status !== 'preview').length === 0 ? <p className="text-sub text-[13px]">{t('admin.launch.imp.noHistory')}</p> : (
+        <ul className="divide-y divide-[color:var(--line)]">
+          {d.batches.filter((b) => b.status !== 'preview').map((b) => (
+            <li key={b.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+              <span><span className={`badge ${b.status === 'committed' ? 'badge-ok' : ''}`}>{t(`admin.launch.imp.st.${b.status}`)}</span>{' '}
+                {fmtRelative(b.created_at, locale)} · {t('admin.launch.imp.a.create')} {b.summary.create ?? 0} · {t('admin.launch.imp.a.update')} {b.summary.update ?? 0}</span>
+              {b.status === 'committed' && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setUndo(b)}>{t('admin.launch.imp.rollback')}</button>}
+            </li>
+          ))}
+        </ul>)}
+      </Async>
+      <NoteDialog open={!!undo} danger title={t('admin.launch.imp.rollbackTitle')} body={t('admin.launch.imp.rollbackBody')} label={t('admin.launch.s.reason')}
+        confirm={t('admin.launch.imp.rollback')} onClose={() => setUndo(null)}
+        onConfirm={async (note: string) => {
+          try { await post(`/admin/imports/${undo!.id}/rollback`, { reason: note }); setUndo(null); toast(t('admin.launch.imp.rolledBack')); hist.reload(); } catch (e) { err(e); }
+        }} />
+    </Dialog>
   );
 }
 

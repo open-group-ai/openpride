@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { PROFILE_FIELDS, VISIBILITY } from '@openpride/shared';
-import { ApiError, patch } from '../../lib/api';
+import { Link } from 'react-router';
+import { X } from 'lucide-react';
+import { ApiError, del, patch } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import type { Me } from '../../lib/types';
 import { Field } from '../../components/ui';
+import { useQuery } from '../../lib/hooks';
 
 type ProfileField = (typeof PROFILE_FIELDS)[number];
 type Vis = (typeof VISIBILITY)[number];
@@ -22,6 +25,7 @@ export function ProfileTab() {
     Object.fromEntries(PROFILE_FIELDS.map((k) => [k, (u.visibility?.[k] as Vis) ?? 'private'])) as Record<ProfileField, Vis>);
   const [prefs, setPrefs] = useState({
     quietStart: u.notification_prefs?.quietStart ?? '', quietEnd: u.notification_prefs?.quietEnd ?? '', digest: u.notification_prefs?.digest ?? 'off',
+    reminders: u.notification_prefs?.reminders ?? false, eventChanges: u.notification_prefs?.eventChanges ?? true,
   });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -35,7 +39,7 @@ export function ProfileTab() {
       const r = await patch<{ user: Me }>('/me', {
         displayName: f.displayName.trim(), chosenName: nul(f.chosenName), pronouns: nul(f.pronouns), bio: nul(f.bio),
         interests: list(f.interests).slice(0, 20), languages: list(f.languages).slice(0, 10), city: nul(f.city), visibility: vis,
-        notificationPrefs: { quietStart: prefs.quietStart || null, quietEnd: prefs.quietEnd || null, digest: prefs.digest },
+        notificationPrefs: { quietStart: prefs.quietStart || null, quietEnd: prefs.quietEnd || null, digest: prefs.digest, reminders: prefs.reminders, eventChanges: prefs.eventChanges },
       });
       setUser(r.user);
       toast(t('me.profile.saved'));
@@ -80,8 +84,10 @@ export function ProfileTab() {
         <p className="hint">{t('me.profile.visibilityExplain')}</p>
       </section>
 
-      <section className="card p-5 flex flex-col gap-4">
+      <section id="alerts" className="card p-5 flex flex-col gap-4 scroll-mt-24">
         <h2 className="text-[18px] font-bold">{t('me.profile.notifications')}</h2>
+        <label className="check"><input type="checkbox" checked={prefs.reminders} onChange={(e) => setPrefs({ ...prefs, reminders: e.target.checked })} /> {t('me.profile.reminders')}</label>
+        <label className="check"><input type="checkbox" checked={prefs.eventChanges} onChange={(e) => setPrefs({ ...prefs, eventChanges: e.target.checked })} /> {t('me.profile.eventChanges')}</label>
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label={t('me.profile.quietStart')}>
             {(p) => <input {...p} type="time" className="input" value={prefs.quietStart} onChange={(e) => setPrefs({ ...prefs, quietStart: e.target.value })} />}
@@ -97,11 +103,49 @@ export function ProfileTab() {
             )}
           </Field>
         </div>
-        <p className="hint">{t('me.profile.quietHint')}</p>
+        <p className="hint">{t('me.profile.quietHint')} {t('me.profile.alertsHint')}</p>
+        {prefs.digest !== 'off' && <DigestPreview />}
       </section>
+      <FollowsCard />
 
       {err && <p className="err" role="alert">{err}</p>}
       <div><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('common.saving') : t('me.profile.save')}</button></div>
     </form>
+  );
+}
+
+/** What the next digest would contain right now (server-computed from explicit follows), so the setting is never a blind switch. */
+function DigestPreview() {
+  const { t } = useApp();
+  const q = useQuery<{ events: unknown[] }>('/me/digest-preview');
+  if (!q.data) return null;
+  return <p className="text-[14px]" aria-live="polite">{q.data.events.length ? t('me.profile.digestPreview', { n: q.data.events.length }) : t('me.profile.digestEmpty')}</p>;
+}
+
+function FollowsCard() {
+  const { t, toast, errorText } = useApp();
+  const q = useQuery<{ cities: { slug: string; name: string }[]; categories: string[]; organizations: { id: string; slug: string; name: string }[] }>('/me/follows');
+  const items = q.data ? [
+    ...q.data.cities.map((c) => ({ key: `city:${c.slug}`, label: c.name, path: `/me/follows/city/${encodeURIComponent(c.slug)}` })),
+    ...q.data.categories.map((c) => ({ key: `cat:${c}`, label: t(`categories.${c}`), path: `/me/follows/category/${encodeURIComponent(c)}` })),
+    ...q.data.organizations.map((o) => ({ key: `org:${o.id}`, label: o.name, path: `/me/follows/organization/${o.id}` })),
+  ] : [];
+  return (
+    <section className="card p-5 flex flex-col gap-3" aria-labelledby="follows-h">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="follows-h" className="text-[18px] font-bold">{t('me.profile.follows')}</h2>
+        <Link to="/welcome?next=%2Fme%2Fprofile" className="link text-[15px]">{t('home.editFollows')}</Link>
+      </div>
+      {q.data && (items.length === 0 ? <p className="text-sub text-[15px]">{t('me.profile.followsNone')}</p> : (
+        <ul className="flex flex-wrap gap-2">
+          {items.map((i) => (
+            <li key={i.key}><span className="chip !pr-1">{i.label}
+              <button type="button" className="ml-1 rounded-full p-1 hover:bg-[color:var(--line)]" aria-label={t('me.profile.unfollow', { name: i.label })} onClick={async () => {
+                try { await del(i.path); q.reload(); } catch (e) { toast(errorText(e), 'error'); }
+              }}><X size={14} aria-hidden /></button></span></li>
+          ))}
+        </ul>
+      ))}
+    </section>
   );
 }

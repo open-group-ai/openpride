@@ -164,6 +164,15 @@ export const pt = {
     }
   },
   "errors": {
+    "city_required": "As importações precisam de uma fonte de cidade. Fontes nacionais não são importadas para uma cidade.",
+    "source_disabled": "Esta fonte está desativada. Ative-a primeiro.",
+    "fields_not_allowed": "Esta fonte não permite importar título e hora de início.",
+    "empty_input": "Cole o conteúdo do ficheiro ou escolha obtê-lo a partir do URL da fonte.",
+    "no_records": "Não foram encontrados eventos neste ficheiro.",
+    "not_preview": "Esta pré-visualização já foi publicada ou descartada.",
+    "preview_expired": "Esta pré-visualização tem mais de uma hora. Faça uma nova.",
+    "terms_not_reviewed": "Uma pessoa tem de rever os termos desta fonte antes de importar.",
+    "not_committed": "Só é possível reverter importações publicadas.",
     "not_configured": "Esta funcionalidade não está configurada neste servidor.",
     "endpoint_not_allowed": "O serviço push deste navegador não é suportado.",
     "too_many_subscriptions": "Há demasiados dispositivos com notificações ativas. Desativa um primeiro.",
@@ -226,7 +235,18 @@ export const pt = {
     "passport_disabled": "O teu Passaporte está desativado.",
     "ref_not_found": "Esse item já não está disponível publicamente.",
     "plan_full": "Este plano já tem o máximo de 100 itens.",
-    "owner_cannot_leave": "Quem criou o plano não pode sair; podes apagá-lo."
+    "owner_cannot_leave": "Quem criou o plano não pode sair; podes apagá-lo.",
+    "unknown_city": "Essa cidade não existe.",
+    "invalid_token": "Este link já não é válido.",
+    "unsupported_type": "Tipo de ficheiro não suportado. Use JPEG, PNG, WebP ou PDF.",
+    "type_mismatch": "O conteúdo do ficheiro não corresponde ao seu tipo.",
+    "file_too_large": "Ficheiro demasiado grande (máx. 1,4 MB).",
+    "image_too_large": "Imagem demasiado grande depois de reduzida. Tente uma imagem mais pequena.",
+    "empty_file": "O ficheiro está vazio.",
+    "corrupt_image": "Não foi possível ler a imagem.",
+    "corrupt_pdf": "Não foi possível ler o PDF.",
+    "pdf_no_text": "Este PDF não tem texto legível (é uma digitalização). Carregue antes uma imagem do cartaz.",
+    "event_cancelled": "Este evento foi cancelado."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -417,7 +437,7 @@ export const pt = {
     },
     "s6": {
       "title": "Inteligência artificial",
-      "p1": "Os pedidos ao Pride Concierge e às ferramentas de organização são processados através do gateway de inferência do Open Group. Os pedidos não são usados para treinar modelos nem para te classificar. Quando tens sessão iniciada, guardamos o histórico das conversas para poderes continuar — podes apagá-lo a qualquer momento na página do Concierge."
+      "p1": "Os pedidos ao Pride Concierge e às ferramentas de organização são processados através do gateway de inferência do Open Group. Os pedidos não são usados para treinar modelos nem para te classificar. Quando tens sessão iniciada, guardamos o histórico das conversas para poderes continuar — podes apagá-lo a qualquer momento na página do Concierge. O texto das conversas é apagado automaticamente após 180 dias sem atividade."
     },
     "s7": {
       "title": "Os teus direitos",
@@ -571,7 +591,21 @@ export const pt = {
     "managePlans": "Gerir planos",
     "groupActivity": "Atividade nos teus grupos",
     "noGroupActivity": "Sem novidades nos teus grupos.",
-    "noNotifications": "Sem notificações."
+    "noNotifications": "Sem notificações.",
+    "forYou": "Para si",
+    "forYouHint": "Com base no que escolheu seguir.",
+    "forYouEmpty": "Nada nas próximas duas semanas para o que segue. Experimente seguir mais temas ou uma cidade.",
+    "why": {
+      "org": "Organização que segue",
+      "city": "Em {city}",
+      "category": "Segue {topic}",
+      "accessible": "Acessibilidade confirmada"
+    },
+    "personalise": "Mostre-nos o que procura",
+    "personaliseBody": "Escolha uma cidade e alguns temas em 30 segundos. Opcional.",
+    "personaliseCta": "Personalizar",
+    "dismiss": "Agora não",
+    "editFollows": "Editar o que sigo"
   },
   "discover": {
     "title": "Descobrir eventos",
@@ -1072,7 +1106,9 @@ export const pt = {
       "event_cancelled": "«{title}» foi cancelado. Motivo: {reason}",
       "event_rescheduled": "«{title}» mudou de data: {startsAt}.",
       "event_announcement": "Anúncio de «{title}»: {body}",
-      "generic": "Tens uma nova notificação."
+      "generic": "Tens uma nova notificação.",
+      "event_reminder": "Lembrete: “{title}” começa {startsAt}",
+      "digest_ready": "O seu resumo: {n} {n|evento|eventos} do que segue"
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -1111,7 +1147,15 @@ export const pt = {
       },
       "quietHint": "Durante o período de silêncio não enviamos alertas.",
       "save": "Guardar perfil",
-      "saved": "Perfil guardado."
+      "saved": "Perfil guardado.",
+      "reminders": "Lembrete 24 horas antes de eventos a que vou",
+      "eventChanges": "Alertas push quando um evento a que vou muda ou é cancelado",
+      "alertsHint": "As notificações na app ficam sempre na sua caixa. As horas de silêncio só suspendem o push.",
+      "digestPreview": "Se o resumo saísse agora teria {n} {n|evento|eventos}.",
+      "digestEmpty": "Se nada corresponder ao que segue, não enviamos nada.",
+      "follows": "O que sigo",
+      "followsNone": "Ainda não segue cidades, temas ou organizações.",
+      "unfollow": "Deixar de seguir {name}"
     },
     "privacy": {
       "intro": "Tu controlas os teus dados. Nunca os vendemos e podes exportá-los ou apagar a conta a qualquer momento.",
@@ -1215,7 +1259,9 @@ export const pt = {
       "going": "Vão",
       "waitlist": "Em lista de espera",
       "saves": "Guardados",
-      "volunteers": "Voluntariado"
+      "volunteers": "Voluntariado",
+      "views30": "Visitas (30 dias)",
+      "measured": "Contagens reais: as visitas excluem robôs e a sua equipa."
     },
     "status": {
       "draft": "Rascunho",
@@ -1244,7 +1290,8 @@ export const pt = {
       "roleTitle": "Nome da função",
       "slots": "Vagas",
       "shiftStart": "Início do turno",
-      "shiftEnd": "Fim do turno"
+      "shiftEnd": "Fim do turno",
+      "roster": "Inscritos"
     },
     "verification": {
       "unverified": "Não verificada",
@@ -1290,8 +1337,8 @@ export const pt = {
       }
     },
     "extract": {
-      "title": "Criar a partir de texto ou ligação",
-      "intro": "Cola o texto de um cartaz, mensagem ou página, ou indica uma ligação pública. A IA preenche um rascunho — revês tudo e nada é publicado automaticamente.",
+      "title": "Criar a partir de texto, cartaz ou link",
+      "intro": "Cole o texto, dite-o, carregue um cartaz (imagem ou PDF) ou indique um link público. A IA preenche um rascunho — revê tudo e nada é publicado automaticamente.",
       "fromText": "Texto",
       "fromLink": "Ligação",
       "textLabel": "Texto do evento",
@@ -1302,7 +1349,18 @@ export const pt = {
       "applied": "Rascunho preenchido. Revê os campos assinalados.",
       "fromWorkflow": "Rascunho do Concierge carregado no formulário. Nada foi guardado nem publicado — revê e guarda quando quiseres.",
       "reviewTitle": "Revisão obrigatória",
-      "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado."
+      "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado.",
+      "fromFile": "Cartaz ou PDF",
+      "fileLabel": "Imagem ou PDF do evento",
+      "fileHint": "JPEG, PNG, WebP ou PDF com texto (até 1,4 MB). As imagens são reduzidas no seu dispositivo e os metadados (como a localização GPS) são removidos. O ficheiro não é guardado.",
+      "dictate": "Ditar",
+      "dictateStop": "Parar de ditar",
+      "listening": "A ouvir…",
+      "dictateHint": "O reconhecimento de voz é feito pelo seu navegador e pode ser processado pelo fornecedor do navegador. Nada é gravado pelo OpenPride.",
+      "imageRead": "Imagem lida. Os metadados foram removidos e a imagem não foi guardada.",
+      "pdfRead": "PDF lido ({n} {n|página|páginas}). O ficheiro não foi guardado.",
+      "evidenceTitle": "De onde veio cada valor",
+      "evidenceHint": "Excertos do material que a IA usou. Confirme-os antes de guardar."
     },
     "event": {
       "newTitle": "Novo evento",
@@ -1436,6 +1494,18 @@ export const pt = {
         "approved": "Aprovar",
         "exported": "Marcar como publicado"
       }
+    },
+    "repeat": {
+      "title": "Repetir evento",
+      "intro": "Cria as próximas datas como rascunhos, à mesma hora local (incluindo mudanças de hora). Publique cada uma quando estiver pronta.",
+      "every": "Repetir",
+      "weekly": "Todas as semanas",
+      "biweekly": "De 2 em 2 semanas",
+      "monthly": "Todos os meses",
+      "count": "Quantas datas",
+      "create": "Criar rascunhos",
+      "done": "{n} {n|rascunho criado|rascunhos criados}.",
+      "skipped": "{n} já existia(m)."
     }
   },
   "admin": {
@@ -1458,7 +1528,11 @@ export const pt = {
         "passport_entry_saved": "Entrada do passaporte guardada",
         "calendar_feed_enabled": "Subscrição do calendário ativada",
         "push_enabled": "Notificações ativadas",
-        "signup_completed": "Registo concluído"
+        "signup_completed": "Registo concluído",
+        "onboarding_completed": "Boas-vindas concluídas",
+        "onboarding_skipped": "Boas-vindas ignoradas",
+        "topic_followed": "Tema seguido",
+        "alerts_unsubscribed": "Alertas cancelados"
       }
     },
     "title": "Administração",
@@ -1795,6 +1869,60 @@ export const pt = {
       "sources": "Fontes",
       "addSource": "Adicionar fonte",
       "noSources": "Não há fontes registadas para esta cidade.",
+      "imp": {
+        "open": "Importar",
+        "title": "Importar eventos de {name}",
+        "format": "Formato",
+        "paste": "Conteúdo do ficheiro",
+        "pasteHint": "Cole um calendário .ics ou um CSV com linha de cabeçalho (título, início, …).",
+        "fetch": "Obter a partir do URL da fonte",
+        "category": "Categoria por omissão",
+        "preview": "Pré-visualizar",
+        "commit": "Publicar {n} {n|evento|eventos}",
+        "commitHint": "Cria e atualiza eventos com a atribuição e licença desta fonte. Pode ser revertido.",
+        "termsFirst": "Reveja os termos desta fonte antes de publicar.",
+        "nothing": "Nada para publicar.",
+        "committed": "Importado: {c} criados, {u} atualizados.",
+        "history": "Importações recentes",
+        "noHistory": "Ainda não há importações.",
+        "rollback": "Reverter",
+        "rollbackTitle": "Reverter esta importação?",
+        "rollbackBody": "Os eventos criados são removidos (ou cancelados se houver inscrições). Os atualizados voltam ao estado anterior.",
+        "rolledBack": "Importação revertida.",
+        "back": "Alterar entrada",
+        "start": "Início",
+        "action": "Resultado",
+        "a": {
+          "create": "Novo",
+          "update": "Atualizar",
+          "unchanged": "Sem alterações",
+          "duplicate": "Possível duplicado",
+          "expired": "Passado",
+          "invalid": "Ignorado"
+        },
+        "st": {
+          "preview": "Pré-visualização",
+          "committed": "Publicada",
+          "rolled_back": "Revertida",
+          "expired": "Expirada"
+        },
+        "r": {
+          "title": "sem título",
+          "start": "início em falta ou inválido",
+          "end": "termina antes de começar",
+          "url": "link inválido",
+          "timezone": "fuso horário desconhecido",
+          "past": "já aconteceu",
+          "duplicate_in_file": "repetido no ficheiro",
+          "cancelled_new": "cancelado, ainda não listado",
+          "similar_event_exists": "semelhante a",
+          "startsAt": "hora",
+          "endsAt": "fim",
+          "venue": "local",
+          "description": "descrição",
+          "status": "estado"
+        }
+      },
       "s": {
         "name": "Nome",
         "kind": "Tipo",
@@ -1999,7 +2127,10 @@ export const pt = {
     "mapPlace": "Local",
     "openOsm": "Abrir zona no OpenStreetMap",
     "osm": "Ver no OpenStreetMap",
-    "coarse": "localização aproximada"
+    "coarse": "localização aproximada",
+    "follow": "Seguir cidade",
+    "following": "A seguir",
+    "followSignIn": "Entre para seguir"
   },
   "places": {
     "title": "Locais",
@@ -2405,5 +2536,109 @@ export const pt = {
     "osm": "OpenStreetMap",
     "apple": "Mapas da Apple",
     "google": "Google Maps"
+  },
+  "welcome": {
+    "title": "Personalize o OpenPride",
+    "sub": "Três escolhas rápidas para mostrarmos primeiro o que lhe interessa. Tudo é opcional.",
+    "privacy": "Nunca pedimos pronomes, identidade de género, orientação ou estado civil. Pode mudar ou apagar tudo no seu perfil.",
+    "city": "Cidade",
+    "cityAny": "Nenhuma em particular",
+    "cityNone": "Ainda não há guias de cidade abertos. Pode seguir temas na mesma.",
+    "topics": "Temas a seguir",
+    "topicsHint": "Usados para recomendações e para o resumo, se o ativar.",
+    "access": "Acessibilidade",
+    "accessHint": "Damos prioridade a eventos onde o organizador confirmou estes recursos.",
+    "role": "Como vai usar o OpenPride? (opcional)",
+    "roleHint": "Só muda o que mostramos primeiro. Não dá permissões.",
+    "roles": {
+      "member": "Descobrir e participar",
+      "organizer": "Organizar eventos",
+      "organization": "Representar uma organização ou espaço",
+      "creator": "Criar conteúdos",
+      "visitor": "Estou de visita"
+    },
+    "roleNone": "Prefiro não dizer",
+    "language": "Idioma",
+    "save": "Guardar e continuar",
+    "skip": "Saltar",
+    "saved": "Preferências guardadas."
+  },
+  "digest": {
+    "subject": "OpenPride: {n} {n|evento|eventos} do que segue",
+    "intro": "Próximos eventos das cidades, temas e organizações que segue:",
+    "why": "Recebe isto porque ativou o resumo. Mude o que segue ou a frequência:",
+    "unsubscribe": "Cancelar o resumo:"
+  },
+  "unsubscribe": {
+    "title": "Cancelar alertas",
+    "body": "Confirme para deixar de receber o resumo por email.",
+    "digest": "Cancelar o resumo",
+    "all": "Cancelar todos os alertas",
+    "done": "Feito. Não vai receber mais o resumo.",
+    "doneAll": "Feito. Todos os alertas estão desligados.",
+    "invalid": "Este link já não é válido. Pode gerir alertas no seu perfil."
+  },
+  "partner": {
+    "open": "Visão geral",
+    "title": "Painel de parceiro",
+    "next": "Próximos passos",
+    "allGood": "Está tudo em dia. Nada precisa da sua atenção agora.",
+    "actions": {
+      "review_corrections": "Rever {n} {n|correção aberta|correções abertas} sugerida(s) pela comunidade",
+      "refresh_listings": "Confirmar {n} {n|evento|eventos} sem atualização há mais de {days} dias",
+      "publish_drafts": "Rever e publicar {n} {n|rascunho|rascunhos}",
+      "approve_social": "Aprovar {n} {n|publicação social|publicações sociais} em espera",
+      "add_event": "Adicionar o próximo evento — não há eventos publicados futuros",
+      "request_verification": "Pedir a verificação da organização na página pública",
+      "add_volunteer_roles": "Criar funções de voluntariado para {n} {n|evento concorrido|eventos concorridos}"
+    },
+    "tiles": {
+      "upcoming": "Próximos eventos",
+      "going": "Presenças confirmadas",
+      "saves": "Guardados",
+      "views30": "Visitas (30 dias)",
+      "corrections": "Correções abertas"
+    },
+    "measured": "Números medidos a partir de registos reais: respostas, guardados e visitas às páginas dos eventos (sem robôs nem visitas da equipa). 30 dias anteriores: {prev} visitas. Nada é estimado.",
+    "corrections": "Correções sugeridas",
+    "noCorrections": "Não há correções abertas.",
+    "correctionsHint": "Atualize o evento e a equipa editorial fecha a correção depois de a verificar.",
+    "correctionKind": {
+      "correction": "Correção",
+      "duplicate": "Duplicado",
+      "stale": "Desatualizado"
+    },
+    "viewListing": "Ver o evento",
+    "listings": "Eventos e rascunhos",
+    "noEvents": "Ainda não há eventos futuros nem rascunhos.",
+    "stale": "Sem atualização há {days}+ dias",
+    "openCorrections": "{n} {n|correção|correções}",
+    "eventStats": "{going} vão · {saves} guardados · {views} visitas (30 d)",
+    "calendar": "Calendário de conteúdos",
+    "noSocial": "Ainda não há rascunhos sociais. Crie-os a partir de um evento publicado.",
+    "calendarHint": "O OpenPride não publica nas redes sociais por si: copie o texto aprovado e publique na sua conta.",
+    "unscheduled": "Sem data",
+    "history": "Histórico da equipa",
+    "noHistory": "Ainda não há atividade registada.",
+    "actorKind": {
+      "agent": "Assistente (rascunho)",
+      "system": "Sistema",
+      "admin": "Equipa OpenPride",
+      "user": "Membro"
+    },
+    "audit": {
+      "org_created": "criou a organização",
+      "org_updated": "atualizou a organização",
+      "org_member_set": "alterou uma função na equipa",
+      "org_member_removed": "removeu um membro da equipa",
+      "org_claim_submitted": "pediu a gestão da organização",
+      "event_created": "criou o evento",
+      "event_updated": "atualizou o evento",
+      "event_published": "publicou o evento",
+      "event_cancelled": "cancelou o evento",
+      "event_announced": "enviou um aviso",
+      "event_draft_deleted": "apagou um rascunho",
+      "event_repeated": "criou datas seguintes"
+    }
   }
 };

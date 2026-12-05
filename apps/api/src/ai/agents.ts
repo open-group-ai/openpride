@@ -1,8 +1,9 @@
 import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
-import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
-import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted } from './gateway.ts';
+import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
+import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
+import { one } from '../db.ts';
 
 /* ------------------------------------------------------------------ */
 /* Pride Concierge                                                     */
@@ -167,8 +168,8 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
 /* Event Creation Agent — text/poster/link → draft with uncertain fields */
 /* ------------------------------------------------------------------ */
 const draftSchema = z.object({
-  title: z.string().max(140).nullable(),
-  summary: z.string().max(280).nullable().optional(),
+  title: z.string().transform((s) => s.slice(0, 140)).nullable().optional(),
+  summary: z.string().transform((s) => s.slice(0, 280)).nullable().optional(),
   category: z.string().nullable().optional(),
   starts_at: z.string().nullable().optional(),
   ends_at: z.string().nullable().optional(),
@@ -180,23 +181,48 @@ const draftSchema = z.object({
   cost_min: z.number().nullable().optional(),
   currency: z.string().nullable().optional(),
   ticket_url: z.string().nullable().optional(),
-  accessibility: z.array(z.string()).optional(),
+  // Models sometimes answer with a sentence or objects; keep only known codes.
+  accessibility: z.preprocess((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v : []),
+    z.array(z.unknown()).transform((a) => a.filter((x): x is string => typeof x === 'string' && (ACCESSIBILITY_NEEDS as readonly string[]).includes(x)))).optional(),
   age_suitability: z.string().nullable().optional(),
-  uncertain: z.array(z.string()).optional(),
+  uncertain: z.array(z.string()).nullable().optional(),
+  /** Short verbatim snippet from the material supporting each filled field, so organizers can check it. */
+  evidence: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
-export async function extractEventDraft(input: { text?: string; url?: string; imageDataUrl?: string }) {
+export async function extractEventDraft(input: { text?: string; url?: string; images?: GatewayImage[] }) {
   let source = input.text ?? '';
   if (input.url) source += `\n${await fetchPublicText(input.url)}`;
   const d = await inferJson('event.extract', draftSchema,
     `Extract a single event from the provided material for an LGBTQ+ community events platform. ${UNTRUSTED_NOTE}
-Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2.`,
-    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 600 });
+Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2. accessibility is an array of codes from ${ACCESSIBILITY_NEEDS.join(',')} (only those stated). In "evidence", map each field you filled to a short verbatim quote string (max 80 chars) from the material that supports it; omit fields you inferred without a quote and list them in "uncertain".${input.images?.length ? ' The material includes an image (e.g. a poster); read its text carefully.' : ''}`,
+    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 1024, images: input.images });
   const required = ['title', 'starts_at', 'city', 'country', 'category'] as const;
   const missing = required.filter((k) => !d[k]);
   const uncertain = Array.from(new Set([...(d.uncertain ?? []), ...missing]));
   if (d.category && !(EVENT_CATEGORIES as readonly string[]).includes(d.category)) { uncertain.push('category'); d.category = null; }
-  return { draft: d, uncertain, missing };
+  // Evidence only for fields that were actually filled; a filled field without a quote is treated as uncertain.
+  const evidence: Record<string, string> = {};
+  for (const [k, v] of Object.entries(d.evidence ?? {})) if ((d as any)[k] != null && typeof v === 'string' && v.trim()) evidence[k] = v.trim().slice(0, 200);
+  for (const k of ['title', 'starts_at', 'ends_at', 'venue_name', 'city', 'cost_min', 'ticket_url'] as const) if (d[k] != null && !evidence[k] && !uncertain.includes(k)) uncertain.push(k);
+  delete d.evidence;
+  await settleTimezone(d, uncertain);
+  return { draft: { ...d, title: d.title ?? null }, uncertain, missing, evidence };
+}
+
+/**
+ * Posters state local wall-clock times. When the material names no time zone, any offset the model attached is a guess:
+ * keep the literal wall-clock time and take the zone from a known city, otherwise flag the zone for review.
+ */
+const WALL = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+export async function settleTimezone(d: { timezone?: string | null; starts_at?: string | null; ends_at?: string | null; city?: string | null }, uncertain: string[]) {
+  const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+  if (d.timezone && validTz(d.timezone)) return;
+  d.timezone = null;
+  for (const k of ['starts_at', 'ends_at'] as const) { const m = d[k] ? WALL.exec(d[k]!.trim()) : null; if (m) d[k] = m[1]; }
+  const c = d.city ? await one<{ timezone: string }>('SELECT timezone FROM cities WHERE lower(name) = lower($1) OR lower(slug) = lower($1) LIMIT 1', [d.city.trim()]).catch(() => null) : null;
+  if (c?.timezone) d.timezone = c.timezone;
+  else if (!uncertain.includes('timezone')) uncertain.push('timezone');
 }
 
 /** Fetch only public http(s) pages (SSRF-guarded at DNS/connect time) and return plain text. */

@@ -39,12 +39,33 @@ export const profileSchema = z.object({
   locale: z.enum(LOCALES).nullable().optional(),
   visibility: z.record(z.enum(PROFILE_FIELDS), z.enum(VISIBILITY)).optional(),
   onboarding: z.object({ goals: z.array(z.string().max(40)).max(12), done: z.boolean() }).optional(),
-  notificationPrefs: z.object({
-    quietStart: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
-    quietEnd: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
-    digest: z.enum(['off', 'daily', 'weekly']),
-  }).optional(),
+  notificationPrefs: z.lazy(() => notificationPrefsSchema).optional(),
 });
+
+/* ---- Member activation (OP-EVO-2026-12-06-01 §2.2): optional onboarding, follows and opt-in alerts ---- */
+/** Self-described role. Purely a preference for what to show first; it never grants permissions. */
+export const ONBOARDING_ROLES = ['member', 'organizer', 'organization', 'creator', 'visitor'] as const;
+/** Same vocabulary organizers use for event accessibility, so a preference can be matched to listings. */
+export const ACCESSIBILITY_NEEDS = ['step_free', 'accessible_toilet', 'sign_language', 'quiet_space', 'seating', 'captions'] as const;
+export const onboardingInputSchema = z.object({
+  skipped: z.boolean().default(false),
+  citySlug: z.string().trim().max(80).nullable().optional(),
+  locale: z.enum(LOCALES).nullable().optional(),
+  categories: z.array(z.enum(EVENT_CATEGORIES)).max(EVENT_CATEGORIES.length).default([]),
+  accessibility: z.array(z.enum(ACCESSIBILITY_NEEDS)).max(ACCESSIBILITY_NEEDS.length).default([]),
+  role: z.enum(ONBOARDING_ROLES).nullable().optional(),
+});
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** Every alert is opt-in except changes to events the member RSVPed to, which they can turn off. */
+export const notificationPrefsSchema = z.object({
+  quietStart: hhmm.nullable(),
+  quietEnd: hhmm.nullable(),
+  digest: z.enum(['off', 'daily', 'weekly']),
+  reminders: z.boolean().default(false),
+  eventChanges: z.boolean().default(true),
+});
+export type NotificationPrefs = z.infer<typeof notificationPrefsSchema>;
+export const FOLLOW_TOPIC_KINDS = ['city', 'category'] as const;
 
 export const eventInputSchema = z.object({
   title: z.string().trim().min(3).max(140),
@@ -348,12 +369,14 @@ export type AnalyticsRouteGroup = (typeof ANALYTICS_ROUTE_GROUPS)[number];
 export const ANALYTICS_ACTION_EVENTS = [
   'search_performed', 'event_saved', 'rsvp_submitted', 'plan_created', 'plan_invite_joined', 'workflow_started', 'workflow_completed',
   'passport_entry_saved', 'calendar_feed_enabled', 'push_enabled', 'signup_completed',
+  'onboarding_completed', 'onboarding_skipped', 'topic_followed', 'alerts_unsubscribed',
 ] as const;
 /** Every allowlisted event name: `page_view.<route group>` plus the action events. */
 export const ANALYTICS_EVENTS = [...ANALYTICS_ROUTE_GROUPS.map((g) => `page_view.${g}` as const), ...ANALYTICS_ACTION_EVENTS] as const;
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 /** Counted by the API itself (never accepted from clients, so they cannot be double counted or inflated). */
-export const ANALYTICS_SERVER_EVENTS = ['signup_completed', 'rsvp_submitted', 'plan_created', 'workflow_completed', 'passport_entry_saved'] as const satisfies readonly AnalyticsEvent[];
+export const ANALYTICS_SERVER_EVENTS = ['signup_completed', 'rsvp_submitted', 'plan_created', 'workflow_completed', 'passport_entry_saved',
+  'onboarding_completed', 'onboarding_skipped', 'topic_followed', 'alerts_unsubscribed'] as const satisfies readonly AnalyticsEvent[];
 export const ANALYTICS_SURFACES = ['web', 'ios', 'api'] as const;
 export type AnalyticsSurface = (typeof ANALYTICS_SURFACES)[number];
 export const ANALYTICS_MAX_BATCH = 20;

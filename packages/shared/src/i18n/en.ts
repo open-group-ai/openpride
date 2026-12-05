@@ -166,6 +166,15 @@ export const en: Messages = {
     }
   },
   "errors": {
+    "city_required": "Imports need a city source. National sources cannot be imported into a city.",
+    "source_disabled": "This source is disabled. Re-enable it first.",
+    "fields_not_allowed": "This source does not allow importing title and start time.",
+    "empty_input": "Paste the file contents or choose to fetch from the source URL.",
+    "no_records": "No events were found in this file.",
+    "not_preview": "This preview was already committed or discarded.",
+    "preview_expired": "This preview is older than one hour. Run a new preview.",
+    "terms_not_reviewed": "A person must review this source's terms before importing.",
+    "not_committed": "Only committed imports can be rolled back.",
     "not_configured": "This feature is not configured on this server.",
     "endpoint_not_allowed": "This browser's push service is not supported.",
     "too_many_subscriptions": "Too many devices have notifications enabled. Turn one off first.",
@@ -228,7 +237,18 @@ export const en: Messages = {
     "passport_disabled": "Your Passport is turned off.",
     "ref_not_found": "That item is no longer publicly available.",
     "plan_full": "This plan already has the maximum of 100 items.",
-    "owner_cannot_leave": "The plan’s creator can’t leave; you can delete it instead."
+    "owner_cannot_leave": "The plan’s creator can’t leave; you can delete it instead.",
+    "unknown_city": "That city does not exist.",
+    "invalid_token": "This link is no longer valid.",
+    "unsupported_type": "Unsupported file type. Use JPEG, PNG, WebP or PDF.",
+    "type_mismatch": "The file content does not match its type.",
+    "file_too_large": "File too large (max 1.4 MB).",
+    "image_too_large": "Image still too large after resizing. Try a smaller image.",
+    "empty_file": "The file is empty.",
+    "corrupt_image": "The image could not be read.",
+    "corrupt_pdf": "The PDF could not be read.",
+    "pdf_no_text": "This PDF has no readable text (it is a scan). Upload an image of the poster instead.",
+    "event_cancelled": "This event was cancelled."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -419,7 +439,7 @@ export const en: Messages = {
     },
     "s6": {
       "title": "Artificial intelligence",
-      "p1": "Requests to Pride Concierge and to the organising tools are processed through Open Group's inference gateway. Requests are not used to train models or to profile you. When you're signed in, we keep your conversation history so you can pick up where you left off — you can delete it at any time on the Concierge page."
+      "p1": "Requests to Pride Concierge and to the organising tools are processed through Open Group's inference gateway. Requests are not used to train models or to profile you. When you're signed in, we keep your conversation history so you can pick up where you left off — you can delete it at any time on the Concierge page. Conversation text is cleared automatically after 180 days without activity."
     },
     "s7": {
       "title": "Your rights",
@@ -573,7 +593,21 @@ export const en: Messages = {
     "managePlans": "Manage plans",
     "groupActivity": "Activity in your groups",
     "noGroupActivity": "Nothing new in your groups.",
-    "noNotifications": "No notifications."
+    "noNotifications": "No notifications.",
+    "forYou": "For you",
+    "forYouHint": "Based on what you chose to follow.",
+    "forYouEmpty": "Nothing in the next two weeks for what you follow. Try following more topics or a city.",
+    "why": {
+      "org": "Organization you follow",
+      "city": "In {city}",
+      "category": "You follow {topic}",
+      "accessible": "Confirmed accessibility"
+    },
+    "personalise": "Tell us what you are looking for",
+    "personaliseBody": "Pick a city and a few topics in 30 seconds. Optional.",
+    "personaliseCta": "Personalize",
+    "dismiss": "Not now",
+    "editFollows": "Edit what I follow"
   },
   "discover": {
     "title": "Discover events",
@@ -1074,7 +1108,9 @@ export const en: Messages = {
       "event_cancelled": "“{title}” has been cancelled. Reason: {reason}",
       "event_rescheduled": "“{title}” has a new date: {startsAt}.",
       "event_announcement": "Announcement for “{title}”: {body}",
-      "generic": "You have a new notification."
+      "generic": "You have a new notification.",
+      "event_reminder": "Reminder: “{title}” starts {startsAt}",
+      "digest_ready": "Your digest: {n} upcoming {n|event|events} from what you follow"
     },
     "orgRoles": {
       "owner": "owner",
@@ -1113,7 +1149,15 @@ export const en: Messages = {
       },
       "quietHint": "We don't send alerts during quiet hours.",
       "save": "Save profile",
-      "saved": "Profile saved."
+      "saved": "Profile saved.",
+      "reminders": "Reminder 24 hours before events I am going to",
+      "eventChanges": "Push alerts when an event I am going to changes or is cancelled",
+      "alertsHint": "In-app notifications always stay in your inbox. Quiet hours only pause push.",
+      "digestPreview": "If the digest went out now it would have {n} {n|event|events}.",
+      "digestEmpty": "If nothing matches what you follow, we send nothing.",
+      "follows": "What I follow",
+      "followsNone": "You do not follow any cities, topics or organizations yet.",
+      "unfollow": "Unfollow {name}"
     },
     "privacy": {
       "intro": "You control your data. We never sell it, and you can export it or delete your account at any time.",
@@ -1217,7 +1261,9 @@ export const en: Messages = {
       "going": "Going",
       "waitlist": "On the waitlist",
       "saves": "Saved",
-      "volunteers": "Volunteering"
+      "volunteers": "Volunteering",
+      "views30": "Views (30 days)",
+      "measured": "Real counts: views exclude bots and your team."
     },
     "status": {
       "draft": "Draft",
@@ -1246,7 +1292,8 @@ export const en: Messages = {
       "roleTitle": "Role name",
       "slots": "Spots",
       "shiftStart": "Shift start",
-      "shiftEnd": "Shift end"
+      "shiftEnd": "Shift end",
+      "roster": "Signed up"
     },
     "verification": {
       "unverified": "Unverified",
@@ -1292,8 +1339,8 @@ export const en: Messages = {
       }
     },
     "extract": {
-      "title": "Create from text or link",
-      "intro": "Paste the text from a poster, message or page, or enter a public link. The AI fills in a draft — you review everything and nothing is published automatically.",
+      "title": "Create from text, poster or link",
+      "intro": "Paste or dictate the text, upload a poster (image or PDF), or enter a public link. The AI fills in a draft — you review everything and nothing is published automatically.",
       "fromText": "Text",
       "fromLink": "Link",
       "textLabel": "Event text",
@@ -1304,7 +1351,18 @@ export const en: Messages = {
       "applied": "Draft filled in. Review the highlighted fields.",
       "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published — review it and save when ready.",
       "reviewTitle": "Review required",
-      "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published."
+      "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published.",
+      "fromFile": "Poster or PDF",
+      "fileLabel": "Event image or PDF",
+      "fileHint": "JPEG, PNG, WebP or a PDF with text (up to 1.4 MB). Images are resized on your device and metadata (such as GPS location) is removed. The file is not stored.",
+      "dictate": "Dictate",
+      "dictateStop": "Stop dictating",
+      "listening": "Listening…",
+      "dictateHint": "Speech recognition is done by your browser and may be processed by the browser vendor. OpenPride records nothing.",
+      "imageRead": "Image read. Metadata was removed and the image was not stored.",
+      "pdfRead": "PDF read ({n} {n|page|pages}). The file was not stored.",
+      "evidenceTitle": "Where each value came from",
+      "evidenceHint": "Excerpts from the material the AI used. Check them before saving."
     },
     "event": {
       "newTitle": "New event",
@@ -1438,6 +1496,18 @@ export const en: Messages = {
         "approved": "Approve",
         "exported": "Mark as posted"
       }
+    },
+    "repeat": {
+      "title": "Repeat event",
+      "intro": "Creates the next dates as drafts at the same local time (daylight saving included). Publish each one when it is ready.",
+      "every": "Repeat",
+      "weekly": "Every week",
+      "biweekly": "Every 2 weeks",
+      "monthly": "Every month",
+      "count": "How many",
+      "create": "Create drafts",
+      "done": "{n} {n|draft|drafts} created.",
+      "skipped": "{n} already existed."
     }
   },
   "admin": {
@@ -1460,7 +1530,11 @@ export const en: Messages = {
         "passport_entry_saved": "Passport entry saved",
         "calendar_feed_enabled": "Calendar feed enabled",
         "push_enabled": "Notifications enabled",
-        "signup_completed": "Sign-up completed"
+        "signup_completed": "Sign-up completed",
+        "onboarding_completed": "Onboarding completed",
+        "onboarding_skipped": "Onboarding skipped",
+        "topic_followed": "Topic followed",
+        "alerts_unsubscribed": "Alerts unsubscribed"
       }
     },
     "title": "Administration",
@@ -1797,6 +1871,60 @@ export const en: Messages = {
       "sources": "Sources",
       "addSource": "Add source",
       "noSources": "No sources registered for this city.",
+      "imp": {
+        "open": "Import",
+        "title": "Import events from {name}",
+        "format": "Format",
+        "paste": "File contents",
+        "pasteHint": "Paste an .ics calendar or CSV with a header row (title, start, …).",
+        "fetch": "Fetch from the source URL instead",
+        "category": "Default category",
+        "preview": "Preview",
+        "commit": "Publish {n} {n|event|events}",
+        "commitHint": "Creates and updates events with this source's attribution and licence. You can roll it back.",
+        "termsFirst": "Review this source's terms before publishing.",
+        "nothing": "Nothing to publish.",
+        "committed": "Imported: {c} created, {u} updated.",
+        "history": "Recent imports",
+        "noHistory": "No imports yet.",
+        "rollback": "Roll back",
+        "rollbackTitle": "Roll back this import?",
+        "rollbackBody": "Created events are removed (or cancelled if people have RSVPed). Updated events return to their previous state.",
+        "rolledBack": "Import rolled back.",
+        "back": "Change input",
+        "start": "Starts",
+        "action": "Result",
+        "a": {
+          "create": "New",
+          "update": "Update",
+          "unchanged": "Unchanged",
+          "duplicate": "Possible duplicate",
+          "expired": "Past",
+          "invalid": "Skipped"
+        },
+        "st": {
+          "preview": "Preview",
+          "committed": "Published",
+          "rolled_back": "Rolled back",
+          "expired": "Expired"
+        },
+        "r": {
+          "title": "missing title",
+          "start": "missing or invalid start",
+          "end": "ends before it starts",
+          "url": "invalid link",
+          "timezone": "unknown time zone",
+          "past": "already happened",
+          "duplicate_in_file": "repeated in file",
+          "cancelled_new": "cancelled, not yet listed",
+          "similar_event_exists": "similar to",
+          "startsAt": "time",
+          "endsAt": "end",
+          "venue": "venue",
+          "description": "description",
+          "status": "status"
+        }
+      },
       "s": {
         "name": "Name",
         "kind": "Type",
@@ -2001,7 +2129,10 @@ export const en: Messages = {
     "mapPlace": "Place",
     "openOsm": "Open area in OpenStreetMap",
     "osm": "View on OpenStreetMap",
-    "coarse": "approximate location"
+    "coarse": "approximate location",
+    "follow": "Follow city",
+    "following": "Following",
+    "followSignIn": "Sign in to follow"
   },
   "places": {
     "title": "Places",
@@ -2407,5 +2538,109 @@ export const en: Messages = {
     "osm": "OpenStreetMap",
     "apple": "Apple Maps",
     "google": "Google Maps"
+  },
+  "welcome": {
+    "title": "Make OpenPride yours",
+    "sub": "Three quick choices so we show what matters to you first. Everything is optional.",
+    "privacy": "We never ask for pronouns, gender identity, orientation or relationship status. You can change or clear everything in your profile.",
+    "city": "City",
+    "cityAny": "No particular city",
+    "cityNone": "No city guides are open yet. You can still follow topics.",
+    "topics": "Topics to follow",
+    "topicsHint": "Used for recommendations and for the digest, if you turn it on.",
+    "access": "Accessibility",
+    "accessHint": "We prioritise events where the organizer confirmed these features.",
+    "role": "How will you use OpenPride? (optional)",
+    "roleHint": "Only changes what we show first. It grants no permissions.",
+    "roles": {
+      "member": "Discover and take part",
+      "organizer": "Organize events",
+      "organization": "Represent an organization or venue",
+      "creator": "Create content",
+      "visitor": "I am visiting"
+    },
+    "roleNone": "Prefer not to say",
+    "language": "Language",
+    "save": "Save and continue",
+    "skip": "Skip",
+    "saved": "Preferences saved."
+  },
+  "digest": {
+    "subject": "OpenPride: {n} upcoming {n|event|events} you follow",
+    "intro": "Upcoming events from the cities, topics and organizations you follow:",
+    "why": "You get this because you turned on the digest. Change what you follow or how often:",
+    "unsubscribe": "Unsubscribe from the digest:"
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe",
+    "body": "Confirm to stop receiving the email digest.",
+    "digest": "Unsubscribe from the digest",
+    "all": "Turn off all alerts",
+    "done": "Done. You will not receive the digest any more.",
+    "doneAll": "Done. All alerts are off.",
+    "invalid": "This link is no longer valid. You can manage alerts in your profile."
+  },
+  "partner": {
+    "open": "Overview",
+    "title": "Partner overview",
+    "next": "Next steps",
+    "allGood": "Everything is up to date. Nothing needs your attention right now.",
+    "actions": {
+      "review_corrections": "Review {n} open {n|correction|corrections} suggested by the community",
+      "refresh_listings": "Confirm {n} {n|listing|listings} not updated in over {days} days",
+      "publish_drafts": "Review and publish {n} {n|draft|drafts}",
+      "approve_social": "Approve {n} social {n|draft|drafts} awaiting approval",
+      "add_event": "Add your next event — there are no upcoming published events",
+      "request_verification": "Request verification from your public page",
+      "add_volunteer_roles": "Add volunteer roles to {n} busy {n|event|events}"
+    },
+    "tiles": {
+      "upcoming": "Upcoming events",
+      "going": "Going",
+      "saves": "Saved",
+      "views30": "Views (30 days)",
+      "corrections": "Open corrections"
+    },
+    "measured": "Measured from real records: RSVPs, saves and event page views (excluding bots and your team). Previous 30 days: {prev} views. Nothing is estimated.",
+    "corrections": "Suggested corrections",
+    "noCorrections": "There are no open corrections.",
+    "correctionsHint": "Update the listing; the editorial team closes the correction after checking it.",
+    "correctionKind": {
+      "correction": "Correction",
+      "duplicate": "Duplicate",
+      "stale": "Out of date"
+    },
+    "viewListing": "View listing",
+    "listings": "Listings and drafts",
+    "noEvents": "No upcoming events or drafts yet.",
+    "stale": "Not updated in {days}+ days",
+    "openCorrections": "{n} {n|correction|corrections}",
+    "eventStats": "{going} going · {saves} saved · {views} views (30 d)",
+    "calendar": "Content calendar",
+    "noSocial": "No social drafts yet. Create them from a published event.",
+    "calendarHint": "OpenPride never posts to social networks for you: copy the approved text and post it from your account.",
+    "unscheduled": "Unscheduled",
+    "history": "Team history",
+    "noHistory": "No recorded activity yet.",
+    "actorKind": {
+      "agent": "Assistant (draft)",
+      "system": "System",
+      "admin": "OpenPride team",
+      "user": "Member"
+    },
+    "audit": {
+      "org_created": "created the organization",
+      "org_updated": "updated the organization",
+      "org_member_set": "changed a team role",
+      "org_member_removed": "removed a team member",
+      "org_claim_submitted": "submitted a claim",
+      "event_created": "created the event",
+      "event_updated": "updated the event",
+      "event_published": "published the event",
+      "event_cancelled": "cancelled the event",
+      "event_announced": "sent an announcement",
+      "event_draft_deleted": "deleted a draft",
+      "event_repeated": "created next occurrences"
+    }
   }
 };
