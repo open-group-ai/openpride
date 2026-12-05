@@ -1126,7 +1126,7 @@ export const es: Messages = {
       "digest_ready": "Tu resumen: {n} {n|evento|eventos} de lo que sigues",
       "volunteer_message": "Voluntariado en “{title}”: {body}",
       "volunteer_shift_changed": "Ha cambiado el horario de tu turno en “{title}”.",
-      "source_changes_pending": "La fuente «{title}» tiene {n} {n|cambio|cambios} pendientes de revisión. Abre Admin › Lanzamiento de ciudad para previsualizar e importar.",
+      "source_changes_pending": "La fuente «{title}» tiene {n} {n|cambio|cambios} pendientes de revisión. Abre Admin › Lanzamiento de ciudades para previsualizar e importar.",
       "org_invited": "Te invitaron al equipo de «{title}» como {role}. Acepta o rechaza en Organizar.",
       "org_invite_accepted": "{from} aceptó tu invitación y se unió al equipo como {role}."
     },

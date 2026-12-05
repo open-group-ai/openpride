@@ -1124,8 +1124,8 @@ export const pt = {
       "digest_ready": "O seu resumo: {n} {n|evento|eventos} do que segue",
       "volunteer_message": "Voluntariado em “{title}”: {body}",
       "volunteer_shift_changed": "O horário do seu turno em “{title}” mudou.",
-      "source_changes_pending": "A fonte “{title}” tem {n} {n|alteração|alterações} à espera de revisão. Abra Admin › Lançamento de cidade para pré-visualizar e importar.",
-      "org_invited": "Foi convidado para a equipa de “{title}” como {role}. Aceite ou recuse em Organizar.",
+      "source_changes_pending": "A fonte «{title}» tem {n} {n|alteração|alterações} à espera de revisão. Abre Admin › Lançamento de cidades para pré-visualizar e importar.",
+      "org_invited": "Convidaram-te para a equipa de «{title}» como {role}. Aceita ou recusa em Organizar.",
       "org_invite_accepted": "{from} aceitou o convite e entrou na equipa como {role}."
     },
     "orgRoles": {
@@ -1354,7 +1354,7 @@ export const pt = {
       "members": "Equipa",
       "memberAdded": "Pessoa adicionada à equipa.",
       "memberRemoved": "Pessoa removida da equipa.",
-      "addMemberEmail": "Email da pessoa que quer convidar",
+      "addMemberEmail": "Email de quem queres convidar",
       "addMemberHint": "A pessoa tem de ter conta no OpenPride.",
       "role": "Função",
       "errors": {
@@ -1550,10 +1550,10 @@ export const pt = {
     },
     "invites": {
       "title": "Convites para equipas",
-      "line": "{from} convidou-o para {org} como {role}.",
+      "line": "{from} convidou-te para {org} como {role}.",
       "accept": "Aceitar",
       "decline": "Recusar",
-      "joined": "Entrou na equipa.",
+      "joined": "Entraste na equipa.",
       "declined": "Convite recusado."
     }
   },
