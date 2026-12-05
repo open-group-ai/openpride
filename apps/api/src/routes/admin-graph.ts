@@ -1,0 +1,165 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { cityLaunchSchema, correctionResolveSchema, graphEdgeInputSchema, placeInputSchema, placeVerifySchema } from '@openpride/shared';
+import { one, pool, q } from '../db.ts';
+import { requireRole } from '../auth.ts';
+import { audit } from '../lib/audit.ts';
+import { isUuid, uniqueSlug } from '../lib/security.ts';
+import { listCapabilities } from '../lib/integrations.ts';
+import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
+
+/**
+ * City Graph administration. Consequential decisions (verification, launch status, correction
+ * outcomes) are made by a signed-in human admin/moderator and audited. AI-operated or demo
+ * accounts can never verify.
+ */
+function requireHumanAdmin(req: FastifyRequest, reply: FastifyReply, role: 'admin' | 'moderator' = 'admin') {
+  const a = requireRole(req, reply, role); if (!a) return null;
+  if (a.account_type !== 'real' && a.account_type !== 'internal') { reply.code(403).send({ error: 'human_reviewer_required' }); return null; }
+  return a;
+}
+
+const page = (qs: any) => ({ limit: Math.min(Number(qs.limit) || 50, 200), offset: Math.max(Number(qs.offset) || 0, 0) });
+
+export function adminGraphRoutes(app: FastifyInstance) {
+  /* Corrections queue */
+  app.get('/api/v1/admin/corrections', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const qs = req.query as any; const { limit, offset } = page(qs);
+    const status = ['open', 'accepted', 'rejected', 'duplicate'].includes(qs.status) ? qs.status : 'open';
+    const rows = await q(`SELECT c.id, c.entity_kind, c.entity_id, c.kind, c.body, c.duplicate_of, c.status, c.resolution, c.reviewed_at, c.created_at,
+        (c.reporter_id IS NOT NULL) AS has_reporter FROM corrections c WHERE c.status = $1 ORDER BY c.created_at LIMIT $2 OFFSET $3`, [status, limit, offset]);
+    const corrections = [];
+    for (const r of rows) corrections.push({ ...r, entity: await one(entitySummarySql(r.entity_kind), [r.entity_id]) });
+    return { corrections };
+  });
+
+  app.post('/api/v1/admin/corrections/:id/resolve', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply, 'moderator'); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = correctionResolveSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const r = await one(`UPDATE corrections SET status = $2, resolution = $3, reviewed_by = $4, reviewed_at = now() WHERE id = $1 AND status = 'open'
+      RETURNING id, entity_kind, entity_id, status`, [id, p.data.status, p.data.resolution, a.id]);
+    if (!r) return reply.code(409).send({ error: 'not_open' });
+    // An accepted stale report marks the record for re-check; content edits stay a separate, explicit admin action.
+    if (p.data.status === 'accepted' && r.entity_kind === 'place') await pool.query(`UPDATE places SET next_review_at = now(), updated_at = now() WHERE id = $1`, [r.entity_id]);
+    if (p.data.status === 'accepted' && r.entity_kind === 'organization') await pool.query(`UPDATE organizations SET next_review_at = now() WHERE id = $1`, [r.entity_id]);
+    await audit(a.id, 'correction.resolved', { kind: 'correction', id }, { status: p.data.status, entity: `${r.entity_kind}:${r.entity_id}` }, 'admin');
+    return { correction: r };
+  });
+
+  /* Places */
+  app.get('/api/v1/admin/places', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const qs = req.query as any; const { limit, offset } = page(qs);
+    const params: unknown[] = [limit, offset]; const w = ['true'];
+    if (['draft', 'active', 'closed', 'hidden'].includes(qs.status)) { params.push(qs.status); w.push(`p.status = $${params.length}`); }
+    const rows = await q(`SELECT ${PLACE_COLS}, p.owner_consent_at, p.consent_status, c.slug AS city_slug, (p.verified_by IS NOT NULL) AS human_verified
+      FROM places p LEFT JOIN neighborhoods n ON n.id = p.neighborhood_id JOIN cities c ON c.id = p.city_id WHERE ${w.join(' AND ')}
+      ORDER BY p.updated_at DESC LIMIT $1 OFFSET $2`, params);
+    return { places: rows.map(publicPlace) };
+  });
+
+  app.post('/api/v1/admin/places', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const p = placeInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const d = p.data;
+    if (d.queerOwned && !d.ownerConsentAt) return reply.code(400).send({ error: 'owner_consent_required' });
+    const city = await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [d.citySlug]);
+    if (!city) return reply.code(400).send({ error: 'unknown_city' });
+    const hood = d.neighborhoodSlug ? await one<{ id: string }>('SELECT id FROM neighborhoods WHERE city_id = $1 AND slug = $2', [city.id, d.neighborhoodSlug]) : null;
+    // New places start as drafts with no trust claim; a separate human verification publishes them.
+    const row = await one<{ id: string; slug: string; status: string }>(`INSERT INTO places(slug, name, kind, description, city_id, neighborhood_id, org_id, address, lat, lng, website, languages,
+        accessibility, queer_owned, owner_consent_at, consent_status, source_provider, source_id, canonical_url, source_attribution, data_license, created_by)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) RETURNING id, slug, status`,
+      [uniqueSlug(d.name), d.name, d.kind, d.description, city.id, hood?.id ?? null, d.orgId ?? null, d.address ?? null, d.lat ?? null, d.lng ?? null, d.website ?? null,
+       d.languages, JSON.stringify(d.accessibility), d.queerOwned, d.ownerConsentAt ?? null, d.queerOwned ? 'granted' : 'not_required',
+       d.sourceProvider, d.sourceId ?? null, d.canonicalUrl ?? null, d.sourceAttribution ?? null, d.dataLicense ?? null, a.id]);
+    await audit(a.id, 'place.created', { kind: 'place', id: row!.id }, {}, 'admin');
+    return reply.code(201).send(row);
+  });
+
+  app.patch('/api/v1/admin/places/:id', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const { status: _s, ...fields } = body;
+    const p = placeInputSchema.partial().safeParse(fields);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    // Only fields actually sent are changed (schema defaults must never overwrite stored values).
+    const d = Object.fromEntries(Object.entries(p.data).filter(([k]) => Object.hasOwn(fields, k))) as Partial<typeof p.data>;
+    const status = ['draft', 'closed', 'hidden'].includes(String(body.status)) ? String(body.status) : null; // 'active' only via verify
+    if (d.queerOwned && !d.ownerConsentAt && !(await one('SELECT 1 FROM places WHERE id = $1 AND owner_consent_at IS NOT NULL', [id]))) return reply.code(400).send({ error: 'owner_consent_required' });
+    const r = await one(`UPDATE places SET name = coalesce($2, name), kind = coalesce($3, kind), description = coalesce($4, description), address = coalesce($5, address),
+        lat = coalesce($6, lat), lng = coalesce($7, lng), website = coalesce($8, website), accessibility = coalesce($9::jsonb, accessibility),
+        queer_owned = coalesce($10, queer_owned), owner_consent_at = coalesce($11, owner_consent_at), canonical_url = coalesce($12, canonical_url),
+        source_attribution = coalesce($13, source_attribution), data_license = coalesce($14, data_license), status = coalesce($15, status), updated_at = now()
+      WHERE id = $1 RETURNING id, slug, status`, [id, d.name ?? null, d.kind ?? null, d.description ?? null, d.address ?? null, d.lat ?? null, d.lng ?? null, d.website ?? null,
+        d.accessibility ? JSON.stringify(d.accessibility) : null, d.queerOwned ?? null, d.ownerConsentAt ?? null, d.canonicalUrl ?? null, d.sourceAttribution ?? null, d.dataLicense ?? null, status]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    await audit(a.id, 'place.updated', { kind: 'place', id }, { fields: Object.keys(body).slice(0, 20) }, 'admin');
+    return r;
+  });
+
+  /** Human verification: records who checked what and when, sets the review date and publishes the place. */
+  app.post('/api/v1/admin/places/:id/verify', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = placeVerifySchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const r = await one(`UPDATE places SET trust_status = $2, verified_by = $3, verified_at = now(), last_checked_at = now(),
+        next_review_at = now() + make_interval(days => $4), status = 'active', updated_at = now()
+      WHERE id = $1 AND status IN ('draft','active') RETURNING id, slug, status, trust_status, verified_at, next_review_at`, [id, p.data.trustStatus, a.id, p.data.nextReviewDays]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    await audit(a.id, 'place.verified', { kind: 'place', id }, { trustStatus: p.data.trustStatus, evidence: p.data.evidence.slice(0, 500), nextReviewDays: p.data.nextReviewDays }, 'admin');
+    return { place: r };
+  });
+
+  /* Graph edges (public entities only) */
+  app.post('/api/v1/admin/graph/edges', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const p = graphEdgeInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const d = p.data;
+    if (!(await resolvePublic(d.fromKind, d.fromId)) || !(await resolvePublic(d.toKind, d.toId))) return reply.code(400).send({ error: 'entities_must_be_public' });
+    const r = await one(`INSERT INTO graph_edges(from_kind, from_id, rel, to_kind, to_id, source, created_by) VALUES ($1,$2,$3,$4,$5,'admin',$6)
+      ON CONFLICT (from_kind, from_id, rel, to_kind, to_id) DO UPDATE SET source = graph_edges.source RETURNING id`, [d.fromKind, d.fromId, d.rel, d.toKind, d.toId, a.id]);
+    await audit(a.id, 'graph.edge_added', { kind: 'graph_edge', id: String(r.id) }, { rel: d.rel }, 'admin');
+    return reply.code(201).send({ id: r.id });
+  });
+  app.delete('/api/v1/admin/graph/edges/:id', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const id = Number((req.params as any).id); if (!Number.isInteger(id)) return reply.code(404).send({ error: 'not_found' });
+    const r = await pool.query('DELETE FROM graph_edges WHERE id = $1', [id]);
+    if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
+    await audit(a.id, 'graph.edge_removed', { kind: 'graph_edge', id: String(id) }, {}, 'admin');
+    return { ok: true };
+  });
+
+  /* Cities: launch status is a human decision with recorded evidence */
+  app.get('/api/v1/admin/cities', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    return { cities: await q(`SELECT id, slug, name, country, timezone, locale, currency, lat, lng, launch_status, is_demo, updated_at FROM cities ORDER BY name`) };
+  });
+  app.post('/api/v1/admin/cities/:slug/launch-status', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const p = cityLaunchSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const r = await one(`UPDATE cities SET launch_status = $2, updated_at = now() WHERE slug = $1 AND (is_demo = false OR $2 = 'development') RETURNING id, slug, launch_status`, [(req.params as any).slug, p.data.launchStatus]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    await audit(a.id, 'city.launch_status', { kind: 'city', id: r.id }, { launchStatus: p.data.launchStatus, evidence: p.data.evidence.slice(0, 500) }, 'admin');
+    return { city: r };
+  });
+
+  /* Integration capability registry (with internal error details) */
+  app.get('/api/v1/admin/capabilities', async (req, reply) => {
+    if (!requireRole(req, reply, 'admin')) return;
+    return { capabilities: await listCapabilities({ includeErrors: true }) };
+  });
+}
+
+function entitySummarySql(kind: string) {
+  switch (kind) {
+    case 'place': return 'SELECT slug, name, status, trust_status FROM places WHERE id = $1';
+    case 'event': return 'SELECT slug, title AS name, status, trust_status FROM events WHERE id = $1';
+    case 'organization': return 'SELECT slug, name, verification AS status, trust_status FROM organizations WHERE id = $1';
+    case 'resource': return 'SELECT slug, name, NULL AS status, trust_status FROM resources WHERE id = $1';
+    default: return 'SELECT slug, name, launch_status AS status, NULL AS trust_status FROM cities WHERE id = $1';
+  }
+}

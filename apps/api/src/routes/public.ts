@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { isProd } from '../config.ts';
 import { one, q } from '../db.ts';
 import { PUBLIC_EVENT_COLS, searchEvents, searchNews, searchResources, type EventFilters } from '../lib/discovery.ts';
-import { listIntegrations } from '../lib/integrations.ts';
+import { listCapabilities, listIntegrations } from '../lib/integrations.ts';
 import { isUuid } from '../lib/security.ts';
 import { icsForEvents } from '../lib/ics.ts';
 
@@ -73,10 +73,7 @@ export function publicRoutes(app: FastifyInstance) {
     return icsForEvents(rows);
   });
 
-  app.get('/api/v1/cities', async () => ({
-    cities: await q(`SELECT city, country, count(*)::int AS events FROM events e WHERE e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${demoFilter('e')}
-                     GROUP BY city, country ORDER BY events DESC LIMIT 50`),
-  }));
+  // GET /api/v1/cities lives in routes/cities.ts (legacy `cities` shape preserved there).
 
   app.get('/api/v1/organizations', async (req) => {
     const qs = req.query as any; const params: unknown[] = []; const w = [demoFilter('o')];
@@ -168,5 +165,5 @@ export function publicRoutes(app: FastifyInstance) {
     return { events, organizations, groups, news, resources };
   });
 
-  app.get('/api/v1/integrations', async () => ({ integrations: await listIntegrations() }));
+  app.get('/api/v1/integrations', async () => ({ integrations: await listIntegrations(), capabilities: await listCapabilities() }));
 }
