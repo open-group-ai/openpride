@@ -1354,7 +1354,7 @@ export const pt = {
       "members": "Equipa",
       "memberAdded": "Pessoa adicionada à equipa.",
       "memberRemoved": "Pessoa removida da equipa.",
-      "addMemberEmail": "Email de quem queres adicionar",
+      "addMemberEmail": "Email da pessoa que quer convidar",
       "addMemberHint": "A pessoa tem de ter conta no OpenPride.",
       "role": "Função",
       "errors": {

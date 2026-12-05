@@ -1356,7 +1356,7 @@ export const es: Messages = {
       "members": "Equipo",
       "memberAdded": "Persona añadida al equipo.",
       "memberRemoved": "Persona quitada del equipo.",
-      "addMemberEmail": "Correo electrónico de la persona que quieres añadir",
+      "addMemberEmail": "Email de la persona que quieres invitar",
       "addMemberHint": "La persona tiene que tener cuenta en OpenPride.",
       "role": "Rol",
       "errors": {

@@ -51,7 +51,7 @@ function Members({ orgId }: { orgId: string }) {
           <ul className="card divide-y divide-line" role="list">
             {inv.data!.invites.map((i) => (
               <li key={i.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="flex-1 min-w-0 break-all">{i.email}</span>
+                <span className="basis-full sm:basis-0 flex-1 min-w-0 break-all">{i.email}</span>
                 <span className="badge">{t(`organize.roles.${i.role}`)}</span>
                 <span className="text-sub text-[13px]">{t('organize.org.inviteExpires', { date: fmtDate(i.expires_at, locale) })}</span>
                 {(i.role !== 'admin' || myRole === 'owner') && (
