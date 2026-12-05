@@ -1,6 +1,6 @@
 import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
-import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
+import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
 import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
 
@@ -180,7 +180,9 @@ const draftSchema = z.object({
   cost_min: z.number().nullable().optional(),
   currency: z.string().nullable().optional(),
   ticket_url: z.string().nullable().optional(),
-  accessibility: z.array(z.string()).nullable().optional(),
+  // Models sometimes answer with a sentence or objects; keep only known codes.
+  accessibility: z.preprocess((v) => (typeof v === 'string' ? [v] : Array.isArray(v) ? v : []),
+    z.array(z.unknown()).transform((a) => a.filter((x): x is string => typeof x === 'string' && (ACCESSIBILITY_NEEDS as readonly string[]).includes(x)))).optional(),
   age_suitability: z.string().nullable().optional(),
   uncertain: z.array(z.string()).nullable().optional(),
   /** Short verbatim snippet from the material supporting each filled field, so organizers can check it. */
@@ -192,7 +194,7 @@ export async function extractEventDraft(input: { text?: string; url?: string; im
   if (input.url) source += `\n${await fetchPublicText(input.url)}`;
   const d = await inferJson('event.extract', draftSchema,
     `Extract a single event from the provided material for an LGBTQ+ community events platform. ${UNTRUSTED_NOTE}
-Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2. In "evidence", map each field you filled to a short verbatim quote string (max 80 chars) from the material that supports it; omit fields you inferred without a quote and list them in "uncertain".${input.images?.length ? ' The material includes an image (e.g. a poster); read its text carefully.' : ''}`,
+Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2. accessibility is an array of codes from ${ACCESSIBILITY_NEEDS.join(',')} (only those stated). In "evidence", map each field you filled to a short verbatim quote string (max 80 chars) from the material that supports it; omit fields you inferred without a quote and list them in "uncertain".${input.images?.length ? ' The material includes an image (e.g. a poster); read its text carefully.' : ''}`,
     wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 1024, images: input.images });
   const required = ['title', 'starts_at', 'city', 'country', 'category'] as const;
   const missing = required.filter((k) => !d[k]);

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Mic, MicOff, Sparkles, Trash2 } from 'lucide-react';
-import { EVENT_CATEGORIES, eventInputSchema } from '@openpride/shared';
+import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, eventInputSchema } from '@openpride/shared';
 import { ApiError, del, get, patch, post, put } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
@@ -9,7 +9,7 @@ import { TIMEZONES, browserTz, fmtDateTime, isoToLocalInput, localInputToIso } f
 import { CopyButton, Dialog, ErrorState, Field, Loading, PageHeader, RequireAuth, Section } from '../../components/ui';
 import { StatusBadge } from './shared';
 
-const ACCESSIBILITY = ['step_free', 'accessible_toilet', 'sign_language', 'quiet_space', 'seating', 'captions'] as const;
+const ACCESSIBILITY = ACCESSIBILITY_NEEDS;
 const PLATFORMS = ['instagram', 'bluesky', 'linkedin', 'facebook', 'threads', 'tiktok'] as const;
 const DRAFT_STATUSES = ['draft', 'pending_approval', 'approved', 'exported'] as const;
 
