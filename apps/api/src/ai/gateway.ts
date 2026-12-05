@@ -68,7 +68,7 @@ export async function inferJson<T>(purpose: Purpose, schema: z.ZodType<T>, syste
       let parsed: unknown;
       try { parsed = JSON.parse(m[0]); } catch { return 'bad_json'; }
       const r = schema.safeParse(parsed);
-      if (!r.success) return 'schema_mismatch';
+      if (!r.success) return `schema_mismatch:${r.error.issues.slice(0, 3).map((i) => i.path.join('.') || i.code).join(',')}`.slice(0, 120); // field paths only, never content
       out = r.data; return null;
     },
   });
