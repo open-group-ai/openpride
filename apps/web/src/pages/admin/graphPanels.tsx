@@ -259,7 +259,7 @@ export function CitiesAdminPanel() {
           <button type="button" className="btn btn-primary" disabled={busy || evidence.trim().length < 10 || next === target?.launch_status} onClick={async () => {
             setBusy(true);
             try { await post(`/admin/cities/${target!.slug}/launch-status`, { launchStatus: next, evidence: evidence.trim() }); toast(t('admin.cities.saved')); close(); q.reload(); }
-            catch (e) { toast(e instanceof ApiError && e.status === 404 && target?.is_demo ? t('admin.cities.demoOnlyDev') : humanError(e, t, errorText), 'error'); } finally { setBusy(false); }
+            catch (e) { toast(e instanceof ApiError && e.code === 'readiness_gate_not_met' ? t('admin.launch.gateBlocked') : e instanceof ApiError && e.status === 404 && target?.is_demo ? t('admin.cities.demoOnlyDev') : humanError(e, t, errorText), 'error'); } finally { setBusy(false); }
           }}>{t('common.save')}</button>
         </>}>
         <div className="grid gap-3">

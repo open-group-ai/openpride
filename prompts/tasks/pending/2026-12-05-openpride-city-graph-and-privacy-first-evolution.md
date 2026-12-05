@@ -1,6 +1,6 @@
 # OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
 
-Status: ACTIVE (2026-12-05, second pass) — resumed after first production release to deliver OP-EVO-015/017/019 and web/iOS gaps; baseline OP-2026-12-05-01 stays in pending/ (App Store blocked).
+Status: PENDING (2026-12-05, after second pass) — Gates A/B and OP-EVO-015 (calendar/maps), -017, -019 verified in production; remaining items blocked externally or need human verification. See latest Execution Handoff — Pending.
 
 ### Ownership and sequencing (2026-12-05)
 - Executor: the same Claude Code session that executes the baseline OP-2026-12-05-01, so there is a single owner and no concurrent edits or competing releases.
@@ -599,3 +599,23 @@ Status: PENDING. Gate A and Gate B items are delivered and verified in productio
 **Outstanding:** OP-EVO-015 (calendar/maps/push/identity connectors), OP-EVO-016 (monetization: no approved provider), OP-EVO-017 (privacy-safe analytics). OpenParty writes and OpenMedia linking stay externally blocked (see the baseline handoff). Small gaps: iOS shared-passport screen, add-to-plan from event/place, iPad screenshots, EventKit flow not exercised, universal links unverified on device; web organize_event draft prefill and aria-current on the Explore sub-nav. All are tracked in the Drive to_do.md files.
 
 **Next steps:** pilot-city data collection with human verification → open the first production hub; OpenParty/OpenMedia contracts; schedule the QA cadence; finish the iOS gaps alongside the App Store build.
+
+## Execution Handoff — Pending (2026-12-05, second pass)
+
+**Released and verified this pass** (PR https://github.com/open-group-ai/openpride/pull/2, production `2ea4dce`, evidence https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-05-second-release-connectors-analytics.md):
+- **OP-EVO-015 (calendar/maps):** private, revocable calendar subscription feed; Google Calendar and map links. Production check: create, fetch, revoke → 404.
+- **OP-EVO-017:** aggregate, consent- and DNT-respecting analytics with an admin tab. Dev beacons recorded; production stayed at 0 rows under DNT verification.
+- **OP-EVO-019 (deterministic layer):** `openpride-qa.timer` every 4 h on prod-public-eu-01 (`deploy/qa/`). First run: dev journey 30/30, prod read-only smoke 20/20.
+- **OP-WEB-001:** Concierge organize_event opens a prefilled draft. **OP-WEB-002:** aria-current on the active Explore tab.
+- **Checks:** API tests 27/27, CI green, 0 code-scanning alerts. Production browser checks at 1440/390 with 0 console errors. Temporary QA accounts deleted.
+- **iOS** (`openpride-ios` develop `a723de4`, 47/47 XCTest on mac128): shared-passport viewer, add-to-plan, EventKit mapping tests and permission message, iPad layout plus 10 screenshots, Home reload fix, event times in the event's time zone. Not released — App Store blocked.
+- **Drive:** to_do.md files updated in place via the NSVX service account (same file IDs, read-back verified). Landing 1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ · Web App 13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK · iOS 1adefb29gPw44_45yO8zw99xZEUSUdjQQ.
+
+**Still open, with evidence and next action:**
+1. **Web Push (OP-EVO-015)** — *update 2026-12-05:* real end-to-end delivery is verified on dev and production with `deploy/qa/push-verify.mjs`: subscribe to Mozilla autopush, provider returns 201, push received and decrypted, then cleanup. Only the browser's service-worker display path is not automated, because automated Chrome refuses push registration. A manual glance in a normal browser is optional.
+2. **Apple push / Sign in with Apple** — need Apple credentials (registry: not_configured).
+3. **OP-EVO-008 production pilot city** — needs a verified partner inventory and human admin verification; no content will be fabricated. Production shows the honest empty state.
+4. **OP-EVO-016 monetization** — no approved payment provider; legal and App Store gates are pending under the global monetization policy.
+5. **OpenParty writes and OpenMedia linking** — need scoped contracts from those apps; the registry stays truthful (unavailable / not_configured).
+6. **OP-EVO-005 transcript review and OP-EVO-019 exploratory passes** — both depend on the master host (master-execute / master-control stores and scheduling), offline for about 165 h. Next: search the stores and schedule the agent-driven passes when it is back.
+7. **iOS gaps waiting on the App Store build (baseline OP-IOS-001):** calendar permission flow and add-to-plan need on-device tap-through; landscape iPad screenshots.

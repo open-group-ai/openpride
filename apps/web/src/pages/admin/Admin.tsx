@@ -6,6 +6,7 @@ import { Empty, PageHeader, RequireAuth } from '../../components/ui';
 import { AiPanel, AppealsPanel, AuditPanel, FlagsPanel, IntegrationsPanel, ModerationPanel, NewsPanel, OrgsPanel, OutboxPanel, OverviewPanel, UsersPanel } from './panels';
 import { CapabilitiesPanel, CitiesAdminPanel, CorrectionsPanel, PlacesAdminPanel } from './graphPanels';
 import { AnalyticsPanel } from './analyticsPanel';
+import { LaunchPanel } from './launchPanel';
 
 const TABS = [
   { id: 'overview', roles: ['moderator', 'editor'], C: OverviewPanel },
@@ -17,6 +18,7 @@ const TABS = [
   { id: 'corrections', roles: ['moderator'], C: CorrectionsPanel },
   { id: 'places', roles: ['moderator'], C: PlacesAdminPanel },
   { id: 'cities', roles: ['moderator'], C: CitiesAdminPanel },
+  { id: 'launch', roles: ['moderator'], C: LaunchPanel },
   { id: 'integrations', roles: [], C: IntegrationsPanel },
   { id: 'capabilities', roles: [], C: CapabilitiesPanel },
   { id: 'analytics', roles: [], C: AnalyticsPanel },
