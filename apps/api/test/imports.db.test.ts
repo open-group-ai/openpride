@@ -95,7 +95,7 @@ test('import: preview → commit needs reviewed terms → update/reschedule/canc
   const ics2 = ICS.replace('BEGIN:VEVENT\r\nUID:a-1@partner', 'BEGIN:VEVENT\r\nUID:a-3@partner\r\nSUMMARY:Trans support circle\r\nDTSTART:' + y + '0703T170000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a-1@partner')
     + '\r\nBEGIN:VEVENT\r\nUID:old\r\nSUMMARY:Last year\r\nDTSTART:20010101T100000Z\r\nEND:VEVENT';
   let r = await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics2 });
-  assert.equal(r.statusCode, 201);
+  assert.equal(r.statusCode, 201); assert.equal(r.json().termsReviewed, false);
   const b1 = r.json().batch;
   assert.deepEqual({ ...b1.summary, total: undefined, truncated: undefined }, { create: 1, update: 0, unchanged: 0, duplicate: 1, expired: 1, invalid: 1, total: undefined, truncated: undefined });
   assert.equal(b1.rows.find((x: any) => x.action === 'duplicate').sourceRecordId, 'a-1@partner');

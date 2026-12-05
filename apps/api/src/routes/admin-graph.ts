@@ -257,7 +257,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const b = await one(`INSERT INTO import_batches(source_id, city_id, input_kind, rows, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, created_at`,
       [id, src.city_id, p.data.inputKind, JSON.stringify(planned), JSON.stringify(summary), a.id]);
     await audit(a.id, 'import.previewed', { kind: 'graph_source', id }, { batchId: b.id, summary }, 'admin');
-    return reply.code(201).send({ batch: { id: b.id, status: 'preview', summary, mapping: parsed.mapping, rows: planned, termsReviewed: !!src.terms_reviewed_at } });
+    return reply.code(201).send({ batch: { id: b.id, status: 'preview', summary, mapping: parsed.mapping, rows: planned }, termsReviewed: !!src.terms_reviewed_at });
   });
   app.get('/api/v1/admin/sources/:id/imports', async (req, reply) => {
     if (!requireRole(req, reply, 'moderator')) return;
