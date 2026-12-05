@@ -63,6 +63,9 @@ export function fmtRelative(iso: string | null | undefined, locale: string) {
 /** Convert an ISO instant to a <input type="datetime-local"> value in the given timezone. */
 export function isoToLocalInput(iso: string | null | undefined, tz: string) {
   if (!iso) return '';
+  // No offset (e.g. "2027-06-12T15:00" read from a poster): already wall-clock time in the event's zone.
+  const wall = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2}(\.\d+)?)?$/.exec(iso.trim());
+  if (wall) return `${wall[1]}T${wall[2]}`;
   const d = new Date(iso);
   if (Number.isNaN(+d)) return '';
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: safeTz(tz), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
