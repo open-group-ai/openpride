@@ -518,14 +518,14 @@ function Roles({ data, reload }: { data: Manage; reload: () => void }) {
       {data.roles.length === 0 ? <p className="text-sub mb-4">{t('organize.roles.none')}</p> : (
         <ul className="grid gap-2 mb-4" role="list">
           {data.roles.map((x) => (
-            <li key={x.id} className="card p-4 flex items-start gap-3">
-              <div className="flex-1 min-w-0">
+            <li key={x.id} className="card p-4 flex flex-wrap items-start gap-3">
+              <div className="basis-full sm:basis-0 flex-1 min-w-0">
                 <p className="font-semibold">{x.title}</p>
                 {x.description && <p className="text-sub text-[14px]">{x.description}</p>}
                 <p className="text-sub text-[13px]">{x.shift_start ? fmtDateTime(x.shift_start, locale, tz) : ''}{x.shift_end ? ` – ${fmtDateTime(x.shift_end, locale, tz)}` : ''}</p>
                 {(() => { const names = (data.volunteers ?? []).filter((v) => v.role_id === x.id).map((v) => v.display_name); return names.length ? <p className="text-[13px] mt-1"><span className="font-semibold">{t('organize.roles.roster')}:</span> {names.join(', ')}</p> : null; })()}
               </div>
-              <div className="flex items-center gap-1" role="group" aria-label={t('organize.roles.slots')}>
+              <div className="flex items-center gap-1 ml-auto sm:ml-0" role="group" aria-label={t('organize.roles.slots')}>
                 <button type="button" className="btn btn-sm btn-ghost" aria-label={t('organize.roles.fewer', { title: x.title })} disabled={!!pending || x.slots <= Math.max(1, x.filled)} onClick={() => setSlots(x.id, x.slots - 1)}><Minus size={14} aria-hidden /></button>
                 <span className="badge whitespace-nowrap">{t('organize.roles.filled', { filled: x.filled, slots: x.slots })}</span>
                 <button type="button" className="btn btn-sm btn-ghost" aria-label={t('organize.roles.more', { title: x.title })} disabled={!!pending || x.slots >= 500} onClick={() => setSlots(x.id, x.slots + 1)}><Plus size={14} aria-hidden /></button>
