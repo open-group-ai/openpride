@@ -49,6 +49,10 @@ async function cleanup() {
   await pool.query(`DELETE FROM outbox WHERE processed_at < now() - interval '30 days'`);
   await pool.query(`UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE status = 'awaiting_confirmation' AND updated_at < now() - interval '2 days'`);
   await applyPassportRetention();
+  // §2.5 retention: clear Concierge conversation text and workflow step inputs after 180 days without activity.
+  // Run status, receipts and audit records stay so confirmed actions remain verifiable.
+  await pool.query(`UPDATE agent_runs SET messages = '[]'::jsonb, input = '{}'::jsonb WHERE updated_at < now() - interval '180 days' AND (messages <> '[]'::jsonb OR input <> '{}'::jsonb)`);
+  await pool.query(`UPDATE agent_steps s SET input = '{}'::jsonb FROM agent_runs r WHERE r.id = s.run_id AND r.updated_at < now() - interval '180 days' AND s.input <> '{}'::jsonb`);
   await pool.query(`UPDATE plan_invites SET revoked_at = now() WHERE revoked_at IS NULL AND expires_at < now() - interval '30 days'`);
 }
 

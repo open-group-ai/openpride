@@ -439,7 +439,7 @@ export const es: Messages = {
     },
     "s6": {
       "title": "Inteligencia artificial",
-      "p1": "Las solicitudes a Pride Concierge y a las herramientas de organización se procesan a través de la pasarela de inferencia de Open Group. Las solicitudes no se usan para entrenar modelos ni para clasificarte. Cuando has iniciado sesión, guardamos el historial de conversaciones para que puedas continuar; puedes borrarlo en cualquier momento en la página del Concierge."
+      "p1": "Las solicitudes a Pride Concierge y a las herramientas de organización se procesan a través de la pasarela de inferencia de Open Group. Las solicitudes no se usan para entrenar modelos ni para clasificarte. Cuando has iniciado sesión, guardamos el historial de conversaciones para que puedas continuar; puedes borrarlo en cualquier momento en la página del Concierge. El texto de las conversaciones se borra automáticamente tras 180 días sin actividad."
     },
     "s7": {
       "title": "Tus derechos",

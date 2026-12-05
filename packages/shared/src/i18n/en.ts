@@ -439,7 +439,7 @@ export const en: Messages = {
     },
     "s6": {
       "title": "Artificial intelligence",
-      "p1": "Requests to Pride Concierge and to the organising tools are processed through Open Group's inference gateway. Requests are not used to train models or to profile you. When you're signed in, we keep your conversation history so you can pick up where you left off — you can delete it at any time on the Concierge page."
+      "p1": "Requests to Pride Concierge and to the organising tools are processed through Open Group's inference gateway. Requests are not used to train models or to profile you. When you're signed in, we keep your conversation history so you can pick up where you left off — you can delete it at any time on the Concierge page. Conversation text is cleared automatically after 180 days without activity."
     },
     "s7": {
       "title": "Your rights",

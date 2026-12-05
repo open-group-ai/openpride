@@ -437,7 +437,7 @@ export const pt = {
     },
     "s6": {
       "title": "Inteligência artificial",
-      "p1": "Os pedidos ao Pride Concierge e às ferramentas de organização são processados através do gateway de inferência do Open Group. Os pedidos não são usados para treinar modelos nem para te classificar. Quando tens sessão iniciada, guardamos o histórico das conversas para poderes continuar — podes apagá-lo a qualquer momento na página do Concierge."
+      "p1": "Os pedidos ao Pride Concierge e às ferramentas de organização são processados através do gateway de inferência do Open Group. Os pedidos não são usados para treinar modelos nem para te classificar. Quando tens sessão iniciada, guardamos o histórico das conversas para poderes continuar — podes apagá-lo a qualquer momento na página do Concierge. O texto das conversas é apagado automaticamente após 180 dias sem atividade."
     },
     "s7": {
       "title": "Os teus direitos",
