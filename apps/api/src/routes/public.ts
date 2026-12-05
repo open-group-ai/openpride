@@ -4,6 +4,13 @@ import { one, q } from '../db.ts';
 import { PUBLIC_EVENT_COLS, searchEvents, searchNews, searchResources, type EventFilters } from '../lib/discovery.ts';
 import { listCapabilities, listIntegrations } from '../lib/integrations.ts';
 import { isUuid } from '../lib/security.ts';
+import { provenanceOf } from '../lib/cityGraph.ts';
+
+/** Provenance block for a public record (reads only provenance columns' source row; nothing private is returned). */
+async function provenanceFor(kind: 'event' | 'organization' | 'resource', table: string, id: string) {
+  const r = await one(`SELECT * FROM ${table} WHERE id = $1`, [id]);
+  return r ? provenanceOf(kind, r) : null;
+}
 import { icsForEvents } from '../lib/ics.ts';
 
 const bool = (v: unknown) => v === 'true' || v === '1';
@@ -58,7 +65,7 @@ export function publicRoutes(app: FastifyInstance) {
     const waitlist = await one<{ n: number }>(`SELECT count(*)::int AS n FROM rsvps WHERE event_id = $1 AND status = 'waitlist'`, [e.id]);
     const saved = viewer ? !!(await one(`SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = 'event' AND ref_id = $2`, [viewer.id, e.id])) : false;
     return {
-      event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private },
+      event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id) },
       viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved },
       waitlist: waitlist?.n ?? 0, volunteerRoles: volunteer,
     };
@@ -97,7 +104,7 @@ export function publicRoutes(app: FastifyInstance) {
     const viewer = req.user;
     const role = viewer ? (await one<{ role: string }>('SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2', [o.id, viewer.id]))?.role ?? null : null;
     const following = viewer ? !!(await one(`SELECT 1 FROM follows WHERE user_id = $1 AND target_kind = 'organization' AND target_id = $2`, [viewer.id, o.id])) : false;
-    return { organization: o, events, groups, viewer: { role, following } };
+    return { organization: { ...o, provenance: await provenanceFor('organization', 'organizations', o.id) }, events, groups, viewer: { role, following } };
   });
 
   // Groups: private and invite-only groups never appear in public listings, search or sitemaps.
@@ -118,7 +125,9 @@ export function publicRoutes(app: FastifyInstance) {
 
   app.get('/api/v1/resources', async (req) => {
     const qs = req.query as any;
-    return { resources: await searchResources({ q: qs.q, category: qs.category, geography: qs.geography }) };
+    const rows = await searchResources({ q: qs.q, category: qs.category, geography: qs.geography });
+    const full = rows.length ? await q(`SELECT * FROM resources WHERE id = ANY($1::uuid[])`, [rows.map((r) => r.id)]) : [];
+    return { resources: rows.map((r) => ({ ...r, provenance: provenanceOf('resource', full.find((f) => f.id === r.id) ?? r) })) };
   });
 
   app.get('/api/v1/news', async (req) => {
