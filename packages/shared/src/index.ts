@@ -137,3 +137,160 @@ export const PLANS = [
   { id: 'organizer', priceHypothesis: '€19–€79', available: false },
   { id: 'business', priceHypothesis: '€29+', available: false },
 ] as const;
+
+/* ------------------------------------------------------------------ */
+/* Pride City Graph, provenance and corrections (OP-EVO-2026-12-05-01) */
+/* ------------------------------------------------------------------ */
+export const CITY_LAUNCH_STATUSES = ['development', 'pilot', 'live'] as const;
+export const TRUST_STATUSES = ['source_verified', 'org_claimed', 'community_reported', 'unverified'] as const;
+export type TrustStatus = (typeof TRUST_STATUSES)[number];
+export const FRESHNESS = ['fresh', 'aging', 'stale', 'unknown'] as const;
+export type Freshness = (typeof FRESHNESS)[number];
+export const PLACE_KINDS = ['venue', 'bar', 'cafe', 'restaurant', 'club', 'cultural', 'bookshop', 'shop', 'community_center', 'health', 'park', 'other'] as const;
+export const GRAPH_ENTITY_KINDS = ['city', 'neighborhood', 'place', 'event', 'organization', 'resource', 'news'] as const;
+export const GRAPH_RELS = ['located_in', 'hosted_by', 'organized_by', 'part_of', 'curated_by', 'relevant_to', 'supports', 'partner_of', 'public_nearby'] as const;
+export const CAPABILITY_STATUSES = ['available', 'partial', 'unavailable', 'not_configured', 'degraded'] as const;
+export type CapabilityStatus = (typeof CAPABILITY_STATUSES)[number];
+
+export type Provenance = {
+  sourceProvider: string; sourceId: string | null; canonicalUrl: string | null; attribution: string | null; license: string | null;
+  trustStatus: TrustStatus; verifiedAt: string | null; lastCheckedAt: string | null; nextReviewAt: string | null; freshness: Freshness;
+};
+export type CityQuality = {
+  score: number; completeness: number; freshness: number; sourceConfidence: number;
+  listings: number; minimumListings: number; meetsMinimumDensity: boolean; basis: 'data_completeness_freshness_source_confidence';
+};
+
+/** Accessibility attribute with its evidence; only evidence-backed attributes are stored. */
+export const accessibilityAttrSchema = z.object({ value: z.boolean(), evidence: z.string().trim().min(3).max(300), checkedAt: z.string().max(40).optional() });
+
+export const correctionInputSchema = z.object({
+  entityKind: z.enum(['city', 'place', 'event', 'organization', 'resource']),
+  entityId: z.string().uuid(),
+  kind: z.enum(['correction', 'duplicate', 'stale']),
+  body: z.string().trim().min(5).max(2000),
+  duplicateOf: z.string().uuid().nullable().optional(),
+});
+export const correctionResolveSchema = z.object({
+  status: z.enum(['accepted', 'rejected', 'duplicate']),
+  resolution: z.string().trim().min(3).max(1000),
+});
+
+export const placeInputSchema = z.object({
+  name: z.string().trim().min(2).max(140),
+  kind: z.enum(PLACE_KINDS),
+  description: z.string().trim().max(2000).default(''),
+  citySlug: z.string().trim().min(2).max(80),
+  neighborhoodSlug: z.string().trim().max(80).nullable().optional(),
+  orgId: z.string().uuid().nullable().optional(),
+  address: z.string().trim().max(240).nullable().optional(),
+  lat: z.number().min(-90).max(90).nullable().optional(),
+  lng: z.number().min(-180).max(180).nullable().optional(),
+  website: z.string().url().max(300).nullable().optional(),
+  languages: z.array(z.string().max(20)).max(8).default([]),
+  accessibility: z.record(z.string().max(40), accessibilityAttrSchema).default({}),
+  queerOwned: z.boolean().default(false),
+  ownerConsentAt: z.string().datetime({ offset: true }).nullable().optional(),
+  sourceProvider: z.string().trim().max(60).default('openpride'),
+  sourceId: z.string().trim().max(120).nullable().optional(),
+  canonicalUrl: z.string().url().max(500).nullable().optional(),
+  sourceAttribution: z.string().trim().max(240).nullable().optional(),
+  dataLicense: z.string().trim().max(120).nullable().optional(),
+});
+export const placeVerifySchema = z.object({
+  trustStatus: z.enum(['source_verified', 'org_claimed', 'community_reported']),
+  evidence: z.string().trim().min(10).max(1000),
+  nextReviewDays: z.number().int().min(7).max(730).default(180),
+});
+export const graphEdgeInputSchema = z.object({
+  fromKind: z.enum(GRAPH_ENTITY_KINDS), fromId: z.string().uuid(), rel: z.enum(GRAPH_RELS),
+  toKind: z.enum(GRAPH_ENTITY_KINDS), toId: z.string().uuid(),
+});
+export const cityLaunchSchema = z.object({ launchStatus: z.enum(CITY_LAUNCH_STATUSES), evidence: z.string().trim().min(10).max(1000) });
+
+/* ------------------------------------------------------------------ */
+/* Pride Passport — private by default                                 */
+/* ------------------------------------------------------------------ */
+export const PASSPORT_KINDS = ['saved', 'experience', 'note', 'checkin_self', 'milestone'] as const;
+export const PASSPORT_REF_KINDS = ['event', 'place', 'organization', 'resource', 'group', 'plan', 'news'] as const;
+export const passportEntryInputSchema = z.object({
+  kind: z.enum(PASSPORT_KINDS),
+  refKind: z.enum(PASSPORT_REF_KINDS).nullable().optional(),
+  refId: z.string().uuid().nullable().optional(),
+  title: z.string().trim().min(1).max(140),
+  body: z.string().trim().max(4000).default(''),
+  occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+}).refine((v) => !v.refKind === !v.refId, { message: 'refKind and refId go together', path: ['refId'] });
+export const passportEntryPatchSchema = z.object({
+  title: z.string().trim().min(1).max(140).optional(),
+  body: z.string().trim().max(4000).optional(),
+  occurredOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+});
+export const passportSettingsSchema = z.object({
+  enabled: z.boolean().optional(),
+  paused: z.boolean().optional(),
+  retentionDays: z.number().int().min(30).max(3650).nullable().optional(),
+});
+
+/* ------------------------------------------------------------------ */
+/* Shared group plans                                                  */
+/* ------------------------------------------------------------------ */
+export const planItemInputSchema = z.object({
+  kind: z.enum(['event', 'place', 'note']),
+  refId: z.string().uuid().nullable().optional(),
+  note: z.string().trim().max(1000).default(''),
+  startsAt: z.string().datetime({ offset: true }).nullable().optional(),
+  endsAt: z.string().datetime({ offset: true }).nullable().optional(),
+  position: z.number().int().min(0).max(1000).optional(),
+}).refine((v) => v.kind === 'note' || !!v.refId, { message: 'refId required', path: ['refId'] })
+  .refine((v) => !v.startsAt || !v.endsAt || new Date(v.endsAt) > new Date(v.startsAt), { message: 'ends_before_start', path: ['endsAt'] });
+export const planItemPatchSchema = z.object({
+  note: z.string().trim().max(1000).optional(),
+  startsAt: z.string().datetime({ offset: true }).nullable().optional(),
+  endsAt: z.string().datetime({ offset: true }).nullable().optional(),
+  position: z.number().int().min(0).max(1000).optional(),
+});
+export const planVoteSchema = z.object({ value: z.union([z.literal(1), z.literal(-1), z.literal(0)]) });
+export const planInviteInputSchema = z.object({
+  expiresInHours: z.number().int().min(1).max(720).default(72),
+  maxUses: z.number().int().min(1).max(50).default(10),
+});
+export const planMemberPrefsSchema = z.object({ showProfile: z.boolean().optional(), showAttendance: z.boolean().optional() });
+
+/* ------------------------------------------------------------------ */
+/* Concierge workflows                                                 */
+/* ------------------------------------------------------------------ */
+export const WORKFLOW_NAMES = ['plan_weekend', 'plan_with_friends', 'explore_city', 'organize_event', 'find_resource', 'creator_campaign'] as const;
+export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
+export const WORKFLOW_STATES = ['planning', 'awaiting_confirmation', 'executing', 'verifying', 'completed', 'failed', 'cancelled'] as const;
+export type WorkflowState = (typeof WORKFLOW_STATES)[number];
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const workflowInputSchemas = {
+  plan_weekend: z.object({
+    city: z.string().trim().min(2).max(80).optional(), from: isoDate.optional(), to: isoDate.optional(),
+    budgetMax: z.number().min(0).max(10000).nullable().optional(), freeOnly: z.boolean().optional(), accessibleOnly: z.boolean().optional(),
+    categories: z.array(z.enum(EVENT_CATEGORIES)).max(6).optional(), title: z.string().trim().max(120).optional(),
+  }),
+  plan_with_friends: z.object({
+    city: z.string().trim().min(2).max(80).optional(), from: isoDate.optional(), to: isoDate.optional(),
+    title: z.string().trim().max(120).optional(), freeOnly: z.boolean().optional(), accessibleOnly: z.boolean().optional(),
+    invite: z.object({ expiresInHours: z.number().int().min(1).max(720).default(72), maxUses: z.number().int().min(1).max(50).default(10) }).optional(),
+  }),
+  explore_city: z.object({ city: z.string().trim().min(2).max(80).optional(), accessibleOnly: z.boolean().optional(), freeOnly: z.boolean().optional() }),
+  organize_event: z.object({
+    text: z.string().trim().max(12000).optional(), url: z.string().url().max(500).optional(), orgId: z.string().uuid().nullable().optional(),
+  }).refine((v) => !!(v.text || v.url), { message: 'text or url required' }),
+  find_resource: z.object({
+    category: z.enum(RESOURCE_CATEGORIES).optional(), q: z.string().trim().max(80).optional(),
+    geography: z.string().trim().max(20).optional(), language: z.string().trim().max(10).optional(),
+  }),
+  creator_campaign: z.object({ brief: z.string().trim().min(5).max(2000), eventId: z.string().uuid().nullable().optional() }),
+} as const;
+export const workflowStartSchema = z.object({
+  input: z.record(z.string(), z.unknown()).default({}),
+  idempotencyKey: z.string().trim().min(8).max(80).optional(),
+  locale: z.enum(LOCALES).optional(),
+});
+/** Confirm all proposed write steps, or a subset by their seq numbers. */
+export const workflowConfirmSchema = z.object({ steps: z.array(z.number().int().min(0).max(100)).max(20).optional() });
