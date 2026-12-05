@@ -166,6 +166,10 @@ export const en: Messages = {
     }
   },
   "errors": {
+    "not_configured": "This feature is not configured on this server.",
+    "endpoint_not_allowed": "This browser's push service is not supported.",
+    "too_many_subscriptions": "Too many devices have notifications enabled. Turn one off first.",
+    "no_subscriptions": "No active notification subscription was found.",
     "generic": "Something went wrong. Please try again.",
     "network": "No connection. Check your internet and try again.",
     "server_error": "Server error. Please try again in a moment.",
@@ -391,7 +395,9 @@ export const en: Messages = {
       "i2": "Optional profile: chosen name, pronouns, bio, interests, languages and city — only if you decide to fill them in.",
       "i3": "Activity: event registrations, saved items, plans, groups, posts, comments and reports.",
       "i4": "Security: active sessions, browser type and sign-in history, to protect your account.",
-      "i5": "Requests to Pride Concierge and their results, if you're signed in."
+      "i5": "Requests to Pride Concierge and their results, if you're signed in.",
+      "i6": "Product statistics: only anonymous daily totals per type of action (for example, how many event pages were viewed). No account, IP address, device or text is stored. Signed-in members are only counted if they opt in to usage statistics; demo and test accounts and browsers sending Do Not Track or Global Privacy Control are never counted.",
+      "i7": "Connectors you choose: a private calendar link (we store only a fingerprint of it; anyone with the link can see your calendar events) and, if you enable them, browser push subscriptions. You can revoke both at any time."
     },
     "s3": {
       "title": "Why we process it (legal bases)",
@@ -643,6 +649,7 @@ export const en: Messages = {
     "savedToast": "Saved to your list.",
     "unsaved": "Removed from saved.",
     "addToCalendar": "Add to calendar",
+    "addToGoogle": "Google Calendar",
     "manage": "Manage event",
     "organisedBy": "Organised by",
     "importedFrom": "Imported from {source}.",
@@ -1034,7 +1041,7 @@ export const en: Messages = {
     },
     "calendar": {
       "icsTitle": "Export to your calendar",
-      "icsBody": "Download an .ics file with the events you've registered for or saved. It works while you're signed in on this browser; it isn't a public subscription address yet, so download it again when there's news.",
+      "icsBody": "Download an .ics file with the events you've registered for or saved. For a calendar that updates by itself, use the private subscription link below.",
       "icsDownload": "Download .ics",
       "empty": "Your calendar is empty",
       "emptyBody": "Register for or save events to see them here by date.",
@@ -1295,6 +1302,7 @@ export const en: Messages = {
       "run": "Fill in draft",
       "working": "Reading…",
       "applied": "Draft filled in. Review the highlighted fields.",
+      "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published — review it and save when ready.",
       "reviewTitle": "Review required",
       "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published."
     },
@@ -1433,6 +1441,28 @@ export const en: Messages = {
     }
   },
   "admin": {
+    "analytics": {
+      "note": "Aggregate daily counts only: no user ids, IP addresses, user agents or free text are stored. Demo, test and AI-operated accounts, members who have not opted in to usage statistics, and browsers sending Do Not Track or Global Privacy Control are excluded.",
+      "range": "Time range",
+      "lastDays": "Last {n} days",
+      "emptyTitle": "No data yet",
+      "emptyBody": "Nothing has been counted in this period. Counts appear once real visitors use the site.",
+      "total": "{n} events counted in the last {days} days.",
+      "ev": {
+        "page_view": "Page view",
+        "search_performed": "Search",
+        "event_saved": "Event saved",
+        "rsvp_submitted": "RSVP",
+        "plan_created": "Plan created",
+        "plan_invite_joined": "Plan invite joined",
+        "workflow_started": "Concierge workflow started",
+        "workflow_completed": "Concierge workflow completed",
+        "passport_entry_saved": "Passport entry saved",
+        "calendar_feed_enabled": "Calendar feed enabled",
+        "push_enabled": "Notifications enabled",
+        "signup_completed": "Sign-up completed"
+      }
+    },
     "title": "Administration",
     "subtitle": "Moderation, editorial content and platform operations. All actions are logged.",
     "sections": "Administration sections",
@@ -1442,6 +1472,7 @@ export const en: Messages = {
     "saved": "Saved.",
     "noteHint": "Required (minimum 3 characters). It goes in the audit log.",
     "tabs": {
+      "analytics": "Analytics",
       "overview": "Overview",
       "users": "Users",
       "orgs": "Organisations",
@@ -2212,7 +2243,7 @@ export const en: Messages = {
     "ruleBased": "Extracted with simple rules (AI not configured). Check every field.",
     "duplicates": "{n} possible {n|duplicate|duplicates}",
     "neverPublish": "Drafts are never published automatically.",
-    "openForm": "Open the organizer form",
+    "openForm": "Open this draft in the organizer form",
     "disclosure": "Sponsored or partnership content must be labelled as such.",
     "capKey": {
       "campaigns": "Campaigns",
@@ -2243,5 +2274,56 @@ export const en: Messages = {
       "start_in_past": "The start time is in the past",
       "ends_before_start": "The end is before the start"
     }
+  },
+  "push": {
+    "title": "OpenPride",
+    "body": "You have a new notification. Open OpenPride to see it.",
+    "testTitle": "OpenPride test notification",
+    "testBody": "Push notifications are working on this device."
+  },
+  "connectors": {
+    "calendar": {
+      "title": "Private calendar subscription",
+      "body": "Subscribe once in Google Calendar, Apple Calendar or Outlook and your OpenPride events (going and saved) stay up to date automatically.",
+      "warning": "Anyone with this link can see those events. Keep it private, and rotate or revoke it if it has been shared.",
+      "consent": "I understand that anyone who has the link can see the events in my OpenPride calendar.",
+      "create": "Create private link",
+      "created": "Private calendar link created.",
+      "activeSince": "Link active since {date}.",
+      "onceHint": "Copy or add the link now: for your security it is only shown once.",
+      "urlLabel": "Private calendar link",
+      "copy": "Copy link",
+      "openWebcal": "Open in calendar app",
+      "addGoogle": "Add to Google Calendar",
+      "hiddenHint": "The link is only shown when it is created. To add it to another calendar, rotate it to get a new one.",
+      "rotate": "Rotate link",
+      "rotateConfirm": "Create a new link? The current link stops working immediately and calendars using it stop updating.",
+      "rotated": "New link created. The previous link no longer works.",
+      "revoke": "Revoke link",
+      "revokeConfirm": "Revoke the private calendar link? Calendars using it will stop updating.",
+      "revoked": "Calendar link revoked."
+    },
+    "push": {
+      "title": "Notifications on this device",
+      "body": "Get a notification on this browser when something needs your attention. Notifications never show names, event titles or messages, so they are safe on a lock screen.",
+      "enable": "Enable notifications",
+      "disable": "Turn off on this device",
+      "enabled": "Notifications enabled on this device.",
+      "disabled": "Notifications turned off on this device.",
+      "denied": "Notifications were not allowed. You can change this in your browser settings.",
+      "failed": "This browser could not subscribe to notifications.",
+      "blocked": "Notifications are blocked for OpenPride in this browser. Allow them in your browser settings to enable them here.",
+      "unsupported": "This browser does not support web notifications.",
+      "test": "Send test",
+      "testOk": "Test sent: the push service accepted {n} of {total}.",
+      "testFailed": "Test not delivered ({n} of {total} accepted). Push service said: {error}",
+      "noSubscriptions": "No active notification subscription was found. Turn notifications off and on again."
+    }
+  },
+  "maps": {
+    "label": "Open the venue in a map app",
+    "osm": "OpenStreetMap",
+    "apple": "Apple Maps",
+    "google": "Google Maps"
   }
 };

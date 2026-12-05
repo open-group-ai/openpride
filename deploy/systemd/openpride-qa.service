@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenPride recurring QA (dev journey + read-only prod smoke)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+StateDirectory=openpride-qa
+ExecStart=/srv/openpride/qa/run-qa.sh
+TimeoutStartSec=600
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

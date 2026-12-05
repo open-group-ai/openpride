@@ -8,6 +8,7 @@ import { isUuid, rateLimit, sha256, token } from '../lib/security.ts';
 import { PUBLIC_EVENT_COLS } from '../lib/discovery.ts';
 import { icsForEvents } from '../lib/ics.ts';
 import { triageReport } from '../ai/agents.ts';
+import { trackServer } from '../lib/analytics.ts';
 
 /** RSVP state machine with capacity + waitlist. Deterministic, transactional, idempotent. */
 export async function rsvp(userId: string, eventId: string, want: 'going' | 'cancelled') {
@@ -39,6 +40,13 @@ export async function rsvp(userId: string, eventId: string, want: 'going' | 'can
 export async function saveItem(userId: string, kind: string, refId: string) {
   await pool.query('INSERT INTO saved_items(user_id, kind, ref_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [userId, kind, refId]);
   return !!(await one('SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = $2 AND ref_id = $3', [userId, kind, refId]));
+}
+
+/** Events in a member's personal calendar (going + saved, last 30 days onward). Shared by .ics download and the subscription feed. */
+export async function memberCalendarEvents(userId: string) {
+  return q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+    WHERE e.id IN (SELECT event_id FROM rsvps WHERE user_id = $1 AND status = 'going' UNION SELECT ref_id::uuid FROM saved_items WHERE user_id = $1 AND kind = 'event')
+    AND e.starts_at > now() - interval '30 days' ORDER BY e.starts_at`, [userId]);
 }
 
 export function memberRoutes(app: FastifyInstance) {
@@ -114,6 +122,7 @@ export function memberRoutes(app: FastifyInstance) {
     const out = { status: r.status };
     if (typeof idem === 'string' && idem.length <= 80) await pool.query('INSERT INTO idempotency_keys(user_id, key, response) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [u.id, `rsvp:${idem}`, out]);
     await audit(u.id, `rsvp.${r.status}`, { kind: 'event', id });
+    if (r.status !== 'cancelled') trackServer('rsvp_submitted', u.id, req);
     return out;
   });
 
@@ -145,9 +154,7 @@ export function memberRoutes(app: FastifyInstance) {
   });
   app.get('/api/v1/me/calendar.ics', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    const events = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
-      WHERE e.id IN (SELECT event_id FROM rsvps WHERE user_id = $1 AND status = 'going' UNION SELECT ref_id::uuid FROM saved_items WHERE user_id = $1 AND kind = 'event')
-      AND e.starts_at > now() - interval '30 days' ORDER BY e.starts_at`, [u.id]);
+    const events = await memberCalendarEvents(u.id);
     reply.header('content-type', 'text/calendar; charset=utf-8').header('content-disposition', 'attachment; filename="openpride-calendar.ics"');
     return icsForEvents(events, 'My OpenPride');
   });
@@ -169,6 +176,7 @@ export function memberRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const p = planSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const row = await one('INSERT INTO plans(owner_id, title, notes, starts_on, event_ids) VALUES ($1,$2,$3,$4,$5) RETURNING id', [u.id, p.data.title, p.data.notes, p.data.startsOn ?? null, p.data.eventIds]);
+    trackServer('plan_created', u.id, req);
     return { id: row.id };
   });
   app.patch('/api/v1/me/plans/:id', async (req, reply) => {

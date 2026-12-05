@@ -12,6 +12,9 @@ import { ReportButton } from '../components/ReportDialog';
 import { ProvenancePanel, eventProvenance } from '../components/Provenance';
 import { AddToPassport } from './me/Passport';
 import { Async, ErrorState, Loading, SignInPrompt } from '../components/ui';
+import { track } from '../lib/analytics';
+import { googleCalendarUrl } from '../lib/calendarLinks';
+import { MapLinks } from './cities/shared';
 
 type Detail = { event: Ev; viewer: { rsvp: string | null; isOrganizer: boolean; saved: boolean }; waitlist: number; volunteerRoles: VolunteerRole[] };
 
@@ -135,6 +138,7 @@ export default function EventDetail() {
     setViewer({ saved: !was });
     const r = await run('save', () => (was ? del(`/me/saved/event/${e.id}`) : put(`/me/saved/event/${e.id}`)), was ? t('event.unsaved') : t('event.savedToast'));
     if (!r) setViewer({ saved: was });
+    else if (!was) track('event_saved');
   }
   async function share() {
     const url = window.location.href;
@@ -177,6 +181,7 @@ export default function EventDetail() {
               <div>
                 <p className="font-semibold">{e.venue_name || e.city}</p>
                 <p className="text-[14px] text-sub">{e.city}, {e.country}</p>
+                {e.lat != null && e.lng != null && <MapLinks lat={e.lat} lng={e.lng} label={e.venue_name || e.city} className="mt-1" />}
                 {e.address_private ? <p className="text-[14px] mt-1"><span className="badge badge-ok mr-1">{t('event.privateAddress')}</span>{e.address_private}</p>
                   : e.has_private_address ? <p className="hint mt-1">{t('event.addressHidden')}</p> : null}
               </div></div>
@@ -189,6 +194,7 @@ export default function EventDetail() {
               {user && <button type="button" className="btn btn-sm btn-outline" aria-pressed={d.viewer.saved} disabled={pending === 'save'} onClick={toggleSave}>
                 {d.viewer.saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}{d.viewer.saved ? t('event.saved') : t('event.save')}</button>}
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
+              <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
               <AddToPassport refKind="event" refId={e.id} title={e.title} />
               <ReportButton kind="event" id={e.id} />

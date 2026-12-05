@@ -166,6 +166,10 @@ export const es: Messages = {
     }
   },
   "errors": {
+    "not_configured": "Esta función no está configurada en este servidor.",
+    "endpoint_not_allowed": "El servicio push de este navegador no es compatible.",
+    "too_many_subscriptions": "Hay demasiados dispositivos con notificaciones activas. Desactiva uno primero.",
+    "no_subscriptions": "No se encontró ninguna suscripción de notificaciones activa.",
     "generic": "Algo ha salido mal. Inténtalo de nuevo.",
     "network": "Sin conexión. Comprueba tu internet e inténtalo de nuevo.",
     "server_error": "Error del servidor. Inténtalo de nuevo en un rato.",
@@ -391,7 +395,9 @@ export const es: Messages = {
       "i2": "Perfil opcional: nombre elegido, pronombres, biografía, intereses, idiomas y ciudad; solo si decides rellenarlos.",
       "i3": "Actividad: inscripciones en eventos, elementos guardados, planes, grupos, publicaciones, comentarios y denuncias.",
       "i4": "Seguridad: sesiones activas, tipo de navegador e historial de accesos, para proteger tu cuenta.",
-      "i5": "Solicitudes a Pride Concierge y sus resultados, si has iniciado sesión."
+      "i5": "Solicitudes a Pride Concierge y sus resultados, si has iniciado sesión.",
+      "i6": "Estadísticas del producto: solo totales diarios anónimos por tipo de acción (por ejemplo, cuántas páginas de eventos se vieron). No se guarda cuenta, dirección IP, dispositivo ni texto. Los miembros con sesión iniciada solo se cuentan si aceptan las estadísticas de uso; las cuentas de demostración y prueba y los navegadores que envían Do Not Track o Global Privacy Control nunca se cuentan.",
+      "i7": "Conectores que eliges: un enlace privado de calendario (solo guardamos una huella del mismo; quien tenga el enlace puede ver los eventos de tu calendario) y, si las activas, suscripciones a notificaciones push del navegador. Puedes revocar ambos en cualquier momento."
     },
     "s3": {
       "title": "Por qué los tratamos (bases jurídicas)",
@@ -643,6 +649,7 @@ export const es: Messages = {
     "savedToast": "Guardado en tu lista.",
     "unsaved": "Quitado de guardados.",
     "addToCalendar": "Añadir al calendario",
+    "addToGoogle": "Google Calendar",
     "manage": "Gestionar evento",
     "organisedBy": "Organizado por",
     "importedFrom": "Importado de {source}.",
@@ -1034,7 +1041,7 @@ export const es: Messages = {
     },
     "calendar": {
       "icsTitle": "Exportar a tu calendario",
-      "icsBody": "Descarga un archivo .ics con los eventos en los que te has inscrito o que has guardado. Funciona mientras tengas la sesión iniciada en este navegador; todavía no es una dirección pública de suscripción, así que vuelve a descargarlo cuando haya novedades.",
+      "icsBody": "Descarga un archivo .ics con los eventos en los que te has inscrito o que has guardado. Para un calendario que se actualice solo, usa el enlace de suscripción privado de abajo.",
       "icsDownload": "Descargar .ics",
       "empty": "Tu calendario está vacío",
       "emptyBody": "Inscríbete en eventos o guárdalos para verlos aquí por fecha.",
@@ -1295,6 +1302,7 @@ export const es: Messages = {
       "run": "Rellenar borrador",
       "working": "Leyendo…",
       "applied": "Borrador rellenado. Revisa los campos marcados.",
+      "fromWorkflow": "Borrador del Concierge cargado en el formulario. No se ha guardado ni publicado nada: revísalo y guárdalo cuando quieras.",
       "reviewTitle": "Revisión obligatoria",
       "reviewBody": "La IA no está segura de {n} {n|campo|campos}, marcados en amarillo. Confírmalos antes de guardar. No se ha publicado nada."
     },
@@ -1433,6 +1441,28 @@ export const es: Messages = {
     }
   },
   "admin": {
+    "analytics": {
+      "note": "Solo recuentos diarios agregados: no se guardan IDs de usuario, direcciones IP, user agents ni texto libre. Se excluyen las cuentas de demostración, prueba y operadas por IA, los miembros que no han aceptado las estadísticas de uso y los navegadores que envían Do Not Track o Global Privacy Control.",
+      "range": "Periodo",
+      "lastDays": "Últimos {n} días",
+      "emptyTitle": "Aún no hay datos",
+      "emptyBody": "No se ha contado nada en este periodo. Los recuentos aparecen cuando visitantes reales usan el sitio.",
+      "total": "{n} eventos contados en los últimos {days} días.",
+      "ev": {
+        "page_view": "Vista de página",
+        "search_performed": "Búsqueda",
+        "event_saved": "Evento guardado",
+        "rsvp_submitted": "Inscripción",
+        "plan_created": "Plan creado",
+        "plan_invite_joined": "Invitación a plan aceptada",
+        "workflow_started": "Flujo del Concierge iniciado",
+        "workflow_completed": "Flujo del Concierge completado",
+        "passport_entry_saved": "Entrada del pasaporte guardada",
+        "calendar_feed_enabled": "Suscripción al calendario activada",
+        "push_enabled": "Notificaciones activadas",
+        "signup_completed": "Registro completado"
+      }
+    },
     "title": "Administración",
     "subtitle": "Moderación, contenidos editoriales y operación de la plataforma. Todas las acciones quedan registradas.",
     "sections": "Secciones de la administración",
@@ -1442,6 +1472,7 @@ export const es: Messages = {
     "saved": "Guardado.",
     "noteHint": "Obligatorio (mínimo 3 caracteres). Queda en el registro de auditoría.",
     "tabs": {
+      "analytics": "Estadísticas",
       "overview": "Resumen",
       "users": "Usuarios",
       "orgs": "Organizaciones",
@@ -2212,7 +2243,7 @@ export const es: Messages = {
     "ruleBased": "Extraído con reglas simples (IA no configurada). Revisa cada campo.",
     "duplicates": "{n} {n|posible duplicado|posibles duplicados}",
     "neverPublish": "Los borradores nunca se publican automáticamente.",
-    "openForm": "Abrir el formulario de organizador",
+    "openForm": "Abrir este borrador en el formulario de organizador",
     "disclosure": "El contenido patrocinado o de colaboración debe identificarse como tal.",
     "capKey": {
       "campaigns": "Campañas",
@@ -2243,5 +2274,56 @@ export const es: Messages = {
       "start_in_past": "La fecha de inicio ya pasó",
       "ends_before_start": "El fin es antes del inicio"
     }
+  },
+  "push": {
+    "title": "OpenPride",
+    "body": "Tienes una nueva notificación. Abre OpenPride para verla.",
+    "testTitle": "Notificación de prueba de OpenPride",
+    "testBody": "Las notificaciones push funcionan en este dispositivo."
+  },
+  "connectors": {
+    "calendar": {
+      "title": "Suscripción privada al calendario",
+      "body": "Suscríbete una vez en Google Calendar, Calendario de Apple u Outlook y tus eventos de OpenPride (inscritos y guardados) se mantienen actualizados automáticamente.",
+      "warning": "Cualquier persona con este enlace puede ver esos eventos. Mantenlo en privado y rótalo o revócalo si se ha compartido.",
+      "consent": "Entiendo que cualquier persona que tenga el enlace puede ver los eventos de mi calendario de OpenPride.",
+      "create": "Crear enlace privado",
+      "created": "Enlace privado del calendario creado.",
+      "activeSince": "Enlace activo desde {date}.",
+      "onceHint": "Copia o añade el enlace ahora: por seguridad, solo se muestra una vez.",
+      "urlLabel": "Enlace privado del calendario",
+      "copy": "Copiar enlace",
+      "openWebcal": "Abrir en la app de calendario",
+      "addGoogle": "Añadir a Google Calendar",
+      "hiddenHint": "El enlace solo se muestra al crearlo. Para añadirlo a otro calendario, rótalo para obtener uno nuevo.",
+      "rotate": "Rotar enlace",
+      "rotateConfirm": "¿Crear un enlace nuevo? El actual deja de funcionar de inmediato y los calendarios que lo usan dejan de actualizarse.",
+      "rotated": "Nuevo enlace creado. El anterior ya no funciona.",
+      "revoke": "Revocar enlace",
+      "revokeConfirm": "¿Revocar el enlace privado del calendario? Los calendarios que lo usan dejarán de actualizarse.",
+      "revoked": "Enlace del calendario revocado."
+    },
+    "push": {
+      "title": "Notificaciones en este dispositivo",
+      "body": "Recibe una notificación en este navegador cuando algo requiera tu atención. Las notificaciones nunca muestran nombres, títulos de eventos ni mensajes, así que son seguras en la pantalla de bloqueo.",
+      "enable": "Activar notificaciones",
+      "disable": "Desactivar en este dispositivo",
+      "enabled": "Notificaciones activadas en este dispositivo.",
+      "disabled": "Notificaciones desactivadas en este dispositivo.",
+      "denied": "No se permitieron las notificaciones. Puedes cambiarlo en los ajustes del navegador.",
+      "failed": "Este navegador no pudo suscribirse a las notificaciones.",
+      "blocked": "Las notificaciones de OpenPride están bloqueadas en este navegador. Permítelas en los ajustes del navegador para activarlas aquí.",
+      "unsupported": "Este navegador no admite notificaciones web.",
+      "test": "Enviar prueba",
+      "testOk": "Prueba enviada: el servicio push aceptó {n} de {total}.",
+      "testFailed": "Prueba no entregada ({n} de {total} aceptadas). El servicio push respondió: {error}",
+      "noSubscriptions": "No se encontró ninguna suscripción de notificaciones activa. Desactiva y vuelve a activar las notificaciones."
+    }
+  },
+  "maps": {
+    "label": "Abrir el lugar en una app de mapas",
+    "osm": "OpenStreetMap",
+    "apple": "Mapas de Apple",
+    "google": "Google Maps"
   }
 };

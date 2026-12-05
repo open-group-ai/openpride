@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { trackServer } from '../lib/analytics.ts';
 import { loginSchema, profileSchema, signupSchema } from '@openpride/shared';
 
 /** Map an Accept-Language header to a supported locale (pt-PT default for pt*). */
@@ -54,6 +55,7 @@ export function authRoutes(app: FastifyInstance) {
       return u;
     });
     const csrf = await createSession(reply, user.id, req.headers['user-agent']);
+    trackServer('signup_completed', user.id, req);
     return { user: await meFor(user.id), csrf };
   });
 
@@ -186,6 +188,9 @@ export function authRoutes(app: FastifyInstance) {
       plan_memberships: await q('SELECT plan_id, status, show_profile, show_attendance, joined_via, created_at FROM plan_members WHERE user_id = $1', [id]),
       plan_votes: await q('SELECT plan_item_id, value, created_at FROM plan_votes WHERE user_id = $1', [id]),
       corrections_filed: await q('SELECT entity_kind, entity_id, kind, status, created_at FROM corrections WHERE reporter_id = $1', [id]),
+      // The feed token itself is never stored (only its hash), so only the feed's status is exportable.
+      calendar_feed: await one('SELECT created_at, rotated_at FROM calendar_feeds WHERE user_id = $1', [id]),
+      push_subscriptions: await q('SELECT endpoint, created_at, last_success_at, failures FROM push_subscriptions WHERE user_id = $1', [id]),
     };
     await pool.query('INSERT INTO access_history(user_id, action) VALUES ($1, $2)', [id, 'data_export']);
     reply.header('content-disposition', 'attachment; filename="openpride-export.json"');
@@ -200,6 +205,9 @@ export function authRoutes(app: FastifyInstance) {
     await tx(async (c) => {
       await audit(u.id, 'account.deleted', { kind: 'user', id: u.id }, {}, 'user', c);
       await c.query('UPDATE organizations SET created_by = NULL WHERE created_by = $1', [u.id]);
+      // Explicit for clarity (the FKs also cascade): revoke the calendar feed and drop push subscriptions.
+      await c.query('DELETE FROM calendar_feeds WHERE user_id = $1', [u.id]);
+      await c.query('DELETE FROM push_subscriptions WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM users WHERE id = $1', [u.id]);
     });
     reply.clearCookie('__Host-op_session', { path: '/' }); reply.clearCookie('op_session', { path: '/' });

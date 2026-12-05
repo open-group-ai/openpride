@@ -10,6 +10,7 @@ import type { Place, Provenance, WorkflowProposal, WorkflowRun, WorkflowState } 
 import { TrustBadge } from '../../components/Provenance';
 import { CopyButton, DemoBadge, Field, SignInPrompt, Spinner } from '../../components/ui';
 import { PlaceCard } from '../cities/shared';
+import { track } from '../../lib/analytics';
 
 export const WORKFLOWS = ['plan_weekend', 'plan_with_friends', 'explore_city', 'find_resource', 'organize_event', 'creator_campaign'] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
@@ -101,6 +102,7 @@ function WorkflowForm({ name, prefill, onStarted }: { name: WorkflowName; prefil
     setErr(null); setBusy(true);
     try {
       const r = await post<{ run: WorkflowRun }>(`/concierge/workflows/${name}`, { input: i, locale, idempotencyKey: crypto.randomUUID() });
+      track('workflow_started');
       onStarted(r.run);
     } catch (x) {
       setErr(x instanceof ApiError && x.code === 'invalid_input' ? t('workflows.err.invalid') : errorText(x));
@@ -263,7 +265,7 @@ function Findings({ name, f }: { name: string; f: Record<string, any> }) {
         {f.issues?.length > 0 && <ul className="notice notice-warn text-[14px] list-disc pl-8">{f.issues.map((i: string) => <li key={i}>{t(`workflows.issue.${i}`) === `workflows.issue.${i}` ? i : t(`workflows.issue.${i}`)}</li>)}</ul>}
         {f.duplicates?.length > 0 && <div className="notice notice-warn text-[14px]"><p className="font-semibold">{t('workflows.duplicates', { n: f.duplicates.length })}</p>
           <ul className="mt-1">{f.duplicates.map((d: any) => <li key={d.id}><Link to={`/events/${d.slug}`} className="link">{d.title}</Link> · {d.city}</li>)}</ul></div>}
-        <p className="hint">{t('workflows.neverPublish')} <Link to="/organize/events/new" className="link">{t('workflows.openForm')}</Link></p>
+        <p className="hint">{t('workflows.neverPublish')} <Link to="/organize/events/new" state={{ workflowDraft: f.draft, uncertain: f.uncertain ?? [] }} className="link">{t('workflows.openForm')}</Link></p>
       </>}
       {f.draft && name === 'creator_campaign' && <>{h('workflows.draft')}
         <p className="card p-4 text-[14px] whitespace-pre-line break-words">{f.draft.brief}</p>

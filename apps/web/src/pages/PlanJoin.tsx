@@ -6,6 +6,7 @@ import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtDate, fmtDateTime } from '../lib/format';
 import { Async, SignInPrompt } from '../components/ui';
+import { track } from '../lib/analytics';
 
 type Preview = { state: 'ok' | 'expired' | 'revoked' | 'exhausted'; plan: { title: string; starts_on: string | null } | null; expires_at: string };
 
@@ -39,7 +40,7 @@ export default function PlanJoin() {
               {!user ? <SignInPrompt text={t('plan.signInToJoin')} /> : (
                 <button type="button" className="btn btn-primary self-start" disabled={busy} onClick={async () => {
                   setBusy(true); setErr(null);
-                  try { const r = await post<{ planId: string }>(`/plan-invites/${encodeURIComponent(token)}/join`); nav(`/me/plans/${r.planId}`); }
+                  try { const r = await post<{ planId: string }>(`/plan-invites/${encodeURIComponent(token)}/join`); track('plan_invite_joined'); nav(`/me/plans/${r.planId}`); }
                   catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
                 }}>{busy ? t('common.sending') : t('plan.join')}</button>
               )}

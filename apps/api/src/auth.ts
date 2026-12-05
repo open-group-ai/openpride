@@ -35,6 +35,7 @@ export async function destroySession(req: FastifyRequest, reply: FastifyReply) {
 }
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const CSRF_EXEMPT = '/api/v1/analytics/events';
 
 export function registerAuth(app: FastifyInstance) {
   app.decorateRequest('user', null);
@@ -55,6 +56,9 @@ export function registerAuth(app: FastifyInstance) {
     if (!SAFE_METHODS.has(req.method) && req.url.startsWith('/api/') && req.user) {
       const origin = req.headers.origin;
       if (origin && !isAllowedOrigin(origin)) return reply.code(403).send({ error: 'bad_origin' });
+      // Aggregate analytics beacons (navigator.sendBeacon cannot set headers) only increment anonymous counters,
+      // so they are exempt from the CSRF token; the same-origin check above still applies.
+      if (req.url.split('?')[0] === CSRF_EXEMPT) return;
       if (req.headers['x-csrf-token'] !== req.user.csrf) return reply.code(403).send({ error: 'csrf' });
     }
   });

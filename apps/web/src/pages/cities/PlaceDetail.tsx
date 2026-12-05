@@ -1,12 +1,12 @@
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, ExternalLink, Globe2, Languages, MapPin } from 'lucide-react';
+import { ArrowLeft, Globe2, Languages, MapPin } from 'lucide-react';
 import { useApp } from '../../lib/app';
 import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import type { EventItem, Place } from '../../lib/types';
 import { EventGrid } from '../../components/EventCard';
 import { ProvenancePanel } from '../../components/Provenance';
 import { Async, CopyButton, DemoBadge, Section } from '../../components/ui';
-import { AccessList, osmUrl, placeKind } from './shared';
+import { AccessList, MapLinks, placeKind } from './shared';
 import { AddToPassport } from '../me/Passport';
 
 type Detail = {
@@ -47,7 +47,7 @@ export default function PlaceDetail() {
                   {(p.address || p.neighborhood) && (
                     <p className="flex gap-2"><MapPin size={18} className="text-accent shrink-0 mt-0.5" aria-hidden />
                       <span>{[p.address, p.neighborhood, p.city_name].filter(Boolean).join(' · ')}
-                        {p.lat != null && p.lng != null && <> · <a href={osmUrl(p.lat, p.lng)} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">{t('cities.osm')}<ExternalLink size={12} aria-hidden /></a></>}</span></p>
+                        {p.lat != null && p.lng != null && <MapLinks lat={p.lat} lng={p.lng} label={p.name} className="mt-1" />}</span></p>
                   )}
                   {p.website && <p className="flex gap-2 min-w-0"><Globe2 size={18} className="text-accent shrink-0 mt-0.5" aria-hidden /><a href={p.website} target="_blank" rel="noopener noreferrer" className="link break-all">{p.website.replace(/^https?:\/\//, '')}</a></p>}
                   {p.languages.length > 0 && <p className="flex gap-2"><Languages size={18} className="text-accent shrink-0 mt-0.5" aria-hidden />{p.languages.join(', ')}</p>}

@@ -19,6 +19,8 @@ import { passportRoutes } from './routes/passport.ts';
 import { planRoutes } from './routes/plans.ts';
 import { adminGraphRoutes } from './routes/admin-graph.ts';
 import { workflowRoutes } from './routes/workflows.ts';
+import { connectorRoutes } from './routes/connectors.ts';
+import { analyticsRoutes } from './routes/analytics.ts';
 
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -59,7 +61,9 @@ async function metaFor(path: string): Promise<{ title: string; description: stri
 
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({
-    logger: config.env === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]'] },
+    logger: config.env === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]'],
+      // Calendar feed tokens live in the URL path: never write them to logs.
+      serializers: { req: (r: any) => ({ method: r.method, url: String(r.url ?? '').replace(/(\/api\/v1\/calendar\/)[^/?#]+/, '$1[redacted]'), hostname: r.hostname, remoteAddress: r.ip }) } },
     trustProxy: '127.0.0.1', bodyLimit: 1_000_000,
   });
   await app.register(cookie);
@@ -110,7 +114,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   app.get('/api/v1/revision', async () => ({ revision: config.revision, builtAt: config.builtAt, env: config.env }));
 
   authRoutes(app); publicRoutes(app); memberRoutes(app); communityRoutes(app); organizeRoutes(app); conciergeRoutes(app); adminRoutes(app);
-  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app);
+  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app);
 
   /* Universal links (iOS) */
   app.get('/.well-known/apple-app-site-association', async (_req, reply) => {

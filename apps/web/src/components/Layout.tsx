@@ -6,6 +6,7 @@ import { LOCALES, type Locale } from '@openpride/shared';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
 import { Spinner } from './ui';
+import { routeGroup, track } from '../lib/analytics';
 
 export function Logo({ className = '' }: { className?: string }) {
   return (
@@ -179,6 +180,13 @@ function RouteFocus() {
   return null;
 }
 
+/** Counts a page view per coarse route group only (no URL, id or referrer is sent). */
+function PageViews() {
+  const { pathname } = useLocation();
+  useEffect(() => { const g = routeGroup(pathname); if (g) track(`page_view.${g}`); }, [pathname]);
+  return null;
+}
+
 export function Layout() {
   const { t } = useApp();
   return (
@@ -186,6 +194,7 @@ export function Layout() {
       <a href="#main" className="skip-link">{t('nav.skip')}</a>
       <Header />
       <RouteFocus />
+      <PageViews />
       <main id="main" tabIndex={-1} className="outline-none min-h-[60vh]">
         <Suspense fallback={<div className="container-op py-16"><Spinner /></div>}>
           <Outlet />

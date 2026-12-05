@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <StaticDoc ns="privacy" updated sections={[
       { id: 's1', parts: ['p1'] },
-      { id: 's2', parts: ['i1', 'i2', 'i3', 'i4', 'i5'] },
+      { id: 's2', parts: ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7'] },
       { id: 's3', parts: ['i1', 'i2', 'i3', 'i4'] },
       { id: 's4', parts: ['i1', 'i2', 'i3', 'i4'] },
       { id: 's5', parts: ['p1'] },

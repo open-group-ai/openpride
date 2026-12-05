@@ -9,6 +9,7 @@ import type { EventItem } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
 import { Empty, ErrorState, Loading, PageHeader } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
+import { track } from '../lib/analytics';
 
 const PAGE = 24;
 const BOOL_KEYS = ['free', 'family', 'alcoholFree', 'accessible'] as const;
@@ -27,7 +28,7 @@ export default function Discover() {
     if (v) n.set(k, v); else n.delete(k);
     setSp(n, { replace: true });
   };
-  useEffect(() => { if ((sp.get('q') ?? '') !== debouncedQ) set('q', debouncedQ || null); /* eslint-disable-next-line */ }, [debouncedQ]);
+  useEffect(() => { if ((sp.get('q') ?? '') !== debouncedQ) { set('q', debouncedQ || null); if (debouncedQ.trim()) track('search_performed'); } /* eslint-disable-next-line */ }, [debouncedQ]);
 
   const from = sp.get('from'); const to = sp.get('to');
   const params = {

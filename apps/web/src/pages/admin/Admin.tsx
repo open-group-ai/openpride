@@ -5,6 +5,7 @@ import { useDocumentTitle } from '../../lib/hooks';
 import { Empty, PageHeader, RequireAuth } from '../../components/ui';
 import { AiPanel, AppealsPanel, AuditPanel, FlagsPanel, IntegrationsPanel, ModerationPanel, NewsPanel, OrgsPanel, OutboxPanel, OverviewPanel, UsersPanel } from './panels';
 import { CapabilitiesPanel, CitiesAdminPanel, CorrectionsPanel, PlacesAdminPanel } from './graphPanels';
+import { AnalyticsPanel } from './analyticsPanel';
 
 const TABS = [
   { id: 'overview', roles: ['moderator', 'editor'], C: OverviewPanel },
@@ -18,6 +19,7 @@ const TABS = [
   { id: 'cities', roles: ['moderator'], C: CitiesAdminPanel },
   { id: 'integrations', roles: [], C: IntegrationsPanel },
   { id: 'capabilities', roles: [], C: CapabilitiesPanel },
+  { id: 'analytics', roles: [], C: AnalyticsPanel },
   { id: 'flags', roles: [], C: FlagsPanel },
   { id: 'ai', roles: [], C: AiPanel },
   { id: 'audit', roles: [], C: AuditPanel },
