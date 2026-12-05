@@ -1,6 +1,6 @@
 # OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
 
-Status: PENDING — specification created; implementation has not started under this task.
+Status: ACTIVE — execution started 2026-12-05 (Claude Code, master-execute).
 Created: 2026-12-05
 Product: OpenPride
 Primary domain: https://openpride.run
