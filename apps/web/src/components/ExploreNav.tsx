@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useT } from '../lib/app';
 
 /** Explore sections (spec §5): events, cities, places, organisations, resources and news under one roof. */
@@ -13,12 +13,17 @@ export const EXPLORE = [
 
 export const isExplorePath = (p: string) => p.startsWith('/events/') || EXPLORE.some((x) => x.to !== '/news' && (p === x.to || p.startsWith(`${x.to}/`)));
 
+/** Active Explore tab for a path (event detail pages belong to Events). Exported for reuse. */
+export const exploreActive = (to: string, p: string) => p === to || p.startsWith(`${to}/`) || (to === '/discover' && p.startsWith('/events/'));
+
 export function ExploreNav() {
   const t = useT();
+  const { pathname } = useLocation();
   return (
     <nav aria-label={t('explore.label')} className="tabbar pt-4 -mb-2">
       {EXPLORE.map((x) => (
-        <NavLink key={x.to} to={x.to} className={({ isActive }) => `chip ${isActive ? 'is-active' : ''}`}>{t(`explore.${x.key}`)}</NavLink>
+        <Link key={x.to} to={x.to} aria-current={exploreActive(x.to, pathname) ? 'page' : undefined}
+          className={`chip ${exploreActive(x.to, pathname) ? 'is-active' : ''}`}>{t(`explore.${x.key}`)}</Link>
       ))}
     </nav>
   );
