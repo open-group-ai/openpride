@@ -48,6 +48,8 @@ export const config = {
   features: {
     capture: env.FEATURE_CAPTURE !== 'off',
     captureFetch: env.FEATURE_CAPTURE_FETCH !== 'off',
+    /** Off by default: add /capture/* to the AASA only once an iOS build with the capture screen is distributed. */
+    aasaCapture: env.FEATURE_AASA_CAPTURE === 'on',
   },
 };
 export const isProd = config.env === 'production';
