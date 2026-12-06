@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** PENDING — fourth execution pass completed 2026-12-06 (prod `c3f7768`; iOS develop `70b153e`). Remaining items are externally blocked (App Store Connect app record needs an account holder; real pilot partner) or partial (OP-IOS-011); see "Execution Handoff — Pending (2026-12-06, fourth pass)".  
+**Status:** ACTIVE — fifth execution pass started 2026-12-06 (OP-IOS-011 signed-in and dark-mode accessibility audit). Prior: prod `c3f7768`, iOS develop `70b153e`; see "Execution Handoff — Pending (2026-12-06, fourth pass)".  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
