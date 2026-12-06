@@ -2029,7 +2029,7 @@ export const pt = {
         "title": "Importar eventos de {name}",
         "format": "Formato",
         "paste": "Conteúdo do ficheiro",
-        "pasteHint": "Cole um calendário .ics ou um CSV com linha de cabeçalho (título, início, …).",
+        "pasteHint": "Cole um calendário .ics, um CSV com linha de cabeçalho (título, início, …) ou JSON da Agenda Cultural de Lisboa.",
         "fetch": "Obter a partir do URL da fonte",
         "category": "Categoria por omissão",
         "preview": "Pré-visualizar",
@@ -2076,10 +2076,16 @@ export const pt = {
           "venue": "local",
           "description": "descrição",
           "status": "estado",
-          "linked": "já junto a outro evento"
+          "linked": "já junto a outro evento",
+          "time_not_stated": "a fonte não indica uma hora de início clara",
+          "mismatch_start": "hora diferente",
+          "mismatch_venue": "local diferente",
+          "mismatch_price": "preço diferente (gratuito/pago)",
+          "mismatch_cancelled": "estado de cancelamento diferente"
         },
         "mergeHint": "Eventos repetidos de outra fonte não são criados de novo: ficam ligados ao evento existente, com a origem guardada.",
-        "rowsLabel": "Registos da pré-visualização"
+        "rowsLabel": "Registos da pré-visualização",
+        "agendalx": "Agenda Cultural de Lisboa (JSON)"
       },
       "s": {
         "name": "Nome",
@@ -2976,7 +2982,22 @@ export const pt = {
       "undo": "Anular",
       "undone": "Alteração anulada; valores anteriores repostos.",
       "undoneAt": "Anulado a {date}",
-      "undoHint": "Anular repõe os valores exatos de antes. Não é possível se o anúncio foi editado depois."
+      "undoHint": "Anular repõe os valores exatos de antes. Não é possível se o anúncio foi editado depois.",
+      "mismatchTitle": "Outras fontes discordam",
+      "mismatchHint": "Uma fonte pública que também lista estes eventos indica outros dados. Verifique e corrija o anúncio se for preciso; nada é alterado automaticamente.",
+      "mismatchSource": "Segundo {source}",
+      "mismatchOpen": "ver na fonte",
+      "mismatchValues": "fonte: {source} · o seu anúncio: {ours}",
+      "mm": {
+        "start": "Início",
+        "venue": "Local",
+        "price": "Preço",
+        "cancelled": "Estado",
+        "isCancelled": "Cancelado",
+        "going": "Confirmado",
+        "free": "Gratuito",
+        "paid": "Pago"
+      }
     }
   }
 };

@@ -53,12 +53,12 @@ function AccountMenu() {
   const item = 'flex items-center gap-3 px-3 min-h-[44px] rounded-[12px] hover:bg-bg2 text-[15px] w-full text-left';
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className="btn btn-ghost !px-2 gap-1" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="btn btn-ghost !px-2 max-[360px]:!px-1 gap-1" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="inline-flex w-8 h-8 rounded-full bg-accent-soft text-accent items-center justify-center font-bold text-[14px]" aria-hidden>
           {(user.chosen_name || user.display_name).slice(0, 1).toUpperCase()}
         </span>
         <span className="sr-only">{t('nav.account')}</span>
-        <ChevronDown size={16} aria-hidden />
+        <ChevronDown size={16} aria-hidden className="max-[360px]:hidden" />
       </button>
       {open && (
         <div role="menu" className="absolute right-0 mt-2 w-64 card card-shadow p-2 z-50" onClick={() => setOpen(false)}>
@@ -105,7 +105,7 @@ function Header() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1 max-[360px]:gap-0 min-w-0">
           <Link to="/concierge" className="btn btn-primary btn-sm !min-h-[40px] max-[420px]:!px-3">
             <Sparkles size={16} aria-hidden /><span className="max-[420px]:sr-only">{t('nav.concierge')}</span>
           </Link>

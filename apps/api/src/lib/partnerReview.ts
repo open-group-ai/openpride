@@ -28,7 +28,13 @@ export async function reviewQueue(orgId: string) {
       (SELECT count(*)::int FROM listing_review_changes ch WHERE ch.batch_id = b.id) AS changes,
       (SELECT string_agg(e.title, ' · ' ORDER BY e.starts_at) FROM listing_review_changes ch JOIN events e ON e.id = ch.event_id WHERE ch.batch_id = b.id) AS titles
     FROM listing_review_batches b WHERE b.org_id = $1 ORDER BY b.created_at DESC LIMIT 20`, [orgId]);
-  return { toConfirm, corrections, batches, confirmDays: CONFIRM_DAYS };
+  // B2: another listed source disagrees with one of the org's upcoming events (start, venue, price, cancelled).
+  const sourceMismatches = await q<any>(`SELECT e.id AS event_id, e.slug AS event_slug, e.title AS event_title, e.starts_at, e.timezone, s.name AS source_name,
+      l.source_url, l.mismatch, l.mismatch_checked_at
+    FROM event_source_links l JOIN events e ON e.id = l.event_id JOIN graph_sources s ON s.id = l.graph_source_id
+    WHERE e.org_id = $1 AND s.enabled AND e.status <> 'draft' AND e.starts_at > now() AND l.mismatch <> '[]'::jsonb
+    ORDER BY e.starts_at LIMIT 50`, [orgId]);
+  return { toConfirm, corrections, batches, sourceMismatches, confirmDays: CONFIRM_DAYS };
 }
 
 type Err = { error: string; status: number };

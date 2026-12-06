@@ -2031,7 +2031,7 @@ export const es: Messages = {
         "title": "Importar eventos de {name}",
         "format": "Formato",
         "paste": "Contenido del archivo",
-        "pasteHint": "Pega un calendario .ics o un CSV con fila de cabecera (título, inicio, …).",
+        "pasteHint": "Pega un calendario .ics, un CSV con fila de encabezado (título, inicio, …) o JSON de la Agenda Cultural de Lisboa.",
         "fetch": "Obtener de la URL de la fuente",
         "category": "Categoría por defecto",
         "preview": "Vista previa",
@@ -2078,10 +2078,16 @@ export const es: Messages = {
           "venue": "lugar",
           "description": "descripción",
           "status": "estado",
-          "linked": "ya unido a otro evento"
+          "linked": "ya unido a otro evento",
+          "time_not_stated": "la fuente no indica una hora de inicio clara",
+          "mismatch_start": "hora distinta",
+          "mismatch_venue": "lugar distinto",
+          "mismatch_price": "precio distinto (gratis/de pago)",
+          "mismatch_cancelled": "estado de cancelación distinto"
         },
         "mergeHint": "Los repetidos de otra fuente no se crean de nuevo: se enlazan al evento existente y se guarda su origen.",
-        "rowsLabel": "Registros de la vista previa"
+        "rowsLabel": "Registros de la vista previa",
+        "agendalx": "Agenda Cultural de Lisboa (JSON)"
       },
       "s": {
         "name": "Nombre",
@@ -2978,7 +2984,22 @@ export const es: Messages = {
       "undo": "Deshacer",
       "undone": "Cambio deshecho; valores anteriores restaurados.",
       "undoneAt": "Deshecho el {date}",
-      "undoHint": "Deshacer restaura los valores exactos anteriores. No es posible si el anuncio se editó después."
+      "undoHint": "Deshacer restaura los valores exactos anteriores. No es posible si el anuncio se editó después.",
+      "mismatchTitle": "Otras fuentes no coinciden",
+      "mismatchHint": "Una fuente pública que también publica estos eventos muestra otros datos. Compruébalo y edita el anuncio si hace falta; nada se cambia automáticamente.",
+      "mismatchSource": "Según {source}",
+      "mismatchOpen": "ver en la fuente",
+      "mismatchValues": "fuente: {source} · tu anuncio: {ours}",
+      "mm": {
+        "start": "Inicio",
+        "venue": "Lugar",
+        "price": "Precio",
+        "cancelled": "Estado",
+        "isCancelled": "Cancelado",
+        "going": "Confirmado",
+        "free": "Gratis",
+        "paid": "De pago"
+      }
     }
   }
 };

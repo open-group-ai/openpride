@@ -118,7 +118,7 @@ test('import: preview → commit needs reviewed terms → update/reschedule/canc
   const link = (await pool.query(`SELECT e.slug FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.graph_source_id = $1 AND l.source_record_id = 'a-1@partner'`, [srcId])).rows;
   assert.deepEqual(link.map((x: any) => x.slug), [`${slug}-existing`]);
   const again = (await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics2 })).json().batch;
-  assert.equal(again.summary.duplicate, 0); assert.deepEqual(again.rows.find((x: any) => x.sourceRecordId === 'a-1@partner').reasons, ['linked']);
+  assert.equal(again.summary.duplicate, 0); assert.deepEqual(again.rows.find((x: any) => x.sourceRecordId === 'a-1@partner').reasons, ['linked', 'mismatch_start']); // existing event starts 15 min later (B2 mismatch)
   assert.deepEqual((await call('GET', `/api/v1/events/${slug}-existing`, admin)).json().event.also_listed_by.map((x: any) => x.name), ['Partner ICS']);
 
   // Second batch: the source reschedules and then cancels a-3.
