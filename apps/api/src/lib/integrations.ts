@@ -1,6 +1,6 @@
 import { config } from '../config.ts';
 import { pool, q } from '../db.ts';
-import { aiConfigured } from '../ai/gateway.ts';
+import { aiConfigured, inferenceDisabled } from '../ai/gateway.ts';
 import { pushConfigured } from './push.ts';
 import { uniqueSlug } from './security.ts';
 
@@ -96,11 +96,14 @@ export async function checkIntegrations() {
   await writeApp('openmedia', omc.status, omc.rows,
     'OpenMedia health is checked only. Account linking, profiles and campaigns are not configured; nothing is sent, published or paid from OpenPride.');
 
-  const ai = aiConfigured();
-  await writeApp('inference', ai ? 'available' : 'not_configured', [
-    { capability: 'concierge', status: ai ? 'available' : 'not_configured', detail: 'Intent and explanation; deterministic fallback otherwise.' },
-    { capability: 'extraction', status: ai ? 'available' : 'not_configured', detail: 'Event draft extraction; manual form otherwise.' },
-  ], 'Shared Open Group In-Apps-Inference gateway with a dedicated openpride project.');
+  const configured = aiConfigured();
+  const off = configured && (await inferenceDisabled());
+  const st = !configured ? 'not_configured' : off ? 'unavailable' : 'available';
+  const why = off ? OFF_NOTE : '';
+  await writeApp('inference', st, [
+    { capability: 'concierge', status: st, detail: `Intent and explanation; deterministic fallback otherwise.${why}` },
+    { capability: 'extraction', status: st, detail: `Event draft extraction; manual form otherwise.${why}` },
+  ], `Shared Open Group In-Apps-Inference gateway with a dedicated openpride project. Member calls are capped per user per day.${why}`);
 
   const cc = connectorCapabilities(pushConfigured());
   await writeApp('connectors', cc.status, cc.rows,
@@ -172,12 +175,21 @@ let currentTz = 'Europe/Lisbon';
 const toIso = (s: string) => (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? new Date(s).toISOString() : zonedToUtc(s, currentTz));
 const mapCategory = (c: string) => ({ arts: 'arts', music: 'culture', sports: 'sports', party: 'party', nightlife: 'party', family: 'family', education: 'education', community: 'community' } as Record<string, string>)[c] ?? 'culture';
 
+/* The kill switch takes effect immediately in what we show, not only at the next 15-minute check. */
+const OFF_NOTE = ' Disabled by an operator (kill switch); deterministic fallback in use.';
 export async function listIntegrations() {
-  return q('SELECT app, status, capabilities, detail, checked_at FROM integrations ORDER BY app');
+  const rows: any[] = await q('SELECT app, status, capabilities, detail, checked_at FROM integrations ORDER BY app');
+  if (!(await inferenceDisabled())) return rows;
+  return rows.map((r) => r.app !== 'inference' || r.status === 'not_configured' ? r : {
+    ...r, status: 'unavailable', capabilities: Object.fromEntries(Object.keys(r.capabilities ?? {}).map((k) => [k, 'unavailable'])),
+    detail: r.detail.includes('kill switch') ? r.detail : r.detail + OFF_NOTE,
+  });
 }
 /** Capability registry. Public view omits internal error details. */
 export async function listCapabilities(opts: { includeErrors?: boolean } = {}) {
-  return q(`SELECT app, capability, status, detail, last_success_at, ${opts.includeErrors ? 'last_error,' : ''} contract_url, checked_at
+  const rows: any[] = await q(`SELECT app, capability, status, detail, last_success_at, ${opts.includeErrors ? 'last_error,' : ''} contract_url, checked_at
     FROM integration_capabilities ORDER BY app, capability`);
+  if (!(await inferenceDisabled())) return rows;
+  return rows.map((r) => r.app !== 'inference' || r.status === 'not_configured' ? r : { ...r, status: 'unavailable', detail: r.detail.includes('kill switch') ? r.detail : r.detail + OFF_NOTE });
 }
 void uniqueSlug;

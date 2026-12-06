@@ -80,7 +80,7 @@ export async function runConcierge(message: string, ctx: { locale: string; city?
     intent = await inferJson('concierge.intent', intentSchema,
       `You classify requests for OpenPride, a public LGBTQ+ community and events platform. Today is ${today}. ${UNTRUSTED_NOTE}
 Fields: intent (plan|discover_events|find_resources|news|create_event|other), city, date_from, date_to (ISO dates), categories (subset of ${EVENT_CATEGORIES.join(',')}), budget_max (number per person, EUR), group_size, free_only, family, alcohol_free, keywords, resource_category (one of ${RESOURCE_CATEGORIES.join(',')}). Use null when unknown. Never infer anyone's identity.`,
-      wrapUntrusted(message), { maxTokens: 200 });
+      wrapUntrusted(message), { maxTokens: 200, userId: ctx.userId });
     if (!intent.city && ctx.city) intent.city = ctx.city;
     steps.push({ label: 'understood_request', ok: true });
   } catch {
@@ -137,7 +137,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
       ].join('\n');
       const text = await infer('concierge.explain',
         `You are Pride Concierge, OpenPride's assistant. Write in ${langName(ctx.locale)}. In at most 90 words, explain briefly why the listed items match the request. Mention only listed items; never invent events, venues, prices, availability or bookings. Do not claim anything was booked or saved. If items are marked DEMO, say they are demo examples. If the user may be in danger, point them to the listed support resources and local emergency services. ${UNTRUSTED_NOTE}`,
-        `Request: ${wrapUntrusted(message)}\nItems:\n${listing}${missing.length ? `\nMissing info to ask for: ${missing.join(', ')}` : ''}`, { maxTokens: 220 });
+        `Request: ${wrapUntrusted(message)}\nItems:\n${listing}${missing.length ? `\nMissing info to ask for: ${missing.join(', ')}` : ''}`, { maxTokens: 220, userId: ctx.userId });
       if (text.trim()) reply = text.trim();
       steps.push({ label: 'explained_matches', ok: true });
     } catch { steps.push({ label: 'explained_matches', ok: false }); }
@@ -190,13 +190,13 @@ const draftSchema = z.object({
   evidence: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
-export async function extractEventDraft(input: { text?: string; url?: string; images?: GatewayImage[] }) {
+export async function extractEventDraft(input: { text?: string; url?: string; images?: GatewayImage[] }, userId?: string | null) {
   let source = input.text ?? '';
   if (input.url) source += `\n${await fetchPublicText(input.url)}`;
   const d = await inferJson('event.extract', draftSchema,
     `Extract a single event from the provided material for an LGBTQ+ community events platform. ${UNTRUSTED_NOTE}
 Only use facts present in the material. Use null for anything not stated. List every field you are unsure about in "uncertain". category must be one of ${EVENT_CATEGORIES.join(',')}. starts_at/ends_at as ISO 8601 with offset when known. country as ISO 3166-1 alpha-2. accessibility is an array of codes from ${ACCESSIBILITY_NEEDS.join(',')} (only those stated). In "evidence", map each field you filled to a short verbatim quote string (max 80 chars) from the material that supports it; omit fields you inferred without a quote and list them in "uncertain".${input.images?.length ? ' The material includes an image (e.g. a poster); read its text carefully.' : ''}`,
-    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 1024, images: input.images });
+    wrapUntrusted(source.slice(0, 12000) || '(see image)'), { document: true, maxTokens: 1024, images: input.images, userId });
   const required = ['title', 'starts_at', 'city', 'country', 'category'] as const;
   const missing = required.filter((k) => !d[k]);
   const uncertain = Array.from(new Set([...(d.uncertain ?? []), ...missing]));
@@ -266,11 +266,11 @@ export async function triageReport(reason: string, details: string, targetText: 
 /* ------------------------------------------------------------------ */
 const socialSchema = z.object({ body: z.string().max(2200), hashtags: z.array(z.string().max(40)).max(8), alt_text: z.string().max(400).nullable().optional() });
 const PLATFORM_LIMITS: Record<string, number> = { instagram: 2200, bluesky: 300, linkedin: 3000, facebook: 2000, threads: 500, tiktok: 2200 };
-export async function draftSocial(platform: string, event: { title: string; summary: string; starts_at: string; city: string; venue_name?: string | null; url: string }, locale: string) {
+export async function draftSocial(platform: string, event: { title: string; summary: string; starts_at: string; city: string; venue_name?: string | null; url: string }, locale: string, userId?: string | null) {
   const limit = PLATFORM_LIMITS[platform] ?? 500;
   const d = await inferJson('social.draft', socialSchema,
     `Draft a ${platform} post in ${langName(locale)} announcing a community event. Max ${limit} characters. Warm, concise, inclusive; no invented details, no claims about attendance. Include the link. Provide alt_text for an event image if useful. ${UNTRUSTED_NOTE}`,
-    wrapUntrusted(JSON.stringify(event)), { maxTokens: 250 });
+    wrapUntrusted(JSON.stringify(event)), { maxTokens: 250, userId });
   d.body = d.body.slice(0, limit);
   return d;
 }

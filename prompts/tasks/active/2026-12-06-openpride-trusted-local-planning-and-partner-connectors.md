@@ -174,6 +174,20 @@ This pass prepared the specification, read the three Shared Drive logs and revie
   - Production: `prod4` 14/14, API and browser checks clean.
 - **Docs:** docs-dev `releases/2026-12-06-eighth-release-guest-itinerary-inputs.md` (`826efe5`), FEATURES (`168a81e`).
 
+### Done and independently verified: B3 bound confirmation and replanning (OP-WEB-007)
+- **Release:** PR open-group-ai/openpride#17 merged to main as `0834314`. Migration `0015_workflow_confirmation.sql` is additive.
+- **Behaviour:**
+  - confirmation is bound to the account, a SHA-256 digest of the exact step payloads, and a 30-minute expiry;
+  - expired, mismatched or tampered confirms, and confirms from another account, are refused without writing;
+  - iOS 1.0.0, which sends no digest, still gets integrity and expiry checks;
+  - `POST /concierge/runs/:id/replan` for plan_weekend, plan_with_friends and explore_city takes typed inputs: set aside events, a start-time window, budget and buffer. It cancels the original offer and is audited;
+  - web shows the expiry and an Adjust and replan panel.
+- **Evidence:**
+  - `workflow-confirmation.db.test.ts` green: cross-account, tampering, expiry, hostile source text, unsupported actions, inference outage.
+  - Dev QA 19/19 at 1440 and 390 with axe clean; synthetic data deleted.
+  - Production: `prod4` 14/14, and 401 on replan and confirm when signed out.
+- **Docs:** docs-dev `releases/2026-12-06-ninth-release-concierge-bound-confirmation-replanning.md` (`442be83`), FEATURES (`d168e37`).
+
 ### Remaining (OP-WEB-004 and the rest of the spec)
 - **B1:**
   - an in-app alert history filter;
@@ -181,7 +195,9 @@ This pass prepared the specification, read the three Shared Drive logs and revie
 - **B2 (still open):**
   - field-mismatch detection against an authorized source, which depends on C;
   - the steward pilot (OP-LP-001), which needs a real steward and real inventory.
-- **B3:** Concierge structured selection and replanning, with typed tool inputs and confirmation bound to the account, payload and expiry.
+- **B3 (still open):**
+  - the iOS client should send the confirmation digest, in the next iOS build;
+  - per-user aggregate budget metrics and an operator kill switch for the inference provider, which are not verified yet.
 - **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
 - **D and E:** modernizing the landing, web and iOS, and the metrics baselines.
 - **Device-only rows:** blocked until a physical iPhone is reachable.

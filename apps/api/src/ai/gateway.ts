@@ -19,10 +19,39 @@ export function aiConfigured() { return !!config.inference.token; }
 /** Gateway image input (IN-APPS-INFERENCE-CONTRACT): ≤ 8 images, ≤ 1 MiB each, magic bytes checked server-side. */
 export type GatewayImage = { mime: 'image/jpeg' | 'image/png' | 'image/webp'; data_base64: string };
 /** `check` validates the model text inside the usage record, so parse/schema failures are logged with a reason. */
-export type InferOpts = { maxTokens?: number; document?: boolean; images?: GatewayImage[]; check?: (text: string) => string | null };
+export type InferOpts = { maxTokens?: number; document?: boolean; images?: GatewayImage[]; check?: (text: string) => string | null;
+  /** Member who triggered the call: counted against the per-user daily budget. System jobs and safety triage pass nothing. */
+  userId?: string | null };
+
+/* Operator kill switch (feature_flags 'inference' and 'inference.<purpose>'), cached briefly so a flip takes effect within seconds. */
+const FLAG_TTL_MS = 5_000;
+let flagCache: { at: number; off: Set<string> } | null = null;
+export function resetInferenceFlagCache() { flagCache = null; }
+async function disabledKeys(): Promise<Set<string>> {
+  if (flagCache && Date.now() - flagCache.at < FLAG_TTL_MS) return flagCache.off;
+  try {
+    const r = await pool.query<{ key: string }>(`SELECT key FROM feature_flags WHERE NOT enabled AND (key = 'inference' OR key LIKE 'inference.%')`);
+    flagCache = { at: Date.now(), off: new Set(r.rows.map((x) => x.key)) };
+  } catch { flagCache = { at: Date.now(), off: flagCache?.off ?? new Set() }; }
+  return flagCache.off;
+}
+export async function inferenceDisabled(purpose?: Purpose) {
+  const off = await disabledKeys();
+  return off.has('inference') || (!!purpose && off.has(`inference.${purpose}`));
+}
+async function overUserBudget(userId: string) {
+  const r = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_usage WHERE user_id = $1 AND created_at > now() - interval '24 hours'`, [userId]);
+  return (r.rows[0]?.n ?? 0) >= config.inference.userDailyCalls;
+}
+/** Refusals that happen before any gateway call are recorded (no provider, no content) so operators can see them. */
+async function recordRefusal(purpose: Purpose, userId: string | null | undefined, reason: string) {
+  await pool.query(`INSERT INTO ai_usage(purpose, provider, model, ok, error, user_id) VALUES ($1,'none','none',false,$2,$3)`, [purpose, reason, userId ?? null]).catch(() => {});
+}
 
 export async function infer(purpose: Purpose, system: string, prompt: string, opts: InferOpts = {}): Promise<string> {
   if (!config.inference.token) throw new AiUnavailable('not_configured');
+  if (await inferenceDisabled(purpose)) { await recordRefusal(purpose, opts.userId, 'disabled'); throw new AiUnavailable('disabled'); }
+  if (opts.userId && (await overUserBudget(opts.userId))) { await recordRefusal(purpose, opts.userId, 'user_budget'); throw new AiUnavailable('user_budget'); }
   const started = Date.now();
   let ok = false; let model = 'unknown'; let provider = 'unknown'; let tin = 0; let tout = 0; let fallback = false; let err: string | null = null;
   try {
@@ -50,9 +79,10 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
     if (!err) err = e?.name === 'AbortError' ? 'timeout' : 'network';
     throw e instanceof AiUnavailable ? e : new AiUnavailable(err);
   } finally {
-    pool.query(
-      'INSERT INTO ai_usage(purpose, provider, model, tokens_in, tokens_out, latency_ms, ok, fallback, error) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)',
-      [purpose, provider, model, tin, tout, Date.now() - started, ok, fallback, err],
+    // Awaited so the per-user budget counts this call before the next one is checked.
+    await pool.query(
+      'INSERT INTO ai_usage(purpose, provider, model, tokens_in, tokens_out, latency_ms, ok, fallback, error, user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+      [purpose, provider, model, tin, tout, Date.now() - started, ok, fallback, err, opts.userId ?? null],
     ).catch(() => {});
   }
 }

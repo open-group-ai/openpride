@@ -1834,7 +1834,22 @@ export const en: Messages = {
       "agent": "Agent",
       "count": "Total",
       "errors": "Recent errors",
-      "error": "Error"
+      "error": "Error",
+      "switchOn": "Inference is on",
+      "switchOff": "Inference is switched off",
+      "switchHint": "Switching off stops every gateway call at once; the Concierge, extraction and drafts fall back to deterministic flows. The change is audited.",
+      "purposesOff": "Switched off by purpose: {list}.",
+      "refusedOff": "{n} call(s) refused in the last 24 h.",
+      "disable": "Switch off inference",
+      "enable": "Switch back on",
+      "perUser": "Per-person budget (last 24 h)",
+      "perUserHint": "Aggregate totals only, no identities or content. Cap: {cap} calls per person per 24 h; above it the deterministic flow is used.",
+      "users": "People",
+      "median": "Median",
+      "p95": "P95",
+      "max": "Max",
+      "atCap": "At cap",
+      "refused": "Refused"
     },
     "audit": {
       "filter": "Filter by action",

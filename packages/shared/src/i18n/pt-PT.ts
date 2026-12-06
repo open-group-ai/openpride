@@ -1832,7 +1832,22 @@ export const pt = {
       "agent": "Agente",
       "count": "Total",
       "errors": "Erros recentes",
-      "error": "Erro"
+      "error": "Erro",
+      "switchOn": "Inferência ativa",
+      "switchOff": "Inferência desligada pelo interruptor de emergência",
+      "switchHint": "Desligar para todas as chamadas ao gateway de imediato; o Concierge, a extração e os rascunhos passam a usar apenas os fluxos determinísticos. Fica registado na auditoria.",
+      "purposesOff": "Desligados por finalidade: {list}.",
+      "refusedOff": "{n} chamada(s) recusada(s) nas últimas 24 h.",
+      "disable": "Desligar inferência",
+      "enable": "Voltar a ligar",
+      "perUser": "Orçamento por pessoa (últimas 24 h)",
+      "perUserHint": "Apenas totais agregados, sem identidades nem conteúdo. Limite: {cap} chamadas por pessoa em 24 h; acima disso usamos o fluxo determinístico.",
+      "users": "Pessoas",
+      "median": "Mediana",
+      "p95": "P95",
+      "max": "Máximo",
+      "atCap": "No limite",
+      "refused": "Recusadas"
     },
     "audit": {
       "filter": "Filtrar por ação",

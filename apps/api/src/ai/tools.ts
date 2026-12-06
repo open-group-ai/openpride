@@ -176,7 +176,7 @@ const extractDraft = defineTool({
   run: async (ctx, i) => {
     try {
       ctx.onAiCall?.();
-      const r = await extractEventDraft({ text: i.text, url: i.url });
+      const r = await extractEventDraft({ text: i.text, url: i.url }, ctx.userId);
       return { draft: { ...r.draft, source_url: i.url ?? null }, uncertain: r.uncertain, missing: r.missing as string[], ai: true };
     } catch (e) {
       if (!(e instanceof AiUnavailable)) throw e;
