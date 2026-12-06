@@ -96,7 +96,7 @@ function Header() {
   return (
     <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-md border-b border-line">
       <div className="pride-bar" aria-hidden />
-      <div className="container-op h-16 flex items-center gap-3">
+      <div className="container-op h-16 flex items-center gap-2 sm:gap-3">
         <Link to="/" className="shrink-0 rounded-lg" aria-label={t('nav.homeAria')}><Logo /></Link>
         <nav aria-label={t('nav.primary')} className="hidden min-[900px]:flex items-center gap-1 ml-4">
           {PRIMARY.map((n) => (
@@ -118,7 +118,7 @@ function Header() {
           )}
           {ready && !user && (
             <>
-              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[40px]">{t('nav.signIn')}</Link>
+              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[40px] max-[380px]:!px-2.5">{t('nav.signIn')}</Link>
               <Link to="/signup" className="btn btn-dark btn-sm !min-h-[40px] hidden sm:inline-flex">{t('nav.signUp')}</Link>
             </>
           )}

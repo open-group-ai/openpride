@@ -28,7 +28,7 @@ function ConciergeBox({ big }: { big?: boolean }) {
         <button className="btn btn-primary" type="submit">{t('home.ask')}<ArrowRight size={16} aria-hidden /></button>
       </form>
       <div className="flex flex-wrap gap-2 mt-3">
-        {examples.map((k) => <button key={k} type="button" className="chip" onClick={() => go(t(k))}>{t(k)}</button>)}
+        {examples.map((k) => <button key={k} type="button" className="chip !whitespace-normal text-left max-w-full" onClick={() => go(t(k))}>{t(k)}</button>)}
       </div>
     </div>
   );
@@ -85,10 +85,10 @@ function Landing() {
   return (
     <div>
       <section className="border-b border-line bg-bg2">
-        <div className="container-op py-12 sm:py-20 grid gap-10 lg:grid-cols-[1.1fr_1fr] items-center">
+        <div className="container-op py-12 sm:py-20 grid gap-10 lg:grid-cols-[1.1fr_1fr] items-center [&>*]:min-w-0">
           <div>
-            <p className="badge badge-accent mb-4">{t('home.eyebrow')}</p>
-            <h1 className="text-[36px] sm:text-[52px] font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
+            <p className="badge badge-accent mb-4 !whitespace-normal">{t('home.eyebrow')}</p>
+            <h1 className="text-[32px] min-[360px]:text-[36px] sm:text-[52px] break-words hyphens-auto font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
             <HeroSearch />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
