@@ -1,11 +1,12 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Bell, CalendarDays, Download } from 'lucide-react';
-import { del, post } from '../../lib/api';
+import { del, post, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { fmtDate, fmtDateTime, fmtRelative } from '../../lib/format';
 import type { EventItem, Notification } from '../../lib/types';
-import { Async, Empty, PageHeader, RequireAuth, Section, Tabs } from '../../components/ui';
+import { Async, Empty, Field, PageHeader, RequireAuth, Section, Tabs } from '../../components/ui';
 import { EventCard, EventGrid } from '../../components/EventCard';
 import { PlansTab } from './Plans';
 import { PassportTab } from './Passport';
@@ -256,8 +257,15 @@ function notificationLink(n: Notification): string | null {
 
 function Notifications() {
   const { t, locale, refreshMe } = useApp();
-  const q = useQuery<{ notifications: Notification[] }>('/me/notifications');
+  const [category, setCategory] = useState<'all' | 'plans' | 'events' | 'community' | 'safety'>('all');
+  const [planId, setPlanId] = useState('');
+  const [onlyUnread, setOnlyUnread] = useState(false);
+  const filtered = category !== 'all' || !!planId || onlyUnread;
+  const q = useQuery<{ notifications: Notification[]; plans?: { id: string; title: string }[] }>(
+    `/me/notifications${qs({ category: category === 'all' ? undefined : category, planId: category === 'plans' && planId ? planId : undefined, unread: onlyUnread ? '1' : undefined })}`);
   const { pending, run } = useAction();
+  const [plans, setPlans] = useState<{ id: string; title: string }[]>([]);
+  useEffect(() => { if (q.data?.plans) setPlans(q.data.plans); }, [q.data]);
   const unread = q.data?.notifications.filter((n) => !n.read_at).length ?? 0;
   const markAll = async () => {
     const r = await run('read', () => post('/me/notifications/read'), t('me.notifications.allRead'));
@@ -274,6 +282,20 @@ function Notifications() {
         <p className="text-sub">{unread ? t('me.notifications.unread', { n: unread }) : t('me.notifications.noneUnread')}</p>
         <button type="button" className="btn btn-sm btn-outline" disabled={!unread || pending === 'read'} onClick={markAll}>{t('me.notifications.markAll')}</button>
       </div>
+      <fieldset className="flex flex-wrap items-end gap-3">
+        <legend className="sr-only">{t('me.notifications.filters')}</legend>
+        <div className="w-full sm:w-56"><Field label={t('me.notifications.category')}>{(p) => (
+          <select {...p} className="input" value={category} onChange={(e) => { setCategory(e.target.value as typeof category); setPlanId(''); }}>
+            {(['all', 'plans', 'events', 'community', 'safety'] as const).map((c) => <option key={c} value={c}>{t(`me.notifications.cat.${c}`)}</option>)}
+          </select>)}</Field></div>
+        {category === 'plans' && plans.length > 0 && <div className="w-full sm:w-64"><Field label={t('me.notifications.plan')}>{(p) => (
+          <select {...p} className="input" value={planId} onChange={(e) => setPlanId(e.target.value)}>
+            <option value="">{t('me.notifications.allPlans')}</option>
+            {plans.map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
+          </select>)}</Field></div>}
+        <label className="check min-h-[44px]"><input type="checkbox" checked={onlyUnread} onChange={(e) => setOnlyUnread(e.target.checked)} />{t('me.notifications.onlyUnread')}</label>
+      </fieldset>
+      {category === 'plans' && <p className="hint">{t('me.notifications.planHint')}</p>}
       <Async q={q}>
         {(d) => d.notifications.length ? (
           <ul className="flex flex-col gap-2" aria-live="polite">
@@ -292,7 +314,8 @@ function Notifications() {
               );
             })}
           </ul>
-        ) : <Empty icon={<Bell size={28} />} title={t('me.notifications.empty')} body={t('me.notifications.emptyBody')} />}
+        ) : filtered ? <Empty icon={<Bell size={28} />} title={t('me.notifications.emptyFiltered')} body={t('me.notifications.emptyFilteredBody')} />
+          : <Empty icon={<Bell size={28} />} title={t('me.notifications.empty')} body={t('me.notifications.emptyBody')} />}
       </Async>
     </div>
   );

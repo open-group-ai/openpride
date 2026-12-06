@@ -1149,7 +1149,22 @@ export const es: Messages = {
       "allRead": "Notificaciones marcadas como leídas.",
       "new": "Nueva",
       "empty": "Sin notificaciones",
-      "emptyBody": "Te avisamos aquí de inscripciones, invitaciones, grupos y decisiones de moderación."
+      "emptyBody": "Te avisamos aquí de inscripciones, invitaciones, grupos y decisiones de moderación.",
+      "filters": "Filtrar notificaciones",
+      "category": "Mostrar",
+      "cat": {
+        "all": "Todas",
+        "plans": "Planes y cambios",
+        "events": "Eventos",
+        "community": "Grupos y organizaciones",
+        "safety": "Seguridad y moderación"
+      },
+      "plan": "Plan",
+      "allPlans": "Todos los planes",
+      "onlyUnread": "Solo sin leer",
+      "planHint": "Las alertas de cambios solo llegan en los planes donde las activaste. Puedes desactivarlas en cada plan.",
+      "emptyFiltered": "Nada con estos filtros",
+      "emptyFilteredBody": "Prueba otra categoría o incluye también las leídas."
     },
     "notif": {
       "rsvp_promoted": "Has salido de la lista de espera: tienes plaza en «{title}».",

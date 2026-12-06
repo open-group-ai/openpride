@@ -1149,7 +1149,22 @@ export const en: Messages = {
       "allRead": "Notifications marked as read.",
       "new": "New",
       "empty": "No notifications",
-      "emptyBody": "We'll let you know here about registrations, invitations, groups and moderation decisions."
+      "emptyBody": "We'll let you know here about registrations, invitations, groups and moderation decisions.",
+      "filters": "Filter notifications",
+      "category": "Show",
+      "cat": {
+        "all": "All",
+        "plans": "Plans and changes",
+        "events": "Events",
+        "community": "Groups and organisations",
+        "safety": "Safety and moderation"
+      },
+      "plan": "Plan",
+      "allPlans": "All plans",
+      "onlyUnread": "Unread only",
+      "planHint": "Change alerts only arrive for plans where you turned them on. You can turn them off in each plan.",
+      "emptyFiltered": "Nothing matches these filters",
+      "emptyFilteredBody": "Try another category or include read notifications."
     },
     "notif": {
       "rsvp_promoted": "You're off the waitlist: you have a spot at “{title}”.",

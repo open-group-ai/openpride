@@ -1147,7 +1147,22 @@ export const pt = {
       "allRead": "Notificações marcadas como lidas.",
       "new": "Nova",
       "empty": "Sem notificações",
-      "emptyBody": "Avisamos-te aqui sobre inscrições, convites, grupos e decisões de moderação."
+      "emptyBody": "Avisamos-te aqui sobre inscrições, convites, grupos e decisões de moderação.",
+      "filters": "Filtrar notificações",
+      "category": "Mostrar",
+      "cat": {
+        "all": "Todas",
+        "plans": "Planos e alterações",
+        "events": "Eventos",
+        "community": "Grupos e organizações",
+        "safety": "Segurança e moderação"
+      },
+      "plan": "Plano",
+      "allPlans": "Todos os planos",
+      "onlyUnread": "Só por ler",
+      "planHint": "Os alertas de alteração só chegam para planos em que os ativou. Pode desligá-los em cada plano.",
+      "emptyFiltered": "Nada com estes filtros",
+      "emptyFilteredBody": "Experimente outra categoria ou mostre também as já lidas."
     },
     "notif": {
       "rsvp_promoted": "Saíste da lista de espera: tens lugar em «{title}».",

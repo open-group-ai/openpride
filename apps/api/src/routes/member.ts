@@ -237,9 +237,24 @@ export function memberRoutes(app: FastifyInstance) {
   });
 
   /* Notifications */
+  /* In-app alert history with filters (OP-EVO-2026-12-06-02 B1): by category and, for plan alerts, by plan. Parameters are bound, never interpolated. */
+  const NOTIF_CATEGORIES: Record<string, string[]> = {
+    plans: ['plan.%'], events: ['event.%', 'rsvp.%', 'digest.%'], community: ['group.%', 'org.%', 'volunteer.%', 'source.%'], safety: ['report.%', 'moderation.%', 'appeal.%'],
+  };
   app.get('/api/v1/me/notifications', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    return { notifications: await q('SELECT id, kind, payload, read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100', [u.id]) };
+    const f = z.object({ category: z.enum(['all', 'plans', 'events', 'community', 'safety']).default('all'), planId: z.string().uuid().optional(), unread: z.enum(['1', 'true']).optional() })
+      .safeParse(req.query ?? {});
+    if (!f.success) return reply.code(400).send({ error: 'invalid' });
+    const { category, planId, unread } = f.data;
+    const notifications = await q(`SELECT id, kind, payload, read_at, created_at FROM notifications
+      WHERE user_id = $1 AND ($2::text[] IS NULL OR kind LIKE ANY($2)) AND ($3::text IS NULL OR payload->>'planId' = $3) AND (NOT $4 OR read_at IS NULL)
+      ORDER BY created_at DESC LIMIT 100`, [u.id, category === 'all' ? null : NOTIF_CATEGORIES[category], planId ?? null, !!unread]);
+    // Plans that appear in this member's alert history, for the plan filter (only plans they can still see).
+    const plans = await q(`SELECT DISTINCT p.id, p.title FROM notifications n JOIN plans p ON p.id::text = n.payload->>'planId'
+      WHERE n.user_id = $1 AND n.kind LIKE 'plan.%' AND (p.owner_id = $1 OR EXISTS (SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = $1))
+      ORDER BY p.title LIMIT 50`, [u.id]);
+    return { notifications, plans };
   });
   app.post('/api/v1/me/notifications/read', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
