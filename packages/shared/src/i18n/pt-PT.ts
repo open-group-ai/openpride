@@ -1188,7 +1188,7 @@ export const pt = {
       "org_invited": "Convidaram-te para a equipa de «{title}» como {role}. Aceita ou recusa em Organizar.",
       "org_invite_accepted": "{from} aceitou o convite e entrou na equipa como {role}.",
       "moderation_overdue": "{n} {n|denúncia passou|denúncias passaram} o prazo de revisão. Abre Admin › Moderação.",
-      "plan_event_changed": "Um evento do teu plano mudou. Abre o plano para ver o que mudou."
+      "plan_event_changed": "“{title}”, num dos teus planos, mudou. Abre o plano para ver o que mudou."
     },
     "orgRoles": {
       "owner": "proprietário",

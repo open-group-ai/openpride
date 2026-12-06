@@ -1190,7 +1190,7 @@ export const en: Messages = {
       "org_invited": "You were invited to the “{title}” team as {role}. Accept or decline in Organize.",
       "org_invite_accepted": "{from} accepted your invitation and joined the team as {role}.",
       "moderation_overdue": "{n} {n|report is|reports are} past the review deadline. Open Admin › Moderation.",
-      "plan_event_changed": "An event in your plan changed. Open the plan to see what changed."
+      "plan_event_changed": "“{title}” in one of your plans changed. Open the plan to see what changed."
     },
     "orgRoles": {
       "owner": "owner",
