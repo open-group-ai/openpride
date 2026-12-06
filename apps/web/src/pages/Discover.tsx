@@ -115,8 +115,7 @@ export default function Discover() {
   return (
     <div className="container-op">
       <ExploreNav />
-      <PageHeader title={t('discover.title')} subtitle={t('discover.subtitle')}
-        actions={<Link to="/organizations" className="btn btn-outline btn-sm">{t('discover.organizations')}</Link>} />
+      <PageHeader title={t('discover.title')} subtitle={t('discover.subtitle')} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label htmlFor="disc-q" className="sr-only">{t('discover.search')}</label>
         <input id="disc-q" type="search" className="input sm:max-w-md" placeholder={t('discover.searchPlaceholder')} value={qText} onChange={(e) => setQText(e.target.value)} />

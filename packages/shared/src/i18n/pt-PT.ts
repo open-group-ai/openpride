@@ -1691,7 +1691,8 @@ export const pt = {
       "cities": "Cidades",
       "launch": "Lançamento de cidades",
       "capabilities": "Capacidades",
-      "metrics": "Métricas do piloto"
+      "metrics": "Métricas do piloto",
+      "jobs": "Tarefas"
     },
     "overview": {
       "note": "Os números contam apenas contas reais e conteúdos não demo, exceto quando indicado.",
@@ -1899,7 +1900,10 @@ export const pt = {
       "lastError": "Último erro",
       "dead": "Falhou",
       "sent": "Enviado",
-      "pending": "Pendente"
+      "pending": "Pendente",
+      "retry": "Tentar de novo",
+      "retryOne": "Tentar de novo o envio {id}",
+      "retried": "Envio de novo em fila"
     },
     "graph": {
       "statusFilter": "Filtrar por estado",
@@ -2192,6 +2196,33 @@ export const pt = {
         "funnel": "As visualizações vêm só da análise consentida (DNT/GPC e membros sem consentimento excluídos); as adições a planos são de contas reais, por isso os rácios são indicativos.",
         "cost": "O custo é medido em chamadas e tokens do gateway; os preços pertencem ao gateway."
       }
+    },
+    "jobs": {
+      "attention": "Precisam de atenção",
+      "outboxPending": "Envios em fila",
+      "outboxDead": "Envios falhados",
+      "oldest": "O mais antigo {when}",
+      "retryDead": "Tentar de novo",
+      "note": "As tarefas correm só no processo de fundo. «Correr agora» pede uma execução que começa em segundos.",
+      "job": "Tarefa",
+      "lastOk": "Último sucesso",
+      "lastFailure": "Última falha",
+      "runs": "Execuções",
+      "failed": "{n} falhadas",
+      "inARow": "{n} seguidas",
+      "status": {
+        "ok": "A funcionar",
+        "failing": "A falhar",
+        "overdue": "Atrasada",
+        "never": "Sem execuções"
+      },
+      "everyS": "A cada {n} s",
+      "everyM": "A cada {n} min",
+      "everyH": "A cada {n} h",
+      "runNow": "Correr agora",
+      "runNowFor": "Correr agora: {job}",
+      "queued": "Pedido em fila…",
+      "requested": "Execução pedida"
     }
   },
   "trust": {

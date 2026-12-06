@@ -1693,7 +1693,8 @@ export const en: Messages = {
       "cities": "Cities",
       "launch": "City launch",
       "capabilities": "Capabilities",
-      "metrics": "Pilot metrics"
+      "metrics": "Pilot metrics",
+      "jobs": "Jobs"
     },
     "overview": {
       "note": "The numbers only count real accounts and non-demo content, unless stated otherwise.",
@@ -1901,7 +1902,10 @@ export const en: Messages = {
       "lastError": "Last error",
       "dead": "Failed",
       "sent": "Sent",
-      "pending": "Pending"
+      "pending": "Pending",
+      "retry": "Retry",
+      "retryOne": "Retry message {id}",
+      "retried": "Message requeued"
     },
     "graph": {
       "statusFilter": "Filter by status",
@@ -2194,6 +2198,33 @@ export const en: Messages = {
         "funnel": "Views come from consented analytics only (DNT/GPC and non-consenting members excluded); plan adds are real-account rows, so ratios are indicative.",
         "cost": "Cost is reported in gateway calls and tokens; the gateway owns pricing."
       }
+    },
+    "jobs": {
+      "attention": "Need attention",
+      "outboxPending": "Messages queued",
+      "outboxDead": "Failed messages",
+      "oldest": "Oldest {when}",
+      "retryDead": "Retry failed",
+      "note": "Jobs only run in the background worker. “Run now” requests a run that starts within seconds.",
+      "job": "Job",
+      "lastOk": "Last success",
+      "lastFailure": "Last failure",
+      "runs": "Runs",
+      "failed": "{n} failed",
+      "inARow": "{n} in a row",
+      "status": {
+        "ok": "Healthy",
+        "failing": "Failing",
+        "overdue": "Overdue",
+        "never": "Not run yet"
+      },
+      "everyS": "Every {n} s",
+      "everyM": "Every {n} min",
+      "everyH": "Every {n} h",
+      "runNow": "Run now",
+      "runNowFor": "Run now: {job}",
+      "queued": "Requested…",
+      "requested": "Run requested"
     }
   },
   "trust": {
