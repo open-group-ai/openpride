@@ -1,6 +1,6 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
-- Task OP-EVO-2026-12-07-01 · Active · 2026-12-07 (Asia/Bangkok)
+- Task OP-EVO-2026-12-07-01 · Pending · 2026-12-07 (Asia/Bangkok)
 - Surfaces: public landing, web member/partner/admin, native iOS, native Android, Chrome extension.
 
 ## Product outcome and ownership
@@ -83,6 +83,45 @@ Use official assets, licensed imagery, concise labels, meaningful motion with re
 3. Track consented aggregate capture-to-plan, confirmed actions, continuation, correction turnaround, source freshness, provider errors, cost per successful workflow and repeat use. No raw captured URLs, inferred identity or cross-application tracking. Preserve DNT/GPC and minimum-count protections. Use current QA jobs, avoid duplicate exploratory scheduling and record measured evidence before widening a pilot. Keep storefront submission, approval and actual distribution distinct.
 4. Reconcile the five Drive logs, GitHub lifecycle, feature inventory, deployment and verification after each pass. Move only implemented, delivered and independently verified entries to Completed with original IDs and discovery timestamps, completion dates and evidence. Keep unresolved items open. Document failed or skipped tests, provider permissions, release states and absent device/store evidence with exact next steps. Update existing entries rather than creating duplicates.
 5. When all requirements pass, add a **Completion Summary** with changes, architecture, bugs fixed, tests, deployments, evidence, PRs/commits and anything undelivered. Move active to completed, commit/push and verify. Otherwise add a dated **Execution Handoff — Pending** with complete, partial and outstanding work, actual blockers, prior attempts and errors, exact resume conditions and evidence links. Move active back to pending, commit/push and verify. Record synchronization failures and preserve dated history. Keep genuine gating and older task ownership intact.
+
+## Execution Handoff — Pending (2026-12-06, pass 5)
+
+Fifth pass, after the pass-4 review. The task was moved to active in https://github.com/open-group-ai/openpride/pull/41 (`11709f8`). This pass closed the two gaps that were within this runner's access. Every remaining item needs an owner action, listed below.
+
+### Complete and verified
+
+All of this is in https://github.com/open-group-ai/openpride-ios/pull/4, squash-merged to develop as `7a64392`.
+
+- **Paste button**
+  - Root cause: iOS 16+ paste authorization silently denied the programmatic `UIPasteboard` read from the custom button. The simulator log shows "Paste requires user authorization", then "Operation not authorized"; a device would prompt every time.
+  - Fix: the button is now the system `PasteButton`. Tapping it authorizes the read, so no prompt is shown.
+  - Proof:
+    - New `PasteUITests` failed on the old code and passes after the fix.
+    - `CaptureJourneyUITests` passed in 267 s against dev, with Paste filling the field; the typed fallback was removed. Screenshot reviewed.
+    - XCTest: 93 pass, 0 fail.
+- **Tuist**
+  - Tuist 4.218.10 was installed on mac128 through mise, in the user's `~/.local/bin` only.
+  - `tuist generate` works. `Project.swift` now has an explicit ShareExtension dependency, and the extension is excluded from Release.
+  - Tests were run on the generated workspace. The Debug build contains `ShareExtension.appex`; the Release build has none.
+  - Release signing settings are unchanged.
+- **QA data**: one synthetic account was deleted in the app; 0 `qa-capture-*` accounts remain on dev.
+- **Drive iOS log** read back (`readback_matches: true`): OP-IOS-009 and OP-IOS-010 are updated.
+
+### Remaining: owner actions only
+
+1. **Apple Developer account**
+   - Create the `run.openpride.app.ShareExtension` App ID and its profiles.
+   - Add the keychain group `$(AppIdentifierPrefix)run.openpride.shared` to both release entitlements.
+   - Then embed the extension in Release and verify it on a device.
+2. **Signed iOS release** of develop at or after `7a64392`, through Boss on the master host.
+   - This runner is refused there: `gh-token-master` returns "denied" (forced command), and `ubuntu@51.79.76.68` rejects the key.
+   - Then run the device checks: PasteButton, VoiceOver, Dynamic Type, account switch, universal links and startup.
+3. **AASA `/capture/*`**: after that release is distributed, set `FEATURE_AASA_CAPTURE=on` in `/etc/openpride/prod.env` and restart.
+4. **Play and Chrome Web Store**: creating the accounts and paying the fees needs the owner's explicit approval. Then:
+   - Play: signed bundle, `assetlinks.json`, App Links and TalkBack on a device.
+   - Chrome Web Store: submit the zip from openpride-chrome-extension `87c0acf`.
+   - Landing (OP-LP-002): enable each install link once its listing is live.
+5. **Other owners**: OpenParty and OpenMedia contracts, a pilot steward and inventory, and consented metrics.
 
 ## Execution Handoff — Pending (2026-12-06, pass 4)
 
