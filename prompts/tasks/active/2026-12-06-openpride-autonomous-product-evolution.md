@@ -909,3 +909,4 @@ Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next st
 - **xcresult:** 84 tests, 83 passed, 0 failed, 1 expected failure. I re-checked it on mac128.
 - **Dev cleanup:** 4 labelled QA orgs were removed server-side, because the API has no org deletion. Dev has 0 QA users and 0 QA orgs; production has 0.
 - **Docs:** docs-dev (`0f67fd4`) and the Drive iOS to_do (read back; adds OP-IOS-012).
+- **Criterion 9, browser route (2026-12-06):** a Chrome browser with the Claude extension is connected. Opening `appstoreconnect.apple.com` in it was **denied by this runner's permission classifier ("Unauthorized Access")**. Per policy I did not attempt a workaround, so creating the app record needs the account holder, or Boss with authorized access.
