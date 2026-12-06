@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — fifth execution pass started 2026-12-06 (OP-IOS-011 signed-in and dark-mode accessibility audit). Prior: prod `c3f7768`, iOS develop `70b153e`; see "Execution Handoff — Pending (2026-12-06, fourth pass)".  
+**Status:** ACTIVE — fifth execution pass 2026-12-06: OP-IOS-011 signed-in and dark-mode accessibility audit landed (iOS develop `b1bcc88`); prod `c3f7768`. Remaining: OP-IOS-011 follow-ups; external blockers for criteria 2 and 9. See "Execution Progress — fifth pass".  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -849,3 +849,40 @@ Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next st
 1. An account holder creates the App Store Connect app record for `run.openpride.app`. Then: upload the latest build from develop `70b153e`, submit it, and confirm WAITING_FOR_REVIEW.
 2. OP-IOS-011: signed-in UI audit via a real dev test-account sign-in, dark mode, VoiceOver order, device launch metric.
 3. When a real partner appears: register its sources, enable the scheduled refresh, appoint a steward, and open the pilot city.
+
+## Execution Progress — fifth pass (2026-12-06, task kept ACTIVE)
+
+### Done and independently verified
+- **OP-IOS-011, signed-in and dark-mode accessibility audit** (`openpride-ios` develop `b1bcc88`).
+  - The UI test signs up a labelled synthetic account through the app on dev, audits:
+    - Welcome;
+    - My Life;
+    - What I follow;
+    - Blocked and muted;
+    - Poster intake;
+    - notifications;
+    - profile and privacy;
+    - Community;
+    - Concierge.
+    It does this in light and dark, at default size and AX XL, with VoiceOver reading-order checks. It then deletes the account through the app's own flow.
+  - App fixes: contrast, clipping, labels, hit targets, reading order, pickers.
+  - Final full run: 82/83. My independent rerun of the signed-in journey passed (0 unexpected failures).
+  - All 10 synthetic accounts were deleted; dev has 0 `qa-ios-ui-%` accounts, checked on the server.
+- **Docs and status:** FEATURES (`280f740`), docs-dev (`ff8f5fb`), and the Drive iOS to_do (read back).
+
+### Remaining
+- **OP-IOS-011, not yet resolved:**
+  - an intermittent Profile "potentially inaccessible text" finding (1 of 7 signed-in runs);
+  - an unlocated Welcome "text clipped" finding, an expected failure that matches only that finding;
+  - the report sheet picker;
+  - Team invitations with data;
+  - a manual VoiceOver pass and a launch measurement on a real device.
+- **External, re-checked during the fourth pass:**
+  - **Criterion 9:** the App Store Connect app record must be created by an account holder. The API refuses `POST /v1/apps`.
+  - **Criterion 2:** a real pilot partner is needed.
+  - OpenParty and OpenMedia contracts, Apple keys, payments, and OP-EVO-005/019.
+
+### Acceptance status
+- **Unchanged from the fourth pass:** met 1, 3–7 and 10–13.
+- **Partial:** 8 (open OP-IOS-011 items, no distributed build).
+- **Not met, external:** 2 and 9.
