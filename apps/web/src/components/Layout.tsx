@@ -58,7 +58,7 @@ function AccountMenu() {
           {(user.chosen_name || user.display_name).slice(0, 1).toUpperCase()}
         </span>
         <span className="sr-only">{t('nav.account')}</span>
-        <ChevronDown size={16} aria-hidden />
+        <ChevronDown size={16} aria-hidden className="max-[360px]:hidden" />
       </button>
       {open && (
         <div role="menu" className="absolute right-0 mt-2 w-64 card card-shadow p-2 z-50" onClick={() => setOpen(false)}>
