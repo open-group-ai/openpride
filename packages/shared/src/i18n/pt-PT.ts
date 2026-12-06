@@ -659,7 +659,24 @@ export const pt = {
     "count": "{n} {n|evento|eventos}",
     "noMatch": "Nenhum evento corresponde a estes filtros",
     "noMatchBody": "Experimenta alargar as datas ou remover filtros. Também podes pedir ajuda ao Pride Concierge.",
-    "askConcierge": "Perguntar ao Concierge"
+    "askConcierge": "Perguntar ao Concierge",
+    "window": "Hora de início",
+    "startAfter": "A partir de",
+    "startBefore": "Até",
+    "windowHint": "Hora local de cada evento. Ex.: 22:00–02:00 inclui a madrugada.",
+    "timezone": "Fuso horário das datas",
+    "timezoneHint": "Escolha à mão; nunca pedimos a sua localização.",
+    "maxCostHint": "Eventos sem preço indicado também aparecem, marcados como “preço não indicado”.",
+    "guestHint": "Não precisa de conta para ver eventos. Só pedimos conta para guardar um plano privado, seguir ou colaborar.",
+    "why": {
+      "lead": "Porque aparecem:",
+      "city": "em {city}",
+      "dates": "nas datas escolhidas ({tz})",
+      "window": "começam entre {from} e {to}, hora local",
+      "budget": "grátis ou até {n} €",
+      "accessible": "a organização indicou acessibilidade",
+      "unknowns": "O que a fonte não indica aparece como desconhecido."
+    }
   },
   "event": {
     "free": "Gratuito",
@@ -734,7 +751,9 @@ export const pt = {
     "volunteerCap": "Pode inscrever-se em até {n} {n|turno|turnos} neste evento. Turnos sobrepostos não são permitidos.",
     "volunteerNoOverlap": "Turnos sobrepostos não são permitidos.",
     "staleUnlisted": "A fonte deste evento não o confirma há algum tempo, por isso deixou de aparecer nas listas. Confirme os detalhes com a organização antes de ir.",
-    "alsoListedBy": "Também listado por"
+    "alsoListedBy": "Também listado por",
+    "priceUnknown": "Preço não indicado",
+    "accessibilityUnknown": "Não indicada pela organização — confirme antes de ir."
   },
   "orgs": {
     "title": "Organizações",

@@ -661,7 +661,24 @@ export const es: Messages = {
     "count": "{n} {n|evento|eventos}",
     "noMatch": "Ningún evento coincide con estos filtros",
     "noMatchBody": "Prueba a ampliar las fechas o a quitar filtros. También puedes pedir ayuda a Pride Concierge.",
-    "askConcierge": "Preguntar al Concierge"
+    "askConcierge": "Preguntar al Concierge",
+    "window": "Hora de inicio",
+    "startAfter": "Desde",
+    "startBefore": "Hasta",
+    "windowHint": "Hora local de cada evento. Ej.: 22:00–02:00 incluye la madrugada.",
+    "timezone": "Zona horaria de las fechas",
+    "timezoneHint": "Elígela tú; nunca pedimos tu ubicación.",
+    "maxCostHint": "Los eventos sin precio indicado también aparecen, marcados como «precio no indicado».",
+    "guestHint": "No necesitas cuenta para ver eventos. Solo la pedimos para guardar un plan privado, seguir o colaborar.",
+    "why": {
+      "lead": "Por qué aparecen:",
+      "city": "en {city}",
+      "dates": "en tus fechas ({tz})",
+      "window": "empiezan entre {from} y {to}, hora local",
+      "budget": "gratis o hasta {n} €",
+      "accessible": "la organización indicó accesibilidad",
+      "unknowns": "Lo que la fuente no indica aparece como desconocido."
+    }
   },
   "event": {
     "free": "Gratis",
@@ -736,7 +753,9 @@ export const es: Messages = {
     "volunteerCap": "Puedes apuntarte a hasta {n} {n|turno|turnos} en este evento. No se permiten turnos solapados.",
     "volunteerNoOverlap": "No se permiten turnos solapados.",
     "staleUnlisted": "Su fuente no ha confirmado este evento desde hace tiempo, así que ya no aparece en los listados. Confirma los detalles con la organización antes de ir.",
-    "alsoListedBy": "También publicado por"
+    "alsoListedBy": "También publicado por",
+    "priceUnknown": "Precio no indicado",
+    "accessibilityUnknown": "No indicada por la organización — confírmalo antes de ir."
   },
   "orgs": {
     "title": "Organizaciones",

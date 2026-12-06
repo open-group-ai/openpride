@@ -12,7 +12,7 @@ export function priceLabel(e: Pick<EventItem, 'is_free' | 'cost_min' | 'cost_max
   const max = fmtMoney(e.cost_max, e.currency, locale);
   if (min && max && min !== max) return `${min}–${max}`;
   if (min) return t('event.fromPrice', { price: min });
-  return t('event.paid');
+  return t('event.priceUnknown');
 }
 
 export function EventBadges({ e }: { e: EventItem }) {

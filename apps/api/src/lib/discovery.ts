@@ -4,6 +4,8 @@ import { q } from '../db.ts';
 export type EventFilters = {
   q?: string; city?: string; category?: string; from?: string; to?: string; free?: boolean; maxCost?: number;
   accessible?: boolean; alcoholFree?: boolean; family?: boolean; age?: string; language?: string;
+  /** Wall-clock start window in each event's own time zone (HH:MM). A window past midnight (22:00–02:00) wraps. */
+  startAfter?: string; startBefore?: string;
   bbox?: [number, number, number, number]; limit?: number; offset?: number; ids?: string[];
 };
 
@@ -25,6 +27,12 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   if (f.category) w.push(`e.category = ${p(f.category)}`);
   if (f.from) w.push(`e.starts_at >= ${p(f.from)}::timestamptz`);
   if (f.to) w.push(`e.starts_at <= ${p(f.to)}::timestamptz`);
+  const local = `(e.starts_at AT TIME ZONE e.timezone)::time`;
+  if (f.startAfter && f.startBefore && f.startAfter > f.startBefore) w.push(`(${local} >= ${p(f.startAfter)}::time OR ${local} <= ${p(f.startBefore)}::time)`);
+  else {
+    if (f.startAfter) w.push(`${local} >= ${p(f.startAfter)}::time`);
+    if (f.startBefore) w.push(`${local} <= ${p(f.startBefore)}::time`);
+  }
   if (f.free) w.push('e.is_free = true');
   if (f.maxCost != null) w.push(`(e.is_free OR coalesce(e.cost_min, 0) <= ${p(f.maxCost)})`);
   if (f.accessible) w.push(`array_length(e.accessibility, 1) > 0`);
