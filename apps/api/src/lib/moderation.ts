@@ -3,7 +3,8 @@
  * Who "owns" reported content (for notices and appeals), whether a report target exists,
  * reversible hide actions that remember the prior state, and block checks for interactions.
  */
-import { one, pool } from '../db.ts';
+import { one, pool, q } from '../db.ts';
+import { notify } from './audit.ts';
 import { isUuid } from './security.ts';
 
 /** SQL predicate: report `r` targets something the user `$n` owns (author, creator or org owner). */
@@ -78,4 +79,19 @@ export async function applyHide(kind: string, id: string, hide: boolean, restore
 export async function isBlockedBy(ownerId: string | null | undefined, userId: string): Promise<boolean> {
   if (!ownerId || ownerId === userId) return false;
   return !!(await one(`SELECT 1 FROM blocks WHERE user_id = $1 AND blocked_id = $2 AND kind = 'block'`, [ownerId, userId]));
+}
+
+/** Review deadline by priority (§2.5): P1 within 4 hours, P2 within 24 hours, P3+ within 72 hours. */
+export const REPORT_DUE = (r = 'r') => `(${r}.created_at + CASE WHEN ${r}.priority <= 1 THEN interval '4 hours' WHEN ${r}.priority = 2 THEN interval '24 hours' ELSE interval '72 hours' END)`;
+
+/**
+ * Escalate open reports that passed their review deadline: human moderators and admins get one notice per sweep
+ * listing how many are newly overdue, and each report is marked so it is never escalated twice.
+ */
+export async function escalateOverdueReports() {
+  const due = await q<{ id: string }>(`UPDATE reports r SET escalated_at = now() WHERE r.status = 'open' AND r.escalated_at IS NULL AND ${REPORT_DUE()} < now() RETURNING r.id`);
+  if (!due.length) return { escalated: 0 };
+  const mods = await q<{ id: string }>(`SELECT id FROM users WHERE roles && '{moderator,admin}' AND account_type IN ('real','internal') AND suspended_at IS NULL`);
+  for (const m of mods) await notify(m.id, 'moderation.overdue', { count: due.length });
+  return { escalated: due.length, notified: mods.length };
 }

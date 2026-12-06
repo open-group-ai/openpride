@@ -247,6 +247,7 @@ function notificationLink(n: Notification): string | null {
   const p = n.payload ?? {};
   if (p.eventId) return `/events/${p.eventId}`;
   if (p.planId) return `/me/plans/${p.planId}`;
+  if (n.kind === 'moderation.overdue') return '/admin/moderation';
   if (n.kind.startsWith('moderation') || n.kind.startsWith('appeal')) return '/me/moderation';
   if (p.orgId) return '/organize';
   if (p.groupId) return '/community';

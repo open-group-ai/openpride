@@ -1129,7 +1129,8 @@ export const en: Messages = {
       "volunteer_shift_changed": "The time of your shift at “{title}” changed.",
       "source_changes_pending": "Source “{title}” has {n} {n|change|changes} waiting for review. Open Admin › City launch to preview and import.",
       "org_invited": "You were invited to the “{title}” team as {role}. Accept or decline in Organize.",
-      "org_invite_accepted": "{from} accepted your invitation and joined the team as {role}."
+      "org_invite_accepted": "{from} accepted your invitation and joined the team as {role}.",
+      "moderation_overdue": "{n} {n|report is|reports are} past the review deadline. Open Admin › Moderation."
     },
     "orgRoles": {
       "owner": "owner",
@@ -1629,7 +1630,8 @@ export const en: Messages = {
         "outbox_pending": "Pending sends",
         "outbox_dead": "Failed sends",
         "ai_calls_24h": "AI requests (24 h)",
-        "ai_failures_24h": "AI failures (24 h)"
+        "ai_failures_24h": "AI failures (24 h)",
+        "overdue_reports": "Overdue reports"
       }
     },
     "users": {
@@ -1698,7 +1700,10 @@ export const en: Messages = {
         "dismiss": "Dismiss report",
         "hide": "Hide reported content",
         "suspend_author": "Suspend author and hide content"
-      }
+      },
+      "overdue": "Review overdue (due {t})",
+      "due": "Review due {t}",
+      "slaNote": "Review deadlines: priority 1 within 4 hours, priority 2 within 24 hours, others within 72 hours. Overdue reports come first and the team is told once."
     },
     "appeals": {
       "none": "There are no appeals to decide.",

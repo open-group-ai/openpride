@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { patch, post, put, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDebounced, useQuery } from '../../lib/hooks';
-import { fmtDateTime } from '../../lib/format';
+import { fmtDateTime, fmtRelative } from '../../lib/format';
 import type { Integration } from '../../lib/types';
 import { Async, Dialog, Empty, Field, Section } from '../../components/ui';
 
@@ -76,7 +76,7 @@ function IntegrationsList({ items }: { items: Integration[] }) {
 export function OverviewPanel() {
   const { t } = useApp();
   const q = useQuery<{ counts: Record<string, number>; integrations: Integration[] }>('/admin/overview');
-  const keys = ['users', 'users_7d', 'upcoming_events', 'orgs', 'open_reports', 'open_appeals', 'open_claims', 'news_review', 'news_24h', 'outbox_pending', 'outbox_dead', 'ai_calls_24h', 'ai_failures_24h'];
+  const keys = ['users', 'users_7d', 'upcoming_events', 'orgs', 'open_reports', 'overdue_reports', 'open_appeals', 'open_claims', 'news_review', 'news_24h', 'outbox_pending', 'outbox_dead', 'ai_calls_24h', 'ai_failures_24h'];
   return (
     <Async q={q}>
       {(d) => (
@@ -215,7 +215,7 @@ export function OrgsPanel() {
 }
 
 /* ------------------------------ Moderation ------------------------------ */
-type Report = { id: string; target_kind: string; target_id: string; reason: string; details: string; status: string; priority: number; triage: { category?: string; rationale?: string } | null; resolution: string | null; created_at: string; target_preview: string | null; report_count: number };
+type Report = { id: string; target_kind: string; target_id: string; reason: string; details: string; status: string; priority: number; triage: { category?: string; rationale?: string } | null; resolution: string | null; created_at: string; target_preview: string | null; report_count: number; due_at?: string; overdue?: boolean };
 
 export function ModerationPanel() {
   const { t, locale, toast, hasRole } = useApp();
@@ -230,6 +230,7 @@ export function ModerationPanel() {
           <button key={s} type="button" aria-pressed={status === s} className="chip" onClick={() => setStatus(s)}>{t(`admin.moderation.status.${s}`)}</button>
         ))}
       </div>
+      {status === 'open' && <p className="hint mb-3">{t('admin.moderation.slaNote')}</p>}
       <Async q={q}>
         {(d) => d.reports.length === 0 ? <Empty title={t('admin.moderation.none')} /> : (
           <ul className="grid gap-3" role="list">
@@ -240,6 +241,9 @@ export function ModerationPanel() {
                   <span className="badge">{t(`admin.moderation.kind.${r.target_kind}`)}</span>
                   <span className="badge badge-accent">{t(`report.reasons.${r.reason}`)}</span>
                   {r.report_count > 1 && <span className="badge">{t('admin.moderation.count', { n: r.report_count })}</span>}
+                  {r.status === 'open' && r.due_at && (r.overdue
+                    ? <span className="badge badge-danger">{t('admin.moderation.overdue', { t: fmtRelative(r.due_at, locale) })}</span>
+                    : <span className="badge">{t('admin.moderation.due', { t: fmtRelative(r.due_at, locale) })}</span>)}
                   <span className="text-sub text-[13px] ml-auto">{fmtDateTime(r.created_at, locale)}</span>
                 </div>
                 {r.target_preview && <blockquote className="bg-bg2 rounded-[12px] p-3 text-[14px] whitespace-pre-wrap">{r.target_preview}</blockquote>}
