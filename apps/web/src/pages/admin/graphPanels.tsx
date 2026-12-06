@@ -18,7 +18,7 @@ const humanError = (e: unknown, t: (k: string) => string, errorText: (e: unknown
 /* ------------------------------ corrections ------------------------------ */
 
 type Correction = {
-  id: string; entity_kind: string; entity_id: string; kind: string; body: string; status: string; resolution: string | null; reviewed_at: string | null; created_at: string;
+  id: string; entity_kind: string; entity_id: string; kind: string; body: string; status: string; resolution: string | null; reviewed_at: string | null; created_at: string; organizer_note?: string | null;
   has_reporter: boolean; entity: { slug: string | null; name: string; status: string | null; trust_status: string | null } | null;
 };
 const entityLink = (kind: string, slug: string | null | undefined) => {
@@ -51,6 +51,7 @@ export function CorrectionsPanel() {
                   </div>
                   <p className="font-semibold break-words">{c.entity ? (to ? <Link to={to} className="hover:underline">{c.entity.name}</Link> : c.entity.name) : t('admin.corrections.entityGone')}</p>
                   <p className="text-[15px] whitespace-pre-line break-words">{c.body}</p>
+                  {c.organizer_note && <p className="text-[14px] break-words border-l-4 border-line pl-3">{t('admin.corrections.organizerNote', { note: c.organizer_note })}</p>}
                   {c.resolution && <p className="hint">{t('admin.corrections.resolution', { r: c.resolution })}{c.reviewed_at ? ` · ${fmtDateTime(c.reviewed_at, locale)}` : ''}</p>}
                   {c.status === 'open' && (
                     <div className="flex flex-wrap gap-2">

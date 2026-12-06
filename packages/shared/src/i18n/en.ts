@@ -262,7 +262,10 @@ export const en: Messages = {
     "shift_end_before_start": "The shift must end after it starts.",
     "group_restricted": "This group was restricted by moderators. Posting is turned off.",
     "owner_only": "Only the organization owner can manage admins.",
-    "cannot_change_owner": "The owner’s role can’t be changed."
+    "cannot_change_owner": "The owner’s role can’t be changed.",
+    "not_in_org": "One of the events no longer belongs to this organization or is not published.",
+    "changed_since": "The listing was edited after this change, so it cannot be undone automatically.",
+    "already_undone": "This change was already undone."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -1852,7 +1855,8 @@ export const en: Messages = {
       "duplicate": "Mark duplicate",
       "acceptHint": "Record what you checked and what you will fix.",
       "resolutionLabel": "Resolution",
-      "resolved": "Correction resolved."
+      "resolved": "Correction resolved.",
+      "organizerNote": "The organizer disputes this: {note}"
     },
     "places": {
       "create": "New place",
@@ -2773,7 +2777,61 @@ export const en: Messages = {
       "org_member_invited": "invited someone to the team",
       "org_invite_revoked": "cancelled an invitation",
       "org_invite_accepted": "accepted an invitation and joined",
-      "org_invite_declined": "declined an invitation"
+      "org_invite_declined": "declined an invitation",
+      "listing_confirmed": "confirmed listings",
+      "listing_batch_undone": "undid a review",
+      "correction_applied_by_organizer": "applied a community correction",
+      "correction_disputed_by_organizer": "disputed a correction"
+    },
+    "review": {
+      "open": "Review queue",
+      "title": "Review queue",
+      "subtitle": "Confirm listings, handle community corrections and undo any change.",
+      "confirmTitle": "Confirm listings",
+      "nothingToConfirm": "Every upcoming event was checked in the last {days} days.",
+      "confirmHint": "These events have not been checked in over {days} days. Confirm only the ones that are still accurate; edit the rest.",
+      "selectAll": "Select all ({n})",
+      "lastChecked": "Last checked {n} {n|day|days} ago",
+      "edit": "Edit",
+      "reviewSelected": "Review {n} selected",
+      "confirmDialog": "Confirm {n} {n|listing|listings}",
+      "confirmBody": "Only the checked date changes. You can undo this batch afterwards.",
+      "confirmN": "Confirm {n}",
+      "confirmed": "{n} {n|listing|listings} confirmed.",
+      "today": "today",
+      "field": {
+        "last_verified_at": "Checked",
+        "starts_at": "Start",
+        "ends_at": "End",
+        "venue_name": "Venue"
+      },
+      "correctionsTitle": "Community corrections",
+      "currently": "Currently: {when} · {venue}",
+      "yourNote": "Your note to moderators: {note}",
+      "apply": "Apply correction",
+      "dispute": "Not accurate",
+      "applyTitle": "Apply correction",
+      "diffTitle": "What will change",
+      "noEdits": "No field changes. The correction is accepted (for example, if you already fixed it elsewhere).",
+      "attendeesNotified": "People going will get a time-change notice; plans show what changed.",
+      "resolution": "Resolution note",
+      "resolutionHint": "Visible to moderators and to the person who suggested it.",
+      "applySave": "Apply and save",
+      "applyNoEdit": "Accept without changes",
+      "applied": "Correction applied. You can undo it in the history.",
+      "disputeTitle": "Explain to moderators",
+      "disputeBody": "The correction stays open and moderators decide with your note. The listing does not change.",
+      "disputeNote": "Why is it not accurate?",
+      "disputeSend": "Send note",
+      "disputed": "Note sent to moderators.",
+      "historyTitle": "Review history",
+      "noBatches": "No reviews yet.",
+      "batchConfirm": "Confirmed {n} {n|listing|listings}",
+      "batchCorrection": "Applied a correction",
+      "undo": "Undo",
+      "undone": "Change undone; previous values restored.",
+      "undoneAt": "Undone {date}",
+      "undoHint": "Undo restores the exact previous values. It is not possible if the listing was edited afterwards."
     }
   }
 };

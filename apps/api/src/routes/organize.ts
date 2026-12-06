@@ -11,7 +11,7 @@ import { AiUnavailable, type GatewayImage } from '../ai/gateway.ts';
 import { IntakeError, prepareFile, type PreparedFile } from '../lib/intake.ts';
 import { draftSocial, extractEventDraft } from '../ai/agents.ts';
 
-const ORG_EDIT = ['owner', 'admin', 'editor'];
+export const ORG_EDIT = ['owner', 'admin', 'editor'];
 
 export async function orgRole(orgId: string, userId: string): Promise<string | null> {
   const r = await one<{ role: string }>('SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2', [orgId, userId]);
@@ -38,7 +38,7 @@ const EVENT_COLS = ['title', 'summary', 'description', 'category', 'starts_at', 
   'ticket_url', 'source_url', 'image_url', 'image_alt'];
 
 /** Notify everyone with an active RSVP (going/waitlist) and every signed-up volunteer, once each. Used for cancellations, reschedules and announcements. */
-async function notifyAttendees(eventId: string, kind: string, payload: Record<string, unknown>) {
+export async function notifyAttendees(eventId: string, kind: string, payload: Record<string, unknown>) {
   const rows = await q<{ user_id: string }>(`SELECT user_id FROM rsvps WHERE event_id = $1 AND status IN ('going','waitlist')
     UNION SELECT s.user_id FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id WHERE r.event_id = $1`, [eventId]);
   for (const r of rows) await notify(r.user_id, kind, { eventId, ...payload });

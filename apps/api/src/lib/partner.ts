@@ -73,6 +73,7 @@ export async function orgAudit(orgId: string, limit = 50) {
     FROM audit_events a LEFT JOIN users u ON u.id = a.actor_id
     LEFT JOIN events e ON a.target_kind = 'event' AND e.id::text = a.target_id
     WHERE (a.target_kind IN ('organization','org') AND a.target_id = $1::text) OR (a.target_kind = 'event' AND e.org_id = $2::uuid)
+      OR (a.target_kind = 'correction' AND a.meta->>'org' = $1::text)
     ORDER BY a.created_at DESC LIMIT $3`, [orgId, orgId, limit]);
 }
 

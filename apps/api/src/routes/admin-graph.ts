@@ -32,7 +32,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (!requireRole(req, reply, 'moderator')) return;
     const qs = req.query as any; const { limit, offset } = page(qs);
     const status = ['open', 'accepted', 'rejected', 'duplicate'].includes(qs.status) ? qs.status : 'open';
-    const rows = await q(`SELECT c.id, c.entity_kind, c.entity_id, c.kind, c.body, c.duplicate_of, c.status, c.resolution, c.reviewed_at, c.created_at,
+    const rows = await q(`SELECT c.id, c.entity_kind, c.entity_id, c.kind, c.body, c.duplicate_of, c.status, c.resolution, c.reviewed_at, c.created_at, c.organizer_note, c.organizer_noted_at,
         (c.reporter_id IS NOT NULL) AS has_reporter FROM corrections c WHERE c.status = $1 ORDER BY c.created_at LIMIT $2 OFFSET $3`, [status, limit, offset]);
     const corrections = [];
     for (const r of rows) corrections.push({ ...r, entity: await one(entitySummarySql(r.entity_kind), [r.entity_id]) });

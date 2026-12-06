@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import { AlertTriangle, CalendarPlus, CheckCircle2 } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, CheckCircle2, ShieldCheck } from 'lucide-react';
 import { useApp } from '../../lib/app';
 import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import { fmtDateTime } from '../../lib/format';
@@ -17,8 +17,11 @@ type Overview = {
 };
 type Audit = { entries: { id: number; action: string; actor: string | null; actor_kind: string; target_kind: string; created_at: string; event_title: string | null }[] };
 
+const canReview = (o: Overview) => ['owner', 'admin', 'editor'].includes(o.role);
+
 const ACTION_LINK: Record<string, (o: Overview) => string> = {
-  review_corrections: () => '#corrections', refresh_listings: () => '#listings', publish_drafts: () => '#listings',
+  review_corrections: (o) => canReview(o) ? `/organize/orgs/${o.org.id}/review#corrections` : '#corrections',
+  refresh_listings: (o) => canReview(o) ? `/organize/orgs/${o.org.id}/review#confirm` : '#listings', publish_drafts: () => '#listings',
   approve_social: () => '#calendar', add_event: () => '/organize/events/new', request_verification: (o) => `/organizations/${o.org.slug}`, add_volunteer_roles: () => '#listings',
 };
 
@@ -41,7 +44,10 @@ function Inner() {
             <>
               <PageHeader eyebrow={<Link to="/organize" className="hover:underline">← {t('organize.title')}</Link>} title={o.org.name}
                 subtitle={<span>{t('partner.title')} · {t(`organize.roles.${o.role}`)} · {t(`organize.verification.${o.org.verification}`)}</span>}
-                actions={<Link to="/organize/events/new" className="btn btn-primary"><CalendarPlus size={18} aria-hidden />{t('organize.newEvent')}</Link>} />
+                actions={<>
+                  {canReview(o) && <Link to={`/organize/orgs/${o.org.id}/review`} className="btn btn-outline"><ShieldCheck size={18} aria-hidden />{t('partner.review.open')}{o.totals.openCorrections + o.totals.staleListings > 0 ? ` (${o.totals.openCorrections + o.totals.staleListings})` : ''}</Link>}
+                  <Link to="/organize/events/new" className="btn btn-primary"><CalendarPlus size={18} aria-hidden />{t('organize.newEvent')}</Link>
+                </>} />
               <section aria-labelledby="next-h" className="card p-5 mb-6">
                 <h2 id="next-h" className="font-bold text-[18px] mb-3">{t('partner.next')}</h2>
                 {o.next.length === 0 ? <p className="flex items-center gap-2"><CheckCircle2 size={18} aria-hidden className="text-ok" />{t('partner.allGood')}</p> : (

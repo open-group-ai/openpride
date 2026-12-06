@@ -13,11 +13,16 @@ case $ENV in
 esac
 [ -z "$(git status --porcelain)" ] || { echo "working tree not clean"; exit 1; }
 [ "$(git rev-parse --abbrev-ref HEAD)" = "$BRANCH" ] || { echo "must deploy $ENV from $BRANCH"; exit 1; }
+# The release must be exactly the pushed branch tip (no stale local checkout).
+git fetch -q origin "$BRANCH"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ] || { echo "HEAD is not origin/$BRANCH; pull or push first"; exit 1; }
 SHA=$(git rev-parse --short=12 HEAD)
 REL=$(date -u +%Y%m%d%H%M%S)-$SHA
 BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 pnpm install --frozen-lockfile >/dev/null
+# Never ship leftovers from a previous build (e.g. migrations from another branch).
+rm -rf apps/api/dist apps/web/dist
 pnpm build
 STAGE=$(mktemp -d)
 mkdir -p "$STAGE/apps/api" "$STAGE/apps/web"

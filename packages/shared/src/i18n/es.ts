@@ -262,7 +262,10 @@ export const es: Messages = {
     "shift_end_before_start": "El turno debe terminar después de empezar.",
     "group_restricted": "Este grupo fue restringido por la moderación. No se puede publicar.",
     "owner_only": "Solo la persona propietaria de la organización puede gestionar administradores.",
-    "cannot_change_owner": "No se puede cambiar el rol de la persona propietaria."
+    "cannot_change_owner": "No se puede cambiar el rol de la persona propietaria.",
+    "not_in_org": "Uno de los eventos ya no pertenece a esta organización o no está publicado.",
+    "changed_since": "El anuncio se editó después de este cambio, así que no se puede deshacer automáticamente.",
+    "already_undone": "Este cambio ya se deshizo."
   },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
@@ -1852,7 +1855,8 @@ export const es: Messages = {
       "duplicate": "Marcar duplicada",
       "acceptHint": "Registra lo que comprobaste y lo que vas a corregir.",
       "resolutionLabel": "Resolución",
-      "resolved": "Corrección resuelta."
+      "resolved": "Corrección resuelta.",
+      "organizerNote": "La organización lo impugna: {note}"
     },
     "places": {
       "create": "Nuevo lugar",
@@ -2773,7 +2777,61 @@ export const es: Messages = {
       "org_member_invited": "invitó a alguien al equipo",
       "org_invite_revoked": "canceló una invitación",
       "org_invite_accepted": "aceptó una invitación y se unió",
-      "org_invite_declined": "rechazó una invitación"
+      "org_invite_declined": "rechazó una invitación",
+      "listing_confirmed": "confirmó anuncios",
+      "listing_batch_undone": "deshizo una revisión",
+      "correction_applied_by_organizer": "aplicó una corrección de la comunidad",
+      "correction_disputed_by_organizer": "impugnó una corrección"
+    },
+    "review": {
+      "open": "Cola de revisión",
+      "title": "Cola de revisión",
+      "subtitle": "Confirma anuncios, gestiona correcciones de la comunidad y deshaz cualquier cambio.",
+      "confirmTitle": "Confirmar anuncios",
+      "nothingToConfirm": "Todos los eventos próximos se verificaron en los últimos {days} días.",
+      "confirmHint": "Estos eventos no se verifican desde hace más de {days} días. Confirma solo los que siguen siendo correctos; edita el resto.",
+      "selectAll": "Seleccionar todos ({n})",
+      "lastChecked": "Última verificación hace {n} {n|día|días}",
+      "edit": "Editar",
+      "reviewSelected": "Revisar {n} {n|seleccionado|seleccionados}",
+      "confirmDialog": "Confirmar {n} {n|anuncio|anuncios}",
+      "confirmBody": "Solo cambia la fecha de verificación. Puedes deshacer este lote después.",
+      "confirmN": "Confirmar {n}",
+      "confirmed": "{n} {n|anuncio confirmado|anuncios confirmados}.",
+      "today": "hoy",
+      "field": {
+        "last_verified_at": "Verificado",
+        "starts_at": "Inicio",
+        "ends_at": "Fin",
+        "venue_name": "Lugar"
+      },
+      "correctionsTitle": "Correcciones de la comunidad",
+      "currently": "Actualmente: {when} · {venue}",
+      "yourNote": "Tu nota para moderación: {note}",
+      "apply": "Aplicar corrección",
+      "dispute": "No es correcta",
+      "applyTitle": "Aplicar corrección",
+      "diffTitle": "Qué va a cambiar",
+      "noEdits": "Ningún campo cambia. La corrección queda aceptada (por ejemplo, si ya la arreglaste en otro sitio).",
+      "attendeesNotified": "Quien asiste recibirá un aviso de cambio de horario; los planes muestran qué cambió.",
+      "resolution": "Nota de resolución",
+      "resolutionHint": "Visible para moderación y para quien la sugirió.",
+      "applySave": "Aplicar y guardar",
+      "applyNoEdit": "Aceptar sin cambios",
+      "applied": "Corrección aplicada. Puedes deshacerla en el historial.",
+      "disputeTitle": "Explicar a moderación",
+      "disputeBody": "La corrección sigue abierta y moderación decide con tu nota. El anuncio no cambia.",
+      "disputeNote": "¿Por qué no es correcta?",
+      "disputeSend": "Enviar nota",
+      "disputed": "Nota enviada a moderación.",
+      "historyTitle": "Historial de revisiones",
+      "noBatches": "Aún no hay revisiones.",
+      "batchConfirm": "Confirmó {n} {n|anuncio|anuncios}",
+      "batchCorrection": "Aplicó una corrección",
+      "undo": "Deshacer",
+      "undone": "Cambio deshecho; valores anteriores restaurados.",
+      "undoneAt": "Deshecho el {date}",
+      "undoHint": "Deshacer restaura los valores exactos anteriores. No es posible si el anuncio se editó después."
     }
   }
 };
