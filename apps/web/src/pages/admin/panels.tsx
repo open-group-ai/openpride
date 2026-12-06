@@ -604,11 +604,11 @@ export function JobsPanel() {
         const bad = d.jobs.filter((j) => j.status === 'failing' || j.status === 'overdue').length;
         return (
           <>
-            <div className="grid gap-3 sm:grid-cols-3 mb-4" data-testid="jobs-summary">
-              <div className="card p-4"><p className="hint">{t('admin.jobs.attention')}</p><p className={`text-[24px] font-bold ${bad ? 'text-danger' : ''}`}>{bad}</p></div>
-              <div className="card p-4"><p className="hint">{t('admin.jobs.outboxPending')}</p><p className="text-[24px] font-bold">{d.outbox.pending}</p>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4" data-testid="jobs-summary">
+              <div className="card p-3 sm:p-4"><p className="hint">{t('admin.jobs.attention')}</p><p className={`text-[20px] sm:text-[24px] font-bold ${bad ? 'text-danger' : ''}`}>{bad}</p></div>
+              <div className="card p-3 sm:p-4"><p className="hint">{t('admin.jobs.outboxPending')}</p><p className="text-[20px] sm:text-[24px] font-bold">{d.outbox.pending}</p>
                 {d.outbox.oldest_pending && <p className="hint">{t('admin.jobs.oldest', { when: fmtRelative(d.outbox.oldest_pending, locale) })}</p>}</div>
-              <div className="card p-4 flex flex-col gap-2"><p className="hint">{t('admin.jobs.outboxDead')}</p><p className={`text-[24px] font-bold ${d.outbox.dead ? 'text-danger' : ''}`}>{d.outbox.dead}</p>
+              <div className="card p-3 sm:p-4 flex flex-col gap-2"><p className="hint">{t('admin.jobs.outboxDead')}</p><p className={`text-[20px] sm:text-[24px] font-bold ${d.outbox.dead ? 'text-danger' : ''}`}>{d.outbox.dead}</p>
                 {d.outbox.dead > 0 && <button type="button" className="btn btn-outline btn-sm self-start" disabled={pending === 'retry'}
                   onClick={async () => { const r = await run('retry', () => post<{ requeued: number }>('/admin/outbox/retry', {})); if (r) { q.reload(); } }}>{t('admin.jobs.retryDead')}</button>}</div>
             </div>
