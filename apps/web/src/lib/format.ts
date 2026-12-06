@@ -104,3 +104,16 @@ export const TIMEZONES: string[] = (() => {
 export const browserTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Lisbon'; } catch { return 'Europe/Lisbon'; } };
 
 export const absUrl = (path: string) => `${window.location.origin}${path}`;
+
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** Date presets in the visitor's own calendar: today, or this weekend (Saturday to Sunday, or the rest of it if already started). */
+export function presetRange(p: 'any' | 'today' | 'weekend', now = new Date()): { from?: string; to?: string } {
+  if (p === 'today') return { from: ymd(now), to: ymd(now) };
+  if (p === 'weekend') {
+    const dow = now.getDay(); // 0 Sun … 6 Sat
+    const sat = new Date(now); sat.setDate(now.getDate() + (dow === 0 ? -1 : 6 - dow));
+    const sun = new Date(sat); sun.setDate(sat.getDate() + 1);
+    return { from: ymd(dow === 0 ? now : sat), to: ymd(sun) };
+  }
+  return {};
+}
