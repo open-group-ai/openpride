@@ -1,0 +1,198 @@
+import { isIP } from 'node:net';
+import { one, pool, type Q } from '../db.ts';
+import { isPublicAddress, safeGetText } from './safeFetch.ts';
+import { settleTimezone } from '../ai/agents.ts';
+
+/**
+ * Capture and continuation contract v1 (OP-EVO-2026-12-07-01 §2).
+ * A member shares one public HTTPS event link. We normalise it, strip tracking, refuse private or credential-bearing
+ * links, prefer a deterministic canonical match, and otherwise read only permitted structured data (schema.org Event
+ * JSON-LD, then Open Graph title) into a private, editable draft. No browser session data, page body or unrelated
+ * browsing is stored: the draft keeps the normalised URL, the extracted fields and short evidence references.
+ */
+export const CAPTURE_CONTRACT_VERSION = 1;
+export const CAPTURE_TTL_DAYS = 14;
+export const RESUME_TTL_MIN = 30;
+
+export class CaptureError extends Error {}
+
+const TRACKING = /^(utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|yclid|twclid|ttclid|li_fat_id|mc_cid|mc_eid|igshid|igsh|si|ref_src|ref_url|_hsenc|_hsmi|__hstc|__hssc|__hsfp|hsctatracking|mkt_tok|s_cid|spm|scid|vero_id|oly_anon_id|oly_enc_id|_ga|_gl|campaign_id|ad_id|from_share)$/i;
+/** Parameters that carry credentials or one-time secrets: such a link is private and is refused, never "cleaned". */
+const SECRET = /^(token|access_token|id_token|refresh_token|auth|authorization|key|api_key|apikey|password|passwd|pwd|secret|client_secret|sig|signature|x-amz-signature|x-amz-credential|x-goog-signature|session|sessionid|session_id|sid|jwt|code|otp|magic|invite_token|login_token|reset_token)$/i;
+const PRIVATE_HOST = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|example)$/i;
+
+export type NormalizedUrl = { url: string; host: string; removed: string[] };
+
+/** Normalise a shared link or throw CaptureError with a stable reason code. */
+export function normalizeCaptureUrl(input: unknown): NormalizedUrl {
+  if (typeof input !== 'string') throw new CaptureError('invalid_url');
+  const raw = input.trim();
+  if (!raw || raw.length > 2048) throw new CaptureError('invalid_url');
+  let u: URL;
+  try { u = new URL(raw); } catch { throw new CaptureError('invalid_url'); }
+  if (u.protocol !== 'https:') throw new CaptureError('not_https');
+  if (u.username || u.password) throw new CaptureError('private_url');
+  if (u.port && u.port !== '443') throw new CaptureError('private_url');
+  const host = u.hostname.replace(/\.$/, '').toLowerCase();
+  const bare = host.replace(/^\[|\]$/g, '');
+  if (isIP(bare)) { if (!isPublicAddress(bare)) throw new CaptureError('private_url'); throw new CaptureError('unsupported_url'); }
+  if (!host.includes('.') || PRIVATE_HOST.test(host)) throw new CaptureError('private_url');
+  const removed: string[] = [];
+  for (const k of [...u.searchParams.keys()]) {
+    if (SECRET.test(k)) throw new CaptureError('private_url');
+    if (TRACKING.test(k)) { u.searchParams.delete(k); if (!removed.includes(k)) removed.push(k); }
+  }
+  u.hash = '';
+  u.hostname = host;
+  let url = u.toString();
+  if (url.endsWith('?')) url = url.slice(0, -1);
+  return { url, host, removed };
+}
+
+/* ------------------------------------------------------------------ */
+/* Canonical match                                                     */
+/* ------------------------------------------------------------------ */
+const OWN_HOSTS = new Set(['openpride.run', 'www.openpride.run', 'dev.openpride.run']);
+const urlVariants = (url: string) => { const noSlash = url.replace(/\/$/, ''); return [noSlash, noSlash + '/']; };
+
+/** Deterministic: an OpenPride event link, or an exact source/ticket/provenance URL of a public event. */
+export async function matchCanonical(n: NormalizedUrl, c: Q = pool): Promise<{ id: string; how: 'openpride_link' | 'source_url' | 'ticket_url' | 'source_link' } | null> {
+  const pub = `e.status IN ('published','cancelled') AND e.visibility <> 'private' AND ($2::boolean OR e.is_demo = false)`;
+  const allowDemo = process.env.OPENPRIDE_ENV !== 'production';
+  if (OWN_HOSTS.has(n.host)) {
+    const m = /^\/events\/([a-z0-9-]{1,160})\/?$/.exec(new URL(n.url).pathname);
+    if (!m) return null;
+    const r = await one<{ id: string }>(`SELECT e.id FROM events e WHERE e.slug = $1 AND ${pub}`, [m[1], allowDemo], c);
+    return r ? { id: r.id, how: 'openpride_link' } : null;
+  }
+  const v = urlVariants(n.url);
+  const r = await one<{ id: string; how: string }>(`SELECT e.id, CASE WHEN e.source_url = ANY($1) THEN 'source_url' ELSE 'ticket_url' END AS how
+      FROM events e WHERE (e.source_url = ANY($1) OR e.ticket_url = ANY($1)) AND ${pub} ORDER BY e.starts_at DESC LIMIT 1`, [v, allowDemo], c);
+  if (r) return { id: r.id, how: r.how as 'source_url' | 'ticket_url' };
+  const l = await one<{ id: string }>(`SELECT e.id FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.source_url = ANY($1) AND ${pub} LIMIT 1`, [v, allowDemo], c);
+  return l ? { id: l.id, how: 'source_link' } : null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Structured data (untrusted input)                                   */
+/* ------------------------------------------------------------------ */
+export type Draft = {
+  title: string | null; starts_at: string | null; ends_at: string | null; timezone: string | null;
+  venue: string | null; address: string | null; city: string | null;
+  is_free: boolean | null; price: string | null; currency: string | null;
+  availability: string | null; accessibility: string | null; cancelled: boolean;
+  notes: string;
+};
+export type Evidence = { field: string; source: 'jsonld' | 'og' | 'canonical' | 'member'; value: string };
+export const DRAFT_FIELDS = ['title', 'starts_at', 'venue', 'price', 'availability', 'accessibility'] as const;
+
+export const emptyDraft = (): Draft => ({ title: null, starts_at: null, ends_at: null, timezone: null, venue: null, address: null, city: null,
+  is_free: null, price: null, currency: null, availability: null, accessibility: null, cancelled: false, notes: '' });
+
+const clean = (v: unknown, max = 200): string | null => {
+  if (typeof v !== 'string' && typeof v !== 'number') return null;
+  const s = String(v).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  return s ? s.slice(0, max) : null;
+};
+const typeOf = (o: any): string[] => (Array.isArray(o?.['@type']) ? o['@type'] : [o?.['@type']]).filter((t: unknown) => typeof t === 'string');
+const isEventType = (o: any) => typeOf(o).some((t) => t === 'Event' || /Event$/.test(t));
+
+function* walk(o: any, depth = 0): Generator<any> {
+  if (!o || typeof o !== 'object' || depth > 6) return;
+  if (Array.isArray(o)) { for (const x of o) yield* walk(x, depth + 1); return; }
+  yield o;
+  if (o['@graph']) yield* walk(o['@graph'], depth + 1);
+}
+
+/** Find the first schema.org Event in the page's JSON-LD blocks (bounded, never executed). */
+export function findJsonLdEvent(html: string): any | null {
+  const re = /<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m: RegExpExecArray | null; let n = 0;
+  while ((m = re.exec(html)) && n++ < 20) {
+    let data: unknown;
+    try { data = JSON.parse(m[1].trim()); } catch { continue; }
+    for (const o of walk(data)) if (isEventType(o)) return o;
+  }
+  return null;
+}
+export function metaContent(html: string, prop: string): string | null {
+  const re = new RegExp(`<meta[^>]+(?:property|name)\\s*=\\s*["']${prop.replace(/[:.]/g, '\\$&')}["'][^>]*>`, 'i');
+  const tag = re.exec(html)?.[0]; if (!tag) return null;
+  return clean(/content\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? null);
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const isoOrNull = (v: unknown) => { const s = clean(v, 40); return s && ISO.test(s) ? s : null; };
+
+/** Map a JSON-LD Event to draft fields with evidence. Unknown stays unknown: nothing is invented. */
+export function draftFromJsonLd(ev: any): { draft: Draft; evidence: Evidence[] } {
+  const d = emptyDraft(); const evidence: Evidence[] = [];
+  const put = <K extends keyof Draft>(k: K, v: Draft[K], src: Evidence['source'] = 'jsonld') => { if (v === null || v === undefined || v === '') return; d[k] = v; evidence.push({ field: k, source: src, value: String(v).slice(0, 120) }); };
+  put('title', clean(ev.name));
+  put('starts_at', isoOrNull(ev.startDate));
+  put('ends_at', isoOrNull(ev.endDate));
+  const loc = Array.isArray(ev.location) ? ev.location[0] : ev.location;
+  if (typeof loc === 'string') put('venue', clean(loc));
+  else if (loc && typeof loc === 'object') {
+    if (typeOf(loc).includes('VirtualLocation')) put('venue', 'Online');
+    else put('venue', clean(loc.name));
+    const a = loc.address;
+    if (typeof a === 'string') put('address', clean(a));
+    else if (a && typeof a === 'object') { put('address', clean([a.streetAddress, a.postalCode, a.addressLocality].filter(Boolean).join(', '))); put('city', clean(a.addressLocality, 80)); }
+  }
+  if (ev.isAccessibleForFree === true || ev.isAccessibleForFree === 'true' || ev.isAccessibleForFree === 'True') put('is_free', true);
+  const offers = Array.isArray(ev.offers) ? ev.offers : ev.offers ? [ev.offers] : [];
+  const o = offers.find((x: any) => x && typeof x === 'object');
+  if (o) {
+    const price = clean(o.price ?? o.lowPrice, 20);
+    if (price !== null) { put('price', price); if (Number(price) === 0 && d.is_free === null) put('is_free', true); }
+    put('currency', clean(o.priceCurrency, 3));
+    const av = clean(o.availability, 80); if (av) put('availability', av.replace(/^https?:\/\/schema\.org\//, ''));
+  }
+  const status = clean(ev.eventStatus, 80) ?? '';
+  if (/EventCancelled$/.test(status)) { d.cancelled = true; evidence.push({ field: 'cancelled', source: 'jsonld', value: 'EventCancelled' }); }
+  const feat = Array.isArray(ev.accessibilityFeature) ? ev.accessibilityFeature.map((x: unknown) => clean(x, 40)).filter(Boolean).join(', ') : clean(ev.accessibilityFeature, 160);
+  if (feat) put('accessibility', feat);
+  return { draft: d, evidence };
+}
+
+export function missingFields(d: Draft): string[] {
+  const m: string[] = [];
+  if (!d.title) m.push('title');
+  if (!d.starts_at) m.push('starts_at');
+  if (!d.venue) m.push('venue');
+  if (d.is_free === null && !d.price) m.push('price');
+  if (!d.availability) m.push('availability');
+  if (!d.accessibility) m.push('accessibility');
+  if (d.starts_at && !d.timezone && !/(Z|[+-]\d{2}:?\d{2})$/.test(d.starts_at)) m.push('timezone');
+  return m;
+}
+
+export type Fetcher = typeof safeGetText;
+
+/** Read permitted structured data from the public page. Returns null when unsupported, slow or unreachable. */
+export async function readSource(url: string, fetcher: Fetcher = safeGetText): Promise<{ draft: Draft; evidence: Evidence[] } | null> {
+  const r = await fetcher(url, { timeoutMs: 6000, maxBytes: 600_000, maxRedirects: 3, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1' }).catch(() => null);
+  if (!r || r.status < 200 || r.status >= 300 || !/html/i.test(r.contentType)) return null;
+  const ev = findJsonLdEvent(r.body);
+  if (ev) {
+    const out = draftFromJsonLd(ev);
+    const uncertain: string[] = [];
+    await settleTimezone(out.draft, uncertain).catch(() => {});
+    return out;
+  }
+  const title = metaContent(r.body, 'og:title');
+  if (!title) return null;
+  const draft = emptyDraft(); draft.title = title;
+  return { draft, evidence: [{ field: 'title', source: 'og', value: title.slice(0, 120) }] };
+}
+
+/** Public view of a capture (owner only). The resume hash and confirm key never leave the server. */
+export function captureView(c: any, event?: any) {
+  return {
+    id: c.id, contract_version: c.contract_version, url: c.url, host: c.url_host, state: c.state, revision: c.revision,
+    draft: c.draft, missing: c.missing, evidence: c.evidence, event: event ?? null, receipt: c.receipt ?? null,
+    expires_at: c.expires_at, created_at: c.created_at, updated_at: c.updated_at,
+  };
+}
