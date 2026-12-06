@@ -40,7 +40,7 @@ export function PilotMetricsPanel() {
             {d.current.repeatUse?.suppressed && <p className="notice text-[14px]">{t('admin.metrics.suppressed', { k: d.current.kMin })}</p>}
             {SECTIONS.map((sec) => {
               const rows = Object.entries(d.current[sec] ?? {}).filter(([, v]) => typeof v === 'number' || v === null);
-              const note = d.current[sec]?.note as string | undefined;
+              const note = sec === 'funnel' || sec === 'cost' ? t(`admin.metrics.note.${sec}`) : undefined;
               return (
                 <Section key={sec} title={t(`admin.metrics.sec.${sec}`)}>
                   {note && <p className="hint mb-2">{note}</p>}

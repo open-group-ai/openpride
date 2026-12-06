@@ -2170,6 +2170,10 @@ export const en: Messages = {
         "providers": "Provider errors",
         "cost": "Cost per completed workflow",
         "repeatUse": "Repeat use"
+      },
+      "note": {
+        "funnel": "Views come from consented analytics only (DNT/GPC and non-consenting members excluded); plan adds are real-account rows, so ratios are indicative.",
+        "cost": "Cost is reported in gateway calls and tokens; the gateway owns pricing."
       }
     }
   },

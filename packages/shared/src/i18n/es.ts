@@ -2170,6 +2170,10 @@ export const es: Messages = {
         "providers": "Errores de proveedores",
         "cost": "Coste por flujo completado",
         "repeatUse": "Uso repetido"
+      },
+      "note": {
+        "funnel": "Las visualizaciones vienen solo de la analítica consentida (DNT/GPC y miembros sin consentimiento excluidos); las adiciones a planes son de cuentas reales, así que los ratios son orientativos.",
+        "cost": "El coste se mide en llamadas y tokens del gateway; los precios pertenecen al gateway."
       }
     }
   },

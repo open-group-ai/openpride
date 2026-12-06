@@ -2168,6 +2168,10 @@ export const pt = {
         "providers": "Erros de fornecedores",
         "cost": "Custo por fluxo concluído",
         "repeatUse": "Uso repetido"
+      },
+      "note": {
+        "funnel": "As visualizações vêm só da análise consentida (DNT/GPC e membros sem consentimento excluídos); as adições a planos são de contas reais, por isso os rácios são indicativos.",
+        "cost": "O custo é medido em chamadas e tokens do gateway; os preços pertencem ao gateway."
       }
     }
   },
