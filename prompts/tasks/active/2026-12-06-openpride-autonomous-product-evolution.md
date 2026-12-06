@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — fifth execution pass 2026-12-06: OP-IOS-011 signed-in and dark-mode accessibility audit landed (iOS develop `b1bcc88`); prod `c3f7768`. Remaining: OP-IOS-011 follow-ups; external blockers for criteria 2 and 9. See "Execution Progress — fifth pass".  
+**Status:** ACTIVE — fifth execution pass 2026-12-06: iOS OP-IOS-011 accessibility audit (signed-in, dark mode) and OP-IOS-012 notifications fix on develop `cade86c`; prod `c3f7768`. Remaining: external blockers for criteria 2 (real partner) and 9 (App Store Connect app record by account holder; submit a build from `cade86c`+); minor OP-IOS-011 items. See "Execution Progress — fifth pass".  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -897,3 +897,15 @@ Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next st
 - **Device launch metric / OP-IOS-006:** `xctrace list devices` on mac128 shows no physical iPhone, so no real device is available.
 - **Manual VoiceOver pass:** needs a person with a device. The automated audit and reading-order checks cover what can be automated.
 - **Criterion 2:** a real partner is still needed. No real partner sources have been registered, and nothing may be fabricated.
+
+### Fifth pass, continued: OP-IOS-011 follow-ups (verified)
+- **`cade86c`, notifications bug (OP-IOS-012, P1):** iOS Notifications failed for every member who had a notification. The API sends a numeric `id` (int8 parsed as a number in `apps/api/src/db.ts`), and the app decoded it as a String. It is fixed, with a unit test.
+  - The signed IPA 202612050002 predates this fix. **OP-IOS-001 must submit a new build from develop `cade86c` or later, not the old IPA.**
+- **Invitation with real data:** a synthetic inviter, created from the test process, invites the app user. The `org.invited` notification is audited.
+  - The Team invitations section needs a verified email, which an `.invalid` test address can't get without a backdoor. That one section is not audited with data.
+- **Report sheet:** labelled rows (`54bcddd`).
+- **Profile:** the audit waits for a stable layout and attaches diagnostics; the finding did not recur in 12 audits.
+- **Welcome:** "Text clipped" is still unlocated and stays a narrow expected failure.
+- **xcresult:** 84 tests, 83 passed, 0 failed, 1 expected failure. I re-checked it on mac128.
+- **Dev cleanup:** 4 labelled QA orgs were removed server-side, because the API has no org deletion. Dev has 0 QA users and 0 QA orgs; production has 0.
+- **Docs:** docs-dev (`0f67fd4`) and the Drive iOS to_do (read back; adds OP-IOS-012).
