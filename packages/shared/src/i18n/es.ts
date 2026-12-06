@@ -168,6 +168,9 @@ export const es: Messages = {
     }
   },
   "errors": {
+    "same_event": "Elige otro evento.",
+    "already_in_plan": "Ese evento ya está en este plan.",
+    "plan_changed": "Este plan cambió mientras tanto. Recarga e inténtalo de nuevo.",
     "city_required": "Las importaciones necesitan una fuente de ciudad. Las fuentes nacionales no se importan a una ciudad.",
     "source_disabled": "Esta fuente está desactivada. Actívala primero.",
     "fields_not_allowed": "Esta fuente no permite importar título y hora de inicio.",
@@ -1144,7 +1147,8 @@ export const es: Messages = {
       "source_changes_pending": "La fuente «{title}» tiene {n} {n|cambio|cambios} pendientes de revisión. Abre Admin › Lanzamiento de ciudades para previsualizar e importar.",
       "org_invited": "Te invitaron al equipo de «{title}» como {role}. Acepta o rechaza en Organizar.",
       "org_invite_accepted": "{from} aceptó tu invitación y se unió al equipo como {role}.",
-      "moderation_overdue": "{n} {n|denuncia ha superado|denuncias han superado} el plazo de revisión. Abre Admin › Moderación."
+      "moderation_overdue": "{n} {n|denuncia ha superado|denuncias han superado} el plazo de revisión. Abre Admin › Moderación.",
+      "plan_event_changed": "Un evento de tu plan ha cambiado. Abre el plan para ver qué cambió."
     },
     "orgRoles": {
       "owner": "propietario",
@@ -2376,6 +2380,49 @@ export const es: Messages = {
     "left": "Saliste del plan.",
     "items": "Sugerencias",
     "itemsHint": "Ordenadas por votos. Precio, horarios y accesibilidad solo aparecen cuando la fuente los confirma.",
+    "continuity": {
+      "stateChanged": "Cambiado",
+      "stateCancelled": "Cancelado",
+      "stateStale": "Sin verificación reciente",
+      "statePast": "Ya ocurrió",
+      "stateUnavailable": "Ya no está disponible",
+      "whatChanged": "Qué cambió",
+      "changedAt": "Actualizado {date}",
+      "field": {
+        "starts_at": "Inicio",
+        "ends_at": "Fin",
+        "venue_name": "Lugar",
+        "city": "Ciudad",
+        "location": "Ubicación en el mapa",
+        "status": "Estado",
+        "cost": "Precio"
+      },
+      "locationMoved": "Se actualizó la ubicación en el mapa",
+      "unknown": "Desconocido",
+      "free": "Gratis",
+      "conflict": "Se solapa con otro elemento (incluidos {n} min de desplazamiento)",
+      "keep": "Mantener",
+      "keepDone": "Marcado como visto",
+      "findReplacement": "Buscar alternativa",
+      "replaceTitle": "Alternativas cercanas",
+      "replaceBody": "Eventos públicos próximos en la misma ciudad y franja horaria que no se solapan con tu plan. Las notas y los votos se quedan en este elemento.",
+      "noAlternatives": "Aún no hay eventos públicos similares cerca. Prueba Explorar o cambia la fecha.",
+      "replaceWith": "Usar este",
+      "replaced": "Elemento sustituido. Notas y votos conservados.",
+      "why": {
+        "same_category": "Mismo tipo",
+        "same_day": "Mismo día",
+        "same_city": "Misma ciudad"
+      },
+      "ownerOnly": "Solo quien creó el plan puede confirmar o sustituir elementos cambiados.",
+      "source": "Fuente",
+      "verified": "Comprobado el {date}",
+      "alertsTitle": "Avisos de cambios",
+      "alertsLabel": "Avísame cuando cambie un evento de este plan",
+      "alertsHint": "Desactivado por defecto. Un aviso por cambio; el texto en la pantalla bloqueada es genérico y se respetan las horas de silencio.",
+      "alertsOn": "Avisos de cambios activados",
+      "alertsOff": "Avisos de cambios desactivados"
+    },
     "noItems": "Aún no hay sugerencias. Añade eventos, lugares o notas.",
     "participant": "Participante {n}",
     "you": "Tú",

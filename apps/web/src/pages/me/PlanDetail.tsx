@@ -8,6 +8,7 @@ import { browserTz, fmtDate, fmtDateTime, fmtMoney, localInputToIso } from '../.
 import type { EventItem, Place, PlanDetail as Detail, PlanInvite, PlanItem } from '../../lib/types';
 import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/ui';
 import { placeKind } from '../cities/shared';
+import { ContinuityBadge, ContinuityPanel, PlanAlerts } from './PlanContinuity';
 
 export default function PlanDetailPage() {
   return <RequireAuth><PlanDetailInner /></RequireAuth>;
@@ -22,7 +23,7 @@ function priceText(i: PlanItem, locale: string, t: (k: string, v?: Record<string
   return m ? t('event.fromPrice', { price: m }) : t('plan.priceUnknown');
 }
 
-function ItemRow({ i, planId, canRemove, onVote, onRemove }: { i: PlanItem; planId: string; canRemove: boolean; onVote: (v: Partial<PlanItem>) => void; onRemove: () => void }) {
+function ItemRow({ i, planId, canRemove, isOwner, bufferMin, onVote, onRemove, onChanged }: { i: PlanItem; planId: string; canRemove: boolean; isOwner: boolean; bufferMin: number; onVote: (v: Partial<PlanItem>) => void; onRemove: () => void; onChanged: () => void }) {
   const { t, locale } = useApp();
   const { pending, run } = useAction();
   const vote = async (value: 1 | -1) => {
@@ -45,6 +46,7 @@ function ItemRow({ i, planId, canRemove, onVote, onRemove }: { i: PlanItem; plan
         <div className="flex flex-wrap gap-1.5">
           <span className="badge">{i.kind === 'event' ? t('cities.mapEvent') : i.kind === 'place' ? placeKind(i.place_kind ?? 'other', t) : t('plan.note')}</span>
           {i.event_status === 'cancelled' && <span className="badge badge-danger">{t('event.cancelled')}</span>}
+          <ContinuityBadge state={i.continuity?.state} />
           {price && <span className="badge">{price}</span>}
           {access.length > 0 && <span className="badge badge-ok"><Accessibility size={12} aria-hidden />{t('plan.accessInfo', { n: access.length })}</span>}
         </div>
@@ -55,6 +57,7 @@ function ItemRow({ i, planId, canRemove, onVote, onRemove }: { i: PlanItem; plan
         </p>
         {i.note && i.kind !== 'note' && <p className="text-[14px] whitespace-pre-line break-words">{i.note}</p>}
         {i.kind === 'place' && <p className="hint">{t('places.hoursNotVerified')}</p>}
+        <ContinuityPanel i={i} planId={planId} isOwner={isOwner} bufferMin={bufferMin} onChanged={onChanged} />
       </div>
       {canRemove && (
         <button type="button" className="btn btn-icon btn-sm btn-ghost shrink-0" aria-label={t('plan.removeItem', { title: i.title ?? i.note })} disabled={pending === 'rm'}
@@ -214,7 +217,7 @@ function PlanDetailInner() {
                   <p className="hint mb-3">{t('plan.itemsHint')}</p>
                   {items.length ? (
                     <ul className="flex flex-col gap-3">
-                      {items.map((i) => <ItemRow key={i.id} i={i} planId={p.id} canRemove={d.role === 'owner' || i.added_by_me} onVote={(v) => setItem(i.id, v)} onRemove={q.reload} />)}
+                      {items.map((i) => <ItemRow key={i.id} i={i} planId={p.id} canRemove={d.role === 'owner' || i.added_by_me} isOwner={d.role === 'owner'} bufferMin={p.travel_buffer_min ?? 15} onVote={(v) => setItem(i.id, v)} onRemove={q.reload} onChanged={q.reload} />)}
                     </ul>
                   ) : <div className="card p-6 text-center text-sub"><StickyNote className="mx-auto mb-2" aria-hidden />{t('plan.noItems')}</div>}
                 </section>
@@ -244,6 +247,7 @@ function PlanDetailInner() {
                       </div>
                     )}
                   </section>
+                  <PlanAlerts planId={p.id} enabled={!!d.alerts} onSet={(v) => q.setData((x) => x && { ...x, alerts: v })} />
                   {d.role === 'owner' && <Invites planId={p.id} invites={d.invites} reload={q.reload} />}
                 </aside>
               </div>

@@ -321,6 +321,9 @@ export const planInviteInputSchema = z.object({
   maxUses: z.number().int().min(1).max(50).default(10),
 });
 export const planMemberPrefsSchema = z.object({ showProfile: z.boolean().optional(), showAttendance: z.boolean().optional() });
+export const planAlertsSchema = z.object({ enabled: z.boolean() });
+export const planReplaceSchema = z.object({ eventId: z.string().uuid(), fromEventId: z.string().uuid() });
+export const PLAN_CONTINUITY_STATES = ['ok', 'changed', 'cancelled', 'stale', 'past', 'unavailable'] as const;
 
 /* ------------------------------------------------------------------ */
 /* Concierge workflows                                                 */

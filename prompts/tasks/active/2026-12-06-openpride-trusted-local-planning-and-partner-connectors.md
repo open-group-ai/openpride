@@ -1,7 +1,7 @@
 # OpenPride trusted local planning, partner connectors and product experience
 
 Task ID OP-EVO-2026-12-06-02
-Status PENDING · specification prepared 2026-12-06
+Status ACTIVE · execution started 2026-12-06 (first pass: core plan continuity slice B1)
 Surfaces: public landing, web member and partner/admin app, API and native iOS.
 
 ## Outcome and scope

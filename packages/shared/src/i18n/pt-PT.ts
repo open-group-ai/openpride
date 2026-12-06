@@ -166,6 +166,9 @@ export const pt = {
     }
   },
   "errors": {
+    "same_event": "Escolhe outro evento.",
+    "already_in_plan": "Esse evento já está neste plano.",
+    "plan_changed": "Este plano mudou entretanto. Recarrega e tenta outra vez.",
     "city_required": "As importações precisam de uma fonte de cidade. Fontes nacionais não são importadas para uma cidade.",
     "source_disabled": "Esta fonte está desativada. Ative-a primeiro.",
     "fields_not_allowed": "Esta fonte não permite importar título e hora de início.",
@@ -1142,7 +1145,8 @@ export const pt = {
       "source_changes_pending": "A fonte «{title}» tem {n} {n|alteração|alterações} à espera de revisão. Abre Admin › Lançamento de cidades para pré-visualizar e importar.",
       "org_invited": "Convidaram-te para a equipa de «{title}» como {role}. Aceita ou recusa em Organizar.",
       "org_invite_accepted": "{from} aceitou o convite e entrou na equipa como {role}.",
-      "moderation_overdue": "{n} {n|denúncia passou|denúncias passaram} o prazo de revisão. Abre Admin › Moderação."
+      "moderation_overdue": "{n} {n|denúncia passou|denúncias passaram} o prazo de revisão. Abre Admin › Moderação.",
+      "plan_event_changed": "Um evento do teu plano mudou. Abre o plano para ver o que mudou."
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -2374,6 +2378,49 @@ export const pt = {
     "left": "Saíste do plano.",
     "items": "Sugestões",
     "itemsHint": "Ordenadas por votos. Preço, horários e acessibilidade só aparecem quando a fonte os confirma.",
+    "continuity": {
+      "stateChanged": "Alterado",
+      "stateCancelled": "Cancelado",
+      "stateStale": "Sem verificação recente",
+      "statePast": "Já aconteceu",
+      "stateUnavailable": "Já não está disponível",
+      "whatChanged": "O que mudou",
+      "changedAt": "Atualizado {date}",
+      "field": {
+        "starts_at": "Início",
+        "ends_at": "Fim",
+        "venue_name": "Local",
+        "city": "Cidade",
+        "location": "Localização no mapa",
+        "status": "Estado",
+        "cost": "Preço"
+      },
+      "locationMoved": "A localização no mapa foi atualizada",
+      "unknown": "Desconhecido",
+      "free": "Gratuito",
+      "conflict": "Sobrepõe-se a outro item (incluindo {n} min de deslocação)",
+      "keep": "Manter",
+      "keepDone": "Marcado como visto",
+      "findReplacement": "Procurar alternativa",
+      "replaceTitle": "Alternativas perto",
+      "replaceBody": "Eventos públicos futuros na mesma cidade e janela horária que não se sobrepõem ao teu plano. As notas e os votos ficam neste item.",
+      "noAlternatives": "Ainda não há eventos públicos parecidos perto. Experimenta Explorar ou muda a data.",
+      "replaceWith": "Usar este",
+      "replaced": "Item substituído. Notas e votos mantidos.",
+      "why": {
+        "same_category": "Mesmo tipo",
+        "same_day": "Mesmo dia",
+        "same_city": "Mesma cidade"
+      },
+      "ownerOnly": "Só quem criou o plano pode confirmar ou substituir itens alterados.",
+      "source": "Fonte",
+      "verified": "Verificado a {date}",
+      "alertsTitle": "Alertas de alterações",
+      "alertsLabel": "Avisa-me quando um evento deste plano mudar",
+      "alertsHint": "Desligado por omissão. Um aviso por alteração; o texto no ecrã bloqueado é genérico e as horas de silêncio são respeitadas.",
+      "alertsOn": "Alertas de alterações ligados",
+      "alertsOff": "Alertas de alterações desligados"
+    },
     "noItems": "Ainda sem sugestões. Adiciona eventos, locais ou notas.",
     "participant": "Participante {n}",
     "you": "Tu",
