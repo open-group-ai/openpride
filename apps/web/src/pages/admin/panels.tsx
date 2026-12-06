@@ -588,21 +588,72 @@ export function AuditPanel() {
 }
 
 /* ------------------------------ Outbox ------------------------------ */
+type JobRow = { name: string; everyMs: number; status: 'ok' | 'failing' | 'overdue' | 'never'; lastStartedAt: string | null; lastOkAt: string | null;
+  lastFailedAt: string | null; lastError: string | null; lastMs: number | null; consecutiveFailures: number; runs: number; failures: number; runRequestedAt: string | null };
+const JOB_BADGE: Record<JobRow['status'], string> = { ok: 'badge-ok', failing: 'badge-danger', overdue: 'badge-warn', never: '' };
+const every = (ms: number, t: (k: string, v?: Record<string, string | number>) => string) => ms >= 3_600_000 ? t('admin.jobs.everyH', { n: ms / 3_600_000 }) : ms >= 60_000 ? t('admin.jobs.everyM', { n: ms / 60_000 }) : t('admin.jobs.everyS', { n: ms / 1000 });
+
+/** Worker job health with one-click recovery: request a run now (picked up by the worker) and requeue dead outbox messages. */
+export function JobsPanel() {
+  const { t, locale } = useApp();
+  const q = useQuery<{ jobs: JobRow[]; outbox: { pending: number; dead: number; oldest_pending: string | null } }>('/admin/jobs');
+  const { pending, run } = useAction();
+  return (
+    <Async q={q}>
+      {(d) => {
+        const bad = d.jobs.filter((j) => j.status === 'failing' || j.status === 'overdue').length;
+        return (
+          <>
+            <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-4" data-testid="jobs-summary">
+              <div className="card p-3 sm:p-4"><p className="hint">{t('admin.jobs.attention')}</p><p className={`text-[20px] sm:text-[24px] font-bold ${bad ? 'text-danger' : ''}`}>{bad}</p></div>
+              <div className="card p-3 sm:p-4"><p className="hint">{t('admin.jobs.outboxPending')}</p><p className="text-[20px] sm:text-[24px] font-bold">{d.outbox.pending}</p>
+                {d.outbox.oldest_pending && <p className="hint">{t('admin.jobs.oldest', { when: fmtRelative(d.outbox.oldest_pending, locale) })}</p>}</div>
+              <div className="card p-3 sm:p-4 flex flex-col gap-2"><p className="hint">{t('admin.jobs.outboxDead')}</p><p className={`text-[20px] sm:text-[24px] font-bold ${d.outbox.dead ? 'text-danger' : ''}`}>{d.outbox.dead}</p>
+                {d.outbox.dead > 0 && <button type="button" className="btn btn-outline btn-sm self-start" disabled={pending === 'retry'}
+                  onClick={async () => { const r = await run('retry', () => post<{ requeued: number }>('/admin/outbox/retry', {})); if (r) { q.reload(); } }}>{t('admin.jobs.retryDead')}</button>}</div>
+            </div>
+            <p className="hint mb-3">{t('admin.jobs.note')}</p>
+            <Table empty={!d.jobs.length} head={[t('admin.jobs.job'), t('common.status'), t('admin.jobs.lastOk'), t('admin.jobs.lastFailure'), t('admin.jobs.runs'), '']}>
+              {d.jobs.map((j) => (
+                <tr key={j.name} data-testid={`job-${j.name}`}>
+                  <td><span className="font-mono text-[13px]">{j.name}</span><br /><span className="hint">{every(j.everyMs, t)}</span></td>
+                  <td><span className={`badge ${JOB_BADGE[j.status]}`}>{t(`admin.jobs.status.${j.status}`)}</span>
+                    {j.consecutiveFailures > 1 && <span className="hint block">{t('admin.jobs.inARow', { n: j.consecutiveFailures })}</span>}</td>
+                  <td className="whitespace-nowrap">{j.lastOkAt ? fmtRelative(j.lastOkAt, locale) : '—'}{j.lastMs != null && <span className="hint block">{j.lastMs} ms</span>}</td>
+                  <td className="text-[13px] max-w-[22rem]">{j.lastFailedAt ? <><span className="whitespace-nowrap">{fmtRelative(j.lastFailedAt, locale)}</span><span className="block break-words text-sub">{j.lastError}</span></> : '—'}</td>
+                  <td className="whitespace-nowrap">{j.runs}{j.failures > 0 && <span className="hint"> · {t('admin.jobs.failed', { n: j.failures })}</span>}</td>
+                  <td>{j.runRequestedAt && (!j.lastStartedAt || j.runRequestedAt > j.lastStartedAt)
+                    ? <span className="hint" role="status">{t('admin.jobs.queued')}</span>
+                    : <button type="button" className="btn btn-outline btn-sm" disabled={pending === j.name} aria-label={t('admin.jobs.runNowFor', { job: j.name })}
+                        onClick={async () => { if (await run(j.name, () => post(`/admin/jobs/${j.name}/run`, {}), t('admin.jobs.requested'))) q.reload(); }}>{t('admin.jobs.runNow')}</button>}</td>
+                </tr>
+              ))}
+            </Table>
+          </>
+        );
+      }}
+    </Async>
+  );
+}
+
 export function OutboxPanel() {
   const { t, locale } = useApp();
   const q = useQuery<{ items: { id: number; topic: string; attempts: number; last_error: string | null; available_at: string; processed_at: string | null; dead_at: string | null; created_at: string }[] }>('/admin/outbox');
+  const { pending, run } = useAction();
   return (
     <Async q={q}>
       {(d) => (
         <>
           <p className="hint mb-3">{t('admin.outbox.note')}</p>
-          <Table empty={!d.items.length} head={['#', t('admin.outbox.topic'), t('admin.outbox.attempts'), t('common.status'), t('admin.outbox.lastError'), t('common.date')]}>
+          <Table empty={!d.items.length} head={['#', t('admin.outbox.topic'), t('admin.outbox.attempts'), t('common.status'), t('admin.outbox.lastError'), t('common.date'), '']}>
             {d.items.map((i) => (
               <tr key={i.id}>
                 <td>{i.id}</td><td className="font-mono text-[13px]">{i.topic}</td><td>{i.attempts}</td>
                 <td>{i.dead_at ? <span className="badge badge-danger">{t('admin.outbox.dead')}</span> : i.processed_at ? <span className="badge badge-ok">{t('admin.outbox.sent')}</span> : <span className="badge badge-warn">{t('admin.outbox.pending')}</span>}</td>
                 <td className="break-all text-[13px]">{i.last_error ?? '—'}</td>
                 <td className="whitespace-nowrap">{fmtDateTime(i.created_at, locale)}</td>
+                <td>{i.dead_at && !i.processed_at && <button type="button" className="btn btn-outline btn-sm" disabled={pending === `r${i.id}`} aria-label={t('admin.outbox.retryOne', { id: i.id })}
+                  onClick={async () => { if (await run(`r${i.id}`, () => post('/admin/outbox/retry', { id: i.id }), t('admin.outbox.retried'))) q.reload(); }}>{t('admin.outbox.retry')}</button>}</td>
               </tr>
             ))}
           </Table>

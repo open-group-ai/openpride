@@ -1,3 +1,4 @@
+import { jobHealth, requestJobRun, retryDeadOutbox } from '../lib/jobs.ts';
 import type { FastifyInstance } from 'fastify';
 import { applyHide, REPORT_DUE, targetOwner } from '../lib/moderation.ts';
 import { z } from 'zod';
@@ -311,6 +312,29 @@ export function adminRoutes(app: FastifyInstance) {
     const qs = req.query as any; const { limit, offset } = page(qs);
     return { events: await q(`SELECT a.id, a.actor_id, u.display_name AS actor_name, a.actor_kind, a.action, a.target_kind, a.target_id, a.meta, a.created_at
       FROM audit_events a LEFT JOIN users u ON u.id = a.actor_id WHERE ($1::text IS NULL OR a.action LIKE $1 || '%') ORDER BY a.id DESC LIMIT $2 OFFSET $3`, [qs.action || null, limit, offset]) };
+  });
+  /* Worker job health and failed-job controls. Jobs only run in the worker: "run now" records a request it picks up within seconds. */
+  app.get('/api/v1/admin/jobs', async (req, reply) => {
+    if (!requireRole(req, reply, 'admin')) return;
+    const outbox = (await q(`SELECT count(*) FILTER (WHERE processed_at IS NULL AND dead_at IS NULL)::int AS pending,
+        count(*) FILTER (WHERE dead_at IS NOT NULL AND processed_at IS NULL)::int AS dead,
+        min(created_at) FILTER (WHERE processed_at IS NULL AND dead_at IS NULL) AS oldest_pending FROM outbox`))[0];
+    return { jobs: await jobHealth(), outbox };
+  });
+  app.post('/api/v1/admin/jobs/:name/run', async (req, reply) => {
+    const a = requireRole(req, reply, 'admin'); if (!a) return;
+    const { name } = req.params as { name: string };
+    if (!(await requestJobRun(name, a.id))) return reply.code(404).send({ error: 'unknown_job' });
+    await audit(a.id, 'admin.job_run_requested', { kind: 'job', id: name }, {}, 'admin');
+    return { ok: true };
+  });
+  app.post('/api/v1/admin/outbox/retry', async (req, reply) => {
+    const a = requireRole(req, reply, 'admin'); if (!a) return;
+    const p = z.object({ id: z.number().int().positive().optional() }).safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const requeued = await retryDeadOutbox(p.data.id);
+    await audit(a.id, 'admin.outbox_retried', p.data.id ? { kind: 'outbox', id: String(p.data.id) } : null, { requeued }, 'admin');
+    return { requeued };
   });
   app.get('/api/v1/admin/outbox', async (req, reply) => {
     if (!requireRole(req, reply, 'admin')) return;

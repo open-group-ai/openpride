@@ -1693,7 +1693,8 @@ export const es: Messages = {
       "cities": "Ciudades",
       "launch": "Lanzamiento de ciudades",
       "capabilities": "Capacidades",
-      "metrics": "Métricas del piloto"
+      "metrics": "Métricas del piloto",
+      "jobs": "Tareas"
     },
     "overview": {
       "note": "Los números solo cuentan cuentas reales y contenidos que no son de demostración, salvo que se indique otra cosa.",
@@ -1901,7 +1902,10 @@ export const es: Messages = {
       "lastError": "Último error",
       "dead": "Fallido",
       "sent": "Enviado",
-      "pending": "Pendiente"
+      "pending": "Pendiente",
+      "retry": "Reintentar",
+      "retryOne": "Reintentar envío {id}",
+      "retried": "Envío de nuevo en cola"
     },
     "graph": {
       "statusFilter": "Filtrar por estado",
@@ -2194,6 +2198,33 @@ export const es: Messages = {
         "funnel": "Las visualizaciones vienen solo de la analítica consentida (DNT/GPC y miembros sin consentimiento excluidos); las adiciones a planes son de cuentas reales, así que los ratios son orientativos.",
         "cost": "El coste se mide en llamadas y tokens del gateway; los precios pertenecen al gateway."
       }
+    },
+    "jobs": {
+      "attention": "Requieren atención",
+      "outboxPending": "Envíos en cola",
+      "outboxDead": "Envíos fallidos",
+      "oldest": "El más antiguo {when}",
+      "retryDead": "Reintentar",
+      "note": "Las tareas solo se ejecutan en segundo plano. «Ejecutar ahora» solicita una ejecución que empieza en segundos.",
+      "job": "Tarea",
+      "lastOk": "Último éxito",
+      "lastFailure": "Último fallo",
+      "runs": "Ejecuciones",
+      "failed": "{n} fallidas",
+      "inARow": "{n} seguidas",
+      "status": {
+        "ok": "Correcta",
+        "failing": "Fallando",
+        "overdue": "Retrasada",
+        "never": "Sin ejecuciones"
+      },
+      "everyS": "Cada {n} s",
+      "everyM": "Cada {n} min",
+      "everyH": "Cada {n} h",
+      "runNow": "Ejecutar ahora",
+      "runNowFor": "Ejecutar ahora: {job}",
+      "queued": "Solicitada…",
+      "requested": "Ejecución solicitada"
     }
   },
   "trust": {
