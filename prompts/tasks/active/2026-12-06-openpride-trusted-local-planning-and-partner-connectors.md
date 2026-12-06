@@ -160,9 +160,22 @@ This pass prepared the specification, read the three Shared Drive logs and revie
   - Production: 401s on the new endpoints, `prod4` 14/14, 0 seeded batches.
 - **Docs:** docs-dev `releases/2026-12-06-seventh-release-organizer-review-queue.md` (`a544198`), index FEATURES (`3c3486f`).
 
+### Done and independently verified: B1 guest itinerary inputs (part of OP-WEB-004)
+- **Release:** PR open-group-ai/openpride#16 merged to main as `fd5adbf`. No migration.
+- **Behaviour:**
+  - Discover has a start-time window in each event's local time, which wraps past midnight;
+  - an explicit time-zone choice, with no location permission;
+  - a "why these appear" line built only from the chosen filters;
+  - price and accessibility show "not stated" when unknown;
+  - a guest hint that an account is only needed to save, follow or collaborate.
+- **Evidence:**
+  - `discovery-window.db.test.ts` green.
+  - Dev guest QA 22/22 at 1440 and 390: a sourced event with its calendar and source links in 3 interactions without an account; axe clean.
+  - Production: `prod4` 14/14, API and browser checks clean.
+- **Docs:** docs-dev `releases/2026-12-06-eighth-release-guest-itinerary-inputs.md` (`826efe5`), FEATURES (`168a81e`).
+
 ### Remaining (OP-WEB-004 and the rest of the spec)
 - **B1:**
-  - guest itinerary inputs (manual city, time zone, budget, accessibility, time window) and a no-account guest path in three interactions;
   - an in-app alert history filter;
   - iOS parity.
 - **B2 (still open):**
