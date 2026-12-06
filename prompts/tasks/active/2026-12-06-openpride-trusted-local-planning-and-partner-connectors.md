@@ -316,3 +316,14 @@ The task file stays in `active/`: the operator's standing goal requires it there
 - Start C as soon as a partner feed or the dataset rights review is recorded.
 - Resume iOS once App Review status is readable and a device is reachable.
 
+### Third-pass blocker re-check (2026-12-06, after OP-WEB-014)
+Each remaining item was re-checked against current evidence. None could advance without the external action named below.
+- **Smart App Banner (OP-LP-002):** Apple's public lookup (`itunes.apple.com/lookup?bundleId=run.openpride.app`, both global and `country=pt`) returns `resultCount: 0`. There is no App Store ID for `apple-itunes-app` yet. Exact action: the app must be released on the App Store; then add `<meta name="apple-itunes-app" content="app-id=…">` to the landing page and the storefront link.
+- **OpenParty RSVP, cancel and waitlist (C):**
+  - `open-group-ai/openparty` `api/src/Routes/units/guest-rsvp.php` accepts `POST /api/v1/events/{id}/rsvp` only with an OpenParty user session (`requireUser`);
+  - the OpenParty agent API (MCP registry 1.1.0, `docs/product/INTEGRATION-ROADMAP.md`) exposes only `tickets:read`, `plans:read`, `saved:read`, `saved:write` and `plans:write`; there is no RSVP or waitlist scope and no delegated consent flow for OpenPride;
+  - exact action: OpenParty publishes a versioned, scoped `rsvp:write` (and waitlist) contract with user consent and revocation. That is work in the OpenParty repository; OpenPride then adds the client behind its capability registry.
+- **D entry-point audit:** production `analytics_daily` holds about 155 page views over 2026-12-05 and 2026-12-06, mostly from release QA runs (landing, discover, organize). That is not pilot traffic, so the audit stays deferred.
+- **AgendaLX production activation:** a human admin registers the source, records the terms review and commits the first import (fields in the fifteenth release notes).
+- **Unchanged:** steward pilot (OP-LP-001), E2 consented feedback, E4 iOS on the signed revision, and the device-only rows, each with the dependency recorded above.
+
