@@ -95,7 +95,7 @@ function Actions({ m, active, onReceipt, onCancelled }: { m: Extract<Msg, { role
   );
 }
 
-function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extract<Msg, { role: 'assistant' }>; active: boolean; onChip: (text: string) => void; update: (p: Partial<Extract<Msg, { role: 'assistant' }>>) => void; onWorkflow: (w: WorkflowName, city?: string) => void }) {
+function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extract<Msg, { role: 'assistant' }>; active: boolean; onChip: (text: string) => void; update: (p: Partial<Extract<Msg, { role: 'assistant' }>>) => void; onWorkflow: (w: WorkflowName, city?: string, extra?: { url?: string; when?: string }) => void }) {
   const { t } = useApp();
   const r = m.result;
   const cities = useQuery<{ cities: { city: string }[] }>(r?.missing.includes('city') && active ? '/cities' : null);
@@ -162,7 +162,7 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
       {active && r && isWorkflow(r.suggestedWorkflow) && (
         <div className="card p-3 flex flex-wrap items-center gap-2 text-[14px]">
           <span className="text-sub">{t('workflows.suggested')}</span>
-          <button type="button" className="btn btn-sm btn-outline" onClick={() => onWorkflow(r.suggestedWorkflow as WorkflowName, typeof r.intent.city === 'string' ? r.intent.city : undefined)}><PlayCircle size={16} aria-hidden />{t(`workflows.name.${r.suggestedWorkflow}`)}</button>
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => onWorkflow(r.suggestedWorkflow as WorkflowName, typeof r.intent.city === 'string' ? r.intent.city : undefined, r.suggestedInput ?? undefined)}><PlayCircle size={16} aria-hidden />{t(`workflows.name.${r.suggestedWorkflow}`)}</button>
         </div>
       )}
       <Actions m={m} active={active} onReceipt={(rc) => update({ receipt: rc })} onCancelled={() => update({ cancelled: true })} />
@@ -254,7 +254,10 @@ export default function Concierge() {
 
   const wfParam = sp.get('workflow');
   const tab: 'chat' | 'workflows' = sp.get('tab') === 'workflows' || isWorkflow(wfParam) ? 'workflows' : 'chat';
-  function openWorkflow(w: WorkflowName | null, city?: string) {
+  // The link to save stays in memory, never in the page URL (it can carry private browsing context).
+  const [linkPrefill, setLinkPrefill] = useState<{ url?: string; when?: string }>({});
+  function openWorkflow(w: WorkflowName | null, city?: string, extra?: { url?: string; when?: string }) {
+    setLinkPrefill(extra ?? {});
     const n = new URLSearchParams({ tab: 'workflows' });
     if (w) n.set('workflow', w);
     const c = city ?? sp.get('city');
@@ -282,7 +285,7 @@ export default function Concierge() {
 
       <div className="mt-5"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }]} /></div>
       {tab === 'workflows' ? (
-        <div className="mt-5 mb-8"><WorkflowsPanel key={wfParam ?? 'none'} selected={isWorkflow(wfParam) ? wfParam : null} prefill={{ city: sp.get('city') ?? undefined }} onSelect={(w) => openWorkflow(w)} /></div>
+        <div className="mt-5 mb-8"><WorkflowsPanel key={wfParam ?? 'none'} selected={isWorkflow(wfParam) ? wfParam : null} prefill={{ city: sp.get('city') ?? undefined, ...linkPrefill }} onSelect={(w) => openWorkflow(w)} /></div>
       ) : (<>
       <section className="mt-5 flex flex-col gap-5" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('concierge.conversation')}>
         {msgs.length === 0 && !busy && (

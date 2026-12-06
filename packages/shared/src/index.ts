@@ -328,12 +328,40 @@ export const PLAN_CONTINUITY_STATES = ['ok', 'changed', 'cancelled', 'stale', 'p
 /* ------------------------------------------------------------------ */
 /* Concierge workflows                                                 */
 /* ------------------------------------------------------------------ */
-export const WORKFLOW_NAMES = ['plan_weekend', 'plan_with_friends', 'explore_city', 'organize_event', 'find_resource', 'creator_campaign'] as const;
+export const WORKFLOW_NAMES = ['plan_weekend', 'plan_with_friends', 'explore_city', 'organize_event', 'find_resource', 'creator_campaign', 'save_link'] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
 export const WORKFLOW_STATES = ['planning', 'awaiting_confirmation', 'executing', 'verifying', 'completed', 'failed', 'cancelled'] as const;
 export type WorkflowState = (typeof WORKFLOW_STATES)[number];
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Relative day words the Concierge understands for save_link (resolved in code, never by a model). */
+export const SAVE_LINK_WHEN = ['today', 'tomorrow', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+export type SaveLinkWhen = (typeof SAVE_LINK_WHEN)[number];
+const word = (alts: string) => new RegExp(`(?<![\\p{L}])(?:${alts})(?![\\p{L}])`, 'iu');
+const DAY_WORDS: [SaveLinkWhen, RegExp][] = [
+  ['today', word('today|tonight|hoje|hoy|esta noite|esta noche')], ['tomorrow', word('tomorrow|amanhã|amanha|mañana|manana')],
+  ['mon', word('monday|segunda|segunda-feira|lunes')], ['tue', word('tuesday|terça|terca|martes')], ['wed', word('wednesday|quarta|miércoles|miercoles')],
+  ['thu', word('thursday|quinta|jueves')], ['fri', word('friday|sexta|viernes')], ['sat', word('saturday|sábado|sabado')], ['sun', word('sunday|domingo')],
+];
+/** Deterministic save-link intent: the first http(s) link in a message plus an optional day word. No model involved. */
+export function parseSaveLinkIntent(message: string): { url: string; when?: SaveLinkWhen } | null {
+  const m = message.match(/https?:\/\/[^\s<>"']+/i);
+  if (!m) return null;
+  let end = m[0].length; // trim trailing punctuation without a backtracking regex
+  while (end > 0 && ').,;!?'.includes(m[0][end - 1])) end--;
+  const url = m[0].slice(0, end);
+  const rest = message.replace(m[0], ' ');
+  const when = DAY_WORDS.find(([, re]) => re.test(rest))?.[0];
+  return when ? { url, when } : { url };
+}
+/** Next calendar date (YYYY-MM-DD, in the given IANA zone) for a relative day word; today counts for its own weekday. */
+export function resolveSaveLinkDate(when: SaveLinkWhen, now = new Date(), timeZone = 'Europe/Lisbon'): string {
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const base = new Date(`${ymd}T12:00:00Z`);
+  const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const add = when === 'today' ? 0 : when === 'tomorrow' ? 1 : (days.indexOf(when) - base.getUTCDay() + 7) % 7;
+  return new Date(base.getTime() + add * 86400_000).toISOString().slice(0, 10);
+}
 /** Structured selection for replanning: start-time window (event-local) and events the member set aside. */
 const replanFields = { startAfter: hhmm.optional(), startBefore: hhmm.optional(), exclude: z.array(z.string().uuid()).max(30).optional() };
 export const workflowInputSchemas = {
@@ -357,6 +385,11 @@ export const workflowInputSchemas = {
     geography: z.string().trim().max(20).optional(), language: z.string().trim().max(10).optional(),
   }),
   creator_campaign: z.object({ brief: z.string().trim().min(5).max(2000), eventId: z.string().uuid().nullable().optional() }),
+  /** "Save this for Saturday": a shared link goes through capture contract v1 into a new or existing plan. */
+  save_link: z.object({
+    url: z.string().trim().min(4).max(2048), when: z.enum(SAVE_LINK_WHEN).optional(), date: isoDate.optional(),
+    planId: z.string().uuid().optional(), title: z.string().trim().max(120).optional(),
+  }),
 } as const;
 export const workflowStartSchema = z.object({
   input: z.record(z.string(), z.unknown()).default({}),

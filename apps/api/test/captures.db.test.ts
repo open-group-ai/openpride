@@ -254,3 +254,62 @@ test('staff: failed and stale captures are listed redacted; scoped retry fills o
   assert.equal(nr.statusCode, 409);
   assert.equal((await call('POST', '/api/v1/admin/captures/not-a-uuid/retry', mod)).statusCode, 404);
 });
+
+test('Concierge save_link: link in chat → deterministic suggestion; exact confirmation saves once; dates never moved', { skip }, async () => {
+  routes.setCaptureFetcher(fakeFetch);
+  const { startWorkflow, confirmWorkflow } = await import('../src/ai/workflows.ts');
+  const a = await mkUser();
+  // Chat: a link is detected in code (no model call) and pointed at save_link with the link and the day word.
+  const chat = await call('POST', '/api/v1/concierge', a, { message: 'guarda isto para sábado https://example.org/x?utm_source=ig', locale: 'pt-PT' });
+  assert.equal(chat.statusCode, 200, chat.body);
+  assert.equal(chat.json().suggestedWorkflow, 'save_link'); assert.equal(chat.json().ai, false);
+  assert.deepEqual(chat.json().suggestedInput, { url: 'https://example.org/x?utm_source=ig', when: 'sat' });
+
+  // Verified event: proposal carries the event id; a different requested day is flagged, never applied to the event.
+  const src = `https://agenda-${randomBytes(3).toString('hex')}.pt/e/2`;
+  const ev = (await pool.query(`INSERT INTO events(slug, created_by, title, category, starts_at, ends_at, timezone, city, country, status, visibility, source_url, last_verified_at)
+    VALUES ($1,$2,'Save link event (QA synthetic)','community', '2030-06-14 20:00+01', '2030-06-14 23:00+01','Europe/Lisbon','Lisboa','PT','published','public',$3, now()) RETURNING id`,
+    [`sl-${randomBytes(4).toString('hex')}`, a.id, src])).rows[0];
+  const s: any = await startWorkflow('save_link', a.id, { url: src + '?fbclid=1', date: '2030-06-15' }, { locale: 'en' });
+  const run = s.run;
+  assert.equal(run.state, 'awaiting_confirmation', JSON.stringify(run.output ?? run.error));
+  assert.equal(run.output.findings.eventDate, '2030-06-14'); assert.equal(run.output.findings.dateMismatch, true);
+  assert.match(run.output.reply, /not 2030-06-15/);
+  const prop = run.output.proposals[0];
+  assert.equal(prop.tool, 'captures.save_to_plan'); assert.equal(prop.input.eventId, ev.id); assert.equal(prop.input.startsOn, '2030-06-15');
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM captures WHERE owner_id = $1`, [a.id])).rows[0].n, 0, 'nothing stored before confirmation');
+  assert.equal((await confirmWorkflow(run.id, a.id, undefined, 'f'.repeat(64)) as any).error, 'confirmation_mismatch');
+  const done: any = await confirmWorkflow(run.id, a.id, undefined, run.confirm_digest);
+  assert.equal(done.run.state, 'completed', JSON.stringify(done.run.error));
+  const res = done.run.receipt.actions[0];
+  assert.equal(res.verification.ok, true); assert.equal(res.result.kind, 'event');
+  const cap = (await pool.query(`SELECT state, source_surface, receipt FROM captures WHERE owner_id = $1`, [a.id])).rows;
+  assert.equal(cap.length, 1); assert.equal(cap[0].state, 'confirmed'); assert.equal(cap[0].source_surface, 'concierge');
+  const plan = (await pool.query(`SELECT starts_on::text AS d, owner_id FROM plans WHERE id = $1`, [cap[0].receipt.plan_id])).rows[0];
+  assert.equal(plan.d, '2030-06-15'); assert.equal(plan.owner_id, a.id);
+  assert.equal((await pool.query(`SELECT starts_at FROM events WHERE id = $1`, [ev.id])).rows[0].starts_at.toISOString(), '2030-06-14T19:00:00.000Z', 'event date unchanged');
+  // Same link again: already saved, no second proposal.
+  const again: any = await startWorkflow('save_link', a.id, { url: src }, { locale: 'en' });
+  assert.equal(again.run.output.outcome, 'answered'); assert.equal(again.run.output.proposals.length, 0);
+
+  // Unmatched page with event data → draft facts with evidence → saved as a plan note into an existing plan.
+  const page = `https://example-${randomBytes(3).toString('hex')}.org/agenda/1`; pages[page] = { status: 200, body: PAGE };
+  const existing = (await pool.query(`INSERT INTO plans(owner_id, title) VALUES ($1,'Existing (QA synthetic)') RETURNING id`, [a.id])).rows[0].id;
+  const d: any = await startWorkflow('save_link', a.id, { url: page, planId: existing }, { locale: 'en' });
+  assert.equal(d.run.state, 'awaiting_confirmation', JSON.stringify(d.run.output));
+  assert.equal(d.run.output.proposals[0].input.draft.title, 'Drag & Disco Night'); assert.equal(d.run.output.proposals[0].input.newPlanTitle, null);
+  const dd: any = await confirmWorkflow(d.run.id, a.id, undefined, d.run.confirm_digest);
+  assert.equal(dd.run.state, 'completed', JSON.stringify(dd.run.error)); assert.equal(dd.run.receipt.actions[0].result.kind, 'note');
+  assert.equal(dd.run.receipt.actions[0].result.planId, existing);
+
+  // Unreadable page: no proposal, the member is sent to the capture screen; private/credential links are refused.
+  const none = `https://example-${randomBytes(3).toString('hex')}.org/nothing`; pages[none] = { status: 200, body: '<html>nothing</html>' };
+  const m: any = await startWorkflow('save_link', a.id, { url: none }, { locale: 'en' });
+  assert.equal(m.run.output.outcome, 'needs_input'); assert.deepEqual(m.run.output.missing, ['title']); assert.match(m.run.output.findings.captureUrl, /^\/capture\?url=/);
+  const bad: any = await startWorkflow('save_link', a.id, { url: 'http://127.0.0.1/admin' }, { locale: 'en' });
+  assert.equal(bad.run.output.outcome, 'needs_input'); assert.deepEqual(bad.run.output.missing, ['url']);
+  // Another account cannot confirm someone else's run.
+  const b = await mkUser();
+  const s2: any = await startWorkflow('save_link', a.id, { url: page + '?again=1' }, { locale: 'en' });
+  assert.equal((await confirmWorkflow(s2.run.id, b.id, undefined, s2.run.confirm_digest) as any).error, 'not_found');
+});
