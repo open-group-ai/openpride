@@ -17,8 +17,11 @@ export const MAX_IMPORT_ROWS = 500;
 export type Row = {
   sourceRecordId: string; title: string; startsAt: string; endsAt: string | null; timezone: string;
   venue: string | null; url: string | null; description: string; category: string; isFree: boolean | null; costMin: number | null; cancelled: boolean;
+  /** Parser findings that make the record unusable as-is (e.g. no clear start time stated by the source). */
+  issues?: string[];
 };
-export type PlannedRow = Row & { action: 'create' | 'update' | 'unchanged' | 'duplicate' | 'expired' | 'invalid'; reasons: string[]; matchId?: string; matchTitle?: string };
+export type Mismatch = { field: 'start' | 'venue' | 'price' | 'cancelled'; source: string | boolean | null; ours: string | boolean | null };
+export type PlannedRow = Row & { action: 'create' | 'update' | 'unchanged' | 'duplicate' | 'expired' | 'invalid'; reasons: string[]; matchId?: string; matchTitle?: string; mismatch?: Mismatch[] };
 
 /* ------------------------------ time zones ------------------------------ */
 export function validTimeZone(tz: string) { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } }
@@ -132,6 +135,94 @@ export function parseCsv(text: string, fallbackTz: string, defaultCategory: stri
   });
   return { rows, mapping: map };
 }
+/* ------------------------------ AgendaLX (Agenda Cultural de Lisboa, CC BY 4.0) ------------------------------ */
+/**
+ * OP-EVO-2026-12-06-02 C. The Município de Lisboa publishes its cultural agenda as open data (dados.gov.pt, CC BY 4.0)
+ * through a paginated JSON API. Only LGBTQ+ relevant records are kept, and only factual fields (title, date and time,
+ * venue, free or paid, link): no images, no long descriptions. A record becomes an event only when the source states
+ * one clear start time; otherwise it is reported as invalid ("time not stated") rather than guessed.
+ */
+export const AGENDALX_LGBTQ = /lgbt|queer|\bpride\b|orgulho|\bdrag\b|transg|transex|pessoas trans|\bgay|l[ée]sbic|bissex|arco[- ][íi]ris|homossex|homofob|não[- ]bin[áa]ri|intersex/i;
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', laquo: '«', raquo: '»' };
+export const decodeHtml = (v: string) => String(v ?? '').replace(/<[^>]*>/g, ' ')
+  .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; })
+  .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+const names = (o: unknown) => (o && typeof o === 'object' ? Object.values(o as Record<string, any>).map((x) => String(x?.name ?? '')).filter(Boolean) : []);
+/** "21h00", "21h", "às 21h30", "21:30" → [h, m]; anything else (several times, weekday lists, blank) → null. */
+export function agendaLxTime(v: string): [number, number] | null {
+  const m = /^(?:às\s*)?(\d{1,2})\s*[h:]\s*(\d{2})?$/i.exec(String(v ?? '').trim());
+  if (!m) return null;
+  const h = +m[1], mi = m[2] ? +m[2] : 0;
+  return h < 24 && mi < 60 ? [h, mi] : null;
+}
+const CATEGORY_BY_SLUG: [RegExp, string][] = [[/orgulho|pride|marcha/, 'pride'], [/oficina|workshop/, 'workshop'], [/conferencia|debate|palestra|visitas-guiadas|curso/, 'education'],
+  [/infantil|famil/, 'family'], [/exposic|artes|pintura|fotografia/, 'arts'], [/teatro|danca|musica|cinema|stand-up|literatura|festival|concerto/, 'culture'], [/desporto/, 'sports']];
+export function parseAgendaLx(items: unknown, fallbackTz: string, defaultCategory: string, now = new Date(), horizonDays = 120): Row[] {
+  const list = Array.isArray(items) ? items : items && typeof items === 'object' ? [items] : [];
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: fallbackTz }).format(now);
+  const until = new Intl.DateTimeFormat('en-CA', { timeZone: fallbackTz }).format(new Date(now.getTime() + horizonDays * 86400_000));
+  const out: Row[] = [];
+  for (const e of list as any[]) {
+    if (!e || typeof e !== 'object' || e.id == null) continue;
+    const title = decodeHtml(e.title?.rendered ?? e.title ?? '').slice(0, 200);
+    const subtitle = decodeHtml(e.subtitle ?? '');
+    const cats = names(e.categories_name_list), tags = names(e.tags_name_list);
+    const blob = [title, subtitle, ...(Array.isArray(e.description) ? e.description : [e.description ?? '']).map(decodeHtml), ...cats, ...tags].join(' ');
+    if (!AGENDALX_LGBTQ.test(blob)) continue;
+    const slugs = Object.keys(e.categories_name_list ?? {}).join(' ');
+    const category = CATEGORY_BY_SLUG.find(([re]) => re.test(slugs))?.[1] ?? defaultCategory;
+    const venue = names(e.venue)[0]?.slice(0, 200) ?? null;
+    const url = typeof e.link === 'string' && /^https:\/\/www\.agendalx\.pt\//.test(e.link) ? e.link : null;
+    const isFree = e.price_cat === 'free' || tags.some((t) => /^gratuito$/i.test(t)) ? true : e.price_cat === 'value' ? false : null;
+    const cancelled = /\b(cancelad|anulad)/i.test(`${title} ${subtitle}`);
+    const iso = /^\d{4}-\d{2}-\d{2}$/;
+    let dates = [...new Set((Array.isArray(e.occurences) ? e.occurences : []).filter((d: unknown) => typeof d === 'string' && iso.test(d) && d >= today && d <= until))].sort() as string[];
+    if (!dates.length && iso.test(e.StartDate ?? '') && e.StartDate === e.LastDate && e.StartDate >= today) dates = [e.StartDate];
+    const base: Omit<Row, 'sourceRecordId' | 'startsAt'> = { title, endsAt: null, timezone: fallbackTz, venue, url, description: '', category, isFree, costMin: null, cancelled };
+    const time = agendaLxTime(e.string_times);
+    if (!dates.length) continue; // nothing upcoming in the horizon
+    if (!time) { out.push({ ...base, sourceRecordId: `agendalx:${e.id}`, startsAt: '', issues: ['time_not_stated'] }); continue; }
+    for (const d of dates.slice(0, 12)) {
+      const [y, mo, da] = d.split('-').map(Number);
+      out.push({ ...base, sourceRecordId: `agendalx:${e.id}:${d}`, startsAt: zonedToUtc(y, mo, da, time[0], time[1], 0, fallbackTz).toISOString() });
+    }
+  }
+  return out;
+}
+type PageFetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string } | null>;
+/** Polite pagination (?page=N, 50 per page) with a delay and a hard page cap. Page 1 failing fails the fetch. */
+export async function fetchAgendaLx(baseUrl: string, fetcher: PageFetcher = safeGetText, opts: { maxPages?: number; delayMs?: number } = {}) {
+  const { maxPages = 80, delayMs = 400 } = opts;
+  const items: unknown[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const u = new URL(baseUrl); u.searchParams.set('page', String(page));
+    const res = await fetcher(u.toString(), { maxBytes: 2_000_000, timeoutMs: 15_000, accept: 'application/json' }).catch(() => null);
+    if (!res || res.status !== 200) {
+      if (page === 1) return { ok: false as const, error: res ? `HTTP ${res.status}` : 'fetch_failed', items, pages: 0 };
+      break; // later pages past the end may 400/404 on WordPress
+    }
+    let arr: unknown; try { arr = JSON.parse(res.body); } catch { if (page === 1) return { ok: false as const, error: 'invalid_json', items, pages: 0 }; break; }
+    if (!Array.isArray(arr) || arr.length === 0) return { ok: true as const, items, pages: page - 1 };
+    items.push(...arr);
+    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+  }
+  return { ok: true as const, items, pages: maxPages };
+}
+
+/* ------------------------------ field mismatches (B2) ------------------------------ */
+const fold = (v: string | null | undefined) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+/** What a second source says differently about an event we already list. Unknown values (null) never count. */
+export function fieldMismatches(r: Row, ev: { starts_at: string | Date; venue_name: string | null; is_free: boolean | null; status: string }): Mismatch[] {
+  const out: Mismatch[] = [];
+  const ours = new Date(ev.starts_at).toISOString();
+  if (r.startsAt && Math.abs(Date.parse(r.startsAt) - Date.parse(ours)) >= 60_000) out.push({ field: 'start', source: r.startsAt, ours });
+  const a = fold(r.venue), b = fold(ev.venue_name);
+  if (a && b && !a.includes(b) && !b.includes(a)) out.push({ field: 'venue', source: r.venue, ours: ev.venue_name });
+  if (r.isFree != null && ev.is_free != null && r.isFree !== ev.is_free) out.push({ field: 'price', source: r.isFree, ours: ev.is_free });
+  if (r.cancelled !== (ev.status === 'cancelled')) out.push({ field: 'cancelled', source: r.cancelled, ours: ev.status === 'cancelled' });
+  return out;
+}
+
 const hashId = (...parts: string[]) => 'h:' + createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 24);
 
 /* ------------------------------ validation + allowed fields ------------------------------ */
@@ -144,7 +235,8 @@ export function applyAllowedFields(r: Row, allowed: string[]): Row {
   return out;
 }
 export function validateRow(r: Row, now = new Date()): string[] {
-  const why: string[] = [];
+  const why: string[] = [...(r.issues ?? [])];
+  if (why.length) return why;
   if (r.title.length < 2 || r.title.length > 200) why.push('title');
   if (!r.startsAt || isNaN(Date.parse(r.startsAt))) why.push('start');
   if (r.endsAt && r.startsAt && Date.parse(r.endsAt) < Date.parse(r.startsAt)) why.push('end_before_start');
@@ -174,14 +266,22 @@ export async function planRows(rows: Row[], sourceId: string, cityId: string): P
       continue;
     }
     // Already merged into another source's event on an earlier import: confirm the link, never re-create.
-    const linked = await one<any>(`SELECT l.event_id, e.title FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.graph_source_id = $1 AND l.source_record_id = $2`, [sourceId, r.sourceRecordId]);
-    if (linked) { out.push({ ...r, action: 'unchanged', reasons: ['linked'], matchId: linked.event_id, matchTitle: linked.title }); continue; }
+    const linked = await one<any>(`SELECT l.event_id, e.title, e.starts_at, e.venue_name, e.is_free, e.status FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.graph_source_id = $1 AND l.source_record_id = $2`, [sourceId, r.sourceRecordId]);
+    if (linked) {
+      const mismatch = fieldMismatches(r, linked);
+      out.push({ ...r, action: 'unchanged', reasons: ['linked', ...mismatch.map((m) => `mismatch_${m.field}`)], matchId: linked.event_id, matchTitle: linked.title, mismatch });
+      continue;
+    }
     if (r.cancelled) { out.push({ ...r, action: 'invalid', reasons: ['cancelled_new'] }); continue; }
     // Cross-source duplicate: same city, start within 30 minutes and a very similar title.
-    const dup = await one<any>(`SELECT e.id, e.title FROM events e WHERE ${EVENT_IN_CITY('$1')} AND e.is_demo = false AND e.status <> 'draft'
+    const dup = await one<any>(`SELECT e.id, e.title, e.starts_at, e.venue_name, e.is_free, e.status FROM events e WHERE ${EVENT_IN_CITY('$1')} AND e.is_demo = false AND e.status <> 'draft'
         AND abs(extract(epoch FROM e.starts_at - $2::timestamptz)) <= 1800 AND similarity(lower(e.title), lower($3)) >= 0.6
         AND (e.graph_source_id IS DISTINCT FROM $4::uuid) ORDER BY similarity(lower(e.title), lower($3)) DESC LIMIT 1`, [cityId, r.startsAt, r.title, sourceId]);
-    if (dup) { out.push({ ...r, action: 'duplicate', reasons: ['similar_event_exists'], matchId: dup.id, matchTitle: dup.title }); continue; }
+    if (dup) {
+      const mismatch = fieldMismatches(r, dup);
+      out.push({ ...r, action: 'duplicate', reasons: ['similar_event_exists', ...mismatch.map((m) => `mismatch_${m.field}`)], matchId: dup.id, matchTitle: dup.title, mismatch });
+      continue;
+    }
     out.push({ ...r, action: 'create', reasons: [] });
   }
   return out;
@@ -221,12 +321,13 @@ export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: P
     } else if (r.action === 'unchanged' && r.matchId) {
       // Freshness: confirmed by the source (or by a merged second source).
       await cx.query(`UPDATE events SET last_verified_at = now(), visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`, [r.matchId]);
-      if (r.reasons.includes('linked')) await cx.query(`UPDATE event_source_links SET last_seen_at = now(), source_url = coalesce($3, source_url) WHERE graph_source_id = $1 AND source_record_id = $2`, [src.id, r.sourceRecordId, r.url]);
+      if (r.reasons.includes('linked')) await cx.query(`UPDATE event_source_links SET last_seen_at = now(), source_url = coalesce($3, source_url), mismatch = $4, mismatch_checked_at = now()
+        WHERE graph_source_id = $1 AND source_record_id = $2`, [src.id, r.sourceRecordId, r.url, JSON.stringify(r.mismatch ?? [])]);
       results.push({ sourceRecordId: r.sourceRecordId, action: 'confirmed', eventId: r.matchId });
     } else if (r.action === 'duplicate' && r.matchId) {
       // Merge: the existing event keeps its own provenance; this source is recorded as another listing of it.
-      const ins = await cx.query(`INSERT INTO event_source_links(event_id, graph_source_id, source_record_id, source_url, import_batch_id) VALUES ($1,$2,$3,$4,$5)
-        ON CONFLICT (graph_source_id, source_record_id) DO NOTHING RETURNING event_id`, [r.matchId, src.id, r.sourceRecordId, r.url ?? src.canonical_url, batch.id]);
+      const ins = await cx.query(`INSERT INTO event_source_links(event_id, graph_source_id, source_record_id, source_url, import_batch_id, mismatch, mismatch_checked_at) VALUES ($1,$2,$3,$4,$5,$6, now())
+        ON CONFLICT (graph_source_id, source_record_id) DO NOTHING RETURNING event_id`, [r.matchId, src.id, r.sourceRecordId, r.url ?? src.canonical_url, batch.id, JSON.stringify(r.mismatch ?? [])]);
       if (ins.rowCount) {
         await cx.query(`UPDATE events SET last_verified_at = now(), visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`, [r.matchId]);
         results.push({ sourceRecordId: r.sourceRecordId, action: 'linked', eventId: r.matchId, sourceId: src.id });
@@ -307,15 +408,17 @@ export async function scheduledRefresh(fetcher: Fetcher = safeGetText, limit = 1
     ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit]);
   const out: Record<string, unknown>[] = [];
   for (const src of due) {
-    const res = await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: src.input_kind === 'ics' ? 'text/calendar,*/*;q=0.1' : 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
-    if (!res || res.status !== 200 || !res.body.trim()) {
-      const error = res ? (res.status !== 200 ? `HTTP ${res.status}` : 'empty') : 'fetch_failed';
+    let agx: Awaited<ReturnType<typeof fetchAgendaLx>> | null = null;
+    const res = src.input_kind === 'agendalx' ? null : await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: src.input_kind === 'ics' ? 'text/calendar,*/*;q=0.1' : 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
+    if (src.input_kind === 'agendalx') agx = await fetchAgendaLx(src.canonical_url, fetcher);
+    if (agx ? !agx.ok : (!res || res.status !== 200 || !res.body.trim())) {
+      const error = agx ? (agx.ok ? '' : agx.error) : res ? (res.status !== 200 ? `HTTP ${res.status}` : 'empty') : 'fetch_failed';
       await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, last_refresh_at = now(), last_refresh = $3, updated_at = now() WHERE id = $1`,
         [src.id, error, JSON.stringify({ ok: false, error })]);
       await audit(null, 'import.auto_refresh_failed', { kind: 'graph_source', id: src.id }, { error }, 'system');
       out.push({ sourceId: src.id, ok: false, error }); continue;
     }
-    const rows = src.input_kind === 'ics' ? parseIcs(res.body, src.city_tz, 'community') : parseCsv(res.body, src.city_tz, 'community').rows;
+    const rows = agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics' ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows;
     const planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
     const confirm = planned.filter((r) => r.action === 'unchanged' && r.matchId);
     const c = await pool.connect();

@@ -10,7 +10,9 @@ import { Async, Dialog, Field, PageHeader, RequireAuth, Section } from '../../co
 type Listing = { id: string; slug: string; title: string; starts_at: string; timezone: string; venue_name: string | null; city: string | null; last_verified_at: string | null; days_since_check: number };
 type Correction = { id: string; kind: string; body: string; created_at: string; organizer_note: string | null; organizer_noted_at: string | null; event_id: string; event_slug: string; event_title: string; starts_at: string; ends_at: string | null; venue_name: string | null; timezone: string };
 type Batch = { id: string; kind: 'confirm' | 'correction'; created_at: string; undone_at: string | null; correction_id: string | null; changes: number; titles: string | null };
-type Queue = { toConfirm: Listing[]; corrections: Correction[]; batches: Batch[]; confirmDays: number };
+type Mismatch = { field: 'start' | 'venue' | 'price' | 'cancelled'; source: string | boolean | null; ours: string | boolean | null };
+type SourceMismatch = { event_id: string; event_slug: string; event_title: string; starts_at: string; timezone: string; source_name: string; source_url: string | null; mismatch: Mismatch[] };
+type Queue = { toConfirm: Listing[]; corrections: Correction[]; batches: Batch[]; sourceMismatches?: SourceMismatch[]; confirmDays: number };
 
 /** Organizer review queue (OP-EVO-2026-12-06-02 B2): confirm listings in bulk, apply or dispute member corrections, undo any batch. */
 function Inner() {
@@ -91,6 +93,34 @@ function Inner() {
                   </ul>
                 )}
               </Section>
+
+              {(d.sourceMismatches?.length ?? 0) > 0 && (
+                <Section id="source-mismatches" title={t('partner.review.mismatchTitle')}>
+                  <p className="text-sub text-[14px] mb-3">{t('partner.review.mismatchHint')}</p>
+                  <ul className="grid gap-2" role="list">
+                    {d.sourceMismatches!.map((m) => {
+                      const val = (f: Mismatch['field'], v: Mismatch['source']) => v == null ? t('plan.continuity.unknown')
+                        : f === 'start' ? fmtDateTime(String(v), locale, m.timezone) : f === 'price' ? t(v ? 'partner.review.mm.free' : 'partner.review.mm.paid')
+                        : f === 'cancelled' ? t(v ? 'partner.review.mm.isCancelled' : 'partner.review.mm.going') : String(v);
+                      return (
+                        <li key={`${m.event_id}-${m.source_name}`} className="card p-4 flex flex-col gap-2">
+                          <p className="font-semibold break-words"><Link to={`/events/${m.event_slug}`} className="hover:underline">{m.event_title}</Link></p>
+                          <p className="text-[13px] text-sub break-words">{t('partner.review.mismatchSource', { source: m.source_name })}{m.source_url && <> · <a href={m.source_url} className="link" target="_blank" rel="noopener noreferrer">{t('partner.review.mismatchOpen')}</a></>}</p>
+                          <dl className="grid gap-1 text-[14px]">
+                            {m.mismatch.map((x) => (
+                              <div key={x.field} className="flex flex-wrap gap-x-2">
+                                <dt className="font-semibold">{t(`partner.review.mm.${x.field}`)}:</dt>
+                                <dd className="min-w-0 break-words">{t('partner.review.mismatchValues', { source: val(x.field, x.source), ours: val(x.field, x.ours) })}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                          <p className="text-[14px]"><Link to={`/organize/events/${m.event_id}`} className="link">{t('partner.review.edit')}</Link></p>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </Section>
+              )}
 
               <Section id="batches" title={t('partner.review.historyTitle')}>
                 {d.batches.length === 0 ? <p className="text-sub">{t('partner.review.noBatches')}</p> : (

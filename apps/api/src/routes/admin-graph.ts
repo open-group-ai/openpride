@@ -8,7 +8,7 @@ import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
-import { applyAllowedFields, commitRows, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
+import { applyAllowedFields, commitRows, fetchAgendaLx, parseAgendaLx, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
 import { tx } from '../db.ts';
 import { EVENT_CATEGORIES } from '@openpride/shared';
@@ -227,7 +227,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   /* Source imports: preview → human commit → rollback */
   const importSchema = z.object({
-    inputKind: z.enum(['ics', 'csv']),
+    inputKind: z.enum(['ics', 'csv', 'agendalx']),
     text: z.string().max(900_000).optional(),
     fetch: z.boolean().optional(),
     defaultCategory: z.enum(EVENT_CATEGORIES).default('community'),
@@ -243,7 +243,19 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (!src.enabled) return reply.code(409).send({ error: 'source_disabled' });
     if (src.allowed_fields.length && !(src.allowed_fields.includes('title') && src.allowed_fields.includes('start'))) return reply.code(422).send({ error: 'fields_not_allowed' });
     let text = p.data.text ?? '';
-    if (p.data.fetch) {
+    let agxItems: unknown = null;
+    if (p.data.inputKind === 'agendalx') {
+      if (p.data.fetch) {
+        const r = await fetchAgendaLx(src.canonical_url);
+        if (!r.ok) {
+          await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, r.error]);
+          return reply.code(502).send({ error: 'fetch_failed', status: null });
+        }
+        agxItems = r.items;
+      } else {
+        try { agxItems = JSON.parse(text); } catch { return reply.code(422).send({ error: 'invalid_json' }); }
+      }
+    } else if (p.data.fetch) {
       const res = await safeGetText(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: p.data.inputKind === 'ics' ? 'text/calendar,*/*;q=0.1' : 'text/csv,text/plain,*/*;q=0.1' });
       if (!res || res.status !== 200) {
         await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, res ? `HTTP ${res.status}` : 'fetch_failed']);
@@ -251,8 +263,8 @@ export function adminGraphRoutes(app: FastifyInstance) {
       }
       text = res.body;
     }
-    if (!text.trim()) return reply.code(400).send({ error: 'empty_input' });
-    const parsed = p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
+    if (agxItems == null && !text.trim()) return reply.code(400).send({ error: 'empty_input' });
+    const parsed = agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
     if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
     const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);
     const summary = { ...summarize(planned), total: parsed.rows.length, truncated: parsed.rows.length > planned.length };

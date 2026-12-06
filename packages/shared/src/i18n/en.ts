@@ -2031,7 +2031,7 @@ export const en: Messages = {
         "title": "Import events from {name}",
         "format": "Format",
         "paste": "File contents",
-        "pasteHint": "Paste an .ics calendar or CSV with a header row (title, start, …).",
+        "pasteHint": "Paste an .ics calendar, a CSV with a header row (title, start, …) or Agenda Cultural de Lisboa JSON.",
         "fetch": "Fetch from the source URL instead",
         "category": "Default category",
         "preview": "Preview",
@@ -2078,10 +2078,16 @@ export const en: Messages = {
           "venue": "venue",
           "description": "description",
           "status": "status",
-          "linked": "already merged"
+          "linked": "already merged",
+          "time_not_stated": "the source states no clear start time",
+          "mismatch_start": "different time",
+          "mismatch_venue": "different venue",
+          "mismatch_price": "different price (free/paid)",
+          "mismatch_cancelled": "different cancellation status"
         },
         "mergeHint": "Repeats from another source are not created again: they are linked to the existing event and their source is kept.",
-        "rowsLabel": "Preview records"
+        "rowsLabel": "Preview records",
+        "agendalx": "Agenda Cultural de Lisboa (JSON)"
       },
       "s": {
         "name": "Name",
@@ -2978,7 +2984,22 @@ export const en: Messages = {
       "undo": "Undo",
       "undone": "Change undone; previous values restored.",
       "undoneAt": "Undone {date}",
-      "undoHint": "Undo restores the exact previous values. It is not possible if the listing was edited afterwards."
+      "undoHint": "Undo restores the exact previous values. It is not possible if the listing was edited afterwards.",
+      "mismatchTitle": "Other sources disagree",
+      "mismatchHint": "A public source that also lists these events shows different details. Check and edit the listing if needed; nothing is changed automatically.",
+      "mismatchSource": "According to {source}",
+      "mismatchOpen": "view at source",
+      "mismatchValues": "source: {source} · your listing: {ours}",
+      "mm": {
+        "start": "Start",
+        "venue": "Venue",
+        "price": "Price",
+        "cancelled": "Status",
+        "isCancelled": "Cancelled",
+        "going": "Going ahead",
+        "free": "Free",
+        "paid": "Paid"
+      }
     }
   }
 };

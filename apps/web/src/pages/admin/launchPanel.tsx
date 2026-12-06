@@ -164,7 +164,7 @@ const ACTION_TONE: Record<string, string> = { create: 'badge-ok', update: 'badge
 function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, locale, toast, errorText } = useApp();
   const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);
-  const [kind, setKind] = useState<'ics' | 'csv'>(src.kind === 'csv' ? 'csv' : 'ics');
+  const [kind, setKind] = useState<'ics' | 'csv' | 'agendalx'>(src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : 'ics');
   const [text, setText] = useState('');
   const [fetchUrl, setFetchUrl] = useState(false);
   const [category, setCategory] = useState('community');
@@ -196,7 +196,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
       {!preview ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('admin.launch.imp.format')}>{(p) => (
-            <select {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as 'ics' | 'csv')}><option value="ics">ICS</option><option value="csv">CSV</option></select>)}</Field>
+            <select {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as 'ics' | 'csv' | 'agendalx')}><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option></select>)}</Field>
           <Field label={t('admin.launch.imp.category')}>{(p) => (
             <select {...p} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
               {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</select>)}</Field>
