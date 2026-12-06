@@ -1,6 +1,6 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
-- Task OP-EVO-2026-12-07-01 · Active · 2026-12-07 (Asia/Bangkok)
+- Task OP-EVO-2026-12-07-01 · Pending · 2026-12-07 (Asia/Bangkok)
 - Surfaces: public landing, web member/partner/admin, native iOS, native Android, Chrome extension.
 
 ## Product outcome and ownership
@@ -83,6 +83,37 @@ Use official assets, licensed imagery, concise labels, meaningful motion with re
 3. Track consented aggregate capture-to-plan, confirmed actions, continuation, correction turnaround, source freshness, provider errors, cost per successful workflow and repeat use. No raw captured URLs, inferred identity or cross-application tracking. Preserve DNT/GPC and minimum-count protections. Use current QA jobs, avoid duplicate exploratory scheduling and record measured evidence before widening a pilot. Keep storefront submission, approval and actual distribution distinct.
 4. Reconcile the five Drive logs, GitHub lifecycle, feature inventory, deployment and verification after each pass. Move only implemented, delivered and independently verified entries to Completed with original IDs and discovery timestamps, completion dates and evidence. Keep unresolved items open. Document failed or skipped tests, provider permissions, release states and absent device/store evidence with exact next steps. Update existing entries rather than creating duplicates.
 5. When all requirements pass, add a **Completion Summary** with changes, architecture, bugs fixed, tests, deployments, evidence, PRs/commits and anything undelivered. Move active to completed, commit/push and verify. Otherwise add a dated **Execution Handoff — Pending** with complete, partial and outstanding work, actual blockers, prior attempts and errors, exact resume conditions and evidence links. Move active back to pending, commit/push and verify. Record synchronization failures and preserve dated history. Keep genuine gating and older task ownership intact.
+
+## Execution Handoff — Pending (2026-12-06, pass 2)
+
+Second implementation pass. Before starting, AGENTS.md and CLAUDE.md from open-group-ai/prompts were read again; GOOGLE.md does not apply. The outcome is still **pending**. Everything this pass could do without new store accounts, payments, signing material, physical devices or other owners is now implemented, deployed and verified. What remains needs one of those.
+
+### Complete and verified in this pass
+
+- **Web staff tools for captures** (Drive Web OP-WEB-017, split from OP-WEB-016): Admin → Link saves, for moderators.
+  - Filters "Unreadable" (manual, not expired, no member evidence) and "Waiting 3+ days" (matched/draft/manual, not updated for 3 days), with counts on the overview.
+  - Rows are redacted: host, a 10-character link fingerprint, state, surface and missing fields. The member, full link and draft are never sent to staff.
+  - "Read again" (`POST /api/v1/admin/captures/:id/retry`): 503 when capture fetch is disabled, 1 per 5 minutes per capture, 410 if expired, 409 unless draft/manual. Fills only empty fields the member has not touched, under a row lock; audited as `admin.capture_retry` with host, result and field names only.
+  - Per-capture history from the audit log. Strings in en, pt-PT and es.
+  - https://github.com/open-group-ai/openpride/pull/30 (develop `7ca51db`) → release https://github.com/open-group-ai/openpride/pull/31 (merge `be69c5c`) → production `be69c5c2f7a3` (`/readyz` healthy, no new migration).
+  - Tests: `apps/api/test/captures.db.test.ts` 6/6, `moderation-shifts` 5/5, tsc clean for api and web; PR CI affected + CodeQL pass.
+  - Staging (dev.openpride.run) Playwright review 27/27 on desktop 1440 light and mobile 390 dark: overview count, redacted row, full path never in the page, retry result toast, audited history, no horizontal overflow, filter toggle, no console errors, member 403, audit row has no URL. Synthetic `@openpride.invalid` accounts deleted (0 left).
+  - Production, signed out: `/api/v1/admin/captures`, `?filter=stale` and the retry POST return 401; `/admin/captures` serves the app.
+- **CI root cause fixed**: the intermittent "read-only file system" pnpm failures (including develop `83a70d1`) came from a host-global `/home/runner/.config/pnpm/config.yaml` on batch-ca-01/02 whose `storeDir` pointed into one runner's `_work/_temp`, which other runners' sandboxes mount read-only. The global files were emptied (timestamped backups kept on the hosts) and `ci.yml` now installs with a per-runner `--store-dir`. Verified green on another runner. Which tool wrote the global config is unknown; other repositories already pass an explicit store.
+- **Android** (Drive Android log): OP-AND-001 fixed (capture errors render under the plan picker), TopAppBar insets fixed; emulator signed-in 18/18 against staging and guest 13/13 against production. https://github.com/open-group-ai/openpride-android develop = main, CI green.
+
+### Deliberately deferred
+
+- **AASA `/capture/*`**: not published. The iOS app does not handle capture links yet; adding the path now would route universal links to an app that cannot open them. Publish it in the same release as iOS capture.
+
+### Outstanding, with exact resume conditions
+
+1. **Play** (owner, account creation and fee): create the Play publisher account and the upload keystore (store it in 1Password). Then set `OP_UPLOAD_*`, run `bundleProdRelease`, publish `assetlinks.json`, and verify App Links, TalkBack and performance on that signed build on a physical device through an internal track (Android B01–B05).
+2. **Chrome Web Store** (owner, account creation and fee): create the developer account; then submit the deterministic zip from openpride-chrome-extension `87c0acf` and verify the installed listing (OP-CHR-001).
+3. **Landing install links (OP-LP-002)**: enable each link only after its listing is verified live.
+4. **iOS capture and Share Extension**: implement against capture contract v1 on mac128 with the active native work, then ship AASA `/capture/*` with it and verify on a signed device.
+5. **Concierge intents** through the capture contract (OP-WEB-016, still open).
+6. **Other owners**: OpenParty and OpenMedia upstream contracts, pilot steward and inventory, consented aggregate metrics before widening a pilot.
 
 ## Execution Handoff — Pending (2026-12-07)
 
