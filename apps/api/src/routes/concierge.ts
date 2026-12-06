@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { trackServer } from '../lib/analytics.ts';
 import { z } from 'zod';
-import { conciergeInputSchema, proposedActionSchema, type ProposedAction } from '@openpride/shared';
+import { conciergeInputSchema, parseSaveLinkIntent, proposedActionSchema, type ProposedAction } from '@openpride/shared';
 import { one, pool, q } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { rateLimit, isUuid } from '../lib/security.ts';
-import { runConcierge } from '../ai/agents.ts';
+import { runConcierge, type ConciergeResult } from '../ai/agents.ts';
 import { rsvp, saveItem } from './member.ts';
 
 /**
@@ -49,7 +49,17 @@ export function conciergeRoutes(app: FastifyInstance) {
     const locale = p.data.locale ?? req.user?.locale ?? 'pt-PT';
     let city = p.data.city;
     if (!city && uid) city = (await one<{ city: string | null }>('SELECT city FROM users WHERE id = $1', [uid]))?.city ?? undefined;
-    const result = await runConcierge(p.data.message, { locale, city, userId: uid });
+    // A shared link ("save this for Saturday https://…") goes to the save_link workflow deterministically: the link is
+    // never sent to a model, costs no inference budget and is only saved after the member confirms the exact proposal.
+    const link = parseSaveLinkIntent(p.data.message);
+    const L = locale.startsWith('pt') ? 0 : locale.startsWith('es') ? 1 : 2;
+    const result: ConciergeResult = link
+      ? { reply: [`Posso guardar este link num plano. Abre “Guardar link num plano” para veres o que encontrei e confirmares.`,
+          `Puedo guardar este enlace en un plan. Abre “Guardar enlace en un plan” para ver lo que encontré y confirmar.`,
+          `I can save this link to a plan. Open “Save a link to a plan” to see what I found and confirm.`][L],
+        intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: uid ? [] : ['sign_in'],
+        steps: [{ label: 'link_detected', ok: true }] }
+      : await runConcierge(p.data.message, { locale, city, userId: uid });
     let runId: string | null = null;
     if (uid) {
       const prior = p.data.runId && isUuid(p.data.runId) ? await one<{ messages: any[] }>('SELECT messages FROM agent_runs WHERE id = $1 AND user_id = $2', [p.data.runId, uid]) : null;
@@ -66,8 +76,8 @@ export function conciergeRoutes(app: FastifyInstance) {
       }
     }
     // Point clients at the matching verified workflow (started explicitly by the member).
-    const suggestedWorkflow = ({ plan: 'plan_weekend', discover_events: 'explore_city', find_resources: 'find_resource', create_event: 'organize_event' } as Record<string, string>)[result.intent.intent] ?? null;
-    return { runId, ...result, suggestedWorkflow, signedIn: !!uid };
+    const suggestedWorkflow = link ? 'save_link' : ({ plan: 'plan_weekend', discover_events: 'explore_city', find_resources: 'find_resource', create_event: 'organize_event' } as Record<string, string>)[result.intent.intent] ?? null;
+    return { runId, ...result, suggestedWorkflow, suggestedInput: link ?? null, signedIn: !!uid };
   });
 
   app.post('/api/v1/concierge/:runId/confirm', async (req, reply) => {

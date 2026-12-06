@@ -1,4 +1,5 @@
-import type { WorkflowName } from '@openpride/shared';
+import { resolveSaveLinkDate, type WorkflowName } from '@openpride/shared';
+import { config } from '../config.ts';
 import type { PlanCtx, PlanResult, WorkflowDef } from './workflows.ts';
 
 /**
@@ -238,7 +239,68 @@ const creatorCampaign: WorkflowDef = {
   },
 };
 
+/** Calendar date (YYYY-MM-DD) of an instant in an IANA zone; null when unknown or invalid. */
+function localDate(v: unknown, tz: string | null): string | null {
+  if (!v) return null;
+  const s = v instanceof Date ? v.toISOString() : String(v);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(s)) return /^\d{4}-\d{2}-\d{2}T/.test(s) ? s.slice(0, 10) : null; // wall-clock draft time
+  const d = new Date(s); if (Number.isNaN(d.getTime())) return null;
+  try { return new Intl.DateTimeFormat('en-CA', { timeZone: tz && VALID_TZ(tz) ? tz : 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d); } catch { return null; }
+}
+
+const saveLink: WorkflowDef = {
+  name: 'save_link', description: 'Turn a shared event link into a plan item through capture contract v1 ("save this for Saturday"). Nothing is saved before exact confirmation; dates are never moved.', writes: ['captures.save_to_plan'],
+  plan: async (ctx, input) => {
+    if (!config.features.capture) {
+      return { outcome: 'provider_unavailable', findings: {}, missing: [], proposals: [],
+        reply: ctx.t('Guardar links está temporariamente desligado.', 'Guardar enlaces está desactivado temporalmente.', 'Saving links is switched off for now.') };
+    }
+    const r = await ctx.call('captures.inspect', { url: input.url });
+    if (!r.ok) {
+      return { outcome: 'needs_input', findings: { error: r.error }, missing: ['url'], proposals: [],
+        reply: ctx.t('Não posso usar este link (só links públicos http/https, sem dados privados). Tenta outro.', 'No puedo usar este enlace (solo enlaces públicos http/https, sin datos privados). Prueba otro.', 'I can’t use this link (only public http/https links without private data). Try another one.') };
+    }
+    const findings: Record<string, unknown> = { url: r.url, host: r.host, removed: r.removed, match: r.match, event: r.event, draft: r.draft, evidence: r.evidence, missing: r.missing };
+    if (r.existing?.state === 'confirmed') {
+      return { outcome: 'answered', findings: { ...findings, alreadySaved: r.existing.receipt }, missing: [], proposals: [],
+        reply: ctx.t('Já guardaste este link num plano.', 'Ya guardaste este enlace en un plan.', 'You already saved this link to a plan.') };
+    }
+    const ev = r.event as any; const d = r.draft as any;
+    const tz: string | null = ev?.timezone ?? d?.timezone ?? null;
+    const eventDate = ev ? localDate(ev.starts_at, ev.timezone) : localDate(d?.starts_at, d?.timezone);
+    const target: string | null = input.date ?? (input.when ? resolveSaveLinkDate(input.when, new Date(), tz && VALID_TZ(tz) ? tz : 'Europe/Lisbon') : eventDate);
+    const dateMismatch = !!(target && eventDate && target !== eventDate);
+    Object.assign(findings, { eventDate, targetDate: target, dateMismatch, notes: { dates: 'never_moved', unknown: 'stays_unknown' } });
+    if (ev?.status === 'cancelled' || d?.cancelled) {
+      return { outcome: 'answered', findings: { ...findings, cancelled: true }, missing: [], proposals: [],
+        reply: ctx.t('A fonte indica que este evento foi cancelado, por isso não o adiciono a um plano.', 'La fuente indica que este evento fue cancelado, así que no lo añado a un plan.', 'The source says this event was cancelled, so I won’t add it to a plan.') };
+    }
+    const title: string | null = ev?.title ?? d?.title ?? null;
+    if (!title) {
+      return { outcome: 'needs_input', findings: { ...findings, captureUrl: `/capture?url=${encodeURIComponent(r.url)}` }, missing: ['title'], proposals: [],
+        reply: ctx.t('Não consegui ler os detalhes desta página. Abre-a em “Guardar um evento” para escreveres o título e a data.', 'No pude leer los detalles de esta página. Ábrela en “Guardar un evento” para escribir el título y la fecha.', 'I couldn’t read details from this page. Open it in “Save an event” to add the title and date yourself.') };
+    }
+    const newPlanTitle = input.planId ? null : (input.title || `${title}${target ? ` · ${target}` : ''}`).slice(0, 120);
+    const mismatch = dateMismatch ? ctx.t(` Atenção: o evento é a ${eventDate}, não a ${target}; não mudo a data.`, ` Atención: el evento es el ${eventDate}, no el ${target}; no cambio la fecha.`, ` Note: the event is on ${eventDate}, not ${target}; I won’t change its date.`) : '';
+    const reply = ev
+      ? ctx.t(`Encontrei o evento verificado “${title}”.${mismatch} Confirma para o adicionar ${input.planId ? 'ao teu plano' : 'a um plano privado novo'}.`,
+          `Encontré el evento verificado “${title}”.${mismatch} Confirma para añadirlo ${input.planId ? 'a tu plan' : 'a un plan privado nuevo'}.`,
+          `I found the verified event “${title}”.${mismatch} Confirm to add it to ${input.planId ? 'your plan' : 'a new private plan'}.`)
+      : ctx.t(`Li da página: ${r.evidence.map((e: any) => e.field).join(', ') || 'título'}. Por saber: ${r.missing.join(', ') || '—'}.${mismatch} Confirma para guardar como nota num plano; nada é publicado.`,
+          `Leí de la página: ${r.evidence.map((e: any) => e.field).join(', ') || 'título'}. Por saber: ${r.missing.join(', ') || '—'}.${mismatch} Confirma para guardarlo como nota en un plan; no se publica nada.`,
+          `From the page: ${r.evidence.map((e: any) => e.field).join(', ') || 'title'}. Still unknown: ${r.missing.join(', ') || '—'}.${mismatch} Confirm to save it as a note in a plan; nothing is published.`);
+    return {
+      outcome: 'proposed', findings, missing: [], reply,
+      proposals: [{ tool: 'captures.save_to_plan', label: newPlanTitle ?? title, input: {
+        url: r.url, planId: input.planId ?? null, newPlanTitle, startsOn: input.planId ? null : target,
+        eventId: r.match?.eventId ?? null, draft: r.match ? null : r.draft, evidence: r.evidence,
+      } }],
+    };
+  },
+};
+
 export const WORKFLOWS: Record<WorkflowName, WorkflowDef> = {
   plan_weekend: planWeekend, plan_with_friends: planWithFriends, explore_city: exploreCity,
-  organize_event: organizeEvent, find_resource: findResource, creator_campaign: creatorCampaign,
+  organize_event: organizeEvent, find_resource: findResource, creator_campaign: creatorCampaign, save_link: saveLink,
 };

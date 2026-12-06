@@ -36,7 +36,7 @@ const confirmSchema = z.object({
 const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 
 /** Public event facts for a matched capture (what the member is offered instead of a draft). */
-async function eventFacts(id: string | null) {
+export async function eventFacts(id: string | null) {
   if (!id) return null;
   return one(`SELECT e.id, e.slug, e.title, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.status, e.cancel_reason,
       e.source_url, e.source_kind, e.ticket_url, e.last_verified_at, e.revision, e.updated_at FROM events e WHERE e.id = $1 AND e.visibility <> 'private'`, [id]);
@@ -52,6 +52,38 @@ function toInstant(local: string | null, tz: string | null): string | null {
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
   const asTz = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'));
   return new Date(guess.getTime() - (asTz - guess.getTime())).toISOString();
+}
+
+type Cx = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
+/**
+ * Put a locked, unconfirmed capture into a plan through the existing plan write path and mark it confirmed with a
+ * receipt. Shared by the member confirm route and the Concierge save_link workflow so both save exactly the same way.
+ */
+export async function saveCaptureToPlan(cx: Cx, userId: string, c: any, target: { planId?: string | null; newPlanTitle?: string | null; startsOn?: string | null }, key: string) {
+  let planId = target.planId ?? null;
+  if (planId) {
+    const acc = await planAccess(planId, userId, cx as any);
+    if (!acc || acc.role === 'invited') return { code: 404, body: { error: 'plan_not_found' } };
+    if ((await cx.query('SELECT count(*)::int AS n FROM plan_items WHERE plan_id = $1', [planId])).rows[0].n >= 100) return { code: 409, body: { error: 'plan_full' } };
+  } else {
+    planId = (await cx.query('INSERT INTO plans(owner_id, title, notes, starts_on, ends_on) VALUES ($1,$2,$3,$4,$4) RETURNING id', [userId, target.newPlanTitle, '', target.startsOn ?? null])).rows[0].id;
+  }
+  let itemId: string; let kind: 'event' | 'note';
+  if (c.state === 'matched' && c.event_id && (await refIsPublic('event', c.event_id, cx as any))) {
+    kind = 'event';
+    itemId = await addPlanItem(planId!, userId, { kind: 'event', refId: c.event_id }, cx as any);
+  } else {
+    const d = c.draft as Draft;
+    if (!d.title) return { code: 422, body: { error: 'title_required' } };
+    kind = 'note';
+    const note = [d.title, [d.venue, d.city].filter(Boolean).join(', '), d.notes, c.url].filter(Boolean).join('\n').slice(0, 1000);
+    const startsAt = toInstant(d.starts_at, d.timezone); const endsAt = toInstant(d.ends_at, d.timezone);
+    itemId = await addPlanItem(planId!, userId, { kind: 'note', note, startsAt, endsAt: startsAt && endsAt && endsAt > startsAt ? endsAt : null }, cx as any);
+  }
+  const receipt = { plan_id: planId, item_id: itemId, kind, confirmed_at: new Date().toISOString(), contract_version: CAPTURE_CONTRACT_VERSION };
+  await cx.query(`UPDATE captures SET state = 'confirmed', confirm_key = $2, receipt = $3, resume_hash = NULL, resume_expires_at = NULL, updated_at = now() WHERE id = $1`, [c.id, key, receipt]);
+  await audit(userId, 'capture.confirm', { kind: 'plan', id: planId! }, { item_kind: kind, new_plan: !target.planId, surface: c.source_surface }, 'user', cx as any);
+  return { code: 201, body: { receipt, replayed: false } };
 }
 
 let fetcher: Fetcher = safeGetText;
@@ -196,30 +228,7 @@ export function captureRoutes(app: FastifyInstance) {
       }
       if (new Date(c.expires_at) <= new Date()) return { code: 410, body: { error: 'expired' } };
       if (c.revision !== p.data.revision) return { code: 409, body: { error: 'stale', capture: captureView(c) } };
-      let planId = p.data.planId ?? null;
-      if (planId) {
-        const acc = await planAccess(planId, u.id, cx);
-        if (!acc || acc.role === 'invited') return { code: 404, body: { error: 'plan_not_found' } };
-        if ((await cx.query('SELECT count(*)::int AS n FROM plan_items WHERE plan_id = $1', [planId])).rows[0].n >= 100) return { code: 409, body: { error: 'plan_full' } };
-      } else {
-        planId = (await cx.query('INSERT INTO plans(owner_id, title, notes) VALUES ($1,$2,$3) RETURNING id', [u.id, p.data.newPlanTitle, ''])).rows[0].id;
-      }
-      let itemId: string; let kind: 'event' | 'note';
-      if (c.state === 'matched' && c.event_id && (await refIsPublic('event', c.event_id, cx))) {
-        kind = 'event';
-        itemId = await addPlanItem(planId!, u.id, { kind: 'event', refId: c.event_id }, cx);
-      } else {
-        const d = c.draft as Draft;
-        if (!d.title) return { code: 422, body: { error: 'title_required' } };
-        kind = 'note';
-        const note = [d.title, [d.venue, d.city].filter(Boolean).join(', '), d.notes, c.url].filter(Boolean).join('\n').slice(0, 1000);
-        const startsAt = toInstant(d.starts_at, d.timezone); const endsAt = toInstant(d.ends_at, d.timezone);
-        itemId = await addPlanItem(planId!, u.id, { kind: 'note', note, startsAt, endsAt: startsAt && endsAt && endsAt > startsAt ? endsAt : null }, cx);
-      }
-      const receipt = { plan_id: planId, item_id: itemId, kind, confirmed_at: new Date().toISOString(), contract_version: CAPTURE_CONTRACT_VERSION };
-      await cx.query(`UPDATE captures SET state = 'confirmed', confirm_key = $2, receipt = $3, resume_hash = NULL, resume_expires_at = NULL, updated_at = now() WHERE id = $1`, [c.id, p.data.idempotencyKey, receipt]);
-      await audit(u.id, 'capture.confirm', { kind: 'plan', id: planId! }, { item_kind: kind, new_plan: !p.data.planId }, 'user', cx);
-      return { code: 201, body: { receipt, replayed: false } };
+      return saveCaptureToPlan(cx, u.id, c, { planId: p.data.planId, newPlanTitle: p.data.newPlanTitle }, p.data.idempotencyKey);
     });
     if (out.code === 201) trackServer('capture_confirmed', u.id, req);
     return reply.code(out.code).send(out.body);

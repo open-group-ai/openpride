@@ -12,7 +12,8 @@ import { CopyButton, DemoBadge, Field, SignInPrompt, Spinner } from '../../compo
 import { PlaceCard } from '../cities/shared';
 import { track } from '../../lib/analytics';
 
-export const WORKFLOWS = ['plan_weekend', 'plan_with_friends', 'explore_city', 'find_resource', 'organize_event', 'creator_campaign'] as const;
+export const WORKFLOWS = ['save_link', 'plan_weekend', 'plan_with_friends', 'explore_city', 'find_resource', 'organize_event', 'creator_campaign'] as const;
+const WHEN = ['today', 'tomorrow', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
 export const isWorkflow = (s: string | null | undefined): s is WorkflowName => !!s && (WORKFLOWS as readonly string[]).includes(s);
 
@@ -103,7 +104,7 @@ function CapBadge({ name, caps }: { name: WorkflowName; caps: ReturnType<typeof 
 
 /* ------------------------------ forms ------------------------------ */
 
-type Prefill = { city?: string };
+type Prefill = { city?: string; url?: string; when?: string };
 const addDays = (d: Date, n: number) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 function nextWeekend() {
@@ -115,7 +116,7 @@ function nextWeekend() {
 function WorkflowForm({ name, prefill, onStarted }: { name: WorkflowName; prefill: Prefill; onStarted: (r: WorkflowRun) => void }) {
   const { t, locale, errorText } = useApp();
   const wk = useMemo(nextWeekend, []);
-  const [f, setF] = useState<Record<string, string | boolean>>({ city: prefill.city ?? '', from: wk.from, to: wk.to, budgetMax: '', freeOnly: false, accessibleOnly: false, title: '', text: '', url: '', category: '', q: '', language: '', brief: '' });
+  const [f, setF] = useState<Record<string, string | boolean>>({ city: prefill.city ?? '', from: wk.from, to: wk.to, budgetMax: '', freeOnly: false, accessibleOnly: false, title: '', text: '', url: prefill.url ?? '', when: prefill.when ?? '', category: '', q: '', language: '', brief: '' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const set = (k: string, v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -142,6 +143,9 @@ function WorkflowForm({ name, prefill, onStarted }: { name: WorkflowName; prefil
       case 'creator_campaign':
         if (str('brief').length < 5) return t('workflows.err.brief');
         return { brief: str('brief') };
+      case 'save_link':
+        if (!/^https?:\/\/\S+$/.test(str('url'))) return t('workflows.err.url');
+        return { url: str('url'), when: str('when') || undefined };
     }
   }
 
@@ -193,6 +197,14 @@ function WorkflowForm({ name, prefill, onStarted }: { name: WorkflowName; prefil
       {name === 'organize_event' && <>
         <Field label={t('workflows.f.text')} hint={t('workflows.f.textHint')}>{(p) => <textarea {...p} rows={6} className="input" value={String(f.text)} maxLength={12000} onChange={(e) => set('text', e.target.value)} />}</Field>
         <Field label={t('workflows.f.url')}>{(p) => <input {...p} type="url" className="input" value={String(f.url)} maxLength={500} placeholder="https://" onChange={(e) => set('url', e.target.value)} />}</Field>
+      </>}
+      {name === 'save_link' && <>
+        <Field label={t('workflows.f.link')} hint={t('workflows.f.linkHint')} required>{(p) => <input {...p} type="url" className="input" value={String(f.url)} maxLength={2048} placeholder="https://" onChange={(e) => set('url', e.target.value)} />}</Field>
+        <Field label={t('workflows.f.when')} hint={t('workflows.f.whenHint')}>{(p) => (
+          <select {...p} className="input" value={String(f.when)} onChange={(e) => set('when', e.target.value)}>
+            <option value="">{t('workflows.when.event')}</option>
+            {WHEN.map((w) => <option key={w} value={w}>{t(`workflows.when.${w}`)}</option>)}
+          </select>)}</Field>
       </>}
       {name === 'creator_campaign' && (
         <Field label={t('workflows.f.brief')} hint={t('workflows.f.briefHint')} required>{(p) => <textarea {...p} rows={5} className="input" value={String(f.brief)} maxLength={2000} onChange={(e) => set('brief', e.target.value)} />}</Field>
@@ -317,11 +329,43 @@ function Findings({ name, f }: { name: string; f: Record<string, any> }) {
           <ul className="mt-1">{f.duplicates.map((d: any) => <li key={d.id}><Link to={`/events/${d.slug}`} className="link">{d.title}</Link> · {d.city}</li>)}</ul></div>}
         <p className="hint">{t('workflows.neverPublish')} <Link to="/organize/events/new" state={{ workflowDraft: f.draft, uncertain: f.uncertain ?? [] }} className="link">{t('workflows.openForm')}</Link></p>
       </>}
+      {name === 'save_link' && <SaveLinkFindings f={f} />}
       {f.draft && name === 'creator_campaign' && <>{h('workflows.draft')}
         <p className="card p-4 text-[14px] whitespace-pre-line break-words">{f.draft.brief}</p>
         <p className="hint">{t('workflows.disclosure')}</p>
         {f.capability && <ul className="text-[14px] flex flex-col gap-0.5">{Object.entries(f.capability).map(([k, v]) => <li key={k}>{t(`workflows.capKey.${k}`)}: <span className={v === 'available' ? 'text-ok font-semibold' : 'text-warn font-semibold'}>{t(`workflows.capStatus.${v}`) === `workflows.capStatus.${v}` ? String(v) : t(`workflows.capStatus.${v}`)}</span></li>)}</ul>}
       </>}
+    </div>
+  );
+}
+
+/** What the capture contract found for a shared link: verified event or draft facts with their source, and what stays unknown. */
+function SaveLinkFindings({ f }: { f: Record<string, any> }) {
+  const { t, locale } = useApp();
+  const src = (field: string) => (f.evidence ?? []).find((e: any) => e.field === field)?.source as string | undefined;
+  return (
+    <div className="flex flex-col gap-2 min-w-0 text-[14px]">
+      {f.host && <p className="break-words">{t('workflows.link.site')} <span className="font-semibold">{f.host}</span>{f.removed?.length > 0 && <span className="text-sub"> · {t('workflows.link.removed', { n: f.removed.length })}</span>}</p>}
+      {f.event && (
+        <div className="card p-4 flex flex-col gap-1 min-w-0">
+          <span className="badge badge-ok self-start">{t('workflows.link.verified')}</span>
+          <Link to={`/events/${f.event.slug}`} className="link font-bold break-words">{f.event.title}</Link>
+          <span className="text-sub">{fmtDateTime(f.event.starts_at, locale)}{f.event.venue_name ? ` · ${f.event.venue_name}` : ''}{f.event.city ? ` · ${f.event.city}` : ''}</span>
+        </div>
+      )}
+      {!f.event && f.draft && (
+        <dl className="card p-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 min-w-0">
+          {(['title', 'starts_at', 'venue', 'price'] as const).map((k) => (
+            <div key={k} className="contents"><dt className="text-sub">{t(`workflows.link.f.${k}`)}</dt>
+              <dd className="break-words">{f.draft[k] ?? <span className="text-sub">{t('workflows.link.unknown')}</span>}{f.draft[k] && src(k) ? <span className="hint"> · {t(`workflows.link.src.${src(k)}`)}</span> : null}</dd></div>
+          ))}
+        </dl>
+      )}
+      {f.dateMismatch && <p className="notice notice-warn">{t('workflows.link.mismatch', { event: f.eventDate, target: f.targetDate })}</p>}
+      {f.cancelled && <p className="notice notice-warn">{t('workflows.link.cancelled')}</p>}
+      {f.alreadySaved?.plan_id && <p className="notice">{t('workflows.link.already')} <Link to={`/me/plans/${f.alreadySaved.plan_id}`} className="link">{t('workflows.openPlan')}</Link></p>}
+      {f.captureUrl && <Link to={f.captureUrl} className="btn btn-sm btn-outline self-start">{t('workflows.link.openCapture')}</Link>}
+      {f.targetDate && !f.dateMismatch && !f.event && <p className="hint">{t('workflows.link.planDate', { date: f.targetDate })}</p>}
     </div>
   );
 }
