@@ -233,6 +233,19 @@ This pass prepared the specification, read the three Shared Drive logs and revie
   - production `prod4` 14/14.
 - **Docs:** docs-dev `releases/2026-12-06-thirteenth-release-landing-search-explore-filters.md` (`f4bd8e6`), FEATURES (`6da6b78`), Drive OP-LP-003 and OP-WEB-012 (read back).
 
+### Done and independently verified: D admin job health, failed-job controls and a single Explore entry point (OP-WEB-013)
+- **Release:** PR open-group-ai/openpride#23, production `5ebcb8e`, migration `0018_job_runs.sql`.
+- **Behaviour:**
+  - the worker persists each job's health (healthy, failing, overdue, not run) with a redacted last error;
+  - admins can Run now, which the worker executes, and retry dead outbox messages; both are audited;
+  - there is a new admin Jobs tab, with Retry on each outbox row;
+  - Explore no longer duplicates the Organisations entry.
+- **Evidence:**
+  - `jobs-health.db.test.ts`;
+  - dev QA 14/14 at 1440 and 390: the worker ran the requested job, a dead message was requeued, axe was clean;
+  - production: `job_runs` populated by the worker, `/admin/jobs` returns 401 when signed out, 0 dead outbox messages, `prod4` 14/14.
+- **Docs:** docs-dev `releases/2026-12-06-fourteenth-release-admin-job-health.md` (`d8f0b3c`), FEATURES (`094737c`), Drive OP-WEB-013 (read back).
+
 ### Remaining (OP-WEB-004 and the rest of the spec)
 - **B1:** iOS parity for continuity states, alerts, replacement and the alert history filters.
 - **B2 (still open):**
@@ -243,7 +256,8 @@ This pass prepared the specification, read the three Shared Drive logs and revie
 - **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
 - **D:**
   - partial: the landing search and the shareable Explore filters are done;
-  - open on web: consolidating redundant entry points after a route and analytics audit, such as the duplicate Organisations link on Explore, and the admin connector health and failed-job controls;
+  - done on web in a second slice: the admin failed-job controls and the duplicate Organisations entry (PR #23);
+  - open on web: a wider audit of entry points against analytics, once there is real pilot traffic;
   - open elsewhere: the Smart App Banner (OP-LP-002) and all of iOS.
 - **E:**
   - E2 consented partner and member feedback, which needs the real pilot;
@@ -275,13 +289,13 @@ The task file stays in `active/`: the operator's standing goal requires it there
   - OpenParty RSVP, cancel and waitlist need a versioned scoped API contract from OpenParty;
   - OpenMedia account linking needs a provider contract;
   - APNs and Sign in with Apple need Apple credentials and a device.
-- **D, landing, web and iOS modernization:** partial. Landing search and shareable Explore filters are released (PR #22). Entry-point consolidation and the admin connector health controls are next on web. The landing activation of the Smart App Banner and storefront link depends on OP-LP-002 (a live App Store listing).
+- **D, landing, web and iOS modernization:** partial. Landing search and shareable Explore filters are released (PR #22). Admin job health, failed-job controls and the Explore entry-point fix are released (PR #23). The wider entry-point audit waits for pilot traffic. The landing activation of the Smart App Banner and storefront link depends on OP-LP-002 (a live App Store listing).
 - **E2:** consented partner and member feedback needs the real pilot.
 - **E4:** iOS verification on the exact signed revision.
 - **Device-only rows** (VoiceOver, Dynamic Type, EventKit, iPad, startup on a physical device): need a reachable physical iPhone with the signed build.
 
 **Resume conditions**
-- Continue D on web: consolidate entry points after a route and analytics audit, then add the admin connector health and failed-job controls. Use the release review checklist at 1440, 390 and 320 with axe, and `perf.mjs` against the production baseline.
+- Continue D on web: run the entry-point audit against pilot analytics once traffic exists. Use the release review checklist at 1440, 390 and 320 with axe, and `perf.mjs` against the production baseline.
 - Start C as soon as a partner feed or the dataset rights review is recorded.
 - Resume iOS once App Review status is readable and a device is reachable.
 
