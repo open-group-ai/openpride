@@ -123,6 +123,13 @@ All of this is in https://github.com/open-group-ai/openpride-ios/pull/4, squash-
    - Landing (OP-LP-002): enable each install link once its listing is live.
 5. **Other owners**: OpenParty and OpenMedia contracts, a pilot steward and inventory, and consented metrics.
 
+### Correction (2026-12-06, after pass 5): master-execute access and the iOS release route
+
+- **master-execute is reachable.** The key in 1Password item "SSH Key - master-execute - OVH Console" (vault Infrastructure - Production) is stored with its line breaks collapsed. Once normalized in memory and loaded into an ssh-agent, it logs in with strict host-key checking against the existing pin (`hostname` = master-execute, user `ubuntu`). Earlier "master host refuses this runner" statements came from using the runner's default key, and are superseded.
+- **The release route is not Boss.** Boss is retired (see the 2026-12-05 AI-native task). OpenPride iOS releases go through the App Store Connect API, owned by the active task `2026-12-06-openpride-autonomous-product-evolution`. There, 1.0.0 (build `202612060001`, from `cade86c`, before capture) has been `WAITING_FOR_REVIEW` since 2026-12-06T08:08Z, and 1.0.1 is planned once Apple decides.
+- **Resume for iOS capture:** include openpride-ios develop at or after `7a64392` in that 1.0.x build, rather than a parallel upload that would collide with its version and build train. After Apple approves a version with capture, set `FEATURE_AASA_CAPTURE=on` in prod. Device checks still need a physical iPhone; none is attached to mac128.
+- Pass-3 queue audit: the 2026-12-05 tasks' "master hosts unreachable" note is superseded in the same way. Their remaining items are still owner, Apple or partner gated: App Review decision, pilot partner, OpenParty and OpenMedia contracts, and monetization.
+
 ## Execution Handoff — Pending (2026-12-06, pass 4)
 
 Fourth pass, after the pass-3 Stop-hook review listed these as unimplemented or untested: the Share Extension, the "Continue on another device" button, tap-through of iOS confirm and the receipt, and the iOS release. The task was moved back to active in https://github.com/open-group-ai/openpride/pull/39 (`edc26f9`). The first three are now implemented and run; the release is still outside this runner's access.
