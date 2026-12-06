@@ -44,5 +44,10 @@ export const config = {
   },
   admins: (env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   cookieSecure: env.COOKIE_SECURE !== 'false',
+  /** Independent release flags per slice; 'off' is the operational kill switch. */
+  features: {
+    capture: env.FEATURE_CAPTURE !== 'off',
+    captureFetch: env.FEATURE_CAPTURE_FETCH !== 'off',
+  },
 };
 export const isProd = config.env === 'production';

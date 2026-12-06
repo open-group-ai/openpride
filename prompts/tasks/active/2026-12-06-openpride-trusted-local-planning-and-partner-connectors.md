@@ -246,14 +246,31 @@ This pass prepared the specification, read the three Shared Drive logs and revie
   - production: `job_runs` populated by the worker, `/admin/jobs` returns 401 when signed out, 0 dead outbox messages, `prod4` 14/14.
 - **Docs:** docs-dev `releases/2026-12-06-fourteenth-release-admin-job-health.md` (`d8f0b3c`), FEATURES (`094737c`), Drive OP-WEB-013 (read back).
 
+### Done and independently verified: C Agenda Cultural de Lisboa connector and B2 field-mismatch detection (OP-WEB-014)
+- **Release:** PR open-group-ai/openpride#24, production `9436eb8`, migration `0019_agendalx_mismatch.sql`.
+- **Rights review (2026-12-06):**
+  - dados.gov.pt lists "Agenda Cultural de Lisboa" (Município de Lisboa) under CC BY 4.0; its resource is `https://www.agendalx.pt/wp-json/agendalx/v1/events`;
+  - robots.txt allows all agents with `ai-train=no, use=reference`; OpenPride stores factual fields only (title, time, venue, free or paid, link), with attribution and no AI training;
+  - the dados.cm-lisboa.pt bot challenge was not bypassed.
+- **Behaviour:**
+  - new `agendalx` import format: polite pagination, LGBTQ+ filter, one event per upcoming occurrence only when one clear start time is stated, otherwise "time not stated";
+  - start, venue, price and cancelled mismatches are stored on merged source links, shown in import previews and in the organizer review queue ("Other sources disagree"), and re-checked by every scheduled refresh; nothing is changed automatically;
+  - the signed-in header now fits at 320 px.
+- **Evidence:**
+  - `agendalx-import.db.test.ts` 4/4, `imports.db.test.ts` 7/7, `partner-review.db.test.ts`;
+  - dev QA `qa-agx.mjs` against the live feed: 43 pages fetched; "Grande entre os assassinos" merged into the existing OpenParty listing; "Museu Fora do Armário" reported "time not stated"; commit refused before the terms review; "also listed by" shown; rollback removed the link and left the OpenParty event intact; review page and import dialog clean at 1440 pt-PT, 390 en and 320 es with axe; synthetic data deleted;
+  - production: migration 0019 present, import route 401 when signed out, the production host reaches the API (HTTP 200), `prod4` 14/14, `qa-d1` passes.
+- **Remaining human step:** `graph_sources` is empty in production. A human admin registers the source (fields in the release notes), records the terms review with the dados.gov.pt evidence, previews with "Fetch from the source URL" and commits.
+- **Docs:** docs-dev `releases/2026-12-06-fifteenth-release-agendalx-connector-source-mismatches.md` (`e19b050`), FEATURES (`be7f079`), Drive OP-WEB-014 (read back).
+
 ### Remaining (OP-WEB-004 and the rest of the spec)
 - **B1:** iOS parity for continuity states, alerts, replacement and the alert history filters.
 - **B2 (still open):**
-  - field-mismatch detection against an authorized source, which depends on C;
+  - field-mismatch detection: done (OP-WEB-014);
   - the steward pilot (OP-LP-001), which needs a real steward and real inventory.
 - **B3 (still open):**
   - the iOS client should send the confirmation digest, in the next iOS build;
-- **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
+- **C:** the Agenda Cultural de Lisboa connector is built, released and verified end to end on dev against the live feed (OP-WEB-014). Production activation needs a human admin to register the source and record the terms review. OpenParty RSVP, cancel and waitlist, OpenMedia linking, APNs and Sign in with Apple still need provider contracts or Apple credentials.
 - **D:**
   - partial: the landing search and the shareable Explore filters are done;
   - done on web in a second slice: the admin failed-job controls and the duplicate Organisations entry (PR #23);
@@ -282,10 +299,10 @@ The task file stays in `active/`: the operator's standing goal requires it there
 - Both need a new iOS build. 1.0.0 (`202612060001`) was WAITING_FOR_REVIEW at the last verified handoff. App Store Connect browsing was refused by the session classifier, so the current Apple decision is unverified.
 
 **Outstanding, each with its exact dependency**
-- **B2 field-mismatch detection:** depends on C, an authorized feed to compare against.
+- **B2 field-mismatch detection:** done on 2026-12-06 (third pass, OP-WEB-014, PR #24).
 - **B2 steward pilot (OP-LP-001):** needs an accountable real steward and authorized supply that pass the City Launch Studio gate.
 - **C, one new authorized feed verified end to end:**
-  - needs a partner-granted feed, or a recorded rights and terms review of the Lisbon municipal Agenda Cultural dataset (https://dados.cm-lisboa.pt/dataset/agenda-cultural-de-lisboa) before activation;
+  - update (third pass): the Agenda Cultural de Lisboa connector is in production (`9436eb8`) and verified on dev against the live feed. The exact remaining action is human: an admin registers the source in production, records the terms review (CC BY 4.0 evidence from dados.gov.pt) and commits the first reviewed import;
   - OpenParty RSVP, cancel and waitlist need a versioned scoped API contract from OpenParty;
   - OpenMedia account linking needs a provider contract;
   - APNs and Sign in with Apple need Apple credentials and a device.
@@ -298,4 +315,18 @@ The task file stays in `active/`: the operator's standing goal requires it there
 - Continue D on web: run the entry-point audit against pilot analytics once traffic exists. Use the release review checklist at 1440, 390 and 320 with axe, and `perf.mjs` against the production baseline.
 - Start C as soon as a partner feed or the dataset rights review is recorded.
 - Resume iOS once App Review status is readable and a device is reachable.
+
+### Third-pass blocker re-check (2026-12-06, after OP-WEB-014)
+Each remaining item was re-checked against current evidence. None could advance without the external action named below.
+- **Smart App Banner (OP-LP-002):** Apple's public lookup (`itunes.apple.com/lookup?bundleId=run.openpride.app`, both global and `country=pt`) returns `resultCount: 0`. There is no App Store ID for `apple-itunes-app` yet. Exact action: the app must be released on the App Store; then add `<meta name="apple-itunes-app" content="app-id=…">` to the landing page and the storefront link.
+- **OpenParty RSVP, cancel and waitlist (C):**
+  - `open-group-ai/openparty` `api/src/Routes/units/guest-rsvp.php` accepts `POST /api/v1/events/{id}/rsvp` only with an OpenParty user session (`requireUser`);
+  - the OpenParty agent API (MCP registry 1.1.0, `docs/product/INTEGRATION-ROADMAP.md`) exposes only `tickets:read`, `plans:read`, `saved:read`, `saved:write` and `plans:write`; there is no RSVP or waitlist scope and no delegated consent flow for OpenPride;
+  - exact action: OpenParty publishes a versioned, scoped `rsvp:write` (and waitlist) contract with user consent and revocation. That is work in the OpenParty repository; OpenPride then adds the client behind its capability registry.
+  - provider process started: task PR https://github.com/open-group-ai/openparty/pull/365 (merged 2026-12-06 as `ee9a143`; now in the OpenParty pending queue) (`prompts/tasks/pending/2026-12-06-openparty-openpride-partner-rsvp-contract.md`), linked to item 7 of OpenParty's active AI-first task. Until it ships, OpenPride keeps the verified "RSVP on OpenParty" link (`ticket_url` → `app.openparty.run/events/…`, HTTP 200).
+- **OpenMedia account link (C):** provider process started with task PR https://github.com/open-group-ai/openmedia/pull/720 (merged 2026-12-06 as `b7782ec`; now in the OpenMedia pending queue) (`prompts/tasks/pending/2026-12-06-openmedia-openpride-account-link-contract.md`). It extends OM-PA-1 partner clients to OpenPride: link, unlink, and the read-only scopes `profile:read` and `capabilities:read`. OpenPride keeps showing these capabilities as unavailable until the contract is verified on staging.
+- **D entry-point audit:** production `analytics_daily` holds about 155 page views over 2026-12-05 and 2026-12-06, mostly from release QA runs (landing, discover, organize). That is not pilot traffic, so the audit stays deferred.
+- **AgendaLX production activation:** a human admin registers the source, records the terms review and commits the first import (fields in the fifteenth release notes).
+- **Unchanged:** steward pilot (OP-LP-001), E2 consented feedback, E4 iOS on the signed revision, and the device-only rows, each with the dependency recorded above.
+- **B3 iOS confirmation digest (merged 2026-12-06 into openpride-ios `develop` as `a82c7ca`; not yet in a signed build):** https://github.com/open-group-ai/openpride-ios/pull/1 decodes `confirm_digest` and sends it as `digest` on confirm. Built on mac128 once load fell below 36 (unsigned, temporary simulator): 64 tests ran and 61 passed, including both new digest tests. The 3 `SessionWipeTests` Keychain failures reproduce identically on unchanged `develop` with the same unsigned settings, so they come from the build environment, not the PR. Exact next step: ship it in the next signed build together with the B1 continuity and alert parity work; device verification still needs a physical iPhone.
 

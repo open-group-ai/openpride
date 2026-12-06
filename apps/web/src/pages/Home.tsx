@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { put } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
-import { ArrowRight, CalendarHeart, Megaphone, Search, Compass, EyeOff, HeartHandshake, Lock, MessageCircle, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, CalendarHeart, Link2, Megaphone, Search, Compass, EyeOff, HeartHandshake, Lock, MessageCircle, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem, Notification } from '../lib/types';
@@ -94,7 +94,9 @@ function Landing() {
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
               <Link to="/signup" className="link">{t('home.ctaJoin')}</Link>
               <Link to="/organize" className="link inline-flex items-center gap-1.5"><Megaphone size={16} aria-hidden />{t('home.search.organizer')}</Link>
+              <Link to="/capture" className="link inline-flex items-center gap-1.5"><Link2 size={16} aria-hidden />{t('home.captureLink')}</Link>
             </div>
+            <p className="hint mt-2 flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden className="shrink-0" />{t('home.captureTrust')}</p>
           </div>
           <ConciergeBox big />
         </div>
@@ -197,6 +199,11 @@ function MemberHome() {
         <p className="text-sub mt-1">{t('home.memberSub')}</p>
       </header>
       <div className="mt-5"><ConciergeBox /></div>
+      <Link to="/capture" className="card p-4 mt-3 flex items-center gap-3 hover:bg-bg2">
+        <Link2 size={20} aria-hidden className="text-accent shrink-0" />
+        <span className="min-w-0"><span className="block font-semibold">{t('home.captureLink')}</span><span className="hint">{t('home.captureTrust')}</span></span>
+        <ArrowRight size={16} aria-hidden className="ml-auto shrink-0" />
+      </Link>
       {user && !user.onboarding?.done && <PersonaliseCard />}
       <Async q={home}>
         {(d) => (
