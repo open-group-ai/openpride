@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance } from 'fastify';
+import { aasaDocument } from './lib/aasa.ts';
 import cookie from '@fastify/cookie';
 import fstatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
@@ -122,10 +123,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   /* Universal links (iOS) */
   app.get('/.well-known/apple-app-site-association', async (_req, reply) => {
     reply.type('application/json').header('Cache-Control', 'public, max-age=3600');
-    return { applinks: { details: [{ appIDs: ['4W6N6K8TQ9.run.openpride.app'], components: [
-      { '/': '/events/*' }, { '/': '/cities/*' }, { '/': '/places/*' }, { '/': '/organizations/*' }, { '/': '/groups/*' },
-      { '/': '/news/*' }, { '/': '/plan-invites/*' }, { '/': '/plans/join/*' }, { '/': '/passport/shared/*' }, { '/': '/me/*' },
-    ] }] } };
+    return aasaDocument({ capture: config.features.aasaCapture });
   });
 
   /* SEO */
