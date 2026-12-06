@@ -871,10 +871,10 @@ Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next st
 - **Docs and status:** FEATURES (`280f740`), docs-dev (`ff8f5fb`), and the Drive iOS to_do (read back).
 
 ### Remaining
+- **Report sheet:** the reasons are now labelled rows instead of a picker with a hidden label (`54bcddd`). Build and unit tests pass 62/62. It is not yet in the UI audit.
 - **OP-IOS-011, not yet resolved:**
   - an intermittent Profile "potentially inaccessible text" finding (1 of 7 signed-in runs);
   - an unlocated Welcome "text clipped" finding, an expected failure that matches only that finding;
-  - the report sheet picker;
   - Team invitations with data;
   - a manual VoiceOver pass and a launch measurement on a real device.
 - **External, re-checked during the fourth pass:**
