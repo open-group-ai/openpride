@@ -6,6 +6,7 @@ import { pool, q } from './db.ts';
 import { deliverMail, mailEnabled } from './lib/mail.ts';
 import { ingestAll, summarizePending } from './lib/news.ts';
 import { checkIntegrations, syncOpenPartyEvents } from './lib/integrations.ts';
+import { weeklyBaseline } from './lib/pilotMetrics.ts';
 import { applyPassportRetention } from './routes/passport.ts';
 import { resumeStaleWorkflows } from './ai/workflows.ts';
 import { cleanupRateLimits } from './lib/security.ts';
@@ -73,6 +74,7 @@ const jobs: Job[] = [
   { name: 'source_refresh', everyMs: 60 * 60_000, run: () => scheduledRefresh(), last: 0, busy: false },
   { name: 'moderation_sla', everyMs: 30 * 60_000, run: escalateOverdueReports, last: 0, busy: false },
   { name: 'plan_changes', everyMs: 10 * 60_000, run: runPlanChangeAlerts, last: 0, busy: false },
+  { name: 'metric_baselines', everyMs: 6 * 60 * 60_000, run: () => weeklyBaseline(config.revision), last: 0, busy: false },
   { name: 'cleanup', everyMs: 6 * 60 * 60_000, run: cleanup, last: 0, busy: false },
 ];
 
