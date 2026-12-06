@@ -35,3 +35,12 @@ Status (2026-12-06): production live at https://openpride.run (main `07d9913`, v
 ## Working rules
 
 Read and follow https://github.com/open-group-ai/prompts/blob/main/AGENTS.md and the repository's AGENTS.md before implementation. The expected promotion path is develop → main → production, subject to the current Open Group release policy.
+
+### Public iOS storefront
+
+Set `OPENPRIDE_PUBLIC_APP_STORE_ID` in the web build environment only after
+Apple's public lookup confirms the listing for `run.openpride.app` in the target
+storefront. The build uses that numeric ID for Safari's Smart App Banner and
+the landing page's App Store link. Leave the setting unset until the listing
+is publicly available. Verify both entry points on the staged release before
+promoting the configured build.
