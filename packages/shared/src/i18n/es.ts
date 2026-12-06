@@ -1149,7 +1149,22 @@ export const es: Messages = {
       "allRead": "Notificaciones marcadas como leídas.",
       "new": "Nueva",
       "empty": "Sin notificaciones",
-      "emptyBody": "Te avisamos aquí de inscripciones, invitaciones, grupos y decisiones de moderación."
+      "emptyBody": "Te avisamos aquí de inscripciones, invitaciones, grupos y decisiones de moderación.",
+      "filters": "Filtrar notificaciones",
+      "category": "Mostrar",
+      "cat": {
+        "all": "Todas",
+        "plans": "Planes y cambios",
+        "events": "Eventos",
+        "community": "Grupos y organizaciones",
+        "safety": "Seguridad y moderación"
+      },
+      "plan": "Plan",
+      "allPlans": "Todos los planes",
+      "onlyUnread": "Solo sin leer",
+      "planHint": "Las alertas de cambios solo llegan en los planes donde las activaste. Puedes desactivarlas en cada plan.",
+      "emptyFiltered": "Nada con estos filtros",
+      "emptyFilteredBody": "Prueba otra categoría o incluye también las leídas."
     },
     "notif": {
       "rsvp_promoted": "Has salido de la lista de espera: tienes plaza en «{title}».",
@@ -1175,7 +1190,7 @@ export const es: Messages = {
       "org_invited": "Te invitaron al equipo de «{title}» como {role}. Acepta o rechaza en Organizar.",
       "org_invite_accepted": "{from} aceptó tu invitación y se unió al equipo como {role}.",
       "moderation_overdue": "{n} {n|denuncia ha superado|denuncias han superado} el plazo de revisión. Abre Admin › Moderación.",
-      "plan_event_changed": "Un evento de tu plan ha cambiado. Abre el plan para ver qué cambió."
+      "plan_event_changed": "“{title}”, en uno de tus planes, ha cambiado. Abre el plan para ver qué cambió."
     },
     "orgRoles": {
       "owner": "propietario",

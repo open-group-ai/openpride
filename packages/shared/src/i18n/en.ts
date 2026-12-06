@@ -1149,7 +1149,22 @@ export const en: Messages = {
       "allRead": "Notifications marked as read.",
       "new": "New",
       "empty": "No notifications",
-      "emptyBody": "We'll let you know here about registrations, invitations, groups and moderation decisions."
+      "emptyBody": "We'll let you know here about registrations, invitations, groups and moderation decisions.",
+      "filters": "Filter notifications",
+      "category": "Show",
+      "cat": {
+        "all": "All",
+        "plans": "Plans and changes",
+        "events": "Events",
+        "community": "Groups and organisations",
+        "safety": "Safety and moderation"
+      },
+      "plan": "Plan",
+      "allPlans": "All plans",
+      "onlyUnread": "Unread only",
+      "planHint": "Change alerts only arrive for plans where you turned them on. You can turn them off in each plan.",
+      "emptyFiltered": "Nothing matches these filters",
+      "emptyFilteredBody": "Try another category or include read notifications."
     },
     "notif": {
       "rsvp_promoted": "You're off the waitlist: you have a spot at “{title}”.",
@@ -1175,7 +1190,7 @@ export const en: Messages = {
       "org_invited": "You were invited to the “{title}” team as {role}. Accept or decline in Organize.",
       "org_invite_accepted": "{from} accepted your invitation and joined the team as {role}.",
       "moderation_overdue": "{n} {n|report is|reports are} past the review deadline. Open Admin › Moderation.",
-      "plan_event_changed": "An event in your plan changed. Open the plan to see what changed."
+      "plan_event_changed": "“{title}” in one of your plans changed. Open the plan to see what changed."
     },
     "orgRoles": {
       "owner": "owner",

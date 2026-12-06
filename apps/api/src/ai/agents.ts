@@ -235,14 +235,18 @@ export async function fetchPublicText(raw: string): Promise<string> {
 /* ------------------------------------------------------------------ */
 /* News Agent                                                          */
 /* ------------------------------------------------------------------ */
-const summarySchema = z.object({
-  summary: z.string().max(600), topics: z.array(z.string()).max(4).optional(), sensitive: z.boolean().optional(),
-  kind: z.enum(['reporting', 'opinion', 'official', 'community']).optional(),
+// Optional labels never sink a valid summary: unknown or null kind/topics are dropped (they caused most news.summarize failures).
+const NEWS_KINDS = ['reporting', 'opinion', 'official', 'community'] as const;
+export const summarySchema = z.object({
+  summary: z.string().min(1).max(600),
+  topics: z.array(z.string()).nullish().transform((t) => t?.slice(0, 4) ?? undefined),
+  sensitive: z.boolean().nullish().transform((v) => v ?? undefined),
+  kind: z.unknown().optional().transform((k) => { const v = typeof k === 'string' ? k.trim().toLowerCase() : ''; return (NEWS_KINDS as readonly string[]).includes(v) ? (v as (typeof NEWS_KINDS)[number]) : undefined; }),
 });
 export async function summarizeNews(title: string, excerpt: string, language: string) {
   return inferJson('news.summarize', summarySchema,
     `You write short original news summaries for an LGBTQ+ newsroom. ${UNTRUSTED_NOTE}
-Write 1–2 neutral sentences in ${language === 'en' ? 'English' : language} using ONLY facts in the title and excerpt; do not add facts, quotes, numbers or names not present. topics: subset of rights,culture,sports,community,health,politics,world. sensitive=true when about violence, legal threats, health crises or individuals at risk (needs editor review). kind: opinion if it is clearly commentary.`,
+Write 1–2 neutral sentences in ${language === 'en' ? 'English' : language} using ONLY facts in the title and excerpt; do not add facts, quotes, numbers or names not present. topics: subset of rights,culture,sports,community,health,politics,world. sensitive=true when about violence, legal threats, health crises or individuals at risk (needs editor review). kind: one of reporting|opinion|official|community (opinion only when it is clearly commentary).`,
     wrapUntrusted(`Title: ${title}\nExcerpt: ${excerpt}`), { maxTokens: 180 });
 }
 
