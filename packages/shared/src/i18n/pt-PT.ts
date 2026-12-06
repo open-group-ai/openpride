@@ -1700,7 +1700,7 @@ export const pt = {
         "suspend_author": "Suspender autor(a) e ocultar conteúdo"
       },
       "overdue": "Prazo de revisão ultrapassado ({t})",
-      "due": "Rever até {t}",
+      "due": "Prazo de revisão: {t}",
       "slaNote": "Prazos de revisão: prioridade 1 em 4 horas, prioridade 2 em 24 horas, restantes em 72 horas. Os casos em atraso aparecem primeiro e a equipa é avisada uma vez."
     },
     "appeals": {

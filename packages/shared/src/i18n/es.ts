@@ -1702,7 +1702,7 @@ export const es: Messages = {
         "suspend_author": "Suspender a la autoría y ocultar contenido"
       },
       "overdue": "Revisión vencida (plazo {t})",
-      "due": "Revisar antes de {t}",
+      "due": "Plazo de revisión: {t}",
       "slaNote": "Plazos de revisión: prioridad 1 en 4 horas, prioridad 2 en 24 horas, el resto en 72 horas. Los casos vencidos aparecen primero y se avisa al equipo una vez."
     },
     "appeals": {
