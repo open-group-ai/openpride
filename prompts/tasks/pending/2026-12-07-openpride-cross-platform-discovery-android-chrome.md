@@ -1,6 +1,6 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
-- Task OP-EVO-2026-12-07-01 · Active · 2026-12-07 (Asia/Bangkok)
+- Task OP-EVO-2026-12-07-01 · Pending · 2026-12-07 (Asia/Bangkok)
 - Surfaces: public landing, web member/partner/admin, native iOS, native Android, Chrome extension.
 
 ## Product outcome and ownership
@@ -83,6 +83,66 @@ Use official assets, licensed imagery, concise labels, meaningful motion with re
 3. Track consented aggregate capture-to-plan, confirmed actions, continuation, correction turnaround, source freshness, provider errors, cost per successful workflow and repeat use. No raw captured URLs, inferred identity or cross-application tracking. Preserve DNT/GPC and minimum-count protections. Use current QA jobs, avoid duplicate exploratory scheduling and record measured evidence before widening a pilot. Keep storefront submission, approval and actual distribution distinct.
 4. Reconcile the five Drive logs, GitHub lifecycle, feature inventory, deployment and verification after each pass. Move only implemented, delivered and independently verified entries to Completed with original IDs and discovery timestamps, completion dates and evidence. Keep unresolved items open. Document failed or skipped tests, provider permissions, release states and absent device/store evidence with exact next steps. Update existing entries rather than creating duplicates.
 5. When all requirements pass, add a **Completion Summary** with changes, architecture, bugs fixed, tests, deployments, evidence, PRs/commits and anything undelivered. Move active to completed, commit/push and verify. Otherwise add a dated **Execution Handoff — Pending** with complete, partial and outstanding work, actual blockers, prior attempts and errors, exact resume conditions and evidence links. Move active back to pending, commit/push and verify. Record synchronization failures and preserve dated history. Keep genuine gating and older task ownership intact.
+
+## Execution Handoff — Pending (2026-12-06, pass 3)
+
+Third pass, after the pass-2 Stop-hook review listed what was still undone: iOS capture, the Share Extension, Concierge intents, AASA, the rest of the queue, and develop CI for `96bbe89`. AGENTS.md and CLAUDE.md were read again; GOOGLE.md does not apply. The outcome is still **pending**. Everything left needs signing material, store accounts or fees, physical devices, a signed iOS release, or other owners.
+
+### Complete and verified in this pass
+
+- **develop CI for `96bbe89`** (the pass-2 handoff merge): affected, CodeQL and Analyze all pass.
+- **Concierge "save this for Saturday"** (Drive Web OP-WEB-018; closes the Concierge-intent part of OP-WEB-016):
+  - Shared contract: `save_link` workflow, `parseSaveLinkIntent` (EN/PT/ES day words; no ReDoS-prone regex), `resolveSaveLinkDate` in Europe/Lisbon, and the `save_link` input schema.
+  - API:
+    - `captures.inspect` reads only; `captures.save_to_plan` is a write that needs confirmation.
+    - `saveCaptureToPlan` is shared with the capture confirm route, so saves are idempotent with key `wf:<runId>`, audited, and read back to verify.
+    - A chat message with a link returns a deterministic suggestion (`ai:false`). Guests get `missing ['sign_in']`.
+    - Event dates are never moved. A mismatch is only flagged.
+  - Web: a link-and-day form and a findings view in the Concierge, in en, pt-PT and es (2653 keys each).
+  - Delivery: https://github.com/open-group-ai/openpride/pull/34 (develop `6dd9c57`) → release https://github.com/open-group-ai/openpride/pull/35 (main `a9a4ada`) → production `a9a4ada34549`, healthy.
+  - Tests: `captures.db` 7/7 (new end-to-end `save_link`), workflows, workflow-confirmation, ai-budget, unit 6/6, citygraph 10/10; tsc clean. CI all pass, 0 open code-scanning alerts.
+  - Staging Playwright review 26/26, run twice, on desktop 1440 light and mobile 390 dark; mobile includes the "already saved" path. Synthetic account and QA event deleted.
+  - Production, signed out: a chat link gets the `save_link` suggestion, workflow start returns 401, and the capture tools are listed in `/concierge/tools`.
+- **iOS capture screen** (Drive iOS OP-IOS-009):
+  - Merged to develop, not released: https://github.com/open-group-ai/openpride-ios/pull/2 squash-merged as `ec4fffe`.
+  - Links handled: `/capture`, `/capture?url=|text=|title=` (optional locale prefix) and `/capture/r/<token>` on openpride.run, www and dev, plus `openpride://`.
+  - Entry points: a Home card and My Life → Activity. The Concierge `save_link` button opens the screen.
+  - Older iOS clients decode workflow names as strings, so `save_link` doesn't break them.
+  - Tests: XCTest 81 pass, 0 fail (17 new) on mac128.
+  - Simulator journeys against staging: guest, matched, draft, manual, and iPad.
+  - Not covered:
+    - tap-through of confirm and the receipt (unit tests only);
+    - the OS openurl prompt;
+    - the UI test suite;
+    - a "Continue on another device" button.
+- **AASA `/capture/*` behind a switch:**
+  - New `features.aasaCapture` (`FEATURE_AASA_CAPTURE=on`, off by default) in `apps/api/src/lib/aasa.ts`; test `apps/api/test/aasa.test.ts`.
+  - Delivery: https://github.com/open-group-ai/openpride/pull/36 (develop `fe70974`) → release https://github.com/open-group-ai/openpride/pull/37 (main `6bfaaeb`) → production `6bfaaebcaa57`.
+  - With the flag off, the production and dev AASA are unchanged (compared before and after the deploy).
+- **Drive logs updated and read back** (`readback_matches: true`):
+  - Web: OP-WEB-018 added; OP-WEB-016 now records the AASA flag.
+  - iOS: OP-IOS-009 and OP-IOS-010 added.
+- **Queue audit:**
+  - `2026-12-05-openpride-ai-native-…` and `2026-12-05-openpride-city-graph-…` stay pending. Their remaining steps need:
+    - App Store record, upload and submission through Boss on the master host;
+    - Apple push and Sign in with Apple;
+    - OpenParty and OpenMedia contracts;
+    - monetization;
+    - a pilot city.
+  - The master hosts are unreachable from this runner: `gh-token-master` returns "denied" (forced command), and `ubuntu@51.79.76.68` rejects the public key.
+  - The two active 2026-12-06 tasks belong to other sessions and were left alone.
+
+### Outstanding, with exact resume conditions
+
+1. **Turn on AASA `/capture/*`**: once an iOS build at or after `ec4fffe` is distributed, set `FEATURE_AASA_CAPTURE=on` in `/etc/openpride/prod.env` and restart. Then confirm `/capture/*` is in https://openpride.run/.well-known/apple-app-site-association and test a universal link on a signed device.
+2. **iOS Share Extension** (OP-IOS-010, owner signing work):
+   - In the Apple Developer account, create the `run.openpride.app.ShareExtension` App ID, an App Group, and the development and App Store profiles. mac128 has only the `run.openpride.app` App Store profile, and creating signing material is outside this runner's remit.
+   - Then add the extension target. iOS gives share extensions no supported way to open the containing app, so the extension saves through the capture API.
+3. **Signed iOS release** of `ec4fffe` (Boss on the master host), then device verification of capture and the remaining tap-through.
+4. **Play** (owner: account creation and fee): Play publisher account and upload keystore, then signed `bundleProdRelease`, `assetlinks.json`, App Links, TalkBack and performance on a physical device through an internal track (Android B01–B05).
+5. **Chrome Web Store** (owner: account creation and fee): submit the deterministic zip from openpride-chrome-extension `87c0acf` and verify the installed listing (OP-CHR-001).
+6. **Landing install links (OP-LP-002)**: enable each link only after its listing is verified live.
+7. **Other owners**: OpenParty and OpenMedia upstream contracts, pilot steward and inventory, and consented aggregate metrics before widening a pilot.
 
 ## Execution Handoff — Pending (2026-12-06, pass 2)
 
