@@ -218,6 +218,21 @@ This pass prepared the specification, read the three Shared Drive logs and revie
   - The first production baseline (id 1, `d297295`, 2026-12-06 09:42 UTC) records 1 upcoming public event, 0 stale, a discovery→detail ratio of 2, and a 30-day AI error rate of 0.774, which includes the news failures fixed under OP-WEB-009. Repeat use is suppressed.
 - **Docs:** docs-dev `releases/2026-12-06-twelfth-release-pilot-metrics-baselines.md` (`d773bef`), FEATURES (`ce47874`).
 
+### Done and independently verified: D landing where/when search and shareable, resettable Explore filters (OP-LP-003, OP-WEB-012)
+- **Release:** PR open-group-ai/openpride#22, production `1437447`. No migration.
+- **Behaviour:**
+  - the landing has a city field plus Any time, Today and This weekend presets into `/discover`, and a visible organiser route to list or claim an event;
+  - Explore has a removable chip per filter, Reset all, and Share to copy or share the exact URL;
+  - the search box follows back/forward, and real nearby cities are offered when a chosen city is empty;
+  - a 320 px overflow that was already in production is fixed in the header and hero.
+- **Evidence:**
+  - `presetRange` check;
+  - dev and production `qa-d1.mjs` passed every check at 1440 (pt-PT), 390 (en) and 320 (es): keyboard, axe WCAG 2.2 AA, no overflow, back/forward, share, nearby cities;
+  - LCP and CLS with an identical profile, production baseline against the release: all within 2.5 s and 0.1;
+  - bundle: entry chunk +413 B gzip, Discover chunk +825 B;
+  - production `prod4` 14/14.
+- **Docs:** docs-dev `releases/2026-12-06-thirteenth-release-landing-search-explore-filters.md` (`f4bd8e6`), FEATURES (`6da6b78`), Drive OP-LP-003 and OP-WEB-012 (read back).
+
 ### Remaining (OP-WEB-004 and the rest of the spec)
 - **B1:** iOS parity for continuity states, alerts, replacement and the alert history filters.
 - **B2 (still open):**
@@ -226,7 +241,10 @@ This pass prepared the specification, read the three Shared Drive logs and revie
 - **B3 (still open):**
   - the iOS client should send the confirmation digest, in the next iOS build;
 - **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
-- **D:** modernizing the landing, web and iOS (not started in this pass).
+- **D:**
+  - partial: the landing search and the shareable Explore filters are done;
+  - open on web: consolidating redundant entry points after a route and analytics audit, such as the duplicate Organisations link on Explore, and the admin connector health and failed-job controls;
+  - open elsewhere: the Smart App Banner (OP-LP-002) and all of iOS.
 - **E:**
   - E2 consented partner and member feedback, which needs the real pilot;
   - E4 iOS verification on the exact signed revision, which needs App Store Connect and a device.
@@ -257,13 +275,13 @@ The task file stays in `active/`: the operator's standing goal requires it there
   - OpenParty RSVP, cancel and waitlist need a versioned scoped API contract from OpenParty;
   - OpenMedia account linking needs a provider contract;
   - APNs and Sign in with Apple need Apple credentials and a device.
-- **D, landing, web and iOS modernization:** not started. The landing activation of the Smart App Banner and storefront link depends on OP-LP-002 (a live App Store listing).
+- **D, landing, web and iOS modernization:** partial. Landing search and shareable Explore filters are released (PR #22). Entry-point consolidation and the admin connector health controls are next on web. The landing activation of the Smart App Banner and storefront link depends on OP-LP-002 (a live App Store listing).
 - **E2:** consented partner and member feedback needs the real pilot.
 - **E4:** iOS verification on the exact signed revision.
 - **Device-only rows** (VoiceOver, Dynamic Type, EventKit, iPad, startup on a physical device): need a reachable physical iPhone with the signed build.
 
 **Resume conditions**
-- Continue D on web without new dependencies, starting from the release review checklist at 1440 and 390 with axe.
+- Continue D on web: consolidate entry points after a route and analytics audit, then add the admin connector health and failed-job controls. Use the release review checklist at 1440, 390 and 320 with axe, and `perf.mjs` against the production baseline.
 - Start C as soon as a partner feed or the dataset rights review is recorded.
 - Resume iOS once App Review status is readable and a device is reachable.
 
