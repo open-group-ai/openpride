@@ -1,5 +1,6 @@
 import { one, pool, q } from '../db.ts';
 import { STALE_DAYS } from './partner.ts';
+import { audit } from './audit.ts';
 
 /**
  * OP-EVO-2026-12-06-02 E2: aggregate pilot metrics. Everything is a count, ratio or duration over real accounts only
@@ -96,5 +97,13 @@ export async function latestBaseline(days: number) {
 }
 export async function listBaselines() {
   return q(`SELECT id, captured_at, window_days, label, revision FROM metric_baselines ORDER BY captured_at DESC LIMIT 50`);
+}
+/** Worker job: keep a dated weekly series (30-day window) so every release has a recent pre-release baseline. */
+export async function weeklyBaseline(revision: string | null) {
+  const recent = await one<{ n: number }>(`SELECT count(*)::int AS n FROM metric_baselines WHERE window_days = 30 AND captured_at > now() - interval '7 days'`);
+  if (recent!.n > 0) return { captured: false };
+  const r = await captureBaseline(30, 'Automatic weekly snapshot', revision);
+  await audit(null, 'metrics.baseline_captured', { kind: 'metric_baseline', id: String(r!.id) }, { days: 30, automatic: true }, 'system');
+  return { captured: true, id: r!.id };
 }
 void pool;

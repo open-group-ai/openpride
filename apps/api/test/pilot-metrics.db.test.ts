@@ -63,4 +63,7 @@ test('pilot metrics: admin only, real accounts only, k-suppressed repeat use, ba
   if (m1.current.repeatUse.suppressed) { assert.equal(m1.current.repeatUse.activeMembers, null); assert.equal(m1.current.repeatUse.repeatShare, null); }
   { const js = JSON.stringify(m1); const at = js.indexOf('@'); assert.ok(!js.includes(member.id) && at < 0, js.slice(Math.max(0, at - 80), at + 40)); }
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM audit_events WHERE actor_id = $1 AND action = 'admin.metrics_baseline_captured'`, [admin.id])).rows[0].n, 1);
+  // The weekly job skips when a 30-day baseline exists from the last 7 days (the one captured above).
+  const { weeklyBaseline } = await import('../src/lib/pilotMetrics.ts');
+  assert.deepEqual(await weeklyBaseline('test'), { captured: false });
 });
