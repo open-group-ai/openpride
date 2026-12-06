@@ -349,7 +349,7 @@ function Proposals({ run, onDone }: { run: WorkflowRun; onDone: (r: WorkflowRun,
   return (
     <div className="card p-4 flex flex-col gap-3 border-accent-line">
       <p className="font-bold flex items-center gap-2"><ShieldCheck size={18} className="text-accent" aria-hidden />{t('workflows.awaiting')}</p>
-      <p className="hint">{t('workflows.awaitingHint')}{run.confirm_expires_at ? ` ${t('workflows.validUntil', { time: fmtTime(run.confirm_expires_at, locale) })}` : ''}</p>
+      <p className="hint">{t('workflows.awaitingHint')}{run.confirm_expires_at && new Date(run.confirm_expires_at).getTime() > Date.now() ? ` ${t('workflows.validUntil', { time: fmtTime(run.confirm_expires_at, locale) })}` : ''}</p>
       <ul className="flex flex-col gap-2">
         {props.map((p) => (
           <li key={p.seq}>
