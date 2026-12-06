@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — fourth execution pass started 2026-12-06 (iOS OP-IOS-009, iOS accessibility audit). Prior: prod `c3f7768`; see "Execution Handoff — Pending (2026-12-06, third pass)".  
+**Status:** PENDING — fourth execution pass completed 2026-12-06 (prod `c3f7768`; iOS develop `70b153e`). Remaining items are externally blocked (App Store Connect app record needs an account holder; real pilot partner) or partial (OP-IOS-011); see "Execution Handoff — Pending (2026-12-06, fourth pass)".  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -798,3 +798,54 @@ Releases: PRs open-group-ai/openpride#5 (main `537c941`, migration 0009), #6 (`5
 2. iOS VoiceOver audit.
 3. When Boss is available: submit OP-IOS-001 and confirm WAITING_FOR_REVIEW.
 4. When a real partner appears: register its sources, enable the scheduled refresh, appoint a steward, and open the pilot city.
+
+## Execution Handoff — Pending (2026-12-06, fourth pass)
+
+Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next step from the third pass is done. What remains is blocked outside this runner, plus the partial items below.
+
+### Complete (independently verified)
+- **iOS OP-IOS-009 activation and poster intake** (`openpride-ios` develop `447c256`).
+  - Optional welcome sheet: skippable, no sensitive identity data.
+  - City and category follows, with a "What I follow" screen.
+  - "For you" on Home, with the reason for each pick.
+  - Poster photo or PDF intake:
+    - images are re-encoded on the device, which strips EXIF and GPS;
+    - draft fields show evidence quotes and are marked to check;
+    - the organizer copies the draft and continues on the web;
+    - nothing is created or published from iOS.
+- **iOS accessibility audit and launch metric** (`70b153e`).
+  - New XCUITest target: `performAccessibilityAudit()` on 9 signed-out screens, at default size and Accessibility XL, plus a Dynamic Type scaling test.
+  - Fixes: hit targets, contrast, decorative icons, and clipping at large text sizes. Only narrow filters remain, each with a comment.
+  - Cold launch averages 1.80 s on the simulator.
+  - The xcresult shows 82/82 passed and 0 skipped (62 unit, 20 UI). I re-checked the result bundle on mac128.
+- **API contract check:** the API shapes these iOS screens depend on were verified on dev with a synthetic account, deleted afterwards. All checks passed.
+- **QA hygiene:**
+  - `deploy/qa/journey-dev.mjs` deletes its synthetic accounts in `finally` (`d1f3be2`, installed in `/srv/openpride/qa`). Dev run: 30/30, 0 accounts left.
+  - 12 stale synthetic accounts from 2026-12-05 were removed from dev. Production has 0.
+- **Docs and status:** FEATURES (`855985c`), docs-dev (`5f8d7ba`), and the iOS and web Drive to_do files (read back) are updated, including the new item OP-IOS-011.
+
+### Blocker re-check (2026-12-06)
+- **App Store (criterion 9):** the ASC API has no app record for `run.openpride.app`. `POST /v1/apps` returns 403 "The resource 'apps' does not allow 'CREATE'", so an account holder must create the record in the App Store Connect web UI. App ID, profile and IPA 202612050002 already exist on mac128.
+  - `master-execute` still rejects this runner's key.
+  - `master-control` now answers SSH, but it is an inference host, not an App Store Connect session.
+- **Pilot city (criterion 2):** still needs a real partner with verified inventory. Nothing may be fabricated.
+- **Unchanged:** OpenParty and OpenMedia write contracts, Apple keys (push, Sign in with Apple), payments, OP-EVO-005/019.
+
+### Partial
+- **iOS (OP-IOS-011):** still to audit:
+  - signed-in screens in UI automation, which needs a test-account sign-in flow, never a DEBUG backdoor;
+  - dark mode;
+  - manual VoiceOver focus order;
+  - a launch measurement on a real device.
+- **Web-only by design on iOS:** reminder and digest settings, and the partner overview.
+- **§4:** no full landing or web visual redesign beyond the accessibility and mobile fixes.
+
+### Acceptance status
+- **Met:** 1, 3 (still needs a real partner to exercise it), 4, 5, 6, 7, 10, 11, 12, 13.
+- **Partial:** 8. Web and landing are met. iOS member parity and the automated accessibility audit are done, but OP-IOS-011 is open and no build has been distributed.
+- **Not met, external:** 2 and 9.
+
+### Next steps
+1. An account holder creates the App Store Connect app record for `run.openpride.app`. Then: upload the latest build from develop `70b153e`, submit it, and confirm WAITING_FOR_REVIEW.
+2. OP-IOS-011: signed-in UI audit via a real dev test-account sign-in, dark mode, VoiceOver order, device launch metric.
+3. When a real partner appears: register its sources, enable the scheduled refresh, appoint a steward, and open the pilot city.
