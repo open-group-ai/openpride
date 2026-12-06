@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { patch, post, put, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
@@ -76,7 +76,7 @@ function IntegrationsList({ items }: { items: Integration[] }) {
 export function OverviewPanel() {
   const { t } = useApp();
   const q = useQuery<{ counts: Record<string, number>; integrations: Integration[] }>('/admin/overview');
-  const keys = ['users', 'users_7d', 'upcoming_events', 'orgs', 'open_reports', 'overdue_reports', 'open_appeals', 'open_claims', 'news_review', 'news_24h', 'outbox_pending', 'outbox_dead', 'ai_calls_24h', 'ai_failures_24h'];
+  const keys = ['users', 'users_7d', 'upcoming_events', 'orgs', 'open_reports', 'overdue_reports', 'open_appeals', 'open_claims', 'news_review', 'news_24h', 'outbox_pending', 'outbox_dead', 'ai_calls_24h', 'ai_failures_24h', 'captures_failed', 'captures_stale'];
   return (
     <Async q={q}>
       {(d) => (
@@ -660,5 +660,79 @@ export function OutboxPanel() {
         </>
       )}
     </Async>
+  );
+}
+
+/* ------------------------------ Captures ------------------------------ */
+type StaffCapture = { id: string; host: string; path_hash: string; state: 'matched' | 'draft' | 'manual' | 'confirmed'; surface: string; revision: number;
+  missing: string[]; evidence: { field: string; source: string }[]; failed: boolean; created_at: string; updated_at: string; expires_at: string };
+type CaptureHistory = { id: number; actor_kind: string; action: string; meta: Record<string, unknown>; created_at: string };
+
+/** Failed or stale member captures, redacted (host and a path fingerprint only), with a scoped source retry and the audit trail. */
+export function CapturesPanel() {
+  const { t, locale, toast } = useApp();
+  const [filter, setFilter] = useState<'failed' | 'stale'>('failed');
+  const [open, setOpen] = useState<string | null>(null);
+  const q = useQuery<{ captures: StaffCapture[]; counts: { failed: number; stale: number } }>(`/admin/captures${qs({ filter })}`);
+  const hist = useQuery<{ events: CaptureHistory[] }>(open ? `/admin/captures/${open}/history` : null);
+  const { pending, run } = useAction();
+  const retry = async (c: StaffCapture) => {
+    const r = await run(c.id, () => post<{ result: 'filled' | 'no_change' | 'unreadable'; fields: string[] }>(`/admin/captures/${c.id}/retry`, {}));
+    if (!r) return;
+    toast(r.result === 'filled' ? t('admin.captures.filled', { fields: r.fields.join(', ') }) : t(`admin.captures.${r.result === 'no_change' ? 'noChange' : 'unreadable'}`), r.result === 'filled' ? 'ok' : 'error');
+    q.reload(); if (open === c.id) hist.reload();
+  };
+  return (
+    <>
+      <p className="hint mb-3">{t('admin.captures.note')}</p>
+      <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label={t('admin.captures.filter')}>
+        {(['failed', 'stale'] as const).map((f) => (
+          <button key={f} type="button" aria-pressed={filter === f} className={`chip ${filter === f ? 'is-active' : ''}`} onClick={() => { setFilter(f); setOpen(null); }}>
+            {t(`admin.captures.${f}`)}{q.data ? ` · ${q.data.counts[f]}` : ''}
+          </button>
+        ))}
+      </div>
+      <Async q={q}>
+        {(d) => (
+          <Table empty={!d.captures.length} head={[t('admin.captures.source'), t('common.status'), t('admin.captures.surface'), t('admin.captures.missing'), t('admin.captures.updated'), '']}>
+            {d.captures.map((c) => (
+              <Fragment key={c.id}>
+                <tr>
+                  <td><span className="font-semibold">{c.host}</span> <span className="text-sub font-mono text-[12px]" title={t('admin.captures.fingerprint')}>#{c.path_hash}</span></td>
+                  <td>{c.failed ? <span className="badge badge-danger">{t('admin.captures.unreadableBadge')}</span> : <span className="badge badge-warn">{t(`admin.captures.state.${c.state}`)}</span>}</td>
+                  <td className="text-[13px]">{c.surface}</td>
+                  <td className="text-[13px]">{c.missing.length ? c.missing.join(', ') : '—'}</td>
+                  <td className="whitespace-nowrap" title={fmtDateTime(c.updated_at, locale)}>{fmtRelative(c.updated_at, locale)}</td>
+                  <td className="whitespace-nowrap">
+                    <div className="flex gap-2">
+                      {(c.state === 'draft' || c.state === 'manual') && (
+                        <button type="button" className="btn btn-outline btn-sm" disabled={pending === c.id} aria-label={t('admin.captures.retryOne', { host: c.host })} onClick={() => retry(c)}>{t('admin.captures.retry')}</button>
+                      )}
+                      <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{t('admin.captures.history')}</button>
+                    </div>
+                  </td>
+                </tr>
+                {open === c.id && (
+                  <tr>
+                    <td colSpan={6}>
+                      <Async q={hist}>
+                        {(h) => h.events.length ? (
+                          <ul className="flex flex-col gap-1 text-[13px]">
+                            {h.events.map((e) => (
+                              <li key={e.id}><span className="whitespace-nowrap">{fmtDateTime(e.created_at, locale)}</span> · <span className="font-mono">{e.action}</span> ({e.actor_kind}) {e.meta.result ? `· ${String(e.meta.result)}` : ''}
+                                {Array.isArray(e.meta.fields) && e.meta.fields.length ? ` · ${(e.meta.fields as string[]).join(', ')}` : ''}</li>
+                            ))}
+                          </ul>
+                        ) : <p className="text-sub text-[13px]">{t('admin.captures.noHistory')}</p>}
+                      </Async>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </Table>
+        )}
+      </Async>
+    </>
   );
 }

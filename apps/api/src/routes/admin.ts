@@ -10,6 +10,31 @@ import { checkIntegrations, listIntegrations, syncOpenPartyEvents } from '../lib
 import { ingestSource } from '../lib/news.ts';
 import { config } from '../config.ts';
 import { resetInferenceFlagCache } from '../ai/gateway.ts';
+import { readSource, missingFields, type Draft } from '../lib/capture.ts';
+import { captureFetcher } from './captures.ts';
+import { rateLimit } from '../lib/security.ts';
+import { createHash } from 'node:crypto';
+
+/**
+ * Staff view of captures (OP-EVO-2026-12-07-01, OP-WEB-016). "Failed": the source page could not be read and the member has
+ * not filled anything in. "Stale": unconfirmed, untouched for 3+ days and not yet expired. Both exclude expired rows.
+ */
+const CAPTURE_FAILED = `state = 'manual' AND expires_at > now() AND NOT evidence @> '[{"source":"member"}]'`;
+const CAPTURE_STALE = `state IN ('matched','draft','manual') AND expires_at > now() AND updated_at < now() - interval '3 days'`;
+/** Fields a staff retry may fill. Only empty, member-untouched fields are written. */
+const RETRY_FIELDS = ['title', 'starts_at', 'ends_at', 'timezone', 'venue', 'address', 'city', 'price', 'currency', 'availability', 'is_free', 'cancelled', 'accessibility'] as const;
+
+/** Redacted capture row: no owner, no path or query, no draft values or notes. The path hash groups repeats of the same link. */
+function redactedCapture(c: any) {
+  let pathHash = '';
+  try { pathHash = createHash('sha256').update(new URL(c.url).pathname + new URL(c.url).search).digest('hex').slice(0, 10); } catch { /* unparseable: leave empty */ }
+  return {
+    id: c.id, host: c.url_host, path_hash: pathHash, state: c.state, surface: c.source_surface, revision: c.revision,
+    missing: c.missing, evidence: (c.evidence ?? []).map((e: any) => ({ field: e.field, source: e.source })),
+    failed: c.state === 'manual' && !(c.evidence ?? []).some((e: any) => e.source === 'member'),
+    created_at: c.created_at, updated_at: c.updated_at, expires_at: c.expires_at,
+  };
+}
 
 const page = (qs: any) => ({ limit: Math.min(Number(qs.limit) || 50, 200), offset: Math.max(Number(qs.offset) || 0, 0) });
 
@@ -31,7 +56,9 @@ export function adminRoutes(app: FastifyInstance) {
       (SELECT count(*)::int FROM outbox WHERE processed_at IS NULL AND dead_at IS NULL) AS outbox_pending,
       (SELECT count(*)::int FROM outbox WHERE dead_at IS NOT NULL) AS outbox_dead,
       (SELECT count(*)::int FROM ai_usage WHERE created_at > now() - interval '24 hours') AS ai_calls_24h,
-      (SELECT count(*)::int FROM ai_usage WHERE created_at > now() - interval '24 hours' AND NOT ok) AS ai_failures_24h`);
+      (SELECT count(*)::int FROM ai_usage WHERE created_at > now() - interval '24 hours' AND NOT ok) AS ai_failures_24h,
+      (SELECT count(*)::int FROM captures WHERE ${CAPTURE_FAILED}) AS captures_failed,
+      (SELECT count(*)::int FROM captures WHERE ${CAPTURE_STALE}) AS captures_stale`);
     return { counts: c, integrations: await listIntegrations() };
   });
 
@@ -340,5 +367,58 @@ export function adminRoutes(app: FastifyInstance) {
     if (!requireRole(req, reply, 'admin')) return;
     // Payloads may contain recipient addresses: return topic and status only.
     return { items: await q(`SELECT id, topic, attempts, last_error, available_at, processed_at, dead_at, created_at FROM outbox ORDER BY id DESC LIMIT 100`) };
+  });
+
+  /* Captures: failed or stale intakes, redacted, with a scoped retry and the audit trail. */
+  app.get('/api/v1/admin/captures', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const qs = req.query as any; const { limit, offset } = page(qs);
+    const filter = qs.filter === 'stale' ? CAPTURE_STALE : CAPTURE_FAILED;
+    const rows = await q(`SELECT * FROM captures WHERE ${filter} ORDER BY updated_at DESC LIMIT $1 OFFSET $2`, [limit, offset]);
+    const counts = await one(`SELECT (SELECT count(*)::int FROM captures WHERE ${CAPTURE_FAILED}) AS failed, (SELECT count(*)::int FROM captures WHERE ${CAPTURE_STALE}) AS stale`);
+    return { captures: rows.map(redactedCapture), counts };
+  });
+  app.get('/api/v1/admin/captures/:id/history', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    return { events: await q(`SELECT a.id, a.actor_kind, a.action, a.meta, a.created_at FROM audit_events a
+      WHERE a.target_kind = 'capture' AND a.target_id = $1 ORDER BY a.id DESC LIMIT 50`, [id]) };
+  });
+  /**
+   * Scoped retry: re-read the public source page with the same SSRF-guarded fetcher and fill only fields that are still empty
+   * and were not edited by the member. Never confirms, never changes the state of a matched or confirmed capture.
+   */
+  app.post('/api/v1/admin/captures/:id/retry', async (req, reply) => {
+    const a = requireRole(req, reply, 'moderator'); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    if (!config.features.captureFetch) return reply.code(503).send({ error: 'capture_fetch_disabled' });
+    if (!(await rateLimit(`admin-capture-retry:${id}`, 1, 300))) return reply.code(429).send({ error: 'rate_limited' });
+    const c = await one(`SELECT * FROM captures WHERE id = $1`, [id]);
+    if (!c) return reply.code(404).send({ error: 'not_found' });
+    if (new Date(c.expires_at) <= new Date()) return reply.code(410).send({ error: 'expired' });
+    if (c.state !== 'draft' && c.state !== 'manual') return reply.code(409).send({ error: 'not_retryable' });
+    const src = await readSource(c.url, captureFetcher());
+    const filled: string[] = [];
+    let row = c;
+    if (src) {
+      const edited = new Set((c.evidence ?? []).filter((e: any) => e.source === 'member').map((e: any) => e.field));
+      row = await tx(async (cx) => {
+        const cur = (await cx.query(`SELECT * FROM captures WHERE id = $1 FOR UPDATE`, [id])).rows[0];
+        if (!cur || (cur.state !== 'draft' && cur.state !== 'manual')) return cur;
+        const draft: Record<string, unknown> = { ...cur.draft };
+        for (const f of RETRY_FIELDS) {
+          const v = (src.draft as any)[f];
+          const empty = draft[f] === null || draft[f] === undefined || draft[f] === '' || (f === 'cancelled' && draft[f] === false);
+          if (empty && v !== null && v !== undefined && v !== '' && !(f === 'cancelled' && v === false) && !edited.has(f)) { draft[f] = v; filled.push(f); }
+        }
+        if (!filled.length) return cur;
+        const evidence = [...(cur.evidence ?? []), ...src.evidence.filter((e) => filled.includes(e.field))];
+        return (await cx.query(`UPDATE captures SET draft = $2, missing = $3, evidence = $4, state = CASE WHEN state = 'manual' AND ($2::jsonb ->> 'title') IS NOT NULL THEN 'draft' ELSE state END,
+          revision = revision + 1, updated_at = now() WHERE id = $1 RETURNING *`, [id, draft, missingFields(draft as Draft), JSON.stringify(evidence)])).rows[0];
+      });
+    }
+    const result = !src ? 'unreadable' : filled.length ? 'filled' : 'no_change';
+    await audit(a.id, 'admin.capture_retry', { kind: 'capture', id }, { host: c.url_host, result, fields: filled }, 'admin');
+    return { result, fields: filled, capture: redactedCapture(row ?? c) };
   });
 }

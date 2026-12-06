@@ -1700,6 +1700,7 @@ export const en: Messages = {
       "audit": "Audit",
       "outbox": "Outbox",
       "corrections": "Corrections",
+      "captures": "Link saves",
       "places": "Places",
       "cities": "Cities",
       "launch": "City launch",
@@ -1723,6 +1724,8 @@ export const en: Messages = {
         "outbox_dead": "Failed sends",
         "ai_calls_24h": "AI requests (24 h)",
         "ai_failures_24h": "AI failures (24 h)",
+        "captures_failed": "Unreadable link saves",
+        "captures_stale": "Link saves waiting",
         "overdue_reports": "Overdue reports"
       }
     },
@@ -1905,6 +1908,31 @@ export const en: Messages = {
       "action": "Action",
       "target": "Target",
       "meta": "Details"
+    },
+    "captures": {
+      "note": "Member link saves that need help. For privacy we show only the site and a link fingerprint — never the member, the full link or what they typed.",
+      "filter": "Show",
+      "failed": "Unreadable",
+      "stale": "Waiting 3+ days",
+      "source": "Site",
+      "surface": "From",
+      "missing": "Still unknown",
+      "updated": "Last change",
+      "fingerprint": "Same fingerprint = same link",
+      "unreadableBadge": "Couldn't read",
+      "state": {
+        "matched": "Matched",
+        "draft": "Draft",
+        "manual": "Manual",
+        "confirmed": "Saved"
+      },
+      "retry": "Read again",
+      "retryOne": "Read the {host} page again",
+      "history": "History",
+      "noHistory": "No staff actions yet.",
+      "filled": "Filled in: {fields}",
+      "noChange": "Nothing new on the page",
+      "unreadable": "The page still can't be read"
     },
     "outbox": {
       "note": "For privacy, we only show the topic and status — never recipients or content.",

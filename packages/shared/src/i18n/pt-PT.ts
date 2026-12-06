@@ -1698,6 +1698,7 @@ export const pt = {
       "audit": "Auditoria",
       "outbox": "Fila de envio",
       "corrections": "Correções",
+      "captures": "Links guardados",
       "places": "Locais",
       "cities": "Cidades",
       "launch": "Lançamento de cidades",
@@ -1721,6 +1722,8 @@ export const pt = {
         "outbox_dead": "Envios falhados",
         "ai_calls_24h": "Pedidos de IA (24 h)",
         "ai_failures_24h": "Falhas de IA (24 h)",
+        "captures_failed": "Links ilegíveis",
+        "captures_stale": "Links em espera",
         "overdue_reports": "Denúncias em atraso"
       }
     },
@@ -1903,6 +1906,31 @@ export const pt = {
       "action": "Ação",
       "target": "Alvo",
       "meta": "Detalhes"
+    },
+    "captures": {
+      "note": "Links guardados por membros que precisam de ajuda. Por privacidade, mostramos só o site e uma impressão digital do link — nunca o membro, o link completo nem o que escreveu.",
+      "filter": "Mostrar",
+      "failed": "Ilegíveis",
+      "stale": "Em espera há 3+ dias",
+      "source": "Site",
+      "surface": "Origem",
+      "missing": "Ainda por saber",
+      "updated": "Última alteração",
+      "fingerprint": "Mesma impressão digital = mesmo link",
+      "unreadableBadge": "Não foi possível ler",
+      "state": {
+        "matched": "Correspondido",
+        "draft": "Rascunho",
+        "manual": "Manual",
+        "confirmed": "Guardado"
+      },
+      "retry": "Ler de novo",
+      "retryOne": "Ler de novo a página de {host}",
+      "history": "Histórico",
+      "noHistory": "Ainda sem ações da equipa.",
+      "filled": "Preenchido: {fields}",
+      "noChange": "Nada de novo na página",
+      "unreadable": "A página continua ilegível"
     },
     "outbox": {
       "note": "Por privacidade, só mostramos o tópico e o estado — nunca destinatários nem conteúdo.",
