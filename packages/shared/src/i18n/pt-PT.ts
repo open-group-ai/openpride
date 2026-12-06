@@ -97,6 +97,7 @@ export const pt = {
     "explore": "Explorar"
   },
   "footer": {
+    "support": "Apoio",
     "tagline": "A plataforma pública, segura e sem conteúdo adulto da comunidade LGBTQ+. Uma app do Open Group.",
     "nav": "Ligações do rodapé",
     "about": "Sobre",
@@ -311,6 +312,19 @@ export const pt = {
     "resetDone": "Palavra-passe atualizada. Por segurança, terminámos todas as sessões abertas em todos os dispositivos.",
     "backToSignIn": "Voltar a entrar",
     "alreadySignedIn": "Já tens sessão iniciada."
+  },
+  "support": {
+    "title": "Apoio",
+    "subtitle": "Obtenha ajuda com a OpenPride.",
+    "contact": {
+      "title": "Contacte-nos",
+      "p1": "Envie-nos um email se tiver problemas com a aplicação ou sugestões. Se algo não funcionar, descreva o que estava a tentar fazer e indique a versão da aplicação, se a souber."
+    },
+    "privacy": {
+      "title": "Privacidade e dados da conta",
+      "p1": "Consulte a política de privacidade para saber como pedir acesso, exportação ou eliminação de dados.",
+      "link": "Ler a política de privacidade"
+    }
   },
   "about": {
     "title": "Sobre o OpenPride",

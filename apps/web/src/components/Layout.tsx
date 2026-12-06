@@ -149,7 +149,7 @@ function BottomNav() {
 
 function Footer() {
   const { t } = useApp();
-  const links = [['/about', 'about'], ['/safety', 'safety'], ['/resources', 'resources'], ['/organizations', 'organizations'], ['/news/sources', 'newsSources'], ['/pricing', 'pricing'], ['/privacy', 'privacy'], ['/terms', 'terms']];
+  const links = [['/about', 'about'], ['/support', 'support'], ['/safety', 'safety'], ['/resources', 'resources'], ['/organizations', 'organizations'], ['/news/sources', 'newsSources'], ['/pricing', 'pricing'], ['/privacy', 'privacy'], ['/terms', 'terms']];
   return (
     <footer className="mt-20 border-t border-line bg-bg2 pb-28 min-[900px]:pb-0">
       <div className="container-op py-10 flex flex-col gap-6 md:flex-row md:justify-between">

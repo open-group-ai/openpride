@@ -70,6 +70,7 @@ export const router = createBrowserRouter([
       { path: 'auth/verify', ...page(() => import('./pages/auth/MagicVerify')) },
       { path: 'auth/reset', ...page(() => import('./pages/auth/Reset')) },
       { path: 'about', ...page(() => import('./pages/static/About')) },
+      { path: 'support', ...page(() => import('./pages/static/Support')) },
       { path: 'safety', ...page(() => import('./pages/static/Safety')) },
       { path: 'privacy', ...page(() => import('./pages/static/Privacy')) },
       { path: 'terms', ...page(() => import('./pages/static/Terms')) },

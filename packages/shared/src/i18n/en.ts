@@ -99,6 +99,7 @@ export const en: Messages = {
     "explore": "Explore"
   },
   "footer": {
+    "support": "Support",
     "tagline": "The public, safe and adult-content-free platform for the LGBTQ+ community. An Open Group app.",
     "nav": "Footer links",
     "about": "About",
@@ -313,6 +314,19 @@ export const en: Messages = {
     "resetDone": "Password updated. For your security, we've ended all open sessions on all devices.",
     "backToSignIn": "Back to sign in",
     "alreadySignedIn": "You're already signed in."
+  },
+  "support": {
+    "title": "Support",
+    "subtitle": "Get help with OpenPride.",
+    "contact": {
+      "title": "Contact us",
+      "p1": "For app issues or feedback, email us. If something is broken, tell us what you were trying to do and include your app version if you know it."
+    },
+    "privacy": {
+      "title": "Privacy and account data",
+      "p1": "See the privacy policy for help with access, export or deletion requests.",
+      "link": "Read the privacy policy"
+    }
   },
   "about": {
     "title": "About OpenPride",
