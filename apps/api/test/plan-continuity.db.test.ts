@@ -83,7 +83,7 @@ test('plan continuity: change → one opt-in notice → inspect → replace with
   p = await getPlan(plan, owner);
   const changed = p.items.find((i: any) => i.id === item);
   assert.equal(changed.continuity.state, 'changed');
-  assert.deepEqual(changed.continuity.changes.map((c: any) => c.field).sort(), ['ends_at', 'starts_at', 'venue_name']);
+  assert.deepEqual(changed.continuity.changes.map((c: any) => c.field), ['starts_at', 'ends_at', 'venue_name']);
   assert.equal(changed.continuity.changes.find((c: any) => c.field === 'venue_name').after, 'New venue');
   assert.ok(!JSON.stringify(changed.continuity).includes('address_private'));
 

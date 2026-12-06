@@ -34,7 +34,9 @@ export function mergeChanges(rows: { changes: Record<string, [unknown, unknown]>
     const prev = m.get(field);
     m.set(field, { field, before: prev ? prev.before : before, after });
   }
-  return [...m.values()].filter((c) => c.field === 'location' || JSON.stringify(c.before) !== JSON.stringify(c.after));
+  const order = ['status', 'starts_at', 'ends_at', 'venue_name', 'city', 'location', 'cost'];
+  return [...m.values()].filter((c) => c.field === 'location' || JSON.stringify(c.before) !== JSON.stringify(c.after))
+    .sort((a, b) => order.indexOf(a.field) - order.indexOf(b.field));
 }
 
 type Span = { id: string; start: number; end: number };
