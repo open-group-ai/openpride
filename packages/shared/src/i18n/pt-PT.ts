@@ -71,7 +71,8 @@ export const pt = {
     "previous": "Anterior",
     "or": "ou",
     "new": "Novo",
-    "you": "Tu"
+    "you": "Tu",
+    "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "nav": {
     "skip": "Saltar para o conteúdo",
@@ -1972,7 +1973,8 @@ export const pt = {
           "status": "estado",
           "linked": "já junto a outro evento"
         },
-        "mergeHint": "Eventos repetidos de outra fonte não são criados de novo: ficam ligados ao evento existente, com a origem guardada."
+        "mergeHint": "Eventos repetidos de outra fonte não são criados de novo: ficam ligados ao evento existente, com a origem guardada.",
+        "rowsLabel": "Registos da pré-visualização"
       },
       "s": {
         "name": "Nome",

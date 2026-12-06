@@ -73,7 +73,8 @@ export const en: Messages = {
     "previous": "Previous",
     "or": "or",
     "new": "New",
-    "you": "You"
+    "you": "You",
+    "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "nav": {
     "skip": "Skip to content",
@@ -1974,7 +1975,8 @@ export const en: Messages = {
           "status": "status",
           "linked": "already merged"
         },
-        "mergeHint": "Repeats from another source are not created again: they are linked to the existing event and their source is kept."
+        "mergeHint": "Repeats from another source are not created again: they are linked to the existing event and their source is kept.",
+        "rowsLabel": "Preview records"
       },
       "s": {
         "name": "Name",

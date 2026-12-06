@@ -73,7 +73,8 @@ export const es: Messages = {
     "previous": "Anterior",
     "or": "o",
     "new": "Nuevo",
-    "you": "Tú"
+    "you": "Tú",
+    "scrollableTable": "Tabla (desplázate en horizontal para verla entera)"
   },
   "nav": {
     "skip": "Saltar al contenido",
@@ -1974,7 +1975,8 @@ export const es: Messages = {
           "status": "estado",
           "linked": "ya unido a otro evento"
         },
-        "mergeHint": "Los repetidos de otra fuente no se crean de nuevo: se enlazan al evento existente y se guarda su origen."
+        "mergeHint": "Los repetidos de otra fuente no se crean de nuevo: se enlazan al evento existente y se guarda su origen.",
+        "rowsLabel": "Registros de la vista previa"
       },
       "s": {
         "name": "Nombre",
