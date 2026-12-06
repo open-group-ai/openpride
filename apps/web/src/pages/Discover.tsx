@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { CalendarSearch, Link2, MapPin, SlidersHorizontal, X } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 import { get, qs } from '../lib/api';
-import { browserTz, localInputToIso, TIMEZONES } from '../lib/format';
+import { browserTz, fmtDate, localInputToIso, TIMEZONES } from '../lib/format';
 import { useApp } from '../lib/app';
 import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem } from '../lib/types';
@@ -16,8 +16,9 @@ const PAGE = 24;
 const BOOL_KEYS = ['free', 'family', 'alcoholFree', 'accessible'] as const;
 
 export default function Discover() {
-  const { t } = useApp();
+  const { t, locale } = useApp();
   useDocumentTitle(t('discover.title'));
+  const day = (v: string) => fmtDate(`${v}T12:00:00Z`, locale, 'UTC', { dateStyle: undefined, day: 'numeric', month: 'short' }) || v;
   const [sp, setSp] = useSearchParams();
   const [qText, setQText] = useState(sp.get('q') ?? '');
   const debouncedQ = useDebounced(qText, 350);
@@ -85,8 +86,8 @@ export default function Discover() {
     sp.get('q') && { k: 'q', label: `“${sp.get('q')}”` },
     sp.get('city') && { k: 'city', label: sp.get('city')! },
     sp.get('category') && { k: 'category', label: t(`categories.${sp.get('category')}`) },
-    from && { k: 'from', label: `${t('discover.from')} ${from}` },
-    to && { k: 'to', label: `${t('discover.to')} ${to}` },
+    from && { k: 'from', label: `${t('discover.from')} ${day(from)}` },
+    to && { k: 'to', label: `${t('discover.to')} ${day(to)}` },
     startAfter && { k: 'startAfter', label: `${t('discover.startAfter')} ${startAfter}` },
     startBefore && { k: 'startBefore', label: `${t('discover.startBefore')} ${startBefore}` },
     sp.get('maxCost') && { k: 'maxCost', label: t('discover.chip.maxCost', { n: sp.get('maxCost')! }) },
