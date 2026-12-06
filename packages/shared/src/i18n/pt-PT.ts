@@ -640,7 +640,16 @@ export const pt = {
     "personaliseBody": "Escolha uma cidade e alguns temas em 30 segundos. Opcional.",
     "personaliseCta": "Personalizar",
     "dismiss": "Agora não",
-    "editFollows": "Editar o que sigo"
+    "editFollows": "Editar o que sigo",
+    "search": {
+      "label": "Procurar eventos",
+      "cityPlaceholder": "Cidade (ex.: Lisboa)",
+      "when": "Quando",
+      "any": "Qualquer data",
+      "today": "Hoje",
+      "weekend": "Este fim de semana",
+      "organizer": "Organiza? Publique ou reivindique um evento"
+    }
   },
   "discover": {
     "title": "Descobrir eventos",
@@ -681,7 +690,17 @@ export const pt = {
       "budget": "grátis ou até {n} €",
       "accessible": "a organização indicou acessibilidade",
       "unknowns": "O que a fonte não indica aparece como desconhecido."
-    }
+    },
+    "chip": {
+      "maxCost": "Até {n} €"
+    },
+    "activeFilters": "Filtros ativos",
+    "removeFilter": "Remover filtro: {label}",
+    "resetAll": "Repor tudo",
+    "shareLink": "Partilhar",
+    "linkCopied": "Ligação copiada",
+    "linkFailed": "Não foi possível copiar",
+    "nearbyTitle": "Outras cidades com eventos"
   },
   "event": {
     "free": "Gratuito",

@@ -642,7 +642,16 @@ export const en: Messages = {
     "personaliseBody": "Pick a city and a few topics in 30 seconds. Optional.",
     "personaliseCta": "Personalize",
     "dismiss": "Not now",
-    "editFollows": "Edit what I follow"
+    "editFollows": "Edit what I follow",
+    "search": {
+      "label": "Find events",
+      "cityPlaceholder": "City (e.g. Lisbon)",
+      "when": "When",
+      "any": "Any time",
+      "today": "Today",
+      "weekend": "This weekend",
+      "organizer": "Organiser? List or claim an event"
+    }
   },
   "discover": {
     "title": "Discover events",
@@ -683,7 +692,17 @@ export const en: Messages = {
       "budget": "free or up to €{n}",
       "accessible": "the organizer stated accessibility",
       "unknowns": "Anything the source does not state is shown as unknown."
-    }
+    },
+    "chip": {
+      "maxCost": "Up to €{n}"
+    },
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter: {label}",
+    "resetAll": "Reset all",
+    "shareLink": "Share",
+    "linkCopied": "Link copied",
+    "linkFailed": "Could not copy",
+    "nearbyTitle": "Other cities with events"
   },
   "event": {
     "free": "Free",

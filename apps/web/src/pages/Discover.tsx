@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarSearch, SlidersHorizontal } from 'lucide-react';
+import { CalendarSearch, Link2, MapPin, SlidersHorizontal, X } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 import { get, qs } from '../lib/api';
 import { browserTz, localInputToIso, TIMEZONES } from '../lib/format';
@@ -29,6 +29,9 @@ export default function Discover() {
     if (v) n.set(k, v); else n.delete(k);
     setSp(n, { replace: true });
   };
+  // Back/forward or a shared link can change ?q= while the page stays mounted: keep the box in step with the URL.
+  const urlQ = sp.get('q') ?? '';
+  useEffect(() => { if (urlQ !== debouncedQ) setQText(urlQ); /* eslint-disable-next-line */ }, [urlQ]);
   useEffect(() => { if ((sp.get('q') ?? '') !== debouncedQ) { set('q', debouncedQ || null); if (debouncedQ.trim()) track('search_performed'); } /* eslint-disable-next-line */ }, [debouncedQ]);
 
   const from = sp.get('from'); const to = sp.get('to');
@@ -66,6 +69,37 @@ export default function Discover() {
       setEvents([...events, ...d.events]); setMore(d.events.length === PAGE);
     } catch (e) { setError(e); }
   }
+
+  const clearAll = () => { setQText(''); setSp(new URLSearchParams(), { replace: true }); };
+  const [shared, setShared] = useState<'copied' | 'failed' | null>(null);
+  async function share() {
+    const url = window.location.href;
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: t('discover.title'), url }); return; }
+      await navigator.clipboard.writeText(url); setShared('copied');
+    } catch (e) { if ((e as Error).name !== 'AbortError') setShared('failed'); }
+    setTimeout(() => setShared(null), 2500);
+  }
+  // One removable chip per active filter, so each choice can be undone with one tap.
+  const chips: { k: string; label: string }[] = [
+    sp.get('q') && { k: 'q', label: `“${sp.get('q')}”` },
+    sp.get('city') && { k: 'city', label: sp.get('city')! },
+    sp.get('category') && { k: 'category', label: t(`categories.${sp.get('category')}`) },
+    from && { k: 'from', label: `${t('discover.from')} ${from}` },
+    to && { k: 'to', label: `${t('discover.to')} ${to}` },
+    startAfter && { k: 'startAfter', label: `${t('discover.startAfter')} ${startAfter}` },
+    startBefore && { k: 'startBefore', label: `${t('discover.startBefore')} ${startBefore}` },
+    sp.get('maxCost') && { k: 'maxCost', label: t('discover.chip.maxCost', { n: sp.get('maxCost')! }) },
+    ...BOOL_KEYS.map((k) => sp.get(k) === 'true' && { k, label: t(`discover.opt.${k}`) }),
+    sp.get('tz') && { k: 'tz', label: tz },
+  ].filter(Boolean) as { k: string; label: string }[];
+  const removeChip = (k: string) => { if (k === 'q') setQText(''); set(k, null); };
+  // Real alternatives when a chosen city has nothing: other cities with listed events, same country first.
+  const cityQ = sp.get('city')?.trim().toLowerCase();
+  const cityList = cities.data?.cities ?? [];
+  const homeCountry = cityList.find((c) => c.city.toLowerCase() === cityQ)?.country;
+  const nearby = cityQ ? cityList.filter((c) => c.events > 0 && c.city.toLowerCase() !== cityQ)
+    .sort((a, b) => Number(b.country === homeCountry) - Number(a.country === homeCountry) || b.events - a.events).slice(0, 5) : [];
 
   const activeCount = ['city', 'category', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
   // Plain-language explanation of why these results are shown, built only from the filters the visitor chose.
@@ -140,10 +174,29 @@ export default function Discover() {
                 </label>
               ))}
             </fieldset>
-            {activeCount > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setQText(''); setSp(new URLSearchParams(), { replace: true }); }}>{t('common.clearFilters')}</button>}
+            {activeCount > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>{t('common.clearFilters')}</button>}
           </form>
         </aside>
-        <section aria-live="polite" aria-busy={loading}>
+        <section aria-busy={loading}>
+          {chips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mb-3" data-testid="filter-chips">
+              <ul className="contents" aria-label={t('discover.activeFilters')}>
+                {chips.map((c) => (
+                  <li key={c.k}>
+                    <button type="button" className="chip" onClick={() => removeChip(c.k)} aria-label={t('discover.removeFilter', { label: c.label })}>
+                      <span className="max-w-[16rem] truncate">{c.label}</span><X size={14} aria-hidden />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>{t('discover.resetAll')}</button>
+              <button type="button" className="btn btn-outline btn-sm ml-auto" onClick={share} data-testid="share-filters">
+                <Link2 size={16} aria-hidden />{t('discover.shareLink')}
+              </button>
+              <span role="status" className="text-[14px] text-sub basis-full sm:basis-auto sm:order-last">{shared === 'copied' ? t('discover.linkCopied') : shared === 'failed' ? t('discover.linkFailed') : ''}</span>
+            </div>
+          )}
+          <div aria-live="polite">
           {loading && !events ? <Loading rows={4} /> : error && !events ? <ErrorState error={error} onRetry={() => setN((x) => x + 1)} /> : events && events.length ? (
             <>
               <p className="text-sub text-[14px] mb-1">{t('discover.count', { n: events.length })}{more ? '+' : ''}</p>
@@ -156,11 +209,26 @@ export default function Discover() {
             <Empty icon={<CalendarSearch size={28} />} title={activeCount || sp.get('q') ? t('discover.noMatch') : t('home.noEventsTitle')}
               body={t('discover.noMatchBody')}
               action={<div className="flex flex-wrap gap-2 justify-center">
-                {(activeCount > 0 || sp.get('q')) && <button type="button" className="btn btn-outline" onClick={() => { setQText(''); setSp(new URLSearchParams(), { replace: true }); }}>{t('common.clearFilters')}</button>}
+                {(activeCount > 0 || sp.get('q')) && <button type="button" className="btn btn-outline" onClick={clearAll}>{t('common.clearFilters')}</button>}
                 <Link to="/concierge" className="btn btn-outline">{t('discover.askConcierge')}</Link>
                 <Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>
               </div>} />
           )}
+          {!loading && events && events.length === 0 && nearby.length > 0 && (
+            <div className="mt-5" data-testid="nearby-cities">
+              <p className="font-bold text-[15px] mb-2">{t('discover.nearbyTitle')}</p>
+              <ul className="flex flex-wrap gap-2">
+                {nearby.map((c) => (
+                  <li key={`${c.city}-${c.country}`}>
+                    <button type="button" className="chip" onClick={() => set('city', c.city)}>
+                      <MapPin size={14} aria-hidden />{c.city} <span className="text-sub">({c.events})</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          </div>
         </section>
       </div>
     </div>

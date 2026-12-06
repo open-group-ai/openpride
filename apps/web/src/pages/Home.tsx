@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { put } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
-import { ArrowRight, CalendarHeart, Compass, EyeOff, HeartHandshake, Lock, MessageCircle, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { ArrowRight, CalendarHeart, Megaphone, Search, Compass, EyeOff, HeartHandshake, Lock, MessageCircle, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem, Notification } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
 import { Async, Empty, Section } from '../components/ui';
-import { fmtDate, fmtRelative } from '../lib/format';
+import { fmtDate, fmtRelative, presetRange } from '../lib/format';
 import { notificationText } from '../lib/notifications';
 
 function ConciergeBox({ big }: { big?: boolean }) {
@@ -34,6 +34,43 @@ function ConciergeBox({ big }: { big?: boolean }) {
   );
 }
 
+/** One clear discovery action: where and when, straight into Explore with shareable filters. */
+function HeroSearch() {
+  const { t } = useApp();
+  const nav = useNavigate();
+  const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities');
+  const [city, setCity] = useState('');
+  const [when, setWhen] = useState<'any' | 'today' | 'weekend'>('any');
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const p = new URLSearchParams();
+    if (city.trim()) p.set('city', city.trim());
+    const r = presetRange(when);
+    if (r.from) p.set('from', r.from);
+    if (r.to) p.set('to', r.to);
+    nav(`/discover${p.size ? `?${p}` : ''}`);
+  }
+  return (
+    <form className="mt-7 card p-3 flex flex-col gap-3" onSubmit={submit} role="search" aria-label={t('home.search.label')} data-testid="hero-search">
+      <div className="flex flex-col sm:flex-row gap-2">
+        <label htmlFor="hero-city" className="sr-only">{t('common.city')}</label>
+        <input id="hero-city" className="input flex-1" list="hero-city-list" autoComplete="off" placeholder={t('home.search.cityPlaceholder')} value={city} onChange={(e) => setCity(e.target.value)} />
+        <datalist id="hero-city-list">{cities.data?.cities.map((c) => <option key={`${c.city}-${c.country}`} value={c.city}>{`${c.city} (${c.events})`}</option>)}</datalist>
+        <button type="submit" className="btn btn-dark"><Search size={16} aria-hidden />{t('home.ctaDiscover')}</button>
+      </div>
+      <fieldset className="flex flex-wrap gap-2">
+        <legend className="sr-only">{t('home.search.when')}</legend>
+        {(['any', 'today', 'weekend'] as const).map((w) => (
+          <label key={w} className={`chip cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${when === w ? 'is-active' : ''}`}>
+            <input type="radio" name="hero-when" value={w} className="sr-only" checked={when === w} onChange={() => setWhen(w)} />
+            {t(`home.search.${w}`)}
+          </label>
+        ))}
+      </fieldset>
+    </form>
+  );
+}
+
 function Landing() {
   const { t } = useApp();
   useDocumentTitle(t('home.landingTitle'));
@@ -53,9 +90,10 @@ function Landing() {
             <p className="badge badge-accent mb-4">{t('home.eyebrow')}</p>
             <h1 className="text-[36px] sm:text-[52px] font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
-            <div className="flex flex-wrap gap-3 mt-7">
-              <Link to="/discover" className="btn btn-dark">{t('home.ctaDiscover')}</Link>
-              <Link to="/signup" className="btn btn-outline">{t('home.ctaJoin')}</Link>
+            <HeroSearch />
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
+              <Link to="/signup" className="link">{t('home.ctaJoin')}</Link>
+              <Link to="/organize" className="link inline-flex items-center gap-1.5"><Megaphone size={16} aria-hidden />{t('home.search.organizer')}</Link>
             </div>
           </div>
           <ConciergeBox big />
