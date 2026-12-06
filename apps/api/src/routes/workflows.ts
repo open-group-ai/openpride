@@ -1,13 +1,13 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { WORKFLOW_NAMES, workflowConfirmSchema, workflowInputSchemas, workflowStartSchema } from '@openpride/shared';
+import { WORKFLOW_NAMES, workflowConfirmSchema, workflowInputSchemas, workflowReplanSchema, workflowStartSchema } from '@openpride/shared';
 import { q } from '../db.ts';
 import { trackServer } from '../lib/analytics.ts';
 import { requireUser } from '../auth.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
 import { toolRegistryView } from '../ai/tools.ts';
 import { WORKFLOWS } from '../ai/workflowDefs.ts';
-import { cancelWorkflow, confirmWorkflow, getRun, resumeWorkflow, startWorkflow, RUN_COLS } from '../ai/workflows.ts';
+import { cancelWorkflow, confirmWorkflow, getRun, replanWorkflow, resumeWorkflow, startWorkflow, RUN_COLS } from '../ai/workflows.ts';
 
 /** Aggregate counters for a run that just reached `completed` (plans created by the run are counted too). */
 function trackCompletion(run: any, userId: string, req: { headers: any }) {
@@ -57,10 +57,21 @@ export function workflowRoutes(app: FastifyInstance) {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = workflowConfirmSchema.safeParse(req.body ?? {}); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`workflow-exec:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const r = await confirmWorkflow(id, u.id, p.data.steps);
+    const r = await confirmWorkflow(id, u.id, p.data.steps, p.data.digest);
     if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 409).send(r);
     trackCompletion(r.run, u.id, req);
     return r;
+  });
+
+  /** Replan from an existing run with edited filters or set-aside events; revokes an unconfirmed original. */
+  app.post('/api/v1/concierge/runs/:id/replan', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = workflowReplanSchema.safeParse(req.body ?? {}); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`workflow:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await replanWorkflow(id, u.id, p.data.input, p.data.locale ?? u.locale ?? 'pt-PT');
+    if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : r.error === 'invalid_input' ? 400 : 409).send(r);
+    return reply.code(201).send(r);
   });
 
   app.post('/api/v1/concierge/runs/:id/resume', async (req, reply) => {

@@ -168,4 +168,5 @@ export type WorkflowRun = {
   output: { reply: string; outcome: string; missing: string[]; findings: Record<string, any>; proposals: WorkflowProposal[] } | null;
   receipt: WorkflowReceipt | null; error: string | null; attempts: number; max_attempts: number; confirmed_at: string | null; cancel_requested_at: string | null;
   created_at: string; updated_at: string; steps?: WorkflowStep[];
+  confirm_digest?: string | null; confirm_expires_at?: string | null; replanned_from?: string | null;
 };

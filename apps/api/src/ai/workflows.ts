@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { WORKFLOW_NAMES, workflowInputSchemas, type WorkflowName, type WorkflowState } from '@openpride/shared';
 import { one, pool, q, tx } from '../db.ts';
@@ -37,6 +38,19 @@ export const legacyStatus = (s: WorkflowState) =>
 /* ------------------------------------------------------------------ */
 export class BudgetExceeded extends Error {}
 const LEASE_SECONDS = 120;
+/** A proposal can be confirmed for this long; after that the member replans (fresh data, fresh digest). */
+export const CONFIRM_TTL_MIN = 30;
+
+/** Canonical JSON (sorted keys) so the digest is stable across key order. */
+export function canonical(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v as object).sort().map((k) => `${JSON.stringify(k)}:${canonical((v as any)[k])}`).join(',')}}`;
+  return JSON.stringify(v ?? null);
+}
+/** Binds a confirmation to the run, the account and the exact proposed write payload. */
+export const confirmDigest = (runId: string, userId: string, steps: { seq: number; tool: string; input: unknown }[]) =>
+  createHash('sha256').update(canonical({ runId, userId, steps: [...steps].sort((a, b) => a.seq - b.seq).map((s) => ({ seq: s.seq, tool: s.tool, input: s.input })) })).digest('hex');
+const pendingWrites = (runId: string) => q<{ seq: number; tool: string; input: unknown }>(`SELECT seq, tool, input FROM agent_steps WHERE run_id = $1 AND phase = 'execute' AND state = 'pending' ORDER BY seq`, [runId]);
 
 export async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   let t: NodeJS.Timeout;
@@ -103,7 +117,7 @@ const errCode = (e: unknown) => (e instanceof ToolError ? e.code : e instanceof 
 /* Engine                                                              */
 /* ------------------------------------------------------------------ */
 export const RUN_COLS = `id, workflow, state, status, input, output, receipt, error, attempts, max_attempts, budget, usage, idempotency_key,
-  confirmed_at, cancel_requested_at, created_at, updated_at`;
+  confirmed_at, cancel_requested_at, created_at, updated_at, confirm_digest, confirm_expires_at, confirm_method, replanned_from`;
 
 export async function getRun(runId: string, userId: string) {
   const run = await one(`SELECT ${RUN_COLS} FROM agent_runs WHERE id = $1 AND user_id = $2 AND agent = 'workflow'`, [runId, userId]);
@@ -112,7 +126,7 @@ export async function getRun(runId: string, userId: string) {
   return { ...run, steps };
 }
 
-export async function startWorkflow(name: string, userId: string, rawInput: unknown, opts: { locale: string; idempotencyKey?: string }) {
+export async function startWorkflow(name: string, userId: string, rawInput: unknown, opts: { locale: string; idempotencyKey?: string; replannedFrom?: string }) {
   if (!(WORKFLOW_NAMES as readonly string[]).includes(name)) return { error: 'unknown_workflow' as const };
   const parsed = (workflowInputSchemas as Record<string, z.ZodType>)[name].safeParse(rawInput);
   if (!parsed.success) return { error: 'invalid_input' as const, issues: parsed.error.issues.map((i) => i.path.join('.') || i.message) };
@@ -121,9 +135,9 @@ export async function startWorkflow(name: string, userId: string, rawInput: unkn
     if (existing) return { run: await getRun(existing.id, userId), replayed: true };
   }
   const def = WORKFLOWS[name as WorkflowName];
-  const created = await one<{ id: string; budget: Budget }>(`INSERT INTO agent_runs(user_id, agent, status, state, workflow, input, idempotency_key)
-    VALUES ($1,'workflow','running','planning',$2,$3,$4) ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id, budget`,
-    [userId, name, JSON.stringify(parsed.data), opts.idempotencyKey ?? null]);
+  const created = await one<{ id: string; budget: Budget }>(`INSERT INTO agent_runs(user_id, agent, status, state, workflow, input, idempotency_key, replanned_from)
+    VALUES ($1,'workflow','running','planning',$2,$3,$4,$5) ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id, budget`,
+    [userId, name, JSON.stringify(parsed.data), opts.idempotencyKey ?? null, opts.replannedFrom ?? null]);
   if (!created) { // concurrent duplicate start with the same key
     const existing = await one<{ id: string }>(`SELECT id FROM agent_runs WHERE user_id = $1 AND idempotency_key = $2`, [userId, opts.idempotencyKey]);
     return { run: await getRun(existing!.id, userId), replayed: true };
@@ -158,7 +172,9 @@ export async function startWorkflow(name: string, userId: string, rawInput: unkn
     }
     const output = { outcome: plan.outcome, reply: plan.reply, findings: plan.findings, missing: plan.missing, proposals };
     const next: WorkflowState = proposals.length ? 'awaiting_confirmation' : 'completed';
-    await transition(runId, next, `, output = $5, usage = $6`, [JSON.stringify(output), JSON.stringify(usage)]);
+    const digest = proposals.length ? confirmDigest(runId, userId, await pendingWrites(runId)) : null;
+    await transition(runId, next, `, output = $5, usage = $6, confirm_digest = $7, confirm_expires_at = CASE WHEN $7::text IS NULL THEN NULL ELSE now() + interval '${CONFIRM_TTL_MIN} minutes' END`,
+      [JSON.stringify(output), JSON.stringify(usage), digest]);
     await audit(userId, 'workflow.planned', { kind: 'agent_run', id: runId }, { workflow: name, proposals: proposals.length, outcome: plan.outcome }, 'agent');
   } catch (e) {
     await transition(runId, 'failed', `, error = $5, usage = $6`, [errCode(e), JSON.stringify(usage)]);
@@ -166,17 +182,50 @@ export async function startWorkflow(name: string, userId: string, rawInput: unkn
   return { run: await getRun(runId, userId), replayed: false };
 }
 
-/** Member confirms some or all proposed write steps; execution then runs to verification. */
-export async function confirmWorkflow(runId: string, userId: string, selected?: number[]) {
-  const run = await one<{ state: WorkflowState }>(`SELECT state FROM agent_runs WHERE id = $1 AND user_id = $2 AND agent = 'workflow'`, [runId, userId]);
+/**
+ * Member confirms some or all proposed write steps; execution then runs to verification.
+ * The confirmation is exact: it must name this account's run, match the digest of the payload that was shown
+ * (recomputed from storage, so a changed payload cannot run) and arrive before expiry. Clients that predate the
+ * digest (iOS 1.0.0) still get the account, payload-integrity and expiry checks; the receipt records the method.
+ */
+export async function confirmWorkflow(runId: string, userId: string, selected?: number[], digest?: string) {
+  const run = await one<{ state: WorkflowState; confirm_digest: string | null; expired: boolean }>(
+    `SELECT state, confirm_digest, (confirm_expires_at IS NOT NULL AND confirm_expires_at < now()) AS expired FROM agent_runs WHERE id = $1 AND user_id = $2 AND agent = 'workflow'`, [runId, userId]);
   if (!run) return { error: 'not_found' as const };
   if (run.state !== 'awaiting_confirmation') return { error: 'nothing_to_confirm' as const, state: run.state };
-  const claimed = await transition(runId, 'executing', `, confirmed_at = now(), attempts = attempts + 1, lease_until = now() + interval '${LEASE_SECONDS} seconds'`);
+  if (run.expired) return { error: 'confirmation_expired' as const, state: run.state };
+  const pending = await pendingWrites(runId);
+  if (!run.confirm_digest || confirmDigest(runId, userId, pending) !== run.confirm_digest) return { error: 'confirmation_mismatch' as const, state: run.state };
+  if (digest !== undefined && digest !== run.confirm_digest) return { error: 'confirmation_mismatch' as const, state: run.state };
+  if (selected && (!selected.length || selected.some((s) => !pending.some((p) => p.seq === s)))) return { error: 'invalid_steps' as const, state: run.state };
+  const method = digest ? 'digest' : 'legacy_no_digest';
+  const claimed = await transition(runId, 'executing', `, confirmed_at = now(), confirm_method = $5, attempts = attempts + 1, lease_until = now() + interval '${LEASE_SECONDS} seconds'`, [method]);
   if (!claimed) return { error: 'already_confirmed' as const };
   if (selected) await pool.query(`UPDATE agent_steps SET state = 'skipped' WHERE run_id = $1 AND phase = 'execute' AND state = 'pending' AND NOT (seq = ANY($2::int[]))`, [runId, selected]);
-  await audit(userId, 'workflow.confirmed', { kind: 'agent_run', id: runId }, { steps: selected ?? 'all' }, 'user');
+  await audit(userId, 'workflow.confirmed', { kind: 'agent_run', id: runId }, { steps: selected ?? 'all', method }, 'user');
   return executeRun(runId, userId);
 }
+
+/**
+ * Replan with edited inputs (structured selection: exclude events, change window, budget, buffer). The new run is
+ * planned from fresh data with a fresh digest; an unconfirmed original is cancelled, which revokes its confirmation.
+ */
+export async function replanWorkflow(runId: string, userId: string, patch: Record<string, unknown>, locale: string) {
+  const run = await one<{ state: WorkflowState; workflow: string; input: Record<string, unknown> }>(`SELECT state, workflow, input FROM agent_runs WHERE id = $1 AND user_id = $2 AND agent = 'workflow'`, [runId, userId]);
+  if (!run) return { error: 'not_found' as const };
+  if (!REPLANNABLE.includes(run.workflow)) return { error: 'not_replannable' as const, state: run.state };
+  if (run.state === 'executing' || run.state === 'verifying' || run.state === 'planning') return { error: 'busy' as const, state: run.state };
+  const input = Object.fromEntries(Object.entries({ ...run.input, ...patch }).filter(([, v]) => v !== null && v !== undefined));
+  const parsed = (workflowInputSchemas as Record<string, z.ZodType>)[run.workflow].safeParse(input);
+  if (!parsed.success) return { error: 'invalid_input' as const, issues: parsed.error.issues.map((i) => i.path.join('.') || i.message) };
+  if (run.state === 'awaiting_confirmation') {
+    await transition(runId, 'cancelled', `, cancel_requested_at = now(), confirm_digest = NULL`);
+    await pool.query(`UPDATE agent_steps SET state = 'skipped' WHERE run_id = $1 AND state = 'pending'`, [runId]);
+  }
+  await audit(userId, 'workflow.replanned', { kind: 'agent_run', id: runId }, { keys: Object.keys(patch) }, 'user');
+  return startWorkflow(run.workflow, userId, parsed.data, { locale, replannedFrom: runId });
+}
+export const REPLANNABLE = ['plan_weekend', 'plan_with_friends', 'explore_city'];
 
 /** Resume after a failure or a process restart (expired lease). Succeeded steps are never re-run. */
 export async function resumeWorkflow(runId: string, userId: string) {
@@ -202,7 +251,7 @@ export async function cancelWorkflow(runId: string, userId: string) {
     return { ok: true, state: 'executing' as const, cancelRequested: true };
   }
   if (!canTransition(run.state, 'cancelled')) return { error: 'not_cancellable' as const, state: run.state };
-  const ok = await transition(runId, 'cancelled', `, cancel_requested_at = now()`);
+  const ok = await transition(runId, 'cancelled', `, cancel_requested_at = now(), confirm_digest = NULL`);
   if (ok) await pool.query(`UPDATE agent_steps SET state = 'skipped' WHERE run_id = $1 AND state IN ('pending','failed')`, [runId]);
   await audit(userId, 'workflow.cancelled', { kind: 'agent_run', id: runId }, {}, 'user');
   return { ok, state: 'cancelled' as const };
@@ -290,11 +339,11 @@ async function fail(runId: string, userId: string, code: string, fresh: Map<numb
 
 /** Auditable receipt: what was requested, who authorised it, which provider acted, the result and read-back evidence. No secrets. */
 async function buildReceipt(runId: string, userId: string, final: 'completed' | 'failed' | 'cancelled', evidence: Record<number, unknown> = {}) {
-  const run = await one(`SELECT workflow, confirmed_at FROM agent_runs WHERE id = $1`, [runId]);
+  const run = await one(`SELECT workflow, confirmed_at, confirm_method, confirm_digest FROM agent_runs WHERE id = $1`, [runId]);
   const steps = await q(`SELECT seq, tool, state, output, error, attempts, finished_at FROM agent_steps WHERE run_id = $1 AND phase = 'execute' ORDER BY seq`, [runId]);
   return {
     workflow: run.workflow, final, generatedAt: new Date().toISOString(),
-    authorization: { userId, confirmedAt: run.confirmed_at, method: 'explicit_member_confirmation' },
+    authorization: { userId, confirmedAt: run.confirmed_at, method: 'explicit_member_confirmation', binding: run.confirm_method ?? null, payloadDigest: run.confirm_digest ? String(run.confirm_digest).slice(0, 16) : null },
     actions: steps.map((s) => ({
       seq: s.seq, tool: s.tool, provider: getTool(s.tool)?.provider ?? 'unknown', state: s.state, attempts: s.attempts, at: s.finished_at,
       result: s.output, error: s.error, verification: evidence[s.seq] ?? null,

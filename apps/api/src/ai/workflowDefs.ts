@@ -61,12 +61,13 @@ export function buildItinerary(events: ItineraryEvent[], opts: { perDay?: number
 
 /* ---------------------------- shared planning ---------------------------- */
 
-async function searchCity(ctx: PlanCtx, input: { city?: string; from?: string; to?: string; freeOnly?: boolean; accessibleOnly?: boolean; budgetMax?: number | null; categories?: string[] }, limit = 12) {
+async function searchCity(ctx: PlanCtx, input: { city?: string; from?: string; to?: string; freeOnly?: boolean; accessibleOnly?: boolean; budgetMax?: number | null; categories?: string[]; startAfter?: string; startBefore?: string; exclude?: string[] }, limit = 12) {
   const window = input.from ? { from: input.from, to: input.to ?? input.from } : weekendWindow();
   const { city } = await ctx.call('city.resolve', { city: input.city });
   const { events } = await ctx.call('city.search_events', {
     city: city?.name ?? input.city, from: dayStart(window.from), to: dayEnd(window.to < window.from ? window.from : window.to),
     freeOnly: input.freeOnly, accessibleOnly: input.accessibleOnly, budgetMax: input.budgetMax ?? null, categories: input.categories, limit,
+    startAfter: input.startAfter, startBefore: input.startBefore, exclude: input.exclude?.length ? input.exclude : undefined,
   });
   const { places } = city ? await ctx.call('city.search_places', { cityId: city.id, accessibleOnly: input.accessibleOnly, limit: 6 }) : { places: [] as any[] };
   return { city, window, events: events as any[], places: places as any[] };
@@ -86,7 +87,7 @@ const planWeekend: WorkflowDef = {
   plan: async (ctx, input) => {
     if (!input.city) return needCity(ctx);
     const r = await searchCity(ctx, input);
-    const it = buildItinerary(r.events);
+    const it = buildItinerary(r.events, { bufferMin: input.bufferMin });
     const findings = { city: r.city, window: r.window, itinerary: it, places: r.places, alternatives: r.events.filter((e) => !it.slots.some((s) => s.eventId === e.id)).slice(0, 6), notes };
     if (!it.slots.length) {
       return { outcome: 'no_data', findings, missing: [], proposals: [],
@@ -151,7 +152,7 @@ const exploreCity: WorkflowDef = {
     const now = new Date();
     const week = { from: now.toISOString(), to: new Date(now.getTime() + 7 * 86400_000).toISOString() };
     const [{ events }, { places }, overview, { resources }] = [
-      await ctx.call('city.search_events', { city: city.name, ...week, freeOnly: input.freeOnly, accessibleOnly: input.accessibleOnly, limit: 10 }),
+      await ctx.call('city.search_events', { city: city.name, ...week, freeOnly: input.freeOnly, accessibleOnly: input.accessibleOnly, limit: 10, startAfter: input.startAfter, startBefore: input.startBefore, exclude: input.exclude?.length ? input.exclude : undefined }),
       await ctx.call('city.search_places', { cityId: city.id, accessibleOnly: input.accessibleOnly, limit: 10 }),
       await ctx.call('city.overview', { cityId: city.id }),
       await ctx.call('resources.search', { geography: undefined, q: undefined }),

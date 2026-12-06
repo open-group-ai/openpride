@@ -265,7 +265,12 @@ export const es: Messages = {
     "cannot_change_owner": "No se puede cambiar el rol de la persona propietaria.",
     "not_in_org": "Uno de los eventos ya no pertenece a esta organización o no está publicado.",
     "changed_since": "El anuncio se editó después de este cambio, así que no se puede deshacer automáticamente.",
-    "already_undone": "Este cambio ya se deshizo."
+    "already_undone": "Este cambio ya se deshizo.",
+    "confirmation_expired": "Esta propuesta ha caducado. Vuelve a planificar.",
+    "confirmation_mismatch": "La propuesta cambió. No se guardó nada.",
+    "invalid_steps": "Elige solo pasos de esta propuesta.",
+    "not_replannable": "Este tipo de solicitud no se puede replanificar.",
+    "busy": "Seguimos trabajando en esta solicitud. Inténtalo en un momento."
   },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
@@ -2527,7 +2532,9 @@ export const es: Messages = {
       "brief": "Escribe al menos 5 caracteres.",
       "invalid": "Algunos datos no son válidos. Revisa el formulario.",
       "notCancellable": "Esta ejecución ya no se puede cancelar.",
-      "exhausted": "No quedan intentos. Empieza una nueva ejecución."
+      "exhausted": "No quedan intentos. Empieza una nueva ejecución.",
+      "expired": "Esta propuesta ha caducado. Vuelve a planificar para ver una versión actualizada.",
+      "mismatch": "La propuesta cambió desde que la viste. No se guardó nada; vuelve a planificar para revisar la versión actual."
     },
     "state": {
       "planning": "Preparando",
@@ -2637,6 +2644,16 @@ export const es: Messages = {
       "start_invalid": "Fecha de inicio no válida",
       "start_in_past": "La fecha de inicio ya pasó",
       "ends_before_start": "El fin es antes del inicio"
+    },
+    "validUntil": "Esta propuesta es válida hasta las {time}.",
+    "replannedFrom": "Este plan sustituye una versión anterior, que fue cancelada.",
+    "replan": {
+      "open": "Ajustar y volver a planificar",
+      "hint": "Aparta eventos o cambia el horario. Creamos una nueva propuesta para revisar; no se guarda nada sin tu confirmación.",
+      "setAside": "Apartar",
+      "alreadyAside": "{n} evento(s) ya apartados.",
+      "buffer": "Margen entre eventos (minutos)",
+      "go": "Volver a planificar"
     }
   },
   "push": {

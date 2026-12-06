@@ -265,7 +265,12 @@ export const en: Messages = {
     "cannot_change_owner": "The owner’s role can’t be changed.",
     "not_in_org": "One of the events no longer belongs to this organization or is not published.",
     "changed_since": "The listing was edited after this change, so it cannot be undone automatically.",
-    "already_undone": "This change was already undone."
+    "already_undone": "This change was already undone.",
+    "confirmation_expired": "This offer has expired. Please replan.",
+    "confirmation_mismatch": "The offer changed. Nothing was saved.",
+    "invalid_steps": "Choose only steps from this offer.",
+    "not_replannable": "This kind of request can’t be replanned.",
+    "busy": "We’re still working on this request. Try again shortly."
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
@@ -2527,7 +2532,9 @@ export const en: Messages = {
       "brief": "Write at least 5 characters.",
       "invalid": "Some details are not valid. Check the form.",
       "notCancellable": "This run can no longer be cancelled.",
-      "exhausted": "No attempts left. Start a new run."
+      "exhausted": "No attempts left. Start a new run.",
+      "expired": "This offer has expired. Replan to get a fresh version.",
+      "mismatch": "The offer changed since you saw it. Nothing was saved; replan to review the current version."
     },
     "state": {
       "planning": "Planning",
@@ -2637,6 +2644,16 @@ export const en: Messages = {
       "start_invalid": "Invalid start time",
       "start_in_past": "The start time is in the past",
       "ends_before_start": "The end is before the start"
+    },
+    "validUntil": "This offer is valid until {time}.",
+    "replannedFrom": "This plan replaces an earlier version, which was cancelled.",
+    "replan": {
+      "open": "Adjust and replan",
+      "hint": "Set events aside or change the time window. We make a new offer for you to review; nothing is saved until you confirm.",
+      "setAside": "Set aside",
+      "alreadyAside": "{n} event(s) already set aside.",
+      "buffer": "Gap between events (minutes)",
+      "go": "Replan"
     }
   },
   "push": {

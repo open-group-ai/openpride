@@ -5,7 +5,7 @@ import { RESOURCE_CATEGORIES } from '@openpride/shared';
 import { ApiError, get, post } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useQuery } from '../../lib/hooks';
-import { fmtDateTime, fmtMoney, fmtRelative } from '../../lib/format';
+import { fmtDateTime, fmtMoney, fmtRelative, fmtTime } from '../../lib/format';
 import type { Place, Provenance, WorkflowProposal, WorkflowRun, WorkflowState } from '../../lib/types';
 import { TrustBadge } from '../../components/Provenance';
 import { CopyButton, DemoBadge, Field, SignInPrompt, Spinner } from '../../components/ui';
@@ -23,6 +23,56 @@ const DEPENDS: Partial<Record<WorkflowName, { tool: string; required: boolean }[
 };
 type Tool = { name: string; provider: string; capabilityStatus: string };
 const BUSY: WorkflowState[] = ['planning', 'executing', 'verifying'];
+const REPLANNABLE = ['plan_weekend', 'plan_with_friends', 'explore_city'];
+
+/** Structured replanning: set events aside, change the start-time window, budget or travel buffer. Deterministic; nothing is written. */
+function Replan({ run, onReplanned }: { run: WorkflowRun; onReplanned: (r: WorkflowRun) => void }) {
+  const { t, locale, errorText } = useApp();
+  const f = run.output!.findings;
+  const inp = run.input as Record<string, any>;
+  const shown: { id: string; title: string; starts_at: string }[] = [
+    ...(f.itinerary?.slots ?? []).map((s: any) => ({ id: s.eventId, title: s.title, starts_at: s.startsAt })),
+    ...(f.thisWeek ?? []), ...(run.workflow === 'plan_with_friends' ? f.alternatives ?? [] : []),
+  ].filter((e, i, a) => a.findIndex((x) => x.id === e.id) === i);
+  const [aside, setAside] = useState<string[]>([]);
+  const [after, setAfter] = useState<string>(inp.startAfter ?? '');
+  const [before, setBefore] = useState<string>(inp.startBefore ?? '');
+  const [budget, setBudget] = useState<string>(inp.budgetMax != null ? String(inp.budgetMax) : '');
+  const [buffer, setBuffer] = useState<string>(inp.bufferMin != null ? String(inp.bufferMin) : '30');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function go() {
+    setBusy(true); setErr(null);
+    const patch: Record<string, unknown> = { exclude: [...new Set([...(inp.exclude ?? []), ...aside])], startAfter: after || null, startBefore: before || null };
+    if (run.workflow === 'plan_weekend') { patch.budgetMax = budget === '' ? null : Number(budget); patch.bufferMin = Number(buffer || 30); }
+    try { const r = await post<{ run: WorkflowRun }>(`/concierge/runs/${run.id}/replan`, { input: patch, locale }); setAside([]); onReplanned(r.run); }
+    catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <details className="card p-4 text-[14px]">
+      <summary className="cursor-pointer font-semibold min-h-[32px] inline-flex items-center gap-2"><RotateCcw size={16} aria-hidden />{t('workflows.replan.open')}</summary>
+      <div className="flex flex-col gap-3 mt-3">
+        <p className="hint">{t('workflows.replan.hint')}</p>
+        {shown.length > 0 && <fieldset className="flex flex-col gap-1">
+          <legend className="label mb-1">{t('workflows.replan.setAside')}</legend>
+          {shown.map((e) => <label key={e.id} className="check items-start"><input type="checkbox" checked={aside.includes(e.id)} onChange={(x) => setAside((s) => x.target.checked ? [...s, e.id] : s.filter((y) => y !== e.id))} />
+            <span className="break-words min-w-0">{e.title} <span className="text-sub">· {fmtDateTime(e.starts_at, locale)}</span></span></label>)}
+        </fieldset>}
+        {(inp.exclude?.length ?? 0) > 0 && <p className="hint">{t('workflows.replan.alreadyAside', { n: inp.exclude.length })}</p>}
+        <div className="grid grid-cols-2 gap-3 items-end">
+          <Field label={t('discover.startAfter')}>{(p) => <input {...p} type="time" step={900} className="input" value={after} onChange={(e) => setAfter(e.target.value)} />}</Field>
+          <Field label={t('discover.startBefore')}>{(p) => <input {...p} type="time" step={900} className="input" value={before} onChange={(e) => setBefore(e.target.value)} />}</Field>
+          {run.workflow === 'plan_weekend' && <>
+            <Field label={t('workflows.f.budget')}>{(p) => <input {...p} type="number" min={0} inputMode="numeric" className="input" value={budget} onChange={(e) => setBudget(e.target.value)} />}</Field>
+            <Field label={t('workflows.replan.buffer')}>{(p) => <input {...p} type="number" min={0} max={240} step={5} inputMode="numeric" className="input" value={buffer} onChange={(e) => setBuffer(e.target.value)} />}</Field>
+          </>}
+        </div>
+        {err && <p className="err" role="alert">{err}</p>}
+        <button type="button" className="btn btn-primary self-start" disabled={busy} onClick={go}>{busy ? <Loader2 size={18} className="animate-spin" aria-hidden /> : <RotateCcw size={18} aria-hidden />}{t('workflows.replan.go')}</button>
+      </div>
+    </details>
+  );
+}
 
 function useCapabilities() {
   const q = useQuery<{ tools: Tool[] }>('/concierge/tools');
@@ -277,15 +327,19 @@ function Findings({ name, f }: { name: string; f: Record<string, any> }) {
 }
 
 function Proposals({ run, onDone }: { run: WorkflowRun; onDone: (r: WorkflowRun, once?: Record<string, any>) => void }) {
-  const { t, errorText } = useApp();
+  const { t, errorText, locale } = useApp();
   const props: WorkflowProposal[] = run.output?.proposals ?? [];
   const [sel, setSel] = useState<number[]>(props.map((p) => p.seq));
   const [busy, setBusy] = useState<'confirm' | 'cancel' | null>(null);
   const [err, setErr] = useState<string | null>(null);
   async function confirm() {
     setBusy('confirm'); setErr(null);
-    try { const r = await post<{ run: WorkflowRun; returnedOnce?: Record<string, any> }>(`/concierge/runs/${run.id}/confirm`, { steps: sel }); onDone(r.run, r.returnedOnce); }
-    catch (e) { setErr(errorText(e)); } finally { setBusy(null); }
+    // The digest binds this confirmation to exactly what is shown here; the server refuses a changed or expired offer.
+    try { const r = await post<{ run: WorkflowRun; returnedOnce?: Record<string, any> }>(`/concierge/runs/${run.id}/confirm`, { steps: sel, digest: run.confirm_digest ?? undefined }); onDone(r.run, r.returnedOnce); }
+    catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      setErr(code === 'confirmation_expired' ? t('workflows.err.expired') : code === 'confirmation_mismatch' ? t('workflows.err.mismatch') : errorText(e));
+    } finally { setBusy(null); }
   }
   async function cancel() {
     setBusy('cancel'); setErr(null);
@@ -295,7 +349,7 @@ function Proposals({ run, onDone }: { run: WorkflowRun; onDone: (r: WorkflowRun,
   return (
     <div className="card p-4 flex flex-col gap-3 border-accent-line">
       <p className="font-bold flex items-center gap-2"><ShieldCheck size={18} className="text-accent" aria-hidden />{t('workflows.awaiting')}</p>
-      <p className="hint">{t('workflows.awaitingHint')}</p>
+      <p className="hint">{t('workflows.awaitingHint')}{run.confirm_expires_at ? ` ${t('workflows.validUntil', { time: fmtTime(run.confirm_expires_at, locale) })}` : ''}</p>
       <ul className="flex flex-col gap-2">
         {props.map((p) => (
           <li key={p.seq}>
@@ -395,6 +449,8 @@ export function RunView({ run: initial, once: initialOnce = null, onBack }: { ru
         </div>
       )}
       {run.state === 'cancelled' && <p className="notice text-[14px]">{t('workflows.cancelled')}</p>}
+      {run.replanned_from && <p className="hint">{t('workflows.replannedFrom')}</p>}
+      {REPLANNABLE.includes(run.workflow) && (run.state === 'awaiting_confirmation' || run.state === 'completed') && o?.findings && <Replan run={run} onReplanned={(r) => { setRun(r); setOnce(null); }} />}
       {err && <p className="err" role="alert">{err}</p>}
       {run.receipt && <ReceiptView run={run} once={once} />}
       {o?.findings && <Findings name={run.workflow} f={o.findings} />}

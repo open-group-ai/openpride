@@ -334,18 +334,21 @@ export const WORKFLOW_STATES = ['planning', 'awaiting_confirmation', 'executing'
 export type WorkflowState = (typeof WORKFLOW_STATES)[number];
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** Structured selection for replanning: start-time window (event-local) and events the member set aside. */
+const replanFields = { startAfter: hhmm.optional(), startBefore: hhmm.optional(), exclude: z.array(z.string().uuid()).max(30).optional() };
 export const workflowInputSchemas = {
   plan_weekend: z.object({
     city: z.string().trim().min(2).max(80).optional(), from: isoDate.optional(), to: isoDate.optional(),
     budgetMax: z.number().min(0).max(10000).nullable().optional(), freeOnly: z.boolean().optional(), accessibleOnly: z.boolean().optional(),
     categories: z.array(z.enum(EVENT_CATEGORIES)).max(6).optional(), title: z.string().trim().max(120).optional(),
+    ...replanFields, bufferMin: z.number().int().min(0).max(240).optional(),
   }),
   plan_with_friends: z.object({
     city: z.string().trim().min(2).max(80).optional(), from: isoDate.optional(), to: isoDate.optional(),
-    title: z.string().trim().max(120).optional(), freeOnly: z.boolean().optional(), accessibleOnly: z.boolean().optional(),
+    title: z.string().trim().max(120).optional(), freeOnly: z.boolean().optional(), accessibleOnly: z.boolean().optional(), ...replanFields,
     invite: z.object({ expiresInHours: z.number().int().min(1).max(720).default(72), maxUses: z.number().int().min(1).max(50).default(10) }).optional(),
   }),
-  explore_city: z.object({ city: z.string().trim().min(2).max(80).optional(), accessibleOnly: z.boolean().optional(), freeOnly: z.boolean().optional() }),
+  explore_city: z.object({ city: z.string().trim().min(2).max(80).optional(), accessibleOnly: z.boolean().optional(), freeOnly: z.boolean().optional(), ...replanFields }),
   organize_event: z.object({
     text: z.string().trim().max(12000).optional(), url: z.string().url().max(500).optional(), orgId: z.string().uuid().nullable().optional(),
   }).refine((v) => !!(v.text || v.url), { message: 'text or url required' }),
@@ -361,7 +364,8 @@ export const workflowStartSchema = z.object({
   locale: z.enum(LOCALES).optional(),
 });
 /** Confirm all proposed write steps, or a subset by their seq numbers. */
-export const workflowConfirmSchema = z.object({ steps: z.array(z.number().int().min(0).max(100)).max(20).optional() });
+export const workflowConfirmSchema = z.object({ steps: z.array(z.number().int().min(0).max(100)).max(20).optional(), digest: z.string().regex(/^[0-9a-f]{64}$/).optional() });
+export const workflowReplanSchema = z.object({ input: z.record(z.string(), z.unknown()).default({}), locale: z.string().max(10).optional() });
 
 /* ------------------------------------------------------------------ */
 /* Privacy-safe product analytics (OP-EVO-017)                         */

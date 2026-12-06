@@ -263,7 +263,12 @@ export const pt = {
     "cannot_change_owner": "Não é possível mudar a função da pessoa responsável.",
     "not_in_org": "Um dos eventos já não pertence a esta organização ou não está publicado.",
     "changed_since": "O anúncio foi editado depois desta alteração, por isso não pode ser anulada automaticamente.",
-    "already_undone": "Esta alteração já foi anulada."
+    "already_undone": "Esta alteração já foi anulada.",
+    "confirmation_expired": "Esta proposta expirou. Volte a planear.",
+    "confirmation_mismatch": "A proposta mudou. Nada foi guardado.",
+    "invalid_steps": "Escolha apenas passos desta proposta.",
+    "not_replannable": "Este tipo de pedido não pode ser replaneado.",
+    "busy": "Ainda estamos a trabalhar neste pedido. Tente daqui a pouco."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -2525,7 +2530,9 @@ export const pt = {
       "brief": "Escreve pelo menos 5 caracteres.",
       "invalid": "Alguns dados não são válidos. Revê o formulário.",
       "notCancellable": "Esta execução já não pode ser cancelada.",
-      "exhausted": "Já não há tentativas disponíveis. Começa uma nova execução."
+      "exhausted": "Já não há tentativas disponíveis. Começa uma nova execução.",
+      "expired": "Esta proposta expirou. Volte a planear para ver uma versão atualizada.",
+      "mismatch": "A proposta mudou desde que a viu. Nada foi guardado; volte a planear para rever a versão atual."
     },
     "state": {
       "planning": "A preparar",
@@ -2635,6 +2642,16 @@ export const pt = {
       "start_invalid": "Data de início inválida",
       "start_in_past": "A data de início já passou",
       "ends_before_start": "O fim é antes do início"
+    },
+    "validUntil": "Esta proposta é válida até às {time}.",
+    "replannedFrom": "Este plano substitui uma versão anterior, que foi cancelada.",
+    "replan": {
+      "open": "Ajustar e voltar a planear",
+      "hint": "Ponha eventos de parte ou mude o horário. Criamos uma nova proposta para rever; nada é guardado sem a sua confirmação.",
+      "setAside": "Pôr de parte",
+      "alreadyAside": "{n} evento(s) já postos de parte.",
+      "buffer": "Margem entre eventos (minutos)",
+      "go": "Voltar a planear"
     }
   },
   "push": {
