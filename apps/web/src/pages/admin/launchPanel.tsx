@@ -212,7 +212,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
           <p className={`text-[13px] mb-3 ${preview.termsReviewed ? 'text-sub' : 'text-[color:var(--danger)]'}`}>
             {!preview.termsReviewed ? t('admin.launch.imp.termsFirst') : n === 0 ? t('admin.launch.imp.nothing') : t('admin.launch.imp.commitHint')}</p>
           {(s.duplicate ?? 0) > 0 && <p className="hint mb-3">{t('admin.launch.imp.mergeHint')}</p>}
-          <ul className="card divide-y divide-[color:var(--line)] max-h-[50vh] overflow-y-auto">
+          <ul className="card divide-y divide-[color:var(--line)] max-h-[50vh] overflow-y-auto" tabIndex={0} aria-label={t('admin.launch.imp.rowsLabel')}>
             {(preview.batch.rows ?? []).map((r, i) => (
               <li key={`${r.sourceRecordId}-${i}`} className="p-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
                 <span className={`badge shrink-0 self-start ${ACTION_TONE[r.action] ?? ''}`}>{t(`admin.launch.imp.a.${r.action}`)}</span>

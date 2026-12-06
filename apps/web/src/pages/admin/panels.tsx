@@ -41,7 +41,7 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
   const { t } = useApp();
   if (empty) return <p className="text-sub">{t('admin.empty')}</p>;
   return (
-    <div className="card overflow-x-auto">
+    <div className="card overflow-x-auto" tabIndex={0} role="region" aria-label={t('common.scrollableTable')}>
       <table className="table">
         <thead><tr>{head.map((h, i) => <th key={i} scope="col">{h}</th>)}</tr></thead>
         <tbody>{children}</tbody>

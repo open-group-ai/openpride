@@ -580,7 +580,7 @@ function Attendees({ data }: { data: Manage }) {
     <Section title={t('organize.attendees.title')}>
       <p className="hint mb-3">{t('organize.attendees.privacy')}</p>
       {data.attendees.length === 0 ? <p className="text-sub">{t('organize.attendees.none')}</p> : (
-        <div className="card overflow-x-auto">
+        <div className="card overflow-x-auto" tabIndex={0} role="region" aria-label={t('organize.attendees.title')}>
           <table className="table">
             <thead><tr><th scope="col">{t('common.name')}</th><th scope="col">{t('common.status')}</th><th scope="col">{t('common.date')}</th></tr></thead>
             <tbody>
