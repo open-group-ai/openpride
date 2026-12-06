@@ -207,6 +207,17 @@ This pass prepared the specification, read the three Shared Drive logs and revie
 - **Evidence:** `notification-history.db.test.ts` and `news-summary.test.ts`; dev QA 12/12 at 1440 and 390 with axe clean; production `prod4` 14/14.
 - **Docs:** docs-dev `releases/2026-12-06-eleventh-release-news-fix-alert-history.md` (`67b403a`), FEATURES (`d89ec50`).
 
+### Done and independently verified: E2 aggregate pilot metrics and baselines (OP-WEB-011)
+- **Release:** PR open-group-ai/openpride#20 (`6a049ba`, migration `0017_metric_baselines.sql`) and PR open-group-ai/openpride#21 (`d297295`).
+- **Behaviour:**
+  - admin pilot metrics: discovery→detail→plan, confirmed plan actions, correction turnaround, stale inventory, provider error rate, gateway calls per completed workflow, and repeat use;
+  - real accounts only, consented analytics, member counts below 5 suppressed;
+  - audited manual baselines and an automatic weekly baseline, with a comparison view.
+- **Evidence:**
+  - `pilot-metrics.db.test.ts`; dev QA 8/8 at 1440 and 390 with axe clean.
+  - The first production baseline (id 1, `d297295`, 2026-12-06 09:42 UTC) records 1 upcoming public event, 0 stale, a discovery→detail ratio of 2, and a 30-day AI error rate of 0.774, which includes the news failures fixed under OP-WEB-009. Repeat use is suppressed.
+- **Docs:** docs-dev `releases/2026-12-06-twelfth-release-pilot-metrics-baselines.md` (`d773bef`), FEATURES (`ce47874`).
+
 ### Remaining (OP-WEB-004 and the rest of the spec)
 - **B1:** iOS parity for continuity states, alerts, replacement and the alert history filters.
 - **B2 (still open):**
@@ -215,5 +226,44 @@ This pass prepared the specification, read the three Shared Drive logs and revie
 - **B3 (still open):**
   - the iOS client should send the confirmation digest, in the next iOS build;
 - **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
-- **D and E:** modernizing the landing, web and iOS, and the metrics baselines.
+- **D:** modernizing the landing, web and iOS (not started in this pass).
+- **E:**
+  - E2 consented partner and member feedback, which needs the real pilot;
+  - E4 iOS verification on the exact signed revision, which needs App Store Connect and a device.
 - **Device-only rows:** blocked until a physical iPhone is reachable.
+
+## Execution Handoff — Pending (2026-12-06, second pass)
+
+The task file stays in `active/`: the operator's standing goal requires it there while autonomous work continues, and moving it back to `pending/` is refused. This section is the dated handoff that rule E.5 asks for.
+
+**Complete and verified in production this pass**
+- B1: plan continuity, guest itinerary inputs, alert history filters.
+- B2: organizer review queue.
+- B3: bound confirmation, structured replanning, per-user inference budget, metrics and kill switch.
+- E2: pilot metrics and baselines.
+- Bug fixed: news summaries (OP-WEB-009).
+- Evidence is under each "Done" heading above and in the docs-dev releases (sixth through twelfth). The Drive web log has OP-WEB-003 and OP-WEB-005 to OP-WEB-011 completed; OP-WEB-004 is still open.
+
+**Partial**
+- The iOS client should send the confirmation digest in `WorkflowConfirmBody`. The server accepts digestless confirms from 1.0.0 and still checks payload integrity and expiry.
+- iOS parity for continuity states, alerts, replacement and the alert history filters.
+- Both need a new iOS build. 1.0.0 (`202612060001`) was WAITING_FOR_REVIEW at the last verified handoff. App Store Connect browsing was refused by the session classifier, so the current Apple decision is unverified.
+
+**Outstanding, each with its exact dependency**
+- **B2 field-mismatch detection:** depends on C, an authorized feed to compare against.
+- **B2 steward pilot (OP-LP-001):** needs an accountable real steward and authorized supply that pass the City Launch Studio gate.
+- **C, one new authorized feed verified end to end:**
+  - needs a partner-granted feed, or a recorded rights and terms review of the Lisbon municipal Agenda Cultural dataset (https://dados.cm-lisboa.pt/dataset/agenda-cultural-de-lisboa) before activation;
+  - OpenParty RSVP, cancel and waitlist need a versioned scoped API contract from OpenParty;
+  - OpenMedia account linking needs a provider contract;
+  - APNs and Sign in with Apple need Apple credentials and a device.
+- **D, landing, web and iOS modernization:** not started. The landing activation of the Smart App Banner and storefront link depends on OP-LP-002 (a live App Store listing).
+- **E2:** consented partner and member feedback needs the real pilot.
+- **E4:** iOS verification on the exact signed revision.
+- **Device-only rows** (VoiceOver, Dynamic Type, EventKit, iPad, startup on a physical device): need a reachable physical iPhone with the signed build.
+
+**Resume conditions**
+- Continue D on web without new dependencies, starting from the release review checklist at 1440 and 390 with axe.
+- Start C as soon as a partner feed or the dataset rights review is recorded.
+- Resume iOS once App Review status is readable and a device is reachable.
+
