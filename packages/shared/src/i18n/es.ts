@@ -1673,7 +1673,8 @@ export const es: Messages = {
       "places": "Lugares",
       "cities": "Ciudades",
       "launch": "Lanzamiento de ciudades",
-      "capabilities": "Capacidades"
+      "capabilities": "Capacidades",
+      "metrics": "Métricas del piloto"
     },
     "overview": {
       "note": "Los números solo cuentan cuentas reales y contenidos que no son de demostración, salvo que se indique otra cosa.",
@@ -2143,6 +2144,36 @@ export const es: Messages = {
         "degraded": "Degradado",
         "unavailable": "No disponible",
         "not_configured": "No configurado"
+      }
+    },
+    "metrics": {
+      "intro": "Totales agregados de cuentas reales (cuentas sintéticas y de prueba excluidas). Las visualizaciones vienen solo de la analítica consentida. Sin identidades, búsquedas ni ubicación.",
+      "window": "Ventana",
+      "days": "{n} días",
+      "label": "Nombre de la referencia",
+      "capture": "Guardar referencia",
+      "captured": "Referencia guardada",
+      "comparedTo": "Comparado con «{label}» ({date}).",
+      "noBaseline": "Aún no hay referencia para esta ventana. Guarda una antes de lanzar cambios.",
+      "suppressed": "Menos de {k} miembros activos: las cifras de uso repetido se ocultan para proteger a las personas.",
+      "metric": "Métrica",
+      "current": "Actual",
+      "baseline": "Referencia",
+      "change": "Variación",
+      "history": "Referencias guardadas",
+      "revision": "Versión",
+      "sec": {
+        "funnel": "Descubrimiento → detalle → plan",
+        "plans": "Acciones de plan confirmadas",
+        "corrections": "Correcciones de eventos",
+        "inventory": "Inventario desactualizado",
+        "providers": "Errores de proveedores",
+        "cost": "Coste por flujo completado",
+        "repeatUse": "Uso repetido"
+      },
+      "note": {
+        "funnel": "Las visualizaciones vienen solo de la analítica consentida (DNT/GPC y miembros sin consentimiento excluidos); las adiciones a planes son de cuentas reales, así que los ratios son orientativos.",
+        "cost": "El coste se mide en llamadas y tokens del gateway; los precios pertenecen al gateway."
       }
     }
   },

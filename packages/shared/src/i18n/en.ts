@@ -1673,7 +1673,8 @@ export const en: Messages = {
       "places": "Places",
       "cities": "Cities",
       "launch": "City launch",
-      "capabilities": "Capabilities"
+      "capabilities": "Capabilities",
+      "metrics": "Pilot metrics"
     },
     "overview": {
       "note": "The numbers only count real accounts and non-demo content, unless stated otherwise.",
@@ -2143,6 +2144,36 @@ export const en: Messages = {
         "degraded": "Degraded",
         "unavailable": "Unavailable",
         "not_configured": "Not configured"
+      }
+    },
+    "metrics": {
+      "intro": "Aggregate totals from real accounts (synthetic and test accounts excluded). Views come from consented analytics only. No identities, queries or location.",
+      "window": "Window",
+      "days": "{n} days",
+      "label": "Baseline name",
+      "capture": "Save baseline",
+      "captured": "Baseline saved",
+      "comparedTo": "Compared with “{label}” ({date}).",
+      "noBaseline": "No baseline for this window yet. Save one before releasing changes.",
+      "suppressed": "Fewer than {k} active members: repeat-use numbers are hidden to protect individuals.",
+      "metric": "Metric",
+      "current": "Current",
+      "baseline": "Baseline",
+      "change": "Change",
+      "history": "Saved baselines",
+      "revision": "Revision",
+      "sec": {
+        "funnel": "Discovery → detail → plan",
+        "plans": "Confirmed plan actions",
+        "corrections": "Listing corrections",
+        "inventory": "Stale inventory",
+        "providers": "Provider errors",
+        "cost": "Cost per completed workflow",
+        "repeatUse": "Repeat use"
+      },
+      "note": {
+        "funnel": "Views come from consented analytics only (DNT/GPC and non-consenting members excluded); plan adds are real-account rows, so ratios are indicative.",
+        "cost": "Cost is reported in gateway calls and tokens; the gateway owns pricing."
       }
     }
   },

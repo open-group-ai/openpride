@@ -1671,7 +1671,8 @@ export const pt = {
       "places": "Locais",
       "cities": "Cidades",
       "launch": "Lançamento de cidades",
-      "capabilities": "Capacidades"
+      "capabilities": "Capacidades",
+      "metrics": "Métricas do piloto"
     },
     "overview": {
       "note": "Os números contam apenas contas reais e conteúdos não demo, exceto quando indicado.",
@@ -2141,6 +2142,36 @@ export const pt = {
         "degraded": "Degradado",
         "unavailable": "Indisponível",
         "not_configured": "Não configurado"
+      }
+    },
+    "metrics": {
+      "intro": "Totais agregados de contas reais (contas sintéticas e de teste excluídas). As visualizações vêm apenas da análise consentida. Sem identidades, pesquisas nem localização.",
+      "window": "Janela",
+      "days": "{n} dias",
+      "label": "Nome da referência",
+      "capture": "Guardar referência",
+      "captured": "Referência guardada",
+      "comparedTo": "Comparado com “{label}” ({date}).",
+      "noBaseline": "Ainda não há referência para esta janela. Guarde uma antes de lançar alterações.",
+      "suppressed": "Menos de {k} membros ativos: os números de uso repetido ficam ocultos para proteger as pessoas.",
+      "metric": "Métrica",
+      "current": "Atual",
+      "baseline": "Referência",
+      "change": "Variação",
+      "history": "Referências guardadas",
+      "revision": "Versão",
+      "sec": {
+        "funnel": "Descoberta → detalhe → plano",
+        "plans": "Ações de plano confirmadas",
+        "corrections": "Correções de eventos",
+        "inventory": "Inventário desatualizado",
+        "providers": "Erros de fornecedores",
+        "cost": "Custo por fluxo concluído",
+        "repeatUse": "Uso repetido"
+      },
+      "note": {
+        "funnel": "As visualizações vêm só da análise consentida (DNT/GPC e membros sem consentimento excluídos); as adições a planos são de contas reais, por isso os rácios são indicativos.",
+        "cost": "O custo é medido em chamadas e tokens do gateway; os preços pertencem ao gateway."
       }
     }
   },
