@@ -111,7 +111,7 @@ export default function Discover() {
               <div className="field"><label className="hint" htmlFor="f-to">{t('discover.to')}</label>
                 <input id="f-to" type="date" className="input !px-2" value={to ?? ''} min={from ?? undefined} onChange={(e) => set('to', e.target.value || null)} /></div>
             </fieldset>
-            <fieldset className="grid grid-cols-2 gap-2">
+            <fieldset className="grid grid-cols-2 gap-2 items-end">
               <legend className="label mb-1.5">{t('discover.window')}</legend>
               <div className="field"><label className="hint" htmlFor="f-after">{t('discover.startAfter')}</label>
                 <input id="f-after" type="time" step={900} className="input !px-2" value={startAfter ?? ''} onChange={(e) => set('startAfter', e.target.value || null)} /></div>
