@@ -1127,7 +1127,8 @@ export const pt = {
       "volunteer_shift_changed": "O horário do seu turno em “{title}” mudou.",
       "source_changes_pending": "A fonte «{title}» tem {n} {n|alteração|alterações} à espera de revisão. Abre Admin › Lançamento de cidades para pré-visualizar e importar.",
       "org_invited": "Convidaram-te para a equipa de «{title}» como {role}. Aceita ou recusa em Organizar.",
-      "org_invite_accepted": "{from} aceitou o convite e entrou na equipa como {role}."
+      "org_invite_accepted": "{from} aceitou o convite e entrou na equipa como {role}.",
+      "moderation_overdue": "{n} {n|denúncia passou|denúncias passaram} o prazo de revisão. Abre Admin › Moderação."
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -1627,7 +1628,8 @@ export const pt = {
         "outbox_pending": "Envios pendentes",
         "outbox_dead": "Envios falhados",
         "ai_calls_24h": "Pedidos de IA (24 h)",
-        "ai_failures_24h": "Falhas de IA (24 h)"
+        "ai_failures_24h": "Falhas de IA (24 h)",
+        "overdue_reports": "Denúncias em atraso"
       }
     },
     "users": {
@@ -1696,7 +1698,10 @@ export const pt = {
         "dismiss": "Arquivar denúncia",
         "hide": "Ocultar conteúdo denunciado",
         "suspend_author": "Suspender autor(a) e ocultar conteúdo"
-      }
+      },
+      "overdue": "Prazo de revisão ultrapassado ({t})",
+      "due": "Prazo de revisão: {t}",
+      "slaNote": "Prazos de revisão: prioridade 1 em 4 horas, prioridade 2 em 24 horas, restantes em 72 horas. Os casos em atraso aparecem primeiro e a equipa é avisada uma vez."
     },
     "appeals": {
       "none": "Não há recursos por decidir.",

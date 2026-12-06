@@ -163,3 +163,28 @@ test('stale auto-hide: kill switch and missing confirmations unlist imported eve
   await staleSweep();
   assert.equal((await vis(fresh.id)).visibility, 'private');
 });
+
+test('review deadlines: overdue reports come first, are counted, and moderators are told once', { skip }, async () => {
+  const mod = await mkUser('{member,moderator}'); const reporter = await mkUser();
+  const { escalateOverdueReports } = await import('../src/lib/moderation.ts');
+  const mk = async (target: string, priority: number, ageHours: number) => (await pool.query(`INSERT INTO reports(reporter_id, target_kind, target_id, reason, priority, created_at)
+    VALUES ($1,'user',$2,'spam',$3, now() - make_interval(hours => $4)) RETURNING id`, [reporter.id, target, priority, ageHours])).rows[0].id;
+  const other = await mkUser();
+  const fresh = await mk(mod.id, 2, 1); const late = await mk(other.id, 1, 5);
+  try {
+    const list = (await call('GET', '/api/v1/admin/reports', mod)).json().reports;
+    const iLate = list.findIndex((r: any) => r.id === late); const iFresh = list.findIndex((r: any) => r.id === fresh);
+    assert.ok(iLate >= 0 && iFresh >= 0 && iLate < iFresh);
+    assert.equal(list[iLate].overdue, true); assert.equal(list[iFresh].overdue, false);
+    assert.ok(new Date(list[iFresh].due_at).getTime() > Date.now());
+    assert.ok((await call('GET', '/api/v1/admin/overview', mod)).json().counts.overdue_reports >= 1);
+    const first = await escalateOverdueReports();
+    assert.ok(first.escalated >= 1);
+    const n = async () => (await pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'moderation.overdue'`, [mod.id])).rows[0].n;
+    assert.equal(await n(), 1);
+    assert.ok((await pool.query('SELECT escalated_at FROM reports WHERE id = $1', [late])).rows[0].escalated_at);
+    assert.equal((await pool.query('SELECT escalated_at FROM reports WHERE id = $1', [fresh])).rows[0].escalated_at, null);
+    await escalateOverdueReports();
+    assert.equal(await n(), 1); // never escalated twice
+  } finally { await pool.query('DELETE FROM reports WHERE id = ANY($1)', [[fresh, late]]); }
+});

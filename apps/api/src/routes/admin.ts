@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { applyHide, targetOwner } from '../lib/moderation.ts';
+import { applyHide, REPORT_DUE, targetOwner } from '../lib/moderation.ts';
 import { z } from 'zod';
 import { one, pool, q, tx } from '../db.ts';
 import { requireRole } from '../auth.ts';
@@ -20,6 +20,7 @@ export function adminRoutes(app: FastifyInstance) {
       (SELECT count(*)::int FROM events WHERE status = 'published' AND starts_at > now() AND is_demo = false) AS upcoming_events,
       (SELECT count(*)::int FROM organizations WHERE is_demo = false) AS orgs,
       (SELECT count(*)::int FROM reports WHERE status = 'open') AS open_reports,
+      (SELECT count(*)::int FROM reports r WHERE r.status = 'open' AND ${REPORT_DUE()} < now()) AS overdue_reports,
       (SELECT count(*)::int FROM appeals WHERE status = 'open') AS open_appeals,
       (SELECT count(*)::int FROM org_claims WHERE status = 'open') AS open_claims,
       (SELECT count(*)::int FROM news_items WHERE status = 'review') AS news_review,
@@ -124,7 +125,7 @@ export function adminRoutes(app: FastifyInstance) {
   app.get('/api/v1/admin/reports', async (req, reply) => {
     if (!requireRole(req, reply, 'moderator')) return;
     const status = ((req.query as any).status ?? 'open') as string;
-    const reports = await q(`SELECT r.id, r.target_kind, r.target_id, r.reason, r.details, r.status, r.priority, r.triage, r.resolution, r.created_at,
+    const reports = await q(`SELECT r.id, r.target_kind, r.target_id, r.reason, r.details, r.status, r.priority, r.triage, r.resolution, r.created_at, ${REPORT_DUE()} AS due_at, (r.status = 'open' AND ${REPORT_DUE()} < now()) AS overdue,
         CASE r.target_kind
           WHEN 'post' THEN (SELECT left(body, 500) FROM posts WHERE id::text = r.target_id)
           WHEN 'comment' THEN (SELECT left(body, 500) FROM comments WHERE id::text = r.target_id)
@@ -134,7 +135,7 @@ export function adminRoutes(app: FastifyInstance) {
           WHEN 'organization' THEN (SELECT name FROM organizations WHERE id::text = r.target_id)
           WHEN 'news' THEN (SELECT title FROM news_items WHERE id::text = r.target_id) END AS target_preview,
         (SELECT count(*)::int FROM reports r2 WHERE r2.target_kind = r.target_kind AND r2.target_id = r.target_id) AS report_count
-      FROM reports r WHERE r.status = $1 ORDER BY r.priority, r.created_at LIMIT 100`, [['open', 'actioned', 'dismissed'].includes(status) ? status : 'open']);
+      FROM reports r WHERE r.status = $1 ORDER BY (r.status = 'open' AND ${REPORT_DUE()} < now()) DESC, r.priority, r.created_at LIMIT 100`, [['open', 'actioned', 'dismissed'].includes(status) ? status : 'open']);
     return { reports };
   });
   app.post('/api/v1/admin/reports/:id/resolve', async (req, reply) => {

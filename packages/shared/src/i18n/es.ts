@@ -1129,7 +1129,8 @@ export const es: Messages = {
       "volunteer_shift_changed": "Ha cambiado el horario de tu turno en “{title}”.",
       "source_changes_pending": "La fuente «{title}» tiene {n} {n|cambio|cambios} pendientes de revisión. Abre Admin › Lanzamiento de ciudades para previsualizar e importar.",
       "org_invited": "Te invitaron al equipo de «{title}» como {role}. Acepta o rechaza en Organizar.",
-      "org_invite_accepted": "{from} aceptó tu invitación y se unió al equipo como {role}."
+      "org_invite_accepted": "{from} aceptó tu invitación y se unió al equipo como {role}.",
+      "moderation_overdue": "{n} {n|denuncia ha superado|denuncias han superado} el plazo de revisión. Abre Admin › Moderación."
     },
     "orgRoles": {
       "owner": "propietario",
@@ -1629,7 +1630,8 @@ export const es: Messages = {
         "outbox_pending": "Envíos pendientes",
         "outbox_dead": "Envíos fallidos",
         "ai_calls_24h": "Solicitudes de IA (24 h)",
-        "ai_failures_24h": "Fallos de IA (24 h)"
+        "ai_failures_24h": "Fallos de IA (24 h)",
+        "overdue_reports": "Denuncias vencidas"
       }
     },
     "users": {
@@ -1698,7 +1700,10 @@ export const es: Messages = {
         "dismiss": "Archivar denuncia",
         "hide": "Ocultar contenido denunciado",
         "suspend_author": "Suspender a la autoría y ocultar contenido"
-      }
+      },
+      "overdue": "Revisión vencida (plazo {t})",
+      "due": "Plazo de revisión: {t}",
+      "slaNote": "Plazos de revisión: prioridad 1 en 4 horas, prioridad 2 en 24 horas, el resto en 72 horas. Los casos vencidos aparecen primero y se avisa al equipo una vez."
     },
     "appeals": {
       "none": "No hay recursos por resolver.",

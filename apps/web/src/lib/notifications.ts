@@ -2,7 +2,7 @@ import { fmtDateTime } from './format';
 import type { Notification } from './types';
 
 const NOTIF_KINDS = ['rsvp.promoted', 'plan.invited', 'group.join_request', 'group.approved', 'group.invited', 'org.added', 'org.claim_approved', 'org.claim_rejected',
-  'report.resolved', 'moderation.action', 'appeal.decided', 'event.cancelled', 'event.rescheduled', 'event.announcement', 'event.reminder', 'digest.ready', 'volunteer.message', 'volunteer.shift_changed', 'source.changes_pending', 'org.invited', 'org.invite_accepted'];
+  'report.resolved', 'moderation.action', 'appeal.decided', 'event.cancelled', 'event.rescheduled', 'event.announcement', 'event.reminder', 'digest.ready', 'volunteer.message', 'volunteer.shift_changed', 'source.changes_pending', 'org.invited', 'org.invite_accepted', 'moderation.overdue'];
 
 export function notificationText(n: Notification, t: (k: string, v?: Record<string, string | number>) => string, locale: string) {
   const p = n.payload ?? {};
