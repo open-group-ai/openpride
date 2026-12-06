@@ -87,3 +87,60 @@ Use official assets, licensed imagery, concise labels, meaningful motion with re
 ## Execution Handoff — Pending (2026-12-07)
 
 Prepared the specification and reconciled GitHub and all five Drive logs. Android and Chrome source/store identity remains unverified and their QA logs are empty. No product implementation, store record creation, deployment or issue closure took place in this planning pass. Confirm repository and store identity, finish transcript coverage and coordinate existing owners, then start with the shared capture contract and staging web journey. Existing pilot inventory/steward, AgendaLX activation, signed iOS device, and upstream contract dependencies remain with their original tasks.
+
+## Execution Handoff — Pending (2026-12-06)
+
+Implementation pass. All five Drive logs were reconciled and read back. The outcome is **pending**: the remaining work needs store accounts, signing material, physical devices or other owners.
+
+### Complete and verified
+
+- **Capture and continuation contract v1** (shared server contract): guest-safe `/captures/check`, member create, draft PATCH with a revision check, idempotent confirm into a new or existing plan, account-bound `/capture/r/` resume links, discard, `source_surface`. Merged in https://github.com/open-group-ai/openpride/pull/29 (merge commit `a9bae90`) and deployed to production. Production was verified signed-out only.
+- **Web**: capture journey with one next action per state, PWA share target, and a hero entry on the landing page ("Save an event from a link") with a trust line. Drive Web OP-WEB-015 and Landing OP-LP-004 are completed.
+- **Chrome extension**: https://github.com/open-group-ai/openpride-chrome-extension at `87c0acf` (develop = main, CI green).
+  - MV3 with `activeTab` only, no host permissions, `incognito: not_allowed`, no storage, and a strict policy check in CI.
+  - Tests: vitest 4/4 and Playwright e2e 6/6 against the unpacked extension.
+  - Drive Chrome OP-CHR-V01–V03 are verified.
+- **Android app**: https://github.com/open-group-ai/openpride-android at `9cf6948` (develop = main, private).
+  - Kotlin/Compose, package `run.openpride.app`, minSdk 26, targetSdk 35, one typed API client, a Keystore-encrypted session, Sharesheet intake, App Link filters, and EN/PT/ES strings from one source.
+  - Unit tests 18/18; lint has 0 errors; self-hosted CI is green.
+  - Emulator runs on Android 15 / API 35 (Pixel 6 profile): guest journey 13/13 on the prod debug build; signed-in journey 18/18 on the staging debug build against dev with a synthetic account.
+  - The signed-in run found one real bug, OP-AND-001: a failed confirm rendered its error off-screen. Fixed in `9cf6948`; logged in Drive Android as completed, with verified entries V01–V04.
+  - All synthetic dev data was deleted; the check returned 0 rows.
+- **Docs and inventory**:
+  - docs-dev-openpride `d75f53a` (release notes and the `captures` API section);
+  - index-openpride `14998d8` (FEATURES rows and repositories).
+
+### Partial or outstanding
+
+- **Android distribution**:
+  - Play publisher account (OP-AND-B01);
+  - upload keystore and Play App Signing (B02); the release AAB is currently unsigned;
+  - `assetlinks.json` and App Link verification on the signed build (B03);
+  - physical-device performance baseline (B04);
+  - TalkBack spoken-output pass (B05).
+- **Chrome**: Chrome Web Store developer account and listing (OP-CHR-001). The deterministic zip is ready. Submission, approval and distribution are separate steps.
+- **Landing install links (OP-LP-002)**: App Store, Play and Chrome links stay inactive until each listing is verified live.
+- **Web (OP-WEB-016)**: staff tooling for failed or stale captures, AASA `/capture/*` for iOS universal links, and Concierge intents.
+- **iOS**: paste/link capture, a Share Extension and the signed device checks. Not started here; coordinate with the active native work on mac128.
+- **Other owners**: OpenParty and OpenMedia upstream contracts (PRs required), pilot steward and inventory, consented aggregate metrics before widening a pilot.
+
+### Attempts and errors (resolved)
+
+- **Android CI**:
+  - the runner had no Java;
+  - setup-java could not write to the shared tool cache;
+  - AGP needed build-tools 34;
+  - concurrent jobs left half-installed SDK packages.
+
+  Fixed with a pinned Temurin tarball, a flock and repair step, and pinned cmdline-tools with a sha256 check.
+- **Emulator**: TCG was too slow, so KVM was used via `setpriv --groups=…,991`. The test driver needed quoting and IME-timing fixes.
+- **openpride develop CI at `83a70d1`**: failed on a runner-side read-only filesystem (pnpm store on open-group-super-cluster-69). The other CI run on the same commit passed. A rerun was requested.
+
+### Resume conditions
+
+1. **Play**: the owner creates the Play account and the upload keystore (in 1Password). Then:
+   - set the `OP_UPLOAD_*` variables and run `bundleProdRelease`;
+   - publish `assetlinks.json`;
+   - verify App Links, TalkBack and performance on the exact signed build on a physical device, through an internal track.
+2. **Chrome**: the owner creates the Chrome Web Store account. Then submit the zip and verify the installed listing before enabling the landing link.
+3. **Next code slices**: OP-WEB-016 staff tooling and AASA, then iOS capture via master-execute.

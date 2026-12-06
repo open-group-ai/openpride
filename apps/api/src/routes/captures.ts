@@ -57,6 +57,8 @@ function toInstant(local: string | null, tz: string | null): string | null {
 let fetcher: Fetcher = safeGetText;
 /** Test seam: replace the outbound page fetcher (production always uses the SSRF-guarded safeGetText). */
 export const setCaptureFetcher = (f: Fetcher | null) => { fetcher = f ?? safeGetText; };
+/** The fetcher in effect (staff retry uses the same one as member intake). */
+export const captureFetcher = (): Fetcher => fetcher;
 
 export function captureRoutes(app: FastifyInstance) {
   const off = (reply: any) => reply.code(503).send({ error: 'capture_disabled' });

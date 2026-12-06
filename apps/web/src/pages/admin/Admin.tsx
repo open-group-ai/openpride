@@ -3,7 +3,7 @@ import { ShieldOff } from 'lucide-react';
 import { useApp } from '../../lib/app';
 import { useDocumentTitle } from '../../lib/hooks';
 import { Empty, PageHeader, RequireAuth } from '../../components/ui';
-import { AiPanel, AppealsPanel, AuditPanel, FlagsPanel, IntegrationsPanel, JobsPanel, ModerationPanel, NewsPanel, OrgsPanel, OutboxPanel, OverviewPanel, UsersPanel } from './panels';
+import { AiPanel, AppealsPanel, AuditPanel, CapturesPanel, FlagsPanel, IntegrationsPanel, JobsPanel, ModerationPanel, NewsPanel, OrgsPanel, OutboxPanel, OverviewPanel, UsersPanel } from './panels';
 import { CapabilitiesPanel, CitiesAdminPanel, CorrectionsPanel, PlacesAdminPanel } from './graphPanels';
 import { AnalyticsPanel } from './analyticsPanel';
 import { PilotMetricsPanel } from './pilotMetricsPanel';
@@ -17,6 +17,7 @@ const TABS = [
   { id: 'appeals', roles: ['moderator'], C: AppealsPanel },
   { id: 'news', roles: ['editor'], C: NewsPanel },
   { id: 'corrections', roles: ['moderator'], C: CorrectionsPanel },
+  { id: 'captures', roles: ['moderator'], C: CapturesPanel },
   { id: 'places', roles: ['moderator'], C: PlacesAdminPanel },
   { id: 'cities', roles: ['moderator'], C: CitiesAdminPanel },
   { id: 'launch', roles: ['moderator'], C: LaunchPanel },

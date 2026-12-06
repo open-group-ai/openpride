@@ -9,9 +9,9 @@ process.env.AI_GATEWAY_URL = '';
 let app: any; let pool: any; let routes: any;
 const users: string[] = [];
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-async function mkUser() {
-  const id = (await pool.query(`INSERT INTO users(email, display_name, account_type, roles, email_verified_at) VALUES ($1,'Capture test (QA synthetic)','real','{member}', now()) RETURNING id`,
-    [`capture-${randomBytes(4).toString('hex')}@mail.pt`])).rows[0].id;
+async function mkUser(roles = '{member}') {
+  const id = (await pool.query(`INSERT INTO users(email, display_name, account_type, roles, email_verified_at) VALUES ($1,'Capture test (QA synthetic)','real',$2, now()) RETURNING id`,
+    [`capture-${randomBytes(4).toString('hex')}@mail.pt`, roles])).rows[0].id;
   users.push(id);
   const raw = randomBytes(24).toString('base64url'); const csrf = randomBytes(12).toString('base64url');
   await pool.query(`INSERT INTO sessions(id, user_id, csrf, expires_at) VALUES ($1,$2,$3, now() + interval '1 day')`, [sha(raw), id, csrf]);
@@ -205,4 +205,52 @@ test('unsupported source → manual path; handoff is short-lived, account-bound 
   // Account deletion removes captures (cascade).
   await pool.query('DELETE FROM users WHERE id = $1', [a.id]);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM captures WHERE owner_id = $1', [a.id])).rows[0].n, 0);
+});
+
+test('staff: failed and stale captures are listed redacted; scoped retry fills only empty untouched fields; audited', { skip }, async () => {
+  routes.setCaptureFetcher(fakeFetch); // an earlier test leaves a throwing fetcher installed
+  const member = await mkUser(); const mod = await mkUser('{member,moderator}');
+  const host = `staff-${randomBytes(3).toString('hex')}.pt`;
+  const url = `https://${host}/agenda/evento-privado-123`;
+  // Source down at intake → manual capture (a "failed" one).
+  pages[url] = null;
+  const cap = (await call('POST', '/api/v1/captures', member, { url })).json().capture;
+  assert.equal(cap.state, 'manual');
+  // Members cannot use staff tools.
+  assert.equal((await call('GET', '/api/v1/admin/captures', member)).statusCode, 403);
+  const list = (await call('GET', '/api/v1/admin/captures', mod)).json();
+  const row = list.captures.find((c: any) => c.id === cap.id);
+  assert.ok(row, 'failed capture listed'); assert.equal(row.failed, true); assert.equal(row.host, host);
+  assert.ok(list.counts.failed >= 1);
+  // Redaction: no owner, no URL path, no draft values.
+  const raw = JSON.stringify(row);
+  assert.ok(!raw.includes('evento-privado') && !raw.includes(member.id) && !('url' in row) && !('draft' in row) && !('owner_id' in row));
+  assert.match(row.path_hash, /^[0-9a-f]{10}$/);
+  // The member fills in the venue; the source then comes back.
+  const ed = (await call('PATCH', `/api/v1/captures/${cap.id}`, member, { revision: 1, venue: 'Member venue' })).json().capture;
+  assert.equal(ed.revision, 2);
+  pages[url] = { status: 200, body: PAGE };
+  const r = await call('POST', `/api/v1/admin/captures/${cap.id}/retry`, mod);
+  assert.equal(r.statusCode, 200);
+  const body = r.json();
+  assert.equal(body.result, 'filled');
+  assert.ok(body.fields.includes('title') && body.fields.includes('starts_at'));
+  assert.ok(!body.fields.includes('venue'), 'member-edited field never overwritten');
+  const after = (await call('GET', `/api/v1/captures/${cap.id}`, member)).json().capture;
+  assert.equal(after.draft.venue, 'Member venue'); assert.equal(after.draft.title, 'Drag & Disco Night');
+  assert.equal(after.revision, 3, 'revision bumps so open clients see the change');
+  // Rate limited per capture.
+  assert.equal((await call('POST', `/api/v1/admin/captures/${cap.id}/retry`, mod)).statusCode, 429);
+  // Audit trail, without URL or draft values.
+  const hist = (await call('GET', `/api/v1/admin/captures/${cap.id}/history`, mod)).json().events;
+  assert.equal(hist[0].action, 'admin.capture_retry'); assert.equal(hist[0].meta.result, 'filled'); assert.equal(hist[0].meta.host, host);
+  assert.ok(!JSON.stringify(hist).includes('evento-privado'));
+  // Stale filter and non-retryable states.
+  await pool.query(`UPDATE captures SET updated_at = now() - interval '4 days' WHERE id = $1`, [cap.id]);
+  assert.ok((await call('GET', '/api/v1/admin/captures?filter=stale', mod)).json().captures.some((c: any) => c.id === cap.id));
+  await pool.query(`UPDATE captures SET state = 'confirmed' WHERE id = $1`, [cap.id]);
+  await pool.query(`DELETE FROM rate_limits WHERE bucket = $1`, [`admin-capture-retry:${cap.id}`]);
+  const nr = await call('POST', `/api/v1/admin/captures/${cap.id}/retry`, mod);
+  assert.equal(nr.statusCode, 409);
+  assert.equal((await call('POST', '/api/v1/admin/captures/not-a-uuid/retry', mod)).statusCode, 404);
 });
