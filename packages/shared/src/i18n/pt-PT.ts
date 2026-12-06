@@ -2623,6 +2623,41 @@ export const pt = {
     "inviteAskNew": "Pede um novo link a quem te convidou."
   },
   "workflows": {
+    "when": {
+      "event": "A data do próprio evento",
+      "today": "Hoje",
+      "tomorrow": "Amanhã",
+      "mon": "Segunda-feira",
+      "tue": "Terça-feira",
+      "wed": "Quarta-feira",
+      "thu": "Quinta-feira",
+      "fri": "Sexta-feira",
+      "sat": "Sábado",
+      "sun": "Domingo"
+    },
+    "link": {
+      "site": "Site:",
+      "removed": "{n} parâmetro(s) de rastreio removido(s)",
+      "verified": "Evento OpenPride verificado",
+      "unknown": "Não indicado",
+      "mismatch": "O evento é a {event}, não a {target}. A data não será alterada.",
+      "cancelled": "A fonte indica que este evento foi cancelado.",
+      "already": "Já guardaste este link.",
+      "openCapture": "Escrever os detalhes",
+      "planDate": "O novo plano fica para {date}.",
+      "f": {
+        "title": "Título",
+        "starts_at": "Início",
+        "venue": "Local",
+        "price": "Preço"
+      },
+      "src": {
+        "jsonld": "dos dados do evento na página",
+        "og": "do título da página",
+        "canonical": "verificado",
+        "member": "editado por ti"
+      }
+    },
     "tabChat": "Conversa",
     "tabWorkflows": "Fluxos guiados",
     "modeLabel": "Modo do Concierge",
@@ -2635,6 +2670,7 @@ export const pt = {
     "back": "Todos os fluxos",
     "recent": "Execuções recentes",
     "name": {
+      "save_link": "Guardar link num plano",
       "plan_weekend": "Planear o fim de semana",
       "plan_with_friends": "Planear com amigos",
       "explore_city": "Explorar uma cidade",
@@ -2643,6 +2679,7 @@ export const pt = {
       "creator_campaign": "Campanha de criador"
     },
     "desc": {
+      "save_link": "Partilha ou cola o link de um evento. É limpo, associado a um evento verificado ou lido para um rascunho e só é guardado num plano depois de confirmares. As datas nunca são alteradas.",
       "plan_weekend": "Roteiro com eventos publicados e locais, sem sobreposições, com custo mínimo conhecido. Confirmas para o guardar num plano privado.",
       "plan_with_friends": "Prepara um plano partilhado e um convite que expira. Confirmas antes de criar o plano e o link.",
       "explore_city": "Resumo do hub da cidade: esta semana, locais e qualidade dos dados. Só leitura.",
@@ -2659,6 +2696,10 @@ export const pt = {
       "creator_campaign": "A integração de campanhas do OpenMedia não está configurada. Podes preparar um rascunho, mas nada será enviado, publicado ou pago."
     },
     "f": {
+      "link": "Link do evento",
+      "linkHint": "Um link público http(s) para a página de um evento. Os parâmetros de rastreio são removidos.",
+      "when": "Para que dia?",
+      "whenHint": "Opcional. Se o evento for noutro dia, avisamos; a data nunca é alterada.",
       "city": "Cidade",
       "cityHint": "Vazio usa a tua cidade do perfil.",
       "from": "De",
@@ -2713,6 +2754,10 @@ export const pt = {
     "progress": "Progresso",
     "stepsLog": "Registo de passos ({n})",
     "tool": {
+      "captures": {
+        "save_to_plan": "Guardar o link num plano",
+        "inspect": "Verificar o link"
+      },
       "plans": {
         "create_private": "Guardar como plano privado",
         "create_invite_link": "Criar link de convite que expira"

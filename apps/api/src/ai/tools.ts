@@ -10,6 +10,8 @@ import { AiUnavailable } from './gateway.ts';
 import { extractEventDraft } from './agents.ts';
 import { addPlanItem, createInviteLink, refIsPublic } from '../routes/plans.ts';
 import { inviteState } from '../lib/linkTokens.ts';
+import { CAPTURE_CONTRACT_VERSION, CAPTURE_TTL_DAYS, CaptureError, emptyDraft, matchCanonical, missingFields, normalizeCaptureUrl, readSource, type Draft } from '../lib/capture.ts';
+import { captureFetcher, eventFacts, saveCaptureToPlan } from '../routes/captures.ts';
 
 /**
  * Typed tool registry for Concierge workflows. Every tool declares its input/output schema,
@@ -224,6 +226,42 @@ const campaignCapability = defineTool({
   }),
 });
 
+
+/* ---------------------------- capture tools (contract v1) ---------------------------- */
+
+const draftShape = z.object({
+  title: z.string().max(200).nullable(), starts_at: z.string().max(40).nullable(), ends_at: z.string().max(40).nullable(), timezone: z.string().max(64).nullable(),
+  venue: z.string().max(200).nullable(), address: z.string().max(200).nullable(), city: z.string().max(200).nullable(), is_free: z.boolean().nullable(),
+  price: z.string().max(200).nullable(), currency: z.string().max(10).nullable(), availability: z.string().max(200).nullable(), accessibility: z.string().max(200).nullable(),
+  cancelled: z.boolean(), notes: z.string().max(1000),
+});
+const evidenceShape = z.array(z.object({ field: z.string().max(40), source: z.enum(['jsonld', 'og', 'canonical', 'member']), value: z.string().max(200) })).max(30);
+
+const inspectCapture = defineTool({
+  name: 'captures.inspect', description: 'Clean a shared link, look for the same verified OpenPride event and read public event facts from the page. Nothing is stored.', provider: 'openpride', scope: 'member:read', capability: null,
+  write: false, requiresConfirmation: false, timeoutMs: 12000, maxAttempts: 1,
+  input: z.object({ url: z.string().max(2048) }),
+  output: z.object({
+    ok: z.boolean(), error: z.string().nullable(), url: z.string().nullable(), host: z.string().nullable(), removed: z.array(z.string()),
+    match: z.object({ eventId: uuid, how: z.string() }).nullable(), event: z.any(), draft: draftShape.nullable(), evidence: evidenceShape, missing: z.array(z.string()),
+    existing: z.object({ id: uuid, state: z.string(), receipt: z.any() }).nullable(),
+  }),
+  run: async (ctx, i) => {
+    let n;
+    try { n = normalizeCaptureUrl(i.url); } catch (e) {
+      if (e instanceof CaptureError) return { ok: false, error: e.message, url: null, host: null, removed: [], match: null, event: null, draft: null, evidence: [], missing: [], existing: null };
+      throw e;
+    }
+    const prior = await one(`SELECT id, state, receipt FROM captures WHERE owner_id = $1 AND url = $2 AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, [ctx.userId, n.url], ctx.client);
+    const m = await matchCanonical(n);
+    const base = { ok: true, error: null, url: n.url, host: n.host, removed: n.removed, existing: prior ? { id: prior.id, state: prior.state, receipt: prior.receipt ?? null } : null };
+    if (m) return { ...base, match: { eventId: m.id, how: m.how }, event: await eventFacts(m.id), draft: null, evidence: [{ field: 'event', source: 'canonical' as const, value: m.how }], missing: [] };
+    const src = config.features.captureFetch ? await readSource(n.url, captureFetcher()) : null;
+    const draft: Draft = src?.draft ?? emptyDraft();
+    return { ...base, match: null, event: null, draft, evidence: src?.evidence ?? [], missing: missingFields(draft) };
+  },
+});
+
 /* ---------------------------- write tools ---------------------------- */
 
 const planItemIn = z.object({ kind: z.enum(['event', 'place', 'note']), refId: uuid.nullable().optional(), note: z.string().max(1000).default(''),
@@ -292,6 +330,40 @@ const saveEventDraft = defineTool({
   },
 });
 
+
+const saveLinkToPlan = defineTool({
+  name: 'captures.save_to_plan', description: 'Save a shared link to a private plan (new or one the member can edit) through capture contract v1. Only the event or draft facts the member reviewed are saved.', provider: 'openpride', scope: 'plan:write', capability: null,
+  write: true, requiresConfirmation: true, timeoutMs: 8000, maxAttempts: 3,
+  input: z.object({
+    url: z.string().max(2048), planId: uuid.nullable(), newPlanTitle: z.string().min(1).max(120).nullable(), startsOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+    eventId: uuid.nullable(), draft: draftShape.nullable(), evidence: evidenceShape,
+  }).refine((v) => !!v.planId !== !!v.newPlanTitle, { message: 'plan_target' }),
+  output: z.object({ captureId: uuid, planId: uuid, itemId: uuid, kind: z.enum(['event', 'note']), url: z.string() }),
+  run: async (ctx, i) => {
+    const c = ctx.client;
+    let n;
+    try { n = normalizeCaptureUrl(i.url); } catch (e) { if (e instanceof CaptureError) throw new ToolError(e.message, false); throw e; }
+    let row = (await c.query(`SELECT * FROM captures WHERE owner_id = $1 AND url = $2 AND expires_at > now() ORDER BY created_at DESC LIMIT 1 FOR UPDATE`, [ctx.userId, n.url])).rows[0];
+    if (row?.state === 'confirmed') throw new ToolError('already_saved', false);
+    if (!row) {
+      const state = i.eventId ? 'matched' : i.draft?.title ? 'draft' : 'manual';
+      const draft = i.eventId ? emptyDraft() : { ...emptyDraft(), ...(i.draft ?? {}) };
+      row = (await c.query(`INSERT INTO captures(owner_id, contract_version, url, url_host, state, event_id, draft, missing, evidence, source_surface, expires_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'concierge', now() + make_interval(days => $10)) RETURNING *`,
+        [ctx.userId, CAPTURE_CONTRACT_VERSION, n.url, n.host, state, i.eventId, draft, state === 'matched' ? [] : missingFields(draft), JSON.stringify(i.evidence), CAPTURE_TTL_DAYS])).rows[0];
+    }
+    const r = await saveCaptureToPlan(c, ctx.userId, row, { planId: i.planId, newPlanTitle: i.newPlanTitle, startsOn: i.startsOn }, `wf:${ctx.runId}`.slice(0, 64));
+    if (r.code !== 201) throw new ToolError(String((r.body as any).error ?? 'save_failed'), false);
+    const rc = (r.body as any).receipt;
+    return { captureId: row.id, planId: rc.plan_id, itemId: rc.item_id, kind: rc.kind, url: `${config.publicUrl}/me/plans/${rc.plan_id}` };
+  },
+  verify: async (ctx, _i, o) => {
+    const r = await one(`SELECT c.state, c.receipt->>'plan_id' AS plan_id, (SELECT count(*)::int FROM plan_items pi WHERE pi.id = $3 AND pi.plan_id = $4) AS item
+      FROM captures c WHERE c.id = $1 AND c.owner_id = $2`, [o.captureId, ctx.userId, o.itemId, o.planId]);
+    return { ok: r?.state === 'confirmed' && r.plan_id === o.planId && r.item === 1, evidence: { captureId: o.captureId, state: r?.state ?? 'missing', planId: o.planId, itemStored: r?.item === 1, kind: o.kind } };
+  },
+});
+
 const publishCampaign = defineTool({
   name: 'openmedia.publish_campaign', description: 'Publish or send a creator campaign through OpenMedia. Disabled until OpenMedia enables and tests the capability.', provider: 'openmedia', scope: 'openmedia:campaign',
   capability: { app: 'openmedia', capability: 'publishing' }, write: true, requiresConfirmation: true, timeoutMs: 10000, maxAttempts: 1,
@@ -308,8 +380,8 @@ export class ToolError extends Error {
   constructor(code: string, retryable = true) { super(code); this.code = code; this.retryable = retryable; }
 }
 
-export const TOOLS = [resolveCity, searchCityEvents, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability,
-  createPrivatePlan, createInvite, saveEventDraft, publishCampaign] as const;
+export const TOOLS = [resolveCity, searchCityEvents, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability, inspectCapture,
+  createPrivatePlan, createInvite, saveEventDraft, saveLinkToPlan, publishCampaign] as const;
 export const TOOL_REGISTRY: Record<string, ToolDef<any, any>> = Object.fromEntries(TOOLS.map((t) => [t.name, t as ToolDef<any, any>]));
 export const getTool = (name: string) => TOOL_REGISTRY[name] ?? null;
 

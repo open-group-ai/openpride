@@ -2625,6 +2625,41 @@ export const en: Messages = {
     "inviteAskNew": "Ask the person who invited you for a new link."
   },
   "workflows": {
+    "when": {
+      "event": "The event’s own date",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    },
+    "link": {
+      "site": "Site:",
+      "removed": "{n} tracking parameter(s) removed",
+      "verified": "Verified OpenPride event",
+      "unknown": "Not stated",
+      "mismatch": "The event is on {event}, not {target}. Its date will not be changed.",
+      "cancelled": "The source says this event was cancelled.",
+      "already": "You already saved this link.",
+      "openCapture": "Add the details yourself",
+      "planDate": "The new plan will be for {date}.",
+      "f": {
+        "title": "Title",
+        "starts_at": "Starts",
+        "venue": "Venue",
+        "price": "Price"
+      },
+      "src": {
+        "jsonld": "from the page’s event data",
+        "og": "from the page title",
+        "canonical": "verified",
+        "member": "you edited"
+      }
+    },
     "tabChat": "Chat",
     "tabWorkflows": "Guided workflows",
     "modeLabel": "Concierge mode",
@@ -2637,6 +2672,7 @@ export const en: Messages = {
     "back": "All workflows",
     "recent": "Recent runs",
     "name": {
+      "save_link": "Save a link to a plan",
       "plan_weekend": "Plan my weekend",
       "plan_with_friends": "Plan with friends",
       "explore_city": "Explore a city",
@@ -2645,6 +2681,7 @@ export const en: Messages = {
       "creator_campaign": "Creator campaign"
     },
     "desc": {
+      "save_link": "Share or paste an event link. It is cleaned, matched to a verified event or read into a draft, and saved to a plan only after you confirm. Dates are never changed.",
       "plan_weekend": "An itinerary of published events and places with no overlaps and a known minimum cost. You confirm to save it as a private plan.",
       "plan_with_friends": "Prepares a shared plan and an expiring invite link. You confirm before the plan and link are created.",
       "explore_city": "A city hub summary: this week, places and data quality. Read-only.",
@@ -2661,6 +2698,10 @@ export const en: Messages = {
       "creator_campaign": "The OpenMedia campaign integration is not configured. You can prepare a draft, but nothing will be sent, published or paid."
     },
     "f": {
+      "link": "Event link",
+      "linkHint": "A public http(s) link to an event page. Tracking parameters are removed.",
+      "when": "For which day?",
+      "whenHint": "Optional. If the event is on another day, you’ll be told; its date is never changed.",
       "city": "City",
       "cityHint": "Leave empty to use your profile city.",
       "from": "From",
@@ -2715,6 +2756,10 @@ export const en: Messages = {
     "progress": "Progress",
     "stepsLog": "Step log ({n})",
     "tool": {
+      "captures": {
+        "save_to_plan": "Save the link to a plan",
+        "inspect": "Check the link"
+      },
       "plans": {
         "create_private": "Save as a private plan",
         "create_invite_link": "Create an expiring invite link"
