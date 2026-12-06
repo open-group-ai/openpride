@@ -22,7 +22,10 @@ for (const [c, n] of [[a, 'a'], [b, 'b']]) {
   const r = await c.call('POST', '/api/v1/auth/signup', { email: `qa-e2e-${n}-${stamp}@openpride.invalid`, password: 'Qa-e2e-pass-123', displayName: `QA E2E ${n.toUpperCase()}`, acceptTerms: true });
   ok(r.s < 300, `signup ${n} ${r.s}`); await c.me();
 }
-let r = await a.call('GET', '/api/v1/cities/lisboa'); ok(r.s === 200 && r.j, `city hub ${r.s} keys=${Object.keys(r.j || {}).join(',')}`);
+// Everything after signup runs in try/finally so a failed or crashed run still deletes both synthetic accounts.
+let r;
+try {
+r = await a.call('GET', '/api/v1/cities/lisboa'); ok(r.s === 200 && r.j, `city hub ${r.s} keys=${Object.keys(r.j || {}).join(',')}`);
 const place = r.j?.places?.[0]; ok(!!place, 'hub has places');
 r = await a.call('GET', `/api/v1/places/${place.slug}`); ok(r.s === 200 && r.j.place?.provenance, `place detail provenance=${r.j.place?.provenance?.trustStatus}`);
 r = await a.call('GET', '/api/v1/events/demo-community-picnic'); ok(!!r.j.event?.provenance, 'event provenance');
@@ -53,4 +56,8 @@ r = await a.call('POST', '/api/v1/corrections', { entityKind: 'place', entityId:
 r = await a.call('GET', '/api/v1/admin/corrections'); ok(r.s === 403, `non-admin admin blocked ${r.s}`);
 r = await a.call('GET', '/me/export'.replace('/me', '/api/v1/me')); ok(r.s === 200 && JSON.stringify(r.j).includes('passport'), 'export includes passport');
 r = await a.call('GET', '/.well-known/apple-app-site-association'); ok(r.j?.applinks, 'AASA json');
-for (const [c, n] of [[a, 'a'], [b, 'b']]) { const d = await c.call('POST', '/api/v1/me/delete', { confirm: 'DELETE' }); ok(d.s < 300, `cleanup delete ${n} ${d.s}`); }
+} catch (e) {
+  ok(false, `journey crashed: ${e?.message ?? e}`);
+} finally {
+  for (const [c, n] of [[a, 'a'], [b, 'b']]) { const d = await c.call('POST', '/api/v1/me/delete', { confirm: 'DELETE' }); ok(d.s < 300, `cleanup delete ${n} ${d.s}`); }
+}

@@ -99,6 +99,7 @@ export const es: Messages = {
     "explore": "Explorar"
   },
   "footer": {
+    "support": "Ayuda",
     "tagline": "La plataforma pública, segura y sin contenido para adultos de la comunidad LGBTQ+. Una app de Open Group.",
     "nav": "Enlaces del pie de página",
     "about": "Acerca de",
@@ -313,6 +314,19 @@ export const es: Messages = {
     "resetDone": "Contraseña actualizada. Por seguridad, hemos cerrado todas las sesiones abiertas en todos los dispositivos.",
     "backToSignIn": "Volver a iniciar sesión",
     "alreadySignedIn": "Ya has iniciado sesión."
+  },
+  "support": {
+    "title": "Ayuda",
+    "subtitle": "Obtén ayuda con OpenPride.",
+    "contact": {
+      "title": "Contáctanos",
+      "p1": "Escríbenos si tienes problemas con la aplicación o quieres enviarnos sugerencias. Si algo falla, cuéntanos qué intentabas hacer e indica la versión de la aplicación si la conoces."
+    },
+    "privacy": {
+      "title": "Privacidad y datos de la cuenta",
+      "p1": "Consulta la política de privacidad para solicitar acceso, exportación o eliminación de datos.",
+      "link": "Leer la política de privacidad"
+    }
   },
   "about": {
     "title": "Acerca de OpenPride",

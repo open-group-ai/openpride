@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — third execution pass started 2026-12-06 (moderation audit, volunteer shifts, stale/dedup). Prior: prod `f898640`. The remaining items are externally blocked or partial; see "Execution Handoff — Pending (2026-12-06, second pass)".  
+**Status:** ACTIVE — fifth execution pass 2026-12-06: iOS OP-IOS-011 accessibility audit (signed-in, dark mode) and OP-IOS-012 notifications fix on develop `cade86c`; prod `c3f7768`. Remaining: external blockers for criteria 2 (real partner) and 9 (App Store Connect app record by account holder; submit a build from `cade86c`+); minor OP-IOS-011 items. See "Execution Progress — fifth pass".  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -732,3 +732,189 @@ Release: PR open-group-ai/openpride#4, merged; main `f898640` deployed to produc
 3. Cross-source dedup and stale auto-hide (§2.1).
 4. iOS parity, OP-IOS-009, on mac128.
 5. When a real partner appears: register its sources, run an import, appoint a steward, then open the pilot city.
+
+## Execution Handoff — Pending (2026-12-06, third pass)
+
+Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next step from the second pass has been released. Only externally blocked items remain, plus the partial items listed below.
+
+### Complete (released and independently verified)
+Releases: PRs open-group-ai/openpride#5 (main `537c941`, migration 0009), #6 (`523f535`, 0010), #7 (`9e3abfc`, 0011), #8 (`2d09848`) and #9 (`c3f7768`, 0012). Evidence: [releases/2026-12-06-fifth-release-moderation-shifts-merge.md](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-06-fifth-release-moderation-shifts-merge.md), including its follow-up sections.
+- **§2.5 moderation gap audit.**
+  - Fixes:
+    - report target checks and duplicate-report dedup;
+    - owner-checked appeals, one per decision;
+    - reversible hide that restores the prior state, including groups and organizations;
+    - blocks enforced on event discussion, group invites and volunteer signup;
+    - per-kind unblock that keeps mute.
+  - **Review deadlines:**
+    - priority SLA of 4h, 24h or 72h;
+    - overdue reports first, with badges;
+    - an overview counter;
+    - the 30-minute `moderation_sla` job notifies human moderators once per report.
+  - Tests: moderation-shifts.db 5/5.
+- **§2.4 volunteer shifts:** no overlaps, a per-event cap, a slot stepper, shift-change notices, and messaging volunteers.
+- **§2.4 / §2.1 team invitations:** accept or decline, no account enumeration, the admin role is owner-only, revoke, and everything is audited. Test: org-invites.db 1/1.
+- **§2.1 cross-source merge:** provenance ("Also listed by"), and stale records unlisted after 28 days by the hourly `stale_sweep`, which never deletes.
+- **§2.1 scheduled refresh:** daily, weekly or monthly per source, via the hourly `source_refresh` job. It confirms unchanged records, and changes wait for human review in the import preview. Nothing auto-publishes. Test: imports.db 7/7.
+- **§4 accessibility:** axe WCAG 2.1 AA on 25 public and signed-in pages at 1440 and 390, in light and dark. Scrollable regions are fixed. Dev 100/100 runs clean; prod public pages 40/40 clean. Mobile layout fixes: wrapping in the event role editor and the invitation list.
+- **iOS parity, OP-IOS-010** (`openpride-ios` develop `f0bd3e9` + `1daab4d`).
+  - Event detail: stale notice, "Also listed by", shift cap and overlap note, volunteer sign up and leave with error messages.
+  - My Life: team invitations and the four new notification texts.
+  - A Blocked and muted screen with per-kind unblock.
+  - XCTest 53/53 on mac128.
+- **Verification.**
+  - Every release has targeted DB tests and both typechecks green.
+  - Every UI change had a dev browser review at 1440 and 390 with labelled synthetic accounts, deleted afterwards (0 left).
+  - Production:
+    - the new endpoints return 401 anonymous;
+    - guest checks pass (14/14);
+    - worker jobs `source_refresh`, `stale_sweep` and `moderation_sla` report `job_ok`;
+    - 0 QA or AI accounts, 0 demo events and 0 invites.
+- **Docs and status:** `index-openpride/FEATURES.md` (`4e8ef67`), docs-dev (`347ed11`), and all three Drive to_do files are updated and read back.
+
+### Partial
+- **iOS:**
+  - OP-IOS-010 has not been tapped through against the live API in the simulator.
+  - OP-IOS-009 (follows, "For you", poster intake) is not built.
+  - A VoiceOver audit is still to do.
+  - Organizer and admin surfaces stay web-only by design.
+- **§4:** no full visual redesign of the landing or web app beyond the accessibility and mobile fixes.
+
+### Blocked outside this runner (unchanged)
+- **OP-IOS-001 App Store submission** (acceptance criterion 9): needs Boss or master access. App ID, profile and IPA 202612050002 already exist on mac128; don't recreate them.
+- **Pilot city** (acceptance criterion 2, OP-LP-001): needs real verified inventory and an accountable partner. Nothing may be fabricated.
+- **OpenParty and OpenMedia writes:** no scoped contracts.
+- **Apple push and Sign in with Apple:** no Apple keys.
+- **Payments:** no approved provider.
+- **OP-EVO-005 / OP-EVO-019 and iOS launch metrics:** need master access or device runs.
+
+### Acceptance status
+- **Met:** 1, 3 (web and API; still needs a real partner to exercise), 4, 5 (web), 6, 7, 10, 11, 12, 13.
+- **Partial:** 8. Web and landing are met. iOS parity is improved, but OP-IOS-009 and a distributed build are still open.
+- **Not met, external:** 2 and 9.
+
+### Next steps
+1. OP-IOS-009 on mac128: follows, "For you" and poster intake. Tap through OP-IOS-010 against dev with a synthetic account.
+2. iOS VoiceOver audit.
+3. When Boss is available: submit OP-IOS-001 and confirm WAITING_FOR_REVIEW.
+4. When a real partner appears: register its sources, enable the scheduled refresh, appoint a steward, and open the pilot city.
+
+## Execution Handoff — Pending (2026-12-06, fourth pass)
+
+Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next step from the third pass is done. What remains is blocked outside this runner, plus the partial items below.
+
+### Complete (independently verified)
+- **iOS OP-IOS-009 activation and poster intake** (`openpride-ios` develop `447c256`).
+  - Optional welcome sheet: skippable, no sensitive identity data.
+  - City and category follows, with a "What I follow" screen.
+  - "For you" on Home, with the reason for each pick.
+  - Poster photo or PDF intake:
+    - images are re-encoded on the device, which strips EXIF and GPS;
+    - draft fields show evidence quotes and are marked to check;
+    - the organizer copies the draft and continues on the web;
+    - nothing is created or published from iOS.
+- **iOS accessibility audit and launch metric** (`70b153e`).
+  - New XCUITest target: `performAccessibilityAudit()` on 9 signed-out screens, at default size and Accessibility XL, plus a Dynamic Type scaling test.
+  - Fixes: hit targets, contrast, decorative icons, and clipping at large text sizes. Only narrow filters remain, each with a comment.
+  - Cold launch averages 1.80 s on the simulator.
+  - The xcresult shows 82/82 passed and 0 skipped (62 unit, 20 UI). I re-checked the result bundle on mac128.
+- **API contract check:** the API shapes these iOS screens depend on were verified on dev with a synthetic account, deleted afterwards. All checks passed.
+- **QA hygiene:**
+  - `deploy/qa/journey-dev.mjs` deletes its synthetic accounts in `finally` (`d1f3be2`, installed in `/srv/openpride/qa`). Dev run: 30/30, 0 accounts left.
+  - 12 stale synthetic accounts from 2026-12-05 were removed from dev. Production has 0.
+- **Docs and status:** FEATURES (`855985c`), docs-dev (`5f8d7ba`), and the iOS and web Drive to_do files (read back) are updated, including the new item OP-IOS-011.
+
+### Blocker re-check (2026-12-06)
+- **App Store (criterion 9):** the ASC API has no app record for `run.openpride.app`. `POST /v1/apps` returns 403 "The resource 'apps' does not allow 'CREATE'", so an account holder must create the record in the App Store Connect web UI. App ID, profile and IPA 202612050002 already exist on mac128.
+  - `master-execute` still rejects this runner's key.
+  - `master-control` now answers SSH, but it is an inference host, not an App Store Connect session.
+- **Pilot city (criterion 2):** still needs a real partner with verified inventory. Nothing may be fabricated.
+- **Unchanged:** OpenParty and OpenMedia write contracts, Apple keys (push, Sign in with Apple), payments, OP-EVO-005/019.
+
+### Partial
+- **iOS (OP-IOS-011):** still to audit:
+  - signed-in screens in UI automation, which needs a test-account sign-in flow, never a DEBUG backdoor;
+  - dark mode;
+  - manual VoiceOver focus order;
+  - a launch measurement on a real device.
+- **Web-only by design on iOS:** reminder and digest settings, and the partner overview.
+- **§4:** no full landing or web visual redesign beyond the accessibility and mobile fixes.
+
+### Acceptance status
+- **Met:** 1, 3 (still needs a real partner to exercise it), 4, 5, 6, 7, 10, 11, 12, 13.
+- **Partial:** 8. Web and landing are met. iOS member parity and the automated accessibility audit are done, but OP-IOS-011 is open and no build has been distributed.
+- **Not met, external:** 2 and 9.
+
+### Next steps
+1. An account holder creates the App Store Connect app record for `run.openpride.app`. Then: upload the latest build from develop `70b153e`, submit it, and confirm WAITING_FOR_REVIEW.
+2. OP-IOS-011: signed-in UI audit via a real dev test-account sign-in, dark mode, VoiceOver order, device launch metric.
+3. When a real partner appears: register its sources, enable the scheduled refresh, appoint a steward, and open the pilot city.
+
+## Execution Progress — fifth pass (2026-12-06, task kept ACTIVE)
+
+### Done and independently verified
+- **OP-IOS-011, signed-in and dark-mode accessibility audit** (`openpride-ios` develop `b1bcc88`).
+  - The UI test signs up a labelled synthetic account through the app on dev, audits:
+    - Welcome;
+    - My Life;
+    - What I follow;
+    - Blocked and muted;
+    - Poster intake;
+    - notifications;
+    - profile and privacy;
+    - Community;
+    - Concierge.
+    It does this in light and dark, at default size and AX XL, with VoiceOver reading-order checks. It then deletes the account through the app's own flow.
+  - App fixes: contrast, clipping, labels, hit targets, reading order, pickers.
+  - Final full run: 82/83. My independent rerun of the signed-in journey passed (0 unexpected failures).
+  - All 10 synthetic accounts were deleted; dev has 0 `qa-ios-ui-%` accounts, checked on the server.
+- **Docs and status:** FEATURES (`280f740`), docs-dev (`ff8f5fb`), and the Drive iOS to_do (read back).
+
+### Remaining
+- **Report sheet:** the reasons are now labelled rows instead of a picker with a hidden label (`54bcddd`). Build and unit tests pass 62/62. It is not yet in the UI audit.
+- **OP-IOS-011, not yet resolved:**
+  - an intermittent Profile "potentially inaccessible text" finding (1 of 7 signed-in runs);
+  - an unlocated Welcome "text clipped" finding, an expected failure that matches only that finding;
+  - Team invitations with data;
+  - a manual VoiceOver pass and a launch measurement on a real device.
+- **External, re-checked during the fourth pass:**
+  - **Criterion 9:** the App Store Connect app record must be created by an account holder. The API refuses `POST /v1/apps`.
+  - **Criterion 2:** a real pilot partner is needed.
+  - OpenParty and OpenMedia contracts, Apple keys, payments, and OP-EVO-005/019.
+
+### Acceptance status
+- **Unchanged from the fourth pass:** met 1, 3–7 and 10–13.
+- **Partial:** 8 (open OP-IOS-011 items, no distributed build).
+- **Not met, external:** 2 and 9.
+
+### Blocker evidence, re-checked 2026-12-06 (fifth pass)
+- **Criterion 9 / OP-IOS-001:**
+  - The ASC API still has no app record for `run.openpride.app`, and `POST /v1/apps` returns 403 "does not allow CREATE".
+  - `master-control` now answers SSH (host `inference-open-group`), but it has no Boss process, no App Store Connect tooling and no ASC web session. "Boss" appears there only in backup file names.
+  - `master-execute` still denies this runner's key.
+  - The spec requires the "authorized owner workflow", so this runner did not act through anyone's personal Apple session.
+  - **Next action:** the account holder, or Boss, creates the app record in App Store Connect. Then this runner can upload the build from develop and submit it through the ASC API.
+- **Device launch metric / OP-IOS-006:** `xctrace list devices` on mac128 shows no physical iPhone, so no real device is available.
+- **Manual VoiceOver pass:** needs a person with a device. The automated audit and reading-order checks cover what can be automated.
+- **Criterion 2:** a real partner is still needed. No real partner sources have been registered, and nothing may be fabricated.
+
+### Fifth pass, continued: OP-IOS-011 follow-ups (verified)
+- **`cade86c`, notifications bug (OP-IOS-012, P1):** iOS Notifications failed for every member who had a notification. The API sends a numeric `id` (int8 parsed as a number in `apps/api/src/db.ts`), and the app decoded it as a String. It is fixed, with a unit test.
+  - The signed IPA 202612050002 predates this fix. **OP-IOS-001 must submit a new build from develop `cade86c` or later, not the old IPA.**
+- **Invitation with real data:** a synthetic inviter, created from the test process, invites the app user. The `org.invited` notification is audited.
+  - The Team invitations section needs a verified email, which an `.invalid` test address can't get without a backdoor. That one section is not audited with data.
+- **Report sheet:** labelled rows (`54bcddd`).
+- **Profile:** the audit waits for a stable layout and attaches diagnostics; the finding did not recur in 12 audits.
+- **Welcome:** "Text clipped" is still unlocated and stays a narrow expected failure.
+- **xcresult:** 84 tests, 83 passed, 0 failed, 1 expected failure. I re-checked it on mac128.
+- **Dev cleanup:** 4 labelled QA orgs were removed server-side, because the API has no org deletion. Dev has 0 QA users and 0 QA orgs; production has 0.
+- **Docs:** docs-dev (`0f67fd4`) and the Drive iOS to_do (read back; adds OP-IOS-012).
+- **Criterion 9, browser route (2026-12-06):** a Chrome browser with the Claude extension is connected. Opening `appstoreconnect.apple.com` in it was **denied by this runner's permission classifier ("Unauthorized Access")**. Per policy I did not attempt a workaround, so creating the app record needs the account holder, or Boss with authorized access.
+
+## Execution Handoff — Pending (2026-12-06)
+
+- **OP-IOS-001 / criterion 9:** The previous App Store Connect record-creation blocker is resolved. Fortune Comet's [OpenPride record](https://appstoreconnect.apple.com/apps/6843588720/distribution/ios/version/inflight) has Apple ID `6843588720` and bundle ID `run.openpride.app`. Apple reports build `202612060001` from `cade86c` as `VALID`, with an icon asset and attached to iOS 1.0.0. App Review contact details were saved and verified. The version remains `PREPARE_FOR_SUBMISSION`; keep OP-IOS-001 open until Apple reports receipt.
+- **Submission prerequisites:** Publish and verify an OpenPride support page with a working contact channel, then set the App Store support URL. The current production `/support` returns the SPA shell and has no client route. Verify the third-party content-rights declaration against actual sources before saving it. Provide dedicated, least-privileged App Review access to signed-in features and verify login through the release build. Production enables password login, but production test accounts and demo content are excluded by this task. Keep reviewer credentials in the authorized vault and App Store Connect.
+- **Criterion 2 / OP-LP-001:** Keep the pilot city pending until an accountable local partner brings verifiable inventory and a human admin completes the launch gate.
+- **OP-IOS-006 and OP-IOS-011:** mac128 device enumeration found the Mac and simulators, with no physical iPhone. Real-device launch timing and a hands-on VoiceOver pass remain open. The prior simulator and signed-in audit evidence above still applies.
+- **Production verification:** `https://openpride.run/readyz` reported production revision `c3f7768ec68c`, healthy database and migrations through `0012_moderation_sla.sql`. This handoff changes task documentation only.
