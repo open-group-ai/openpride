@@ -347,7 +347,9 @@ const DAY_WORDS: [SaveLinkWhen, RegExp][] = [
 export function parseSaveLinkIntent(message: string): { url: string; when?: SaveLinkWhen } | null {
   const m = message.match(/https?:\/\/[^\s<>"']+/i);
   if (!m) return null;
-  const url = m[0].replace(/[).,;!?]+$/, '');
+  let end = m[0].length; // trim trailing punctuation without a backtracking regex
+  while (end > 0 && ').,;!?'.includes(m[0][end - 1])) end--;
+  const url = m[0].slice(0, end);
   const rest = message.replace(m[0], ' ');
   const when = DAY_WORDS.find(([, re]) => re.test(rest))?.[0];
   return when ? { url, when } : { url };
