@@ -188,16 +188,32 @@ This pass prepared the specification, read the three Shared Drive logs and revie
   - Production: `prod4` 14/14, and 401 on replan and confirm when signed out.
 - **Docs:** docs-dev `releases/2026-12-06-ninth-release-concierge-bound-confirmation-replanning.md` (`442be83`), FEATURES (`d168e37`).
 
+### Done and independently verified: B3 per-user inference budget, metrics and kill switch (OP-WEB-008)
+- **Release:** PR open-group-ai/openpride#18 merged to main as `6723532`. Migration `0016_ai_user_budget.sql` is additive.
+- **Behaviour:**
+  - member-initiated gateway calls are attributed to the account, with no content stored;
+  - a per-user cap of `INFERENCE_USER_DAILY_CALLS` (default 60 per 24 h); above it, deterministic fallbacks are used;
+  - an audited `inference` / `inference.<purpose>` kill switch that also reaches the capability registry immediately;
+  - admin aggregate per-person metrics, with no identities.
+- **Evidence:** `ai-budget.db.test.ts` with a fake local gateway; dev QA 17/17 at 1440 and 390 with axe clean; production `prod4` 14/14 and 401 checks.
+- **Docs:** docs-dev `releases/2026-12-06-tenth-release-inference-budget-kill-switch.md` (`05c77d8`), FEATURES (`26d5667`).
+
+### Done and independently verified: B1 in-app alert history filters (OP-WEB-010), plus news summary fix (OP-WEB-009)
+- **Release:** PR open-group-ai/openpride#19 merged to main as `94b0f53`. No migration.
+- **Behaviour:**
+  - notifications can be filtered by category, by plan (only plans still visible) and unread;
+  - in-app plan alerts name the event, while push stays generic;
+  - news summaries are no longer discarded over an unknown `kind` label. Before the fix, 103 of 125 failed in production over 7 days.
+- **Evidence:** `notification-history.db.test.ts` and `news-summary.test.ts`; dev QA 12/12 at 1440 and 390 with axe clean; production `prod4` 14/14.
+- **Docs:** docs-dev `releases/2026-12-06-eleventh-release-news-fix-alert-history.md` (`67b403a`), FEATURES (`d89ec50`).
+
 ### Remaining (OP-WEB-004 and the rest of the spec)
-- **B1:**
-  - an in-app alert history filter;
-  - iOS parity.
+- **B1:** iOS parity for continuity states, alerts, replacement and the alert history filters.
 - **B2 (still open):**
   - field-mismatch detection against an authorized source, which depends on C;
   - the steward pilot (OP-LP-001), which needs a real steward and real inventory.
 - **B3 (still open):**
   - the iOS client should send the confirmation digest, in the next iOS build;
-  - per-user aggregate budget metrics and an operator kill switch for the inference provider, which are not verified yet.
 - **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
 - **D and E:** modernizing the landing, web and iOS, and the metrics baselines.
 - **Device-only rows:** blocked until a physical iPhone is reachable.
