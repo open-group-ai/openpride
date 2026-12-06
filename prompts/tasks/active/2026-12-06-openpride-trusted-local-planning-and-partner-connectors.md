@@ -123,3 +123,36 @@ Acceptance: verify WCAG 2.2 AA on affected web tasks with automated and manual c
 ## Execution Handoff — Pending (2026-12-06)
 
 This pass prepared the specification, read the three Shared Drive logs and reviewed the GitHub task inventory and live/host baselines. No product implementation, partner access, public release, issue closure or deployment took place in this pass. Existing work remains under its existing task. Start with baseline revalidation and the core plan continuity slice. Resume the real pilot when a verified partner, accountable steward and authorized supply meet the City Launch Studio gate. Resume native device-only checks when a physical iPhone with the correct signed build is reachable. Complete the transcript search and record any still-inaccessible evidence before closing OP-EVO-005.
+
+## Execution Progress (2026-12-06, first pass; task kept ACTIVE as the goal directs)
+
+### Done and independently verified: B1 plan continuity (OP-WEB-003)
+- **Release:** PR open-group-ai/openpride#14 merged to main as `7a73377`, from develop `8bca697` and `69dab14`. Migration `0013_plan_continuity.sql` is additive.
+- **Model:**
+  - an event revision trigger fires on public material fields;
+  - each plan item records the last revision acknowledged;
+  - a per-plan travel buffer;
+  - opt-in `plan_alert_subs`.
+- **Behaviour:**
+  - each item shows a state: changed, cancelled, stale, past or unavailable, with what changed for a changed item;
+  - time conflicts are computed with the travel buffer;
+  - the `plan_changes` worker sends one notice per change, only to people who opted in, with generic push text and quiet hours respected;
+  - rule-based alternatives;
+  - owner-only Keep and Replace. Replace is refused if the item changed meanwhile, and keeps the item ID, note and votes.
+- **Evidence:**
+  - Local DB tests 2/2, and related suites green.
+  - Dev end to end 20/20, with synthetic accounts deleted afterwards. Browser checks at 1440 (pt-PT) and 390 (en) found no horizontal scroll and axe WCAG 2.2 AA clean.
+  - Production: 401s on the new endpoints, `prod4` 14/14, and `job_ok plan_changes`.
+- **Docs:** docs-dev `releases/2026-12-06-sixth-release-plan-continuity.md` (`071f0c1`), index FEATURES (`edab6f5`), Drive web log (OP-WEB-003 completed, OP-WEB-004 opened).
+- **Release incident:** migration 0013 was applied to production early, from a stale build artifact, while #14 was blocked by a task-file conflict. It is additive and caused no errors. Follow-up: add a clean-tree guard to `deploy.sh`.
+
+### Remaining (OP-WEB-004 and the rest of the spec)
+- **B1:**
+  - guest itinerary inputs (manual city, time zone, budget, accessibility, time window) and a no-account guest path in three interactions;
+  - an in-app alert history filter;
+  - iOS parity.
+- **B2:** the organizer confirmation queue, with field mismatches, bulk review with a diff, and rollback. The pilot under OP-LP-001 still needs a real steward and real inventory.
+- **B3:** Concierge structured selection and replanning, with typed tool inputs and confirmation bound to the account, payload and expiry.
+- **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
+- **D and E:** modernizing the landing, web and iOS, and the metrics baselines.
+- **Device-only rows:** blocked until a physical iPhone is reachable.
