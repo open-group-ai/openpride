@@ -886,3 +886,14 @@ Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next st
 - **Unchanged from the fourth pass:** met 1, 3–7 and 10–13.
 - **Partial:** 8 (open OP-IOS-011 items, no distributed build).
 - **Not met, external:** 2 and 9.
+
+### Blocker evidence, re-checked 2026-12-06 (fifth pass)
+- **Criterion 9 / OP-IOS-001:**
+  - The ASC API still has no app record for `run.openpride.app`, and `POST /v1/apps` returns 403 "does not allow CREATE".
+  - `master-control` now answers SSH (host `inference-open-group`), but it has no Boss process, no App Store Connect tooling and no ASC web session. "Boss" appears there only in backup file names.
+  - `master-execute` still denies this runner's key.
+  - The spec requires the "authorized owner workflow", so this runner did not act through anyone's personal Apple session.
+  - **Next action:** the account holder, or Boss, creates the app record in App Store Connect. Then this runner can upload the build from develop and submit it through the ASC API.
+- **Device launch metric / OP-IOS-006:** `xctrace list devices` on mac128 shows no physical iPhone, so no real device is available.
+- **Manual VoiceOver pass:** needs a person with a device. The automated audit and reading-order checks cover what can be automated.
+- **Criterion 2:** a real partner is still needed. No real partner sources have been registered, and nothing may be fabricated.
