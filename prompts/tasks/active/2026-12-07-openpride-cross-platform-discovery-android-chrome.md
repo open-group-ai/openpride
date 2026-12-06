@@ -1,6 +1,6 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
-- Task OP-EVO-2026-12-07-01 · Pending · 2026-12-07 (Asia/Bangkok)
+- Task OP-EVO-2026-12-07-01 · Active · 2026-12-07 (Asia/Bangkok)
 - Surfaces: public landing, web member/partner/admin, native iOS, native Android, Chrome extension.
 
 ## Product outcome and ownership
