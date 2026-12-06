@@ -1834,7 +1834,22 @@ export const es: Messages = {
       "agent": "Agente",
       "count": "Total",
       "errors": "Errores recientes",
-      "error": "Error"
+      "error": "Error",
+      "switchOn": "Inferencia activa",
+      "switchOff": "Inferencia desactivada por el interruptor de emergencia",
+      "switchHint": "Desactivar detiene de inmediato todas las llamadas al gateway; el Concierge, la extracción y los borradores pasan a flujos deterministas. Queda registrado en la auditoría.",
+      "purposesOff": "Desactivados por finalidad: {list}.",
+      "refusedOff": "{n} llamada(s) rechazada(s) en las últimas 24 h.",
+      "disable": "Desactivar inferencia",
+      "enable": "Volver a activar",
+      "perUser": "Presupuesto por persona (últimas 24 h)",
+      "perUserHint": "Solo totales agregados, sin identidades ni contenido. Límite: {cap} llamadas por persona en 24 h; por encima se usa el flujo determinista.",
+      "users": "Personas",
+      "median": "Mediana",
+      "p95": "P95",
+      "max": "Máximo",
+      "atCap": "En el límite",
+      "refused": "Rechazadas"
     },
     "audit": {
       "filter": "Filtrar por acción",

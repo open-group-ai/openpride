@@ -20,6 +20,8 @@ export const config = {
     app: env.INFERENCE_APP ?? 'openpride-dev',
     token: readToken(env.INFERENCE_TOKEN_FILE),
     timeoutMs: Number(env.INFERENCE_TIMEOUT_MS ?? 15000),
+    /** Member-initiated gateway calls per user per rolling 24 h; above it, features fall back to deterministic behaviour. */
+    userDailyCalls: Number(env.INFERENCE_USER_DAILY_CALLS ?? 60),
   },
   openparty: {
     baseUrl: env.OPENPARTY_BASE_URL ?? 'https://app.openparty.run/api/v1',

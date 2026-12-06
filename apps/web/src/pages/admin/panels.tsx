@@ -500,12 +500,35 @@ export function FlagsPanel() {
 /* ------------------------------ AI usage ------------------------------ */
 export function AiPanel() {
   const { t, locale } = useApp();
-  const q = useQuery<{ byPurpose: any[]; runs: { agent: string; status: string; n: number }[]; recentErrors: { purpose: string; error: string; created_at: string }[] }>('/admin/ai');
+  const { run, pending } = useAction();
+  const q = useQuery<{ byPurpose: any[]; runs: { agent: string; status: string; n: number }[]; recentErrors: { purpose: string; error: string; created_at: string }[];
+    perUser: { users: number; calls: number; tokens: number; p50_calls: number; p95_calls: number; max_calls: number; users_at_cap: number; refused_calls: number; dailyCap: number };
+    killSwitch: { flags: { key: string; enabled: boolean; updated_at: string }[]; disabledRefusals24h: number } }>('/admin/ai');
   return (
     <Async q={q}>
-      {(d) => (
+      {(d) => {
+        const main = d.killSwitch.flags.find((f) => f.key === 'inference');
+        const on = main?.enabled !== false;
+        const offPurposes = d.killSwitch.flags.filter((f) => f.key !== 'inference' && !f.enabled).map((f) => f.key.slice('inference.'.length));
+        return (
         <>
-          <p className="hint mb-3">{t('admin.ai.window')}</p>
+          <div className={`notice ${on ? '' : 'notice-warn'} mb-4 flex flex-wrap items-center gap-3 justify-between`} data-testid="ai-kill-switch">
+            <div className="min-w-0">
+              <p className="font-semibold">{on ? t('admin.ai.switchOn') : t('admin.ai.switchOff')}</p>
+              <p className="text-[13px] text-sub">{t('admin.ai.switchHint')}{offPurposes.length ? ` ${t('admin.ai.purposesOff', { list: offPurposes.join(', ') })}` : ''}{!on ? ` ${t('admin.ai.refusedOff', { n: d.killSwitch.disabledRefusals24h })}` : ''}</p>
+            </div>
+            <button type="button" className={`btn btn-sm ${on ? 'btn-outline' : 'btn-primary'}`} disabled={pending === 'switch'}
+              onClick={async () => { if (await run('switch', () => put('/admin/flags/inference', { enabled: !on, note: on ? 'Disabled from the AI panel' : 'Re-enabled from the AI panel' }), t('admin.saved'))) q.reload(); }}>
+              {on ? t('admin.ai.disable') : t('admin.ai.enable')}
+            </button>
+          </div>
+          <Section title={t('admin.ai.perUser')}>
+            <p className="hint mb-2">{t('admin.ai.perUserHint', { cap: d.perUser.dailyCap })}</p>
+            <Table empty={false} head={[t('admin.ai.users'), t('admin.ai.calls'), t('admin.ai.median'), t('admin.ai.p95'), t('admin.ai.max'), t('admin.ai.atCap'), t('admin.ai.refused')]}>
+              <tr><td>{d.perUser.users}</td><td>{d.perUser.calls}</td><td>{d.perUser.p50_calls}</td><td>{d.perUser.p95_calls}</td><td>{d.perUser.max_calls}</td><td>{d.perUser.users_at_cap}</td><td>{d.perUser.refused_calls}</td></tr>
+            </Table>
+          </Section>
+          <p className="hint mb-3 mt-4">{t('admin.ai.window')}</p>
           <Table empty={!d.byPurpose.length} head={[t('admin.ai.purpose'), t('admin.ai.calls'), t('admin.ai.failures'), t('admin.ai.tokensIn'), t('admin.ai.tokensOut'), t('admin.ai.latency'), t('admin.ai.model')]}>
             {d.byPurpose.map((r) => <tr key={r.purpose}><td className="font-mono text-[13px]">{r.purpose}</td><td>{r.calls}</td><td>{r.failures}</td><td>{r.tokens_in ?? 0}</td><td>{r.tokens_out ?? 0}</td><td>{r.avg_latency_ms ?? '—'}</td><td>{r.model ?? '—'}</td></tr>)}
           </Table>
@@ -520,7 +543,8 @@ export function AiPanel() {
             </Table>
           </Section>
         </>
-      )}
+        );
+      }}
     </Async>
   );
 }

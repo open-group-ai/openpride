@@ -7,6 +7,8 @@ import { audit, notify } from '../lib/audit.ts';
 import { isUuid } from '../lib/security.ts';
 import { checkIntegrations, listIntegrations, syncOpenPartyEvents } from '../lib/integrations.ts';
 import { ingestSource } from '../lib/news.ts';
+import { config } from '../config.ts';
+import { resetInferenceFlagCache } from '../ai/gateway.ts';
 
 const page = (qs: any) => ({ limit: Math.min(Number(qs.limit) || 50, 200), offset: Math.max(Number(qs.offset) || 0, 0) });
 
@@ -282,6 +284,7 @@ export function adminRoutes(app: FastifyInstance) {
     const p = z.object({ enabled: z.boolean(), note: z.string().max(300).default('') }).safeParse(req.body);
     if (!p.success || !/^[a-z0-9_.-]{2,60}$/.test(key)) return reply.code(400).send({ error: 'invalid' });
     await pool.query(`INSERT INTO feature_flags(key, enabled, note) VALUES ($1,$2,$3) ON CONFLICT (key) DO UPDATE SET enabled = $2, note = $3, updated_at = now()`, [key, p.data.enabled, p.data.note]);
+    if (key === 'inference' || key.startsWith('inference.')) resetInferenceFlagCache();
     await audit(a.id, 'admin.flag_set', { kind: 'flag', id: key }, { enabled: p.data.enabled }, 'admin');
     return { ok: true };
   });
@@ -292,7 +295,16 @@ export function adminRoutes(app: FastifyInstance) {
       FROM ai_usage WHERE created_at > now() - interval '30 days' GROUP BY purpose ORDER BY calls DESC`);
     const runs = await q(`SELECT agent, status, count(*)::int AS n FROM agent_runs WHERE created_at > now() - interval '30 days' GROUP BY agent, status ORDER BY agent, status`);
     const recentErrors = await q(`SELECT purpose, error, created_at FROM ai_usage WHERE NOT ok ORDER BY created_at DESC LIMIT 20`);
-    return { byPurpose, runs, recentErrors };
+    // Per-user budget metrics: aggregate distribution only, never identities or content.
+    const perUser = (await q(`WITH u AS (SELECT user_id, count(*) FILTER (WHERE provider <> 'none')::int AS calls,
+          count(*) FILTER (WHERE error = 'user_budget')::int AS refused, sum(tokens_in + tokens_out)::int AS tokens
+        FROM ai_usage WHERE user_id IS NOT NULL AND created_at > now() - interval '24 hours' GROUP BY user_id)
+      SELECT count(*)::int AS users, coalesce(sum(calls),0)::int AS calls, coalesce(sum(tokens),0)::int AS tokens,
+        coalesce(percentile_disc(0.5) WITHIN GROUP (ORDER BY calls),0)::int AS p50_calls, coalesce(percentile_disc(0.95) WITHIN GROUP (ORDER BY calls),0)::int AS p95_calls,
+        coalesce(max(calls),0)::int AS max_calls, count(*) FILTER (WHERE refused > 0)::int AS users_at_cap, coalesce(sum(refused),0)::int AS refused_calls FROM u`))[0];
+    const flags = await q(`SELECT key, enabled, updated_at FROM feature_flags WHERE key = 'inference' OR key LIKE 'inference.%' ORDER BY key`);
+    const disabledRefusals24h = (await q(`SELECT count(*)::int AS n FROM ai_usage WHERE error = 'disabled' AND created_at > now() - interval '24 hours'`))[0].n;
+    return { byPurpose, runs, recentErrors, perUser: { ...perUser, dailyCap: config.inference.userDailyCalls, windowHours: 24 }, killSwitch: { flags, disabledRefusals24h } };
   });
   app.get('/api/v1/admin/audit', async (req, reply) => {
     if (!requireRole(req, reply, 'admin')) return;

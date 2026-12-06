@@ -394,7 +394,7 @@ export function organizeRoutes(app: FastifyInstance) {
       let prepared: PreparedFile | null = null;
       if (p.data.file) prepared = await prepareFile(p.data.file.mime, p.data.file.data_base64);
       const text = [p.data.text, prepared?.kind === 'pdf' ? prepared.text : ''].filter(Boolean).join('\n\n') || undefined;
-      const r = await extractEventDraft({ text, url: p.data.url, images: prepared?.kind === 'image' ? [prepared.image as GatewayImage] : undefined });
+      const r = await extractEventDraft({ text, url: p.data.url, images: prepared?.kind === 'image' ? [prepared.image as GatewayImage] : undefined }, u.id);
       const source = prepared ? (prepared.kind === 'pdf' ? 'pdf' : 'image') : p.data.url ? 'url' : 'text';
       await audit(u.id, 'agent.event_extracted', null, { uncertain: r.uncertain.length, source, metadataRemoved: prepared?.kind === 'image' ? prepared.metadataRemoved : undefined }, 'agent');
       return { ...r, source, file: prepared ? (prepared.kind === 'pdf' ? { kind: 'pdf', pages: prepared.pages } : { kind: 'image', metadataRemoved: prepared.metadataRemoved }) : null };
@@ -418,7 +418,7 @@ export function organizeRoutes(app: FastifyInstance) {
     if (e.status !== 'published') return reply.code(409).send({ error: 'publish_first' });
     if (!(await rateLimit(`social:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     try {
-      const d = await draftSocial(p.data.platform, { ...e, starts_at: new Date(e.starts_at).toISOString(), url: `${config.publicUrl}/events/${e.slug}` }, p.data.locale);
+      const d = await draftSocial(p.data.platform, { ...e, starts_at: new Date(e.starts_at).toISOString(), url: `${config.publicUrl}/events/${e.slug}` }, p.data.locale, u.id);
       const r = await one(`INSERT INTO social_drafts(org_id, author_id, event_id, platform, body, hashtags, alt_text) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, platform, body, hashtags, alt_text, status`,
         [e.org_id, u.id, id, p.data.platform, d.body, d.hashtags, d.alt_text ?? null]);
       await audit(u.id, 'agent.social_drafted', { kind: 'event', id }, { platform: p.data.platform }, 'agent');
