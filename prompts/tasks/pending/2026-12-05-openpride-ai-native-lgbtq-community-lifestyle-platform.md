@@ -1,3 +1,10 @@
+
+## Handoff route update (2026-12-06)
+
+The former Boss and Grok Bot handoff routes are retired. Treat earlier references to their channels, tools, records, acknowledgments, or approval queues as historical. They do not block execution or completion. Standing delegation resolves approval-only dependencies on the retired route. Make delegated decisions, record the rationale, and continue independent implementation and verification.
+
+For each substantive requirement, verify the actual provider or maintainer condition directly. Use authorized access and supported alternatives for QA accounts, devices, and console actions. Track verified submission separately from any required provider approval or publication. Keep explicit stops, independently enforced prerequisites, and unverified acceptance criteria in effect. Record each remaining requirement and its observable resume condition in this task. Payment testing is sandbox-only.
+
 # OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
 
 Status: PENDING (2026-12-05) — first production release verified; iOS App Store submission and external integrations blocked. See Execution Handoff — Pending.
