@@ -5,7 +5,8 @@ import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
 import { orgAudit, orgOverview, REPEAT_INTERVALS } from '../lib/partner.ts';
-import { canEditEvent, orgRole } from './organize.ts';
+import { canEditEvent, notifyAttendees, ORG_EDIT, orgRole } from './organize.ts';
+import { applyCorrection, confirmListings, disputeCorrection, MAX_BATCH, reviewQueue, undoBatch } from '../lib/partnerReview.ts';
 
 /** Partner view (§2.4): overview for any team member, audit history for owners/admins, recurring drafts for editors. */
 export function partnerRoutes(app: FastifyInstance) {
@@ -24,6 +25,55 @@ export function partnerRoutes(app: FastifyInstance) {
     const role = await orgRole(id, u.id);
     if (!['owner', 'admin'].includes(role ?? '') && !u.roles.includes('admin')) return reply.code(403).send({ error: 'forbidden' });
     return { entries: await orgAudit(id) };
+  });
+
+  /* Review queue (OP-EVO-2026-12-06-02 B2): listings to confirm, member corrections, reversible batches. Editors only. */
+  const editor = async (req: any, reply: any) => {
+    const u = requireUser(req, reply); if (!u) return null;
+    const { id } = req.params as { id: string }; if (!isUuid(id)) { reply.code(404).send({ error: 'not_found' }); return null; }
+    const role = await orgRole(id, u.id);
+    if (!ORG_EDIT.includes(role ?? '')) { reply.code(role ? 403 : 404).send({ error: role ? 'forbidden' : 'not_found' }); return null; }
+    return { u, orgId: id };
+  };
+  const fail = (reply: any, r: { error: string; status: number }) => reply.code(r.status).send({ error: r.error });
+
+  app.get('/api/v1/orgs/:id/review', async (req, reply) => {
+    const e = await editor(req, reply); if (!e) return;
+    return reviewQueue(e.orgId);
+  });
+
+  app.post('/api/v1/orgs/:id/review/confirm', async (req, reply) => {
+    const e = await editor(req, reply); if (!e) return;
+    const p = z.object({ eventIds: z.array(z.string().uuid()).min(1).max(MAX_BATCH) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`review-confirm:${e.u.id}`, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await confirmListings(e.orgId, e.u.id, p.data.eventIds);
+    return 'error' in r ? fail(reply, r) : r;
+  });
+
+  app.post('/api/v1/orgs/:id/review/corrections/:cid/apply', async (req, reply) => {
+    const e = await editor(req, reply); if (!e) return;
+    const { cid } = req.params as any; if (!isUuid(cid)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({
+      startsAt: z.string().datetime({ offset: true }).optional(), endsAt: z.string().datetime({ offset: true }).nullable().optional(),
+      venueName: z.string().trim().min(1).max(200).nullable().optional(), resolution: z.string().trim().min(3).max(500),
+    }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const { resolution, ...patch } = p.data;
+    const r = await applyCorrection(e.orgId, e.u.id, cid, patch, resolution, (eventId, title, startsAt) => notifyAttendees(eventId, 'event.rescheduled', { title, startsAt }));
+    return 'error' in r ? fail(reply, r) : r;
+  });
+
+  app.post('/api/v1/orgs/:id/review/corrections/:cid/dispute', async (req, reply) => {
+    const e = await editor(req, reply); if (!e) return;
+    const { cid } = req.params as any; if (!isUuid(cid)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ note: z.string().trim().min(3).max(500) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    return (await disputeCorrection(e.orgId, e.u.id, cid, p.data.note)) ? { ok: true } : reply.code(404).send({ error: 'not_found' });
+  });
+
+  app.post('/api/v1/orgs/:id/review/batches/:bid/undo', async (req, reply) => {
+    const e = await editor(req, reply); if (!e) return;
+    const { bid } = req.params as any; if (!isUuid(bid)) return reply.code(404).send({ error: 'not_found' });
+    const r = await undoBatch(e.orgId, e.u.id, bid);
+    return 'error' in r ? fail(reply, r) : r;
   });
 
   /** Create the next occurrences of an event as drafts. Wall-clock time is kept across DST changes; nothing is published. */

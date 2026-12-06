@@ -58,6 +58,7 @@ export const router = createBrowserRouter([
       { path: 'organize/orgs/new', ...page(() => import('./pages/organize/OrgEditor')) },
       { path: 'organize/orgs/:id', ...page(() => import('./pages/organize/OrgEditor')) },
       { path: 'organize/orgs/:id/overview', ...page(() => import('./pages/organize/OrgOverview')) },
+      { path: 'organize/orgs/:id/review', ...page(() => import('./pages/organize/OrgReview')) },
       { path: 'admin', ...page(() => import('./pages/admin/Admin')) },
       { path: 'admin/:tab', ...page(() => import('./pages/admin/Admin')) },
       { path: 'welcome', ...page(() => import('./pages/me/Welcome')) },

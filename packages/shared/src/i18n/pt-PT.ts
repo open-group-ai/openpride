@@ -260,7 +260,10 @@ export const pt = {
     "shift_end_before_start": "O fim do turno tem de ser depois do início.",
     "group_restricted": "Este grupo foi restringido pela moderação. Não é possível publicar.",
     "owner_only": "Só a pessoa responsável pela organização pode gerir administradores.",
-    "cannot_change_owner": "Não é possível mudar a função da pessoa responsável."
+    "cannot_change_owner": "Não é possível mudar a função da pessoa responsável.",
+    "not_in_org": "Um dos eventos já não pertence a esta organização ou não está publicado.",
+    "changed_since": "O anúncio foi editado depois desta alteração, por isso não pode ser anulada automaticamente.",
+    "already_undone": "Esta alteração já foi anulada."
   },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
@@ -1850,7 +1853,8 @@ export const pt = {
       "duplicate": "Marcar duplicada",
       "acceptHint": "Regista o que verificaste e o que vais corrigir.",
       "resolutionLabel": "Resolução",
-      "resolved": "Correção resolvida."
+      "resolved": "Correção resolvida.",
+      "organizerNote": "A organização contesta: {note}"
     },
     "places": {
       "create": "Novo local",
@@ -2771,7 +2775,61 @@ export const pt = {
       "org_member_invited": "convidou alguém para a equipa",
       "org_invite_revoked": "cancelou um convite",
       "org_invite_accepted": "aceitou um convite e entrou na equipa",
-      "org_invite_declined": "recusou um convite"
+      "org_invite_declined": "recusou um convite",
+      "listing_confirmed": "confirmou anúncios",
+      "listing_batch_undone": "anulou uma revisão",
+      "correction_applied_by_organizer": "aplicou uma correção da comunidade",
+      "correction_disputed_by_organizer": "contestou uma correção"
+    },
+    "review": {
+      "open": "Fila de revisão",
+      "title": "Fila de revisão",
+      "subtitle": "Confirme anúncios, trate correções da comunidade e anule qualquer alteração.",
+      "confirmTitle": "Confirmar anúncios",
+      "nothingToConfirm": "Todos os eventos futuros foram verificados nos últimos {days} dias.",
+      "confirmHint": "Estes eventos não são verificados há mais de {days} dias. Confirme apenas os que continuam corretos; edite os restantes.",
+      "selectAll": "Selecionar todos ({n})",
+      "lastChecked": "Última verificação há {n} {n|dia|dias}",
+      "edit": "Editar",
+      "reviewSelected": "Rever {n} {n|selecionado|selecionados}",
+      "confirmDialog": "Confirmar {n} {n|anúncio|anúncios}",
+      "confirmBody": "Só a data de verificação muda. Pode anular este lote depois.",
+      "confirmN": "Confirmar {n}",
+      "confirmed": "{n} {n|anúncio confirmado|anúncios confirmados}.",
+      "today": "hoje",
+      "field": {
+        "last_verified_at": "Verificado",
+        "starts_at": "Início",
+        "ends_at": "Fim",
+        "venue_name": "Local"
+      },
+      "correctionsTitle": "Correções da comunidade",
+      "currently": "Atualmente: {when} · {venue}",
+      "yourNote": "A sua nota para a moderação: {note}",
+      "apply": "Aplicar correção",
+      "dispute": "Não está correta",
+      "applyTitle": "Aplicar correção",
+      "diffTitle": "O que vai mudar",
+      "noEdits": "Nenhum campo muda. A correção fica aceite (por exemplo, se já corrigiu noutro sítio).",
+      "attendeesNotified": "Quem vai receberá um aviso de alteração de horário; os planos mostram o que mudou.",
+      "resolution": "Nota de resolução",
+      "resolutionHint": "Visível para a moderação e para quem sugeriu.",
+      "applySave": "Aplicar e guardar",
+      "applyNoEdit": "Aceitar sem alterações",
+      "applied": "Correção aplicada. Pode anular no histórico.",
+      "disputeTitle": "Explicar à moderação",
+      "disputeBody": "A correção continua aberta e a moderação decide com a sua nota. O anúncio não muda.",
+      "disputeNote": "Porque não está correta?",
+      "disputeSend": "Enviar nota",
+      "disputed": "Nota enviada à moderação.",
+      "historyTitle": "Histórico de revisões",
+      "noBatches": "Ainda sem revisões.",
+      "batchConfirm": "Confirmou {n} {n|anúncio|anúncios}",
+      "batchCorrection": "Aplicou uma correção",
+      "undo": "Anular",
+      "undone": "Alteração anulada; valores anteriores repostos.",
+      "undoneAt": "Anulado a {date}",
+      "undoHint": "Anular repõe os valores exatos de antes. Não é possível se o anúncio foi editado depois."
     }
   }
 };
