@@ -1,6 +1,7 @@
 import { config } from './config.ts';
 import { staleSweep, scheduledRefresh } from './lib/sourceImport.ts';
 import { escalateOverdueReports } from './lib/moderation.ts';
+import { runPlanChangeAlerts } from './lib/planContinuity.ts';
 import { pool, q } from './db.ts';
 import { deliverMail, mailEnabled } from './lib/mail.ts';
 import { ingestAll, summarizePending } from './lib/news.ts';
@@ -71,6 +72,7 @@ const jobs: Job[] = [
   { name: 'stale_sweep', everyMs: 60 * 60_000, run: staleSweep, last: 0, busy: false },
   { name: 'source_refresh', everyMs: 60 * 60_000, run: () => scheduledRefresh(), last: 0, busy: false },
   { name: 'moderation_sla', everyMs: 30 * 60_000, run: escalateOverdueReports, last: 0, busy: false },
+  { name: 'plan_changes', everyMs: 10 * 60_000, run: runPlanChangeAlerts, last: 0, busy: false },
   { name: 'cleanup', everyMs: 6 * 60 * 60_000, run: cleanup, last: 0, busy: false },
 ];
 

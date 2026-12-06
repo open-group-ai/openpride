@@ -129,17 +129,23 @@ export type PlanItem = {
   is_free: boolean | null; cost_min: number | string | null; currency: string | null; event_accessibility: string[] | null; ticket_url: string | null; source_url: string | null;
   source_kind: string | null; event_status: string | null; place_address: string | null; place_kind: string | null; place_accessibility: Record<string, AccessAttr> | null;
   score: number; up: number; down: number; my_vote: number | null;
+  cancel_reason?: string | null; last_verified_at?: string | null;
+  continuity?: PlanContinuity;
 };
+export type PlanContinuityState = 'ok' | 'changed' | 'cancelled' | 'stale' | 'past' | 'unavailable';
+export type PlanContinuity = { state: PlanContinuityState; changes: { field: string; before: unknown; after: unknown }[]; changed_at: string | null; conflicts_with: string[] };
+export type PlanAlternative = { id: string; slug: string; title: string; category: string; starts_at: string; ends_at: string | null; venue_name: string | null; city: string | null;
+  is_free: boolean | null; cost_min: number | string | null; currency: string | null; source_url: string | null; source_kind: string | null; accessibility: string[] | null; why: string[] };
 export type PlanMember = {
   self: boolean; participant: number; display_name: string | null; account_type: string | null; status: string | null;
   show_profile?: boolean; show_attendance?: boolean; is_owner: boolean;
 };
 export type PlanInvite = { id: string; expires_at: string; revoked_at: string | null; max_uses: number; uses: number; created_at: string; state: 'ok' | 'expired' | 'revoked' | 'exhausted' };
 export type PlanDetail = {
-  plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean };
+  plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean; travel_buffer_min?: number };
   role: 'owner' | 'member' | 'invited';
   me?: { show_profile: boolean; show_attendance: boolean; status: string } | null;
-  items: PlanItem[]; members: PlanMember[]; invites: PlanInvite[];
+  items: PlanItem[]; members: PlanMember[]; invites: PlanInvite[]; alerts?: boolean;
 };
 
 /* ---------------- Concierge workflows ---------------- */

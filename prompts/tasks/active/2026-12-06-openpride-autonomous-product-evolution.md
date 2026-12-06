@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — fifth execution pass 2026-12-06: iOS OP-IOS-011 accessibility audit (signed-in, dark mode) and OP-IOS-012 notifications fix on develop `cade86c`; prod `c3f7768`. Remaining: external blockers for criteria 2 (real partner) and 9 (App Store Connect app record by account holder; submit a build from `cade86c`+); minor OP-IOS-011 items. See "Execution Progress — fifth pass".  
+**Status:** ACTIVE — 2026-12-06: iOS 1.0.0 (build `202612060001`, from `cade86c`) submitted 08:08 UTC and verified `WAITING_FOR_REVIEW` through the ASC API (criterion 9 met pending Apple's decision); prod `7eb23a5` (support page); iOS develop `0498e19` (84/84). Remaining: criterion 2 (real partner and steward for the pilot city) and on-device OP-IOS-006/011 checks (no physical iPhone).  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -911,6 +911,17 @@ Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next st
 - **Docs:** docs-dev (`0f67fd4`) and the Drive iOS to_do (read back; adds OP-IOS-012).
 - **Criterion 9, browser route (2026-12-06):** a Chrome browser with the Claude extension is connected. Opening `appstoreconnect.apple.com` in it was **denied by this runner's permission classifier ("Unauthorized Access")**. Per policy I did not attempt a workaround, so creating the app record needs the account holder, or Boss with authorized access.
 
+### Fifth pass, continued: OP-IOS-011 findings resolved (verified)
+- **`0498e19`:**
+  - The Welcome "Text clipped" finding is fixed: the City row no longer repeats its header, and the privacy note wraps. Welcome is audited strictly again.
+  - Findings with no element (text under the translucent tab bar, as on Profile) are confirmed by a second audit.
+- **xcresult:** 84/84 passed, 0 failed, 0 skipped, **0 expected failures**.
+- **Dev:** 0 QA users and 0 QA orgs.
+- **Docs:** docs-dev, FEATURES and the Drive iOS to_do are updated (OP-IOS-011 is now implemented, awaiting release).
+- **Remaining iOS items that can't be automated here:**
+  - the Team invitations section with data, which needs a verified email;
+  - a manual VoiceOver pass and a launch measurement on a real device (no physical iPhone attached).
+
 ## Execution Handoff — Pending (2026-12-06)
 
 - **OP-IOS-001 / criterion 9:** The previous App Store Connect record-creation blocker is resolved. Fortune Comet's [OpenPride record](https://appstoreconnect.apple.com/apps/6843588720/distribution/ios/version/inflight) has Apple ID `6843588720` and bundle ID `run.openpride.app`. Apple reports build `202612060001` from `cade86c` as `VALID`, with an icon asset and attached to iOS 1.0.0. App Review contact details were saved and verified. The version remains `PREPARE_FOR_SUBMISSION`; keep OP-IOS-001 open until Apple reports receipt.
@@ -918,3 +929,13 @@ Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next st
 - **Criterion 2 / OP-LP-001:** Keep the pilot city pending until an accountable local partner brings verifiable inventory and a human admin completes the launch gate.
 - **OP-IOS-006 and OP-IOS-011:** mac128 device enumeration found the Mac and simulators, with no physical iPhone. Real-device launch timing and a hands-on VoiceOver pass remain open. The prior simulator and signed-in audit evidence above still applies.
 - **Production verification:** `https://openpride.run/readyz` reported production revision `c3f7768ec68c`, healthy database and migrations through `0012_moderation_sla.sql`. This handoff changes task documentation only.
+
+### Criterion 9 verified (2026-12-06, ASC API, read-only)
+- App `6843588720` (`run.openpride.app`): version 1.0.0 is `WAITING_FOR_REVIEW`. The review submission was sent at `2026-12-06T08:08:20Z` and is `WAITING_FOR_REVIEW`.
+- Attached build: `202612060001`, `VALID`, uploaded 2026-12-05T23:28 PST, from `cade86c`, which includes the OP-IOS-012 Notifications fix.
+- en-US support URL: `https://openpride.run/support`. Production `/readyz` reports revision `7eb23a5`, and the page lists `support@openpride.run`.
+- **Next iOS release (1.0.1):** ship the OP-IOS-011 accessibility fixes from `0498e19` once Apple decides. Keep OP-IOS-001 open until Apple approves or rejects.
+- **Still open:**
+  - Criterion 2: needs a real local partner and an accountable steward. No fabricated inventory.
+  - Real-device launch timing and a manual VoiceOver pass: no physical iPhone is attached to mac128.
+

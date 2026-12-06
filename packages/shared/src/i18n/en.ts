@@ -168,6 +168,9 @@ export const en: Messages = {
     }
   },
   "errors": {
+    "same_event": "Choose a different event.",
+    "already_in_plan": "That event is already in this plan.",
+    "plan_changed": "This plan changed in the meantime. Reload and try again.",
     "city_required": "Imports need a city source. National sources cannot be imported into a city.",
     "source_disabled": "This source is disabled. Re-enable it first.",
     "fields_not_allowed": "This source does not allow importing title and start time.",
@@ -1144,7 +1147,8 @@ export const en: Messages = {
       "source_changes_pending": "Source “{title}” has {n} {n|change|changes} waiting for review. Open Admin › City launch to preview and import.",
       "org_invited": "You were invited to the “{title}” team as {role}. Accept or decline in Organize.",
       "org_invite_accepted": "{from} accepted your invitation and joined the team as {role}.",
-      "moderation_overdue": "{n} {n|report is|reports are} past the review deadline. Open Admin › Moderation."
+      "moderation_overdue": "{n} {n|report is|reports are} past the review deadline. Open Admin › Moderation.",
+      "plan_event_changed": "An event in your plan changed. Open the plan to see what changed."
     },
     "orgRoles": {
       "owner": "owner",
@@ -2376,6 +2380,49 @@ export const en: Messages = {
     "left": "You left the plan.",
     "items": "Suggestions",
     "itemsHint": "Ordered by votes. Price, times and accessibility appear only when the source confirms them.",
+    "continuity": {
+      "stateChanged": "Changed",
+      "stateCancelled": "Cancelled",
+      "stateStale": "Not re-verified recently",
+      "statePast": "Already happened",
+      "stateUnavailable": "No longer available",
+      "whatChanged": "What changed",
+      "changedAt": "Updated {date}",
+      "field": {
+        "starts_at": "Start",
+        "ends_at": "End",
+        "venue_name": "Venue",
+        "city": "City",
+        "location": "Map location",
+        "status": "Status",
+        "cost": "Price"
+      },
+      "locationMoved": "The map location was updated",
+      "unknown": "Unknown",
+      "free": "Free",
+      "conflict": "Overlaps with another item (including {n} min travel time)",
+      "keep": "Keep this",
+      "keepDone": "Marked as seen",
+      "findReplacement": "Find a replacement",
+      "replaceTitle": "Replacements nearby",
+      "replaceBody": "Upcoming public events in the same city and time window that don't overlap your plan. Notes and votes stay on this item.",
+      "noAlternatives": "No matching public events nearby yet. Try Explore or change the date.",
+      "replaceWith": "Use this",
+      "replaced": "Item replaced. Notes and votes kept.",
+      "why": {
+        "same_category": "Same type",
+        "same_day": "Same day",
+        "same_city": "Same city"
+      },
+      "ownerOnly": "Only the plan owner can confirm or replace changed items.",
+      "source": "Source",
+      "verified": "Last checked {date}",
+      "alertsTitle": "Change alerts",
+      "alertsLabel": "Tell me when an event in this plan changes",
+      "alertsHint": "Off by default. One notice per change; lock-screen text stays generic and quiet hours apply.",
+      "alertsOn": "Change alerts on",
+      "alertsOff": "Change alerts off"
+    },
     "noItems": "No suggestions yet. Add events, places or notes.",
     "participant": "Participant {n}",
     "you": "You",
