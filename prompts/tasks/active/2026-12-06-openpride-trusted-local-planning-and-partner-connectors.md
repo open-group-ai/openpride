@@ -144,14 +144,30 @@ This pass prepared the specification, read the three Shared Drive logs and revie
   - Dev end to end 20/20, with synthetic accounts deleted afterwards. Browser checks at 1440 (pt-PT) and 390 (en) found no horizontal scroll and axe WCAG 2.2 AA clean.
   - Production: 401s on the new endpoints, `prod4` 14/14, and `job_ok plan_changes`.
 - **Docs:** docs-dev `releases/2026-12-06-sixth-release-plan-continuity.md` (`071f0c1`), index FEATURES (`edab6f5`), Drive web log (OP-WEB-003 completed, OP-WEB-004 opened).
-- **Release incident:** migration 0013 was applied to production early, from a stale build artifact, while #14 was blocked by a task-file conflict. It is additive and caused no errors. Follow-up: add a clean-tree guard to `deploy.sh`.
+- **Release incident:** migration 0013 was applied to production early, from a stale build artifact, while #14 was blocked by a task-file conflict. It is additive and caused no errors. Fixed in `ecb6603`: `deploy.sh` requires HEAD == origin and clears `dist`.
+
+### Done and independently verified: B2 organizer review queue (part of OP-WEB-004)
+- **Release:** PR open-group-ai/openpride#15 merged to main as `cf430af`, from develop `5af8629` and `cfc0b4b`. Migration `0014_partner_review.sql` is additive.
+- **Behaviour:**
+  - owners, admins and editors confirm stale listings in bulk, with a before→after dialog;
+  - they apply a member correction with an editable diff and a required resolution note, or dispute it with a note for moderators;
+  - every batch keeps exact before/after values and can be undone, unless the listing was edited since (`changed_since`);
+  - every action is audited and shown in the org history;
+  - applied time or venue changes reach plans through the revision trigger, and attendees get the reschedule notice.
+- **Evidence:**
+  - `partner-review.db.test.ts` green, along with `partner.db` and `plan-continuity.db`.
+  - Dev end to end 22/22 in the browser at 1440 (pt-PT) and 390 (en): no horizontal scroll, axe WCAG 2.2 AA clean, synthetic data deleted.
+  - Production: 401s on the new endpoints, `prod4` 14/14, 0 seeded batches.
+- **Docs:** docs-dev `releases/2026-12-06-seventh-release-organizer-review-queue.md` (`a544198`), index FEATURES (`3c3486f`).
 
 ### Remaining (OP-WEB-004 and the rest of the spec)
 - **B1:**
   - guest itinerary inputs (manual city, time zone, budget, accessibility, time window) and a no-account guest path in three interactions;
   - an in-app alert history filter;
   - iOS parity.
-- **B2:** the organizer confirmation queue, with field mismatches, bulk review with a diff, and rollback. The pilot under OP-LP-001 still needs a real steward and real inventory.
+- **B2 (still open):**
+  - field-mismatch detection against an authorized source, which depends on C;
+  - the steward pilot (OP-LP-001), which needs a real steward and real inventory.
 - **B3:** Concierge structured selection and replanning, with typed tool inputs and confirmation bound to the account, payload and expiry.
 - **C:** one new authorized feed or provider verified end to end. This needs a real partner feed, or the Lisbon municipal dataset after a rights review.
 - **D and E:** modernizing the landing, web and iOS, and the metrics baselines.

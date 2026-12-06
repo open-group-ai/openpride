@@ -661,7 +661,24 @@ export const en: Messages = {
     "count": "{n} {n|event|events}",
     "noMatch": "No events match these filters",
     "noMatchBody": "Try widening the dates or removing filters. You can also ask Pride Concierge for help.",
-    "askConcierge": "Ask Concierge"
+    "askConcierge": "Ask Concierge",
+    "window": "Start time",
+    "startAfter": "Starts after",
+    "startBefore": "Starts before",
+    "windowHint": "Each event's local time. E.g. 22:00–02:00 includes after midnight.",
+    "timezone": "Time zone for dates",
+    "timezoneHint": "Choose it yourself; we never ask for your location.",
+    "maxCostHint": "Events without a stated price are included and marked “price not stated”.",
+    "guestHint": "You do not need an account to see events. We only ask for one to save a private plan, follow or collaborate.",
+    "why": {
+      "lead": "Why these appear:",
+      "city": "in {city}",
+      "dates": "on your dates ({tz})",
+      "window": "start between {from} and {to}, local time",
+      "budget": "free or up to €{n}",
+      "accessible": "the organizer stated accessibility",
+      "unknowns": "Anything the source does not state is shown as unknown."
+    }
   },
   "event": {
     "free": "Free",
@@ -736,7 +753,9 @@ export const en: Messages = {
     "volunteerCap": "You can sign up for up to {n} {n|shift|shifts} at this event. Overlapping shifts are not allowed.",
     "volunteerNoOverlap": "Overlapping shifts are not allowed.",
     "staleUnlisted": "Its source hasn't confirmed this event for a while, so it no longer appears in listings. Check the details with the organizer before you go.",
-    "alsoListedBy": "Also listed by"
+    "alsoListedBy": "Also listed by",
+    "priceUnknown": "Price not stated",
+    "accessibilityUnknown": "Not stated by the organizer — check before you go."
   },
   "orgs": {
     "title": "Organisations",

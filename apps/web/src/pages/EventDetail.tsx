@@ -165,7 +165,7 @@ export default function EventDetail() {
           {e.description ? <div className="mt-6 text-[16px] leading-relaxed whitespace-pre-line break-words">{e.description}</div> : null}
 
           <dl className="mt-8 grid gap-4 sm:grid-cols-2">
-            {e.accessibility.length > 0 && <div><dt className="label flex items-center gap-2"><Accessibility size={16} aria-hidden />{t('event.accessibility')}</dt><dd className="text-[15px] mt-1">{accessLabels.join(' · ')}</dd></div>}
+            <div><dt className="label flex items-center gap-2"><Accessibility size={16} aria-hidden />{t('event.accessibility')}</dt><dd className="text-[15px] mt-1">{accessLabels.length ? accessLabels.join(' · ') : <span className="text-sub">{t('event.accessibilityUnknown')}</span>}</dd></div>
             {e.languages.length > 0 && <div><dt className="label flex items-center gap-2"><Globe2 size={16} aria-hidden />{t('event.languages')}</dt><dd className="text-[15px] mt-1">{e.languages.join(', ')}</dd></div>}
             <div><dt className="label">{t('event.age')}</dt><dd className="text-[15px] mt-1">{t(`event.ageValues.${e.age_suitability}`)}</dd></div>
             <div><dt className="label">{t('event.options')}</dt><dd className="text-[15px] mt-1">

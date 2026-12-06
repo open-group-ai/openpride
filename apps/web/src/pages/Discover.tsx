@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router';
 import { CalendarSearch, SlidersHorizontal } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 import { get, qs } from '../lib/api';
+import { browserTz, localInputToIso, TIMEZONES } from '../lib/format';
 import { useApp } from '../lib/app';
 import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem } from '../lib/types';
@@ -31,10 +32,14 @@ export default function Discover() {
   useEffect(() => { if ((sp.get('q') ?? '') !== debouncedQ) { set('q', debouncedQ || null); if (debouncedQ.trim()) track('search_performed'); } /* eslint-disable-next-line */ }, [debouncedQ]);
 
   const from = sp.get('from'); const to = sp.get('to');
+  // Dates are read in an explicit time zone (manual choice, else the browser's); no location permission is ever requested.
+  const tz = sp.get('tz') && TIMEZONES.includes(sp.get('tz')!) ? sp.get('tz')! : browserTz();
+  const startAfter = sp.get('startAfter'); const startBefore = sp.get('startBefore');
   const params = {
     q: sp.get('q'), city: sp.get('city'), category: sp.get('category'),
-    from: from ? new Date(`${from}T00:00:00`).toISOString() : null,
-    to: to ? new Date(`${to}T23:59:59`).toISOString() : null,
+    from: from ? localInputToIso(`${from}T00:00`, tz) : null,
+    to: to ? localInputToIso(`${to}T23:59`, tz) : null,
+    startAfter, startBefore,
     maxCost: sp.get('maxCost'),
     ...Object.fromEntries(BOOL_KEYS.map((k) => [k, sp.get(k) === 'true'])),
   };
@@ -62,7 +67,15 @@ export default function Discover() {
     } catch (e) { setError(e); }
   }
 
-  const activeCount = ['city', 'category', 'from', 'to', 'maxCost', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
+  const activeCount = ['city', 'category', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
+  // Plain-language explanation of why these results are shown, built only from the filters the visitor chose.
+  const why = [
+    sp.get('city') && t('discover.why.city', { city: sp.get('city')! }),
+    (from || to) && t('discover.why.dates', { tz }),
+    (startAfter || startBefore) && t('discover.why.window', { from: startAfter ?? '00:00', to: startBefore ?? '23:59' }),
+    sp.get('maxCost') && t('discover.why.budget', { n: sp.get('maxCost')! }),
+    sp.get('accessible') === 'true' && t('discover.why.accessible'),
+  ].filter(Boolean) as string[];
 
   return (
     <div className="container-op">
@@ -98,9 +111,25 @@ export default function Discover() {
               <div className="field"><label className="hint" htmlFor="f-to">{t('discover.to')}</label>
                 <input id="f-to" type="date" className="input !px-2" value={to ?? ''} min={from ?? undefined} onChange={(e) => set('to', e.target.value || null)} /></div>
             </fieldset>
+            <fieldset className="grid grid-cols-2 gap-2 items-end">
+              <legend className="label mb-1.5">{t('discover.window')}</legend>
+              <div className="field"><label className="hint" htmlFor="f-after">{t('discover.startAfter')}</label>
+                <input id="f-after" type="time" step={900} className="input !px-2" value={startAfter ?? ''} onChange={(e) => set('startAfter', e.target.value || null)} /></div>
+              <div className="field"><label className="hint" htmlFor="f-before">{t('discover.startBefore')}</label>
+                <input id="f-before" type="time" step={900} className="input !px-2" value={startBefore ?? ''} onChange={(e) => set('startBefore', e.target.value || null)} /></div>
+              <p className="hint col-span-2">{t('discover.windowHint')}</p>
+            </fieldset>
+            <div className="field">
+              <label className="label" htmlFor="f-tz">{t('discover.timezone')}</label>
+              <select id="f-tz" className="input" value={tz} onChange={(e) => set('tz', e.target.value === browserTz() ? null : e.target.value)}>
+                {(TIMEZONES.includes(tz) ? TIMEZONES : [tz, ...TIMEZONES]).map((z) => <option key={z} value={z}>{z}</option>)}
+              </select>
+              <p className="hint">{t('discover.timezoneHint')}</p>
+            </div>
             <div className="field">
               <label className="label" htmlFor="f-cost">{t('discover.maxCost')}</label>
-              <input id="f-cost" type="number" min={0} step={1} inputMode="numeric" className="input" value={sp.get('maxCost') ?? ''} onChange={(e) => set('maxCost', e.target.value || null)} />
+              <input id="f-cost" type="number" min={0} step={1} inputMode="numeric" className="input" aria-describedby="f-cost-hint" value={sp.get('maxCost') ?? ''} onChange={(e) => set('maxCost', e.target.value || null)} />
+              <p id="f-cost-hint" className="hint">{t('discover.maxCostHint')}</p>
             </div>
             <fieldset className="flex flex-col">
               <legend className="label mb-1">{t('discover.options')}</legend>
@@ -117,7 +146,9 @@ export default function Discover() {
         <section aria-live="polite" aria-busy={loading}>
           {loading && !events ? <Loading rows={4} /> : error && !events ? <ErrorState error={error} onRetry={() => setN((x) => x + 1)} /> : events && events.length ? (
             <>
-              <p className="text-sub text-[14px] mb-3">{t('discover.count', { n: events.length })}{more ? '+' : ''}</p>
+              <p className="text-sub text-[14px] mb-1">{t('discover.count', { n: events.length })}{more ? '+' : ''}</p>
+              {why.length > 0 && <p className="text-[14px] mb-3" data-testid="why">{t('discover.why.lead')} {why.join(' · ')}. <span className="text-sub">{t('discover.why.unknowns')}</span></p>}
+              {why.length === 0 && <p className="hint mb-3">{t('discover.guestHint')}</p>}
               <EventGrid events={events} />
               {more && <div className="mt-5 text-center"><button type="button" className="btn btn-outline" onClick={loadMore}>{t('common.showMore')}</button></div>}
             </>

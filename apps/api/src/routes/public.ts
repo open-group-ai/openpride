@@ -16,6 +16,7 @@ async function provenanceFor(kind: 'event' | 'organization' | 'resource', table:
 import { icsForEvents } from '../lib/ics.ts';
 
 const bool = (v: unknown) => v === 'true' || v === '1';
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const demoFilter = (alias: string) => (isProd ? `${alias}.is_demo = false` : 'true');
 
 export function filtersFrom(qs: any): EventFilters {
@@ -24,6 +25,7 @@ export function filtersFrom(qs: any): EventFilters {
     q: qs.q?.slice(0, 80) || undefined, city: qs.city?.slice(0, 80) || undefined, category: qs.category || undefined,
     from: qs.from || undefined, to: qs.to || undefined, free: bool(qs.free), maxCost: qs.maxCost ? Number(qs.maxCost) : undefined,
     accessible: bool(qs.accessible), alcoholFree: bool(qs.alcoholFree), family: bool(qs.family), age: qs.age || undefined,
+    startAfter: HHMM.test(qs.startAfter ?? '') ? qs.startAfter : undefined, startBefore: HHMM.test(qs.startBefore ?? '') ? qs.startBefore : undefined,
     language: qs.language || undefined, bbox: bbox && bbox.length === 4 && bbox.every(Number.isFinite) ? (bbox as any) : undefined,
     limit: qs.limit ? Number(qs.limit) : undefined, offset: qs.offset ? Number(qs.offset) : undefined,
   };
