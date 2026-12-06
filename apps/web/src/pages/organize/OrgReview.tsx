@@ -96,12 +96,13 @@ function Inner() {
                 {d.batches.length === 0 ? <p className="text-sub">{t('partner.review.noBatches')}</p> : (
                   <ul className="grid gap-1 text-[14px]" role="list">
                     {d.batches.map((b) => (
-                      <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line py-2">
-                        <span className="text-sub">{fmtDateTime(b.created_at, locale)}</span>
-                        <span className="font-semibold">{t(b.kind === 'confirm' ? 'partner.review.batchConfirm' : 'partner.review.batchCorrection', { n: b.changes })}</span>
-                        {b.titles && <span className="text-sub break-words min-w-0 flex-1">{b.titles}</span>}
-                        {b.undone_at ? <span className="badge">{t('partner.review.undoneAt', { date: fmtDate(b.undone_at, locale) })}</span> : (
-                          <button type="button" className="btn btn-sm btn-outline ml-auto" disabled={pending === `undo-${b.id}`} onClick={() => undo(b)}>
+                      <li key={b.id} className="flex flex-col sm:flex-row sm:items-center gap-x-3 gap-y-2 border-b border-line py-2">
+                        <div className="flex-1 min-w-0">
+                          <p><span className="text-sub">{fmtDateTime(b.created_at, locale)}</span> · <span className="font-semibold">{t(b.kind === 'confirm' ? 'partner.review.batchConfirm' : 'partner.review.batchCorrection', { n: b.changes })}</span></p>
+                          {b.titles && <p className="text-sub break-words">{b.titles}</p>}
+                        </div>
+                        {b.undone_at ? <span className="badge self-start sm:self-auto shrink-0">{t('partner.review.undoneAt', { date: fmtDate(b.undone_at, locale) })}</span> : (
+                          <button type="button" className="btn btn-sm btn-outline self-start sm:self-auto shrink-0" disabled={pending === `undo-${b.id}`} onClick={() => undo(b)}>
                             <RotateCcw size={14} aria-hidden />{t('partner.review.undo')}</button>
                         )}
                       </li>
