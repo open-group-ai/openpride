@@ -2,7 +2,7 @@
 
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
-**Status:** ACTIVE — third execution pass started 2026-12-06 (moderation audit, volunteer shifts, stale/dedup). Prior: prod `f898640`. The remaining items are externally blocked or partial; see "Execution Handoff — Pending (2026-12-06, second pass)".  
+**Status:** PENDING — third execution pass completed 2026-12-06 (prod `c3f7768`). Remaining items are externally blocked (App Store via Boss, real pilot partner) or partial (iOS OP-IOS-009); see "Execution Handoff — Pending (2026-12-06, third pass)".  
 **Scope:** Production website and landing page, web app, API, admin, native iOS, integrations, operations and product documentation.  
 **Canonical product:** https://openpride.run  
 **Development:** https://dev.openpride.run
@@ -732,3 +732,69 @@ Release: PR open-group-ai/openpride#4, merged; main `f898640` deployed to produc
 3. Cross-source dedup and stale auto-hide (§2.1).
 4. iOS parity, OP-IOS-009, on mac128.
 5. When a real partner appears: register its sources, run an import, appoint a steward, then open the pilot city.
+
+## Execution Handoff — Pending (2026-12-06, third pass)
+
+Runner: same as the earlier passes. Status: **PENDING**. Every unblocked next step from the second pass has been released. Only externally blocked items remain, plus the partial items listed below.
+
+### Complete (released and independently verified)
+Releases: PRs open-group-ai/openpride#5 (main `537c941`, migration 0009), #6 (`523f535`, 0010), #7 (`9e3abfc`, 0011), #8 (`2d09848`) and #9 (`c3f7768`, 0012). Evidence: [releases/2026-12-06-fifth-release-moderation-shifts-merge.md](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-06-fifth-release-moderation-shifts-merge.md), including its follow-up sections.
+- **§2.5 moderation gap audit.**
+  - Fixes:
+    - report target checks and duplicate-report dedup;
+    - owner-checked appeals, one per decision;
+    - reversible hide that restores the prior state, including groups and organizations;
+    - blocks enforced on event discussion, group invites and volunteer signup;
+    - per-kind unblock that keeps mute.
+  - **Review deadlines:**
+    - priority SLA of 4h, 24h or 72h;
+    - overdue reports first, with badges;
+    - an overview counter;
+    - the 30-minute `moderation_sla` job notifies human moderators once per report.
+  - Tests: moderation-shifts.db 5/5.
+- **§2.4 volunteer shifts:** no overlaps, a per-event cap, a slot stepper, shift-change notices, and messaging volunteers.
+- **§2.4 / §2.1 team invitations:** accept or decline, no account enumeration, the admin role is owner-only, revoke, and everything is audited. Test: org-invites.db 1/1.
+- **§2.1 cross-source merge:** provenance ("Also listed by"), and stale records unlisted after 28 days by the hourly `stale_sweep`, which never deletes.
+- **§2.1 scheduled refresh:** daily, weekly or monthly per source, via the hourly `source_refresh` job. It confirms unchanged records, and changes wait for human review in the import preview. Nothing auto-publishes. Test: imports.db 7/7.
+- **§4 accessibility:** axe WCAG 2.1 AA on 25 public and signed-in pages at 1440 and 390, in light and dark. Scrollable regions are fixed. Dev 100/100 runs clean; prod public pages 40/40 clean. Mobile layout fixes: wrapping in the event role editor and the invitation list.
+- **iOS parity, OP-IOS-010** (`openpride-ios` develop `f0bd3e9` + `1daab4d`).
+  - Event detail: stale notice, "Also listed by", shift cap and overlap note, volunteer sign up and leave with error messages.
+  - My Life: team invitations and the four new notification texts.
+  - A Blocked and muted screen with per-kind unblock.
+  - XCTest 53/53 on mac128.
+- **Verification.**
+  - Every release has targeted DB tests and both typechecks green.
+  - Every UI change had a dev browser review at 1440 and 390 with labelled synthetic accounts, deleted afterwards (0 left).
+  - Production:
+    - the new endpoints return 401 anonymous;
+    - guest checks pass (14/14);
+    - worker jobs `source_refresh`, `stale_sweep` and `moderation_sla` report `job_ok`;
+    - 0 QA or AI accounts, 0 demo events and 0 invites.
+- **Docs and status:** `index-openpride/FEATURES.md` (`4e8ef67`), docs-dev (`347ed11`), and all three Drive to_do files are updated and read back.
+
+### Partial
+- **iOS:**
+  - OP-IOS-010 has not been tapped through against the live API in the simulator.
+  - OP-IOS-009 (follows, "For you", poster intake) is not built.
+  - A VoiceOver audit is still to do.
+  - Organizer and admin surfaces stay web-only by design.
+- **§4:** no full visual redesign of the landing or web app beyond the accessibility and mobile fixes.
+
+### Blocked outside this runner (unchanged)
+- **OP-IOS-001 App Store submission** (acceptance criterion 9): needs Boss or master access. App ID, profile and IPA 202612050002 already exist on mac128; don't recreate them.
+- **Pilot city** (acceptance criterion 2, OP-LP-001): needs real verified inventory and an accountable partner. Nothing may be fabricated.
+- **OpenParty and OpenMedia writes:** no scoped contracts.
+- **Apple push and Sign in with Apple:** no Apple keys.
+- **Payments:** no approved provider.
+- **OP-EVO-005 / OP-EVO-019 and iOS launch metrics:** need master access or device runs.
+
+### Acceptance status
+- **Met:** 1, 3 (web and API; still needs a real partner to exercise), 4, 5 (web), 6, 7, 10, 11, 12, 13.
+- **Partial:** 8. Web and landing are met. iOS parity is improved, but OP-IOS-009 and a distributed build are still open.
+- **Not met, external:** 2 and 9.
+
+### Next steps
+1. OP-IOS-009 on mac128: follows, "For you" and poster intake. Tap through OP-IOS-010 against dev with a synthetic account.
+2. iOS VoiceOver audit.
+3. When Boss is available: submit OP-IOS-001 and confirm WAITING_FOR_REVIEW.
+4. When a real partner appears: register its sources, enable the scheduled refresh, appoint a steward, and open the pilot city.
