@@ -1700,6 +1700,7 @@ export const es: Messages = {
       "audit": "Auditoría",
       "outbox": "Cola de envío",
       "corrections": "Correcciones",
+      "captures": "Enlaces guardados",
       "places": "Lugares",
       "cities": "Ciudades",
       "launch": "Lanzamiento de ciudades",
@@ -1723,6 +1724,8 @@ export const es: Messages = {
         "outbox_dead": "Envíos fallidos",
         "ai_calls_24h": "Solicitudes de IA (24 h)",
         "ai_failures_24h": "Fallos de IA (24 h)",
+        "captures_failed": "Enlaces ilegibles",
+        "captures_stale": "Enlaces en espera",
         "overdue_reports": "Denuncias vencidas"
       }
     },
@@ -1905,6 +1908,31 @@ export const es: Messages = {
       "action": "Acción",
       "target": "Objetivo",
       "meta": "Detalles"
+    },
+    "captures": {
+      "note": "Enlaces guardados por miembros que necesitan ayuda. Por privacidad, solo mostramos el sitio y una huella del enlace — nunca el miembro, el enlace completo ni lo que escribió.",
+      "filter": "Mostrar",
+      "failed": "Ilegibles",
+      "stale": "En espera 3+ días",
+      "source": "Sitio",
+      "surface": "Origen",
+      "missing": "Aún desconocido",
+      "updated": "Último cambio",
+      "fingerprint": "Misma huella = mismo enlace",
+      "unreadableBadge": "No se pudo leer",
+      "state": {
+        "matched": "Coincidente",
+        "draft": "Borrador",
+        "manual": "Manual",
+        "confirmed": "Guardado"
+      },
+      "retry": "Leer de nuevo",
+      "retryOne": "Leer de nuevo la página de {host}",
+      "history": "Historial",
+      "noHistory": "Aún no hay acciones del equipo.",
+      "filled": "Completado: {fields}",
+      "noChange": "Nada nuevo en la página",
+      "unreadable": "La página sigue sin poder leerse"
     },
     "outbox": {
       "note": "Por privacidad, solo mostramos el tema y el estado, nunca destinatarios ni contenido.",

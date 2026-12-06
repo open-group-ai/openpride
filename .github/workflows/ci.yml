@@ -36,7 +36,9 @@ jobs:
           echo "deps=$(echo "$files" | grep -qE '(package\.json|pnpm-lock\.yaml)$' && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
       - name: install (offline-first)
         if: steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1'
-        run: corepack pnpm install --frozen-lockfile --prefer-offline
+        # Explicit per-runner store: the runner's own persistent, writable .pnpm-store. Never rely on the host-global
+        # pnpm config, which other jobs have pointed at another runner's sandboxed (read-only) temp dir.
+        run: corepack pnpm install --frozen-lockfile --prefer-offline --store-dir "${RUNNER_TEMP%/_work/_temp}/.pnpm-store"
       - name: api typecheck + focused tests
         if: steps.changed.outputs.api == '1'
         run: |
