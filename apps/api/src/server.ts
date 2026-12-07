@@ -1,5 +1,6 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { aasaDocument } from './lib/aasa.ts';
+import { logUrl } from './lib/logRedact.ts';
 import cookie from '@fastify/cookie';
 import fstatic from '@fastify/static';
 import rateLimit from '@fastify/rate-limit';
@@ -66,8 +67,8 @@ async function metaFor(path: string): Promise<{ title: string; description: stri
 export async function buildServer(): Promise<FastifyInstance> {
   const app = Fastify({
     logger: config.env === 'test' ? false : { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.headers["x-csrf-token"]'],
-      // Calendar feed tokens live in the URL path: never write them to logs.
-      serializers: { req: (r: any) => ({ method: r.method, url: String(r.url ?? '').replace(/(\/api\/v1\/calendar\/)[^/?#]+/, '$1[redacted]'), hostname: r.hostname, remoteAddress: r.ip }) } },
+      // Capability tokens and shared links live in URL paths and query strings: never write them to logs.
+      serializers: { req: (r: any) => ({ method: r.method, url: logUrl(r.url), hostname: r.hostname, remoteAddress: r.ip }) } },
     trustProxy: '127.0.0.1', bodyLimit: 1_000_000,
   });
   await app.register(cookie);
