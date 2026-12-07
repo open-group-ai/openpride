@@ -1,6 +1,6 @@
 # OpenPride App Review recovery and private group planning
 
-Task OP-EVO-2026-12-07-02 · Active (pass 2 claimed 2026-12-07, Claude session d658b137). Authored 2026-12-07 Asia/Bangkok. Target surfaces are the landing page, web app and native Chrome extension. The existing iOS 1.0.0 App Review request is the immediate release priority. Android and later iOS capture work continue through the cross-platform task.
+Task OP-EVO-2026-12-07-02 · Pending (pass 2 handoff 2026-12-07, Claude session d658b137; see Execution Handoffs below). Authored 2026-12-07 Asia/Bangkok. Target surfaces are the landing page, web app and native Chrome extension. The existing iOS 1.0.0 App Review request is the immediate release priority. Android and later iOS capture work continue through the cross-platform task.
 
 ## 1. Starting point and ownership
 
@@ -129,3 +129,23 @@ Claude session d658b137 ran this pass from 2026-12-07 03:00Z to 05:20Z. It was c
 
 - Prod revision `37ca7d6` (main). Dev `49a296b` (develop). QA scripts were run from the session scratchpad. To rerun the decide-together journey, create synthetic `@openpride.invalid` users on dev, then delete them.
 - Rollback: redeploy the previous main artifact. Migration 0021 is additive, so its tables can stay.
+
+## Execution Handoff — Pending, pass 2 (2026-12-07)
+
+Pass 2 was claimed in #52 and ran from 05:25Z to 06:10Z. It worked on what could move without a person.
+
+### Delivered and verified
+
+| Item | Evidence |
+| --- | --- |
+| §7 lab performance baseline and fixes | Baseline on prod `37ca7d6` (Playwright, 390 px, slow 4G with 4x CPU): LCP 2.68-2.88 s, CLS up to 0.041. Fixes: #53 loads only the active locale catalogue (entry chunk 416 kB to 45 kB); #54/#56 self-host the UI font with `font-display: optional`; #55 drops the font preload, which measurably added about 100 ms; #57 shows the landing page to guests without waiting for `/me`. Released in #58, prod `9e5bfc7`. Prod after: slow-4G LCP 2.30-2.38 s, CLS at most 0.027, fast-network LCP 1.02-1.31 s, transfer about 210 kB (was 292 kB). |
+| Regressions | Prod: signed-out pages 12/12 at 1440/390/320; locale load and switch for EN/PT/ES plus fallback; axe 40/40 clean. Dev: member home and hint lifecycle; decide-together journey 33/33. All synthetic users removed. |
+| §5 web filters | Discover, News and Resources already keep their filters in the URL, so they are shareable. No change needed. |
+| Drive | The Web log has a §7 completed row; readback matches. |
+
+### Still outstanding (rechecked 06:05Z)
+
+- **Field metrics:** no field sampling pipeline, and production traffic is negligible. Lab metrics are recorded instead. If wanted later, add allowlisted aggregate web-vitals to the existing privacy analytics (OP-EVO-017).
+- **Apple 2.1:** the submission is still `UNRESOLVED_ISSUES` and the version `REJECTED`. mac48 (SSH timeout) and mac128 (no route) were both unreachable this pass, so device availability could not be rechecked. Next actions are unchanged from the first handoff.
+- **AgendaLX:** production still has 1 published event. Human-admin activation is required.
+- **Unchanged from the first handoff:** partner endpoints (specs only), the Chrome Web Store account (OP-CHR-001), landing install badges (PR #27, held until the listings are live), OP-WEB-019, and AASA `/capture/*` staying off.
