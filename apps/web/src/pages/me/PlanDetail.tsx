@@ -9,6 +9,7 @@ import type { EventItem, Place, PlanDetail as Detail, PlanInvite, PlanItem } fro
 import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/ui';
 import { placeKind } from '../cities/shared';
 import { ContinuityBadge, ContinuityPanel, PlanAlerts } from './PlanContinuity';
+import { PlanDecision } from './PlanDecision';
 
 export default function PlanDetailPage() {
   return <RequireAuth><PlanDetailInner /></RequireAuth>;
@@ -247,6 +248,7 @@ function PlanDetailInner() {
                       </div>
                     )}
                   </section>
+                  <PlanDecision planId={p.id} items={d.items} onPlanChanged={q.reload} />
                   <PlanAlerts planId={p.id} enabled={!!d.alerts} onSet={(v) => q.setData((x) => x && { ...x, alerts: v })} />
                   {d.role === 'owner' && <Invites planId={p.id} invites={d.invites} reload={q.reload} />}
                 </aside>
