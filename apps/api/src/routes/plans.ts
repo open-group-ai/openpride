@@ -8,6 +8,7 @@ import { isUuid, rateLimit } from '../lib/security.ts';
 import { hashLinkToken, inviteExpiry, inviteState, isLinkToken, newLinkToken } from '../lib/linkTokens.ts';
 import { icsForPlan } from '../lib/ics.ts';
 import { alternatives, changesFor, conflicts, continuityState } from '../lib/planContinuity.ts';
+import { bumpRevision } from '../lib/planDecisions.ts';
 
 /**
  * Shared group plans. A plan is visible only to its owner and its members; plans never appear
@@ -17,7 +18,7 @@ export type PlanRole = 'owner' | 'member' | 'invited';
 
 export async function planAccess(planId: string, userId: string, c: Q = pool): Promise<{ plan: any; role: PlanRole } | null> {
   if (!isUuid(planId)) return null;
-  const plan = await one(`SELECT p.id, p.owner_id, p.title, p.notes, p.starts_on, p.ends_on, p.city_id, p.event_ids, p.created_by_agent_run, p.created_at, p.updated_at, p.travel_buffer_min,
+  const plan = await one(`SELECT p.id, p.owner_id, p.title, p.notes, p.starts_on, p.ends_on, p.city_id, p.event_ids, p.created_by_agent_run, p.created_at, p.updated_at, p.travel_buffer_min, p.revision,
       m.status AS member_status FROM plans p LEFT JOIN plan_members m ON m.plan_id = p.id AND m.user_id = $2 WHERE p.id = $1`, [planId, userId], c);
   if (!plan) return null;
   if (plan.owner_id === userId) return { plan, role: 'owner' };
@@ -83,6 +84,7 @@ export async function addPlanItem(planId: string, userId: string, d: { kind: 'ev
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT revision FROM events WHERE id = $3 AND $2 = 'event'),CASE WHEN $2 = 'event' THEN now() END) RETURNING id`,
     [planId, d.kind, d.kind === 'note' ? null : d.refId, d.note ?? '', d.startsAt ?? null, d.endsAt ?? null, pos, userId], c);
   if (d.kind === 'event') await syncEventIds(planId, c);
+  await bumpRevision(planId, c);
   return row!.id;
 }
 
@@ -146,6 +148,7 @@ export function planRoutes(app: FastifyInstance) {
       .catch((e) => { if (e.code === '23514') return { rowCount: -1 }; throw e; });
     if (r.rowCount === -1) return reply.code(400).send({ error: 'ends_before_start' });
     if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
+    await bumpRevision(acc.plan.id, pool);
     return { ok: true };
   });
 
@@ -158,6 +161,7 @@ export function planRoutes(app: FastifyInstance) {
     const r = await pool.query(`DELETE FROM plan_items WHERE id = $2 AND plan_id = $1 AND ($3 OR added_by = $4) RETURNING kind`, [acc.plan.id, itemId, acc.role === 'owner', u.id]);
     if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
     await syncEventIds(acc.plan.id);
+    await bumpRevision(acc.plan.id, pool);
     return { ok: true };
   });
 
@@ -196,10 +200,20 @@ export function planRoutes(app: FastifyInstance) {
     const { id, inviteId } = req.params as any;
     const acc = await planAccess(id, u.id);
     if (!acc || acc.role !== 'owner' || !isUuid(inviteId)) return reply.code(404).send({ error: 'not_found' });
-    const r = await pool.query('UPDATE plan_invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 AND plan_id = $2', [inviteId, acc.plan.id]);
-    if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
-    await audit(u.id, 'plan.invite_revoked', { kind: 'plan', id: acc.plan.id }, { invite: inviteId });
-    return { ok: true };
+    // Revoking a link also removes the access it granted: people who joined through it leave the plan, and the
+    // membership trigger deletes their decision answers, requirements and alert subscription.
+    const removed = await tx(async (c) => {
+      const r = await c.query('UPDATE plan_invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 AND plan_id = $2', [inviteId, acc.plan.id]);
+      if (!r.rowCount) return null;
+      const m = await c.query('DELETE FROM plan_members WHERE plan_id = $1 AND invite_id = $2', [acc.plan.id, inviteId]);
+      await c.query(`DELETE FROM plan_votes WHERE plan_item_id IN (SELECT id FROM plan_items WHERE plan_id = $1) AND user_id <> $2
+        AND user_id NOT IN (SELECT user_id FROM plan_members WHERE plan_id = $1)`, [acc.plan.id, acc.plan.owner_id]);
+      if (m.rowCount) await bumpRevision(acc.plan.id, c);
+      return m.rowCount ?? 0;
+    });
+    if (removed === null) return reply.code(404).send({ error: 'not_found' });
+    await audit(u.id, 'plan.invite_revoked', { kind: 'plan', id: acc.plan.id }, { invite: inviteId, removed });
+    return { ok: true, removed };
   });
 
   /** Minimal preview for a link holder (title and validity only). */
@@ -229,8 +243,8 @@ export function planRoutes(app: FastifyInstance) {
       if (state !== 'ok') return { error: state };
       if ((await c.query('SELECT 1 FROM blocks WHERE user_id = $1 AND blocked_id = $2', [i.owner_id, u.id])).rowCount) return { error: 'not_found' as const };
       await c.query('UPDATE plan_invites SET uses = uses + 1 WHERE id = $1', [i.id]);
-      await c.query(`INSERT INTO plan_members(plan_id, user_id, status, joined_via) VALUES ($1,$2,'accepted','link')
-        ON CONFLICT (plan_id, user_id) DO UPDATE SET status = 'accepted', joined_via = 'link'`, [i.plan_id, u.id]);
+      await c.query(`INSERT INTO plan_members(plan_id, user_id, status, joined_via, invite_id) VALUES ($1,$2,'accepted','link',$3)
+        ON CONFLICT (plan_id, user_id) DO UPDATE SET status = 'accepted', joined_via = 'link', invite_id = $3`, [i.plan_id, u.id, i.id]);
       return { planId: i.plan_id as string, already: false, owner: i.owner_id as string };
     });
     if ('error' in r) return reply.code(r.error === 'not_found' ? 404 : 410).send({ error: r.error });
@@ -310,6 +324,7 @@ export function planRoutes(app: FastifyInstance) {
         WHERE id = $2 AND plan_id = $1 AND kind = 'event' AND ref_id = $4 RETURNING id`, [acc.plan.id, itemId, p.data.eventId, p.data.fromEventId])).rows[0];
       if (!row) return 'plan_changed' as const;
       await syncEventIds(acc.plan.id, c);
+      await bumpRevision(acc.plan.id, c);
       return 'ok' as const;
     });
     if (r !== 'ok') return reply.code(409).send({ error: r });

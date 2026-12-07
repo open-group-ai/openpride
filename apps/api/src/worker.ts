@@ -10,6 +10,7 @@ import { weeklyBaseline } from './lib/pilotMetrics.ts';
 import { JOB_SCHEDULE, recordJobResult, recordJobStart, redactError, requestedJobs } from './lib/jobs.ts';
 import { applyPassportRetention } from './routes/passport.ts';
 import { resumeStaleWorkflows } from './ai/workflows.ts';
+import { closeExpiredRounds } from './lib/planDecisions.ts';
 import { cleanupRateLimits } from './lib/security.ts';
 import { runDigests, runReminders } from './lib/activation.ts';
 
@@ -53,6 +54,7 @@ async function cleanup() {
   await pool.query(`DELETE FROM idempotency_keys WHERE created_at < now() - interval '2 days'`);
   await pool.query(`DELETE FROM outbox WHERE processed_at < now() - interval '30 days'`);
   await pool.query(`DELETE FROM captures WHERE expires_at < now()`); // capture drafts are short-lived by contract
+  await closeExpiredRounds(); // decision rounds past their deadline: freeze aggregates, delete answers and requirements
   await pool.query(`UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE status = 'awaiting_confirmation' AND updated_at < now() - interval '2 days'`);
   await applyPassportRetention();
   // §2.5 retention: clear Concierge conversation text and workflow step inputs after 180 days without activity.
