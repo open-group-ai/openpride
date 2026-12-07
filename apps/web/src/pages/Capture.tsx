@@ -58,6 +58,12 @@ export default function CapturePage() {
   useEffect(() => {
     if (!ready || auto.current) return;
     auto.current = true;
+    // Keep the shared link out of browser history and later referrers: it lives in page state from here on.
+    if (initial || sp.has('text') || sp.has('title') || sp.has('url')) {
+      const next = new URLSearchParams();
+      for (const k of ['via', 'id']) { const v = sp.get(k); if (v) next.set(k, v); }
+      setSp(next, { replace: true });
+    }
     if (existingId && user) get<{ capture: Capture }>(`/captures/${encodeURIComponent(existingId)}`).then((r) => setCap(r.capture)).catch((e) => setErr(errorText(e)));
     else if (initial) post<Check>('/captures/check', { url: initial }).then(setCheck).catch((e) => setErr(errorText(e)));
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
