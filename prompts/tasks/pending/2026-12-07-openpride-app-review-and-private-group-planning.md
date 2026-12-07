@@ -1,6 +1,6 @@
 # OpenPride App Review recovery and private group planning
 
-Task OP-EVO-2026-12-07-02 · Active (claimed 2026-12-07, Claude session d658b137). Authored 2026-12-07 Asia/Bangkok. Target surfaces are the landing page, web app and native Chrome extension. The existing iOS 1.0.0 App Review request is the immediate release priority. Android and later iOS capture work continue through the cross-platform task.
+Task OP-EVO-2026-12-07-02 · Pending (handoff 2026-12-07, Claude session d658b137; see Execution Handoff below). Authored 2026-12-07 Asia/Bangkok. Target surfaces are the landing page, web app and native Chrome extension. The existing iOS 1.0.0 App Review request is the immediate release priority. Android and later iOS capture work continue through the cross-platform task.
 
 ## 1. Starting point and ownership
 
@@ -93,3 +93,39 @@ Move this file from `pending/` to `active/` on the task branch when execution st
 
 - **COMPLETED** only once all acceptance gates pass. Append a dated Completion Summary with delivered changes, architecture/connectors, fixes, verification, commits/PRs, deployment and release receipts, and any scope decisions. Update the corresponding Drive files with deployed and verified outcomes, moving resolved rows into completed and retaining original ID, discovery date, completion date and supporting evidence. Sync related tasks, commit/push to `completed/`, and verify GitHub and Drive readback.
 - **PENDING** when any required work remains. Append a dated Execution Handoff — Pending with complete/partial/outstanding items, causes and attempts, errors, failed or skipped checks, unmet access/device/partner dependencies, release gaps and the exact replay or next action. Reconcile Drive with verified outcomes and retain unresolved rows. Move the file back to `pending/`, commit/push and verify GitHub and Drive. Preserve dated history and save the handoff even if a system's write fails. Record the failure and retry path. Keep all credentials and private QA evidence in authorized systems.
+
+## Execution Handoff — Pending (2026-12-07)
+
+Claude session d658b137 ran this pass from 2026-12-07 03:00Z to 05:20Z. It was claimed in #45 (`9ee58f9`). Everything below was verified live unless marked otherwise.
+
+### Delivered and verified
+
+| Item | Evidence |
+| --- | --- |
+| §2 App Review response package (draft) | docs-dev-openpride `releases/2026-12-07-app-review-guideline-2-1-response-draft.md` (PR #1, `f53a6d6`). Contents: ASC facts read through the API, blocking gaps, a recording plan and the seven answers. Nothing was sent to Apple. The App Review Notes are unchanged. |
+| §2 iOS Drive log | OP-IOS-001 now reads "rejected — Guideline 2.1 information requested" with a dated 2026-12-07 correction. Drive readback matches. |
+| §3 Decide together | #49, released in #50, live in prod `37ca7d6` with migration 0021. Behaviour: private rounds of 2-8 shortlisted plan items with yes, maybe or no answers and optional practical requirements; only the owner can confirm; the receipt is idempotent; a stale plan revision returns 409. Totals and fit appear only when 3 people other than the viewer have answered, and stay hidden for the rest of a round after anyone leaves. Answers and requirements are deleted when the round ends. Lock-screen copy is generic. An independent review found 2 blockers (a leak of requirements below the threshold, and members deleting others' items) and 7 smaller issues. All were fixed before merge. Tests: plan-decisions.db 4/4 plus the related suites. Dev QA: 33/33 at 320/390/1440, light and dark, EN/PT/ES, axe clean, visible keyboard focus, synthetic data removed. Prod signed-out check: 12/12. |
+| §5 URL retention | #46: API and nginx access logs keep the path only, mask capability tokens and truncate client IPs (`deploy/nginx/`). Installed on ogp, `nginx -t` passes, live probes show `[redacted]` and `?[omitted]` with 0 token hits. #48: `/capture` takes the shared link out of the address bar (verified in prod at 320/390/1440). Older lines in the shared nginx access.log age out by 2026-12-21. |
+| §5 Chrome popup | openpride-chrome-extension PR #1 (`dc64c5e`, develop). Adds a trust-state line (host plus source check) in EN, PT-PT and ES, and fixes a flaky handoff e2e. CI passes; Playwright 6/6 in 8 runs. The permission boundary is unchanged. |
+| §6 Drive | The Web log (3 completed rows and OP-WEB-019 open) and the Chrome log (V04-V06) are updated, and both readbacks match. |
+
+### Outstanding, with cause and next action
+
+1. **P0 Apple 2.1 reply: blocked by a device and a human.**
+   - mac128 has no physical device. On mac48, "MC's iPhone" (the owner's personal phone) shows `unavailable`, and no iPad is attached anywhere.
+   - Next: the device owner installs build `202612060001` through TestFlight and records the plan in the draft. The owner then sends the reply through the App Store Connect Resolution Center, which is not available through the API. The runner's browser route was denied on 2026-12-06.
+   - Update the Notes only after the AgendaLX state is final: the current Notes claim AgendaLX data that production lacks.
+2. **§4.1 AgendaLX in production: human-admin gate.**
+   - The connector is deployed, but registration, `terms_reviewed_at` and the first import review need a human admin.
+   - Production has 1 event, 0 places and 0 orgs, so the pilot gate (8 events in 30 days, 5 entities, 2 sources, a steward) is not met. Apple may also apply Guideline 4.2.
+3. **§4.2 Partner contracts are specs only.** OpenParty #365 and OpenMedia #720 were merged as task specs on 2026-12-06, but no partner endpoints have been verified. Keep source links read-only, and extend only after real read-back.
+4. **§5 Chrome store (OP-CHR-001).** This needs the organization's Chrome Web Store developer account; registration and the fee are a human gate. The candidate stays at 0.1.0. A real store install and capture is the release gate.
+5. **§5 Landing and web simplification and §7 field metrics.** Not started this pass beyond the items above. Next: landing storefront badges (OP-LP-002, PR #27 still open), the web Explore → plan → invite flow, and an LCP/CLS/INP baseline.
+6. **OP-WEB-019 (new).** The plan item routes lock items before `plans` (a deadlock risk against confirm). Also, once totals are visible, each new response moves them by exactly one person's answer (documented in #49).
+7. **AASA `/capture/*` stays off** until a distributed iOS capture build is verified.
+8. **Scope note.** The bitcoinuniverseio prompts are written for Bitcoin Universe. Only their general engineering rules were applied: focused tests, review before production, desktop and mobile checks after deploy, and the writing style. OpenPride's own access and release rules took precedence.
+
+### Replay
+
+- Prod revision `37ca7d6` (main). Dev `49a296b` (develop). QA scripts were run from the session scratchpad. To rerun the decide-together journey, create synthetic `@openpride.invalid` users on dev, then delete them.
+- Rollback: redeploy the previous main artifact. Migration 0021 is additive, so its tables can stay.
