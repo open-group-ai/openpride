@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
+// Self-hosted (OFL-1.1) so the font ships with the app CSS instead of behind a render-blocking third-party stylesheet.
+import '@fontsource-variable/plus-jakarta-sans/wght.css';
 import './styles.css';
 import { AppProvider, applyTheme, initialLocale, initialTheme } from './lib/app';
 import { loadMessages } from './lib/i18n';
