@@ -18,7 +18,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes('node_modules')) return undefined;
+          if (!id.includes('node_modules') || id.includes('@fontsource')) return undefined;
           if (/[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'react';
           if (id.includes('/zod/')) return 'zod';
           if (id.includes('lucide-react')) return 'icons';

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { put } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
 import { ArrowRight, CalendarHeart, Link2, Megaphone, Search, Compass, EyeOff, HeartHandshake, Lock, MessageCircle, ShieldCheck, Sparkles, Users } from 'lucide-react';
-import { useApp } from '../lib/app';
+import { likelyMember, useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem, Notification } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
@@ -276,6 +276,6 @@ function MemberHome() {
 
 export default function Home() {
   const { user, ready } = useApp();
-  if (!ready) return <div className="container-op py-10"><div className="skeleton h-64" /></div>;
+  if (!ready) return likelyMember() ? <div className="container-op py-10"><div className="skeleton h-64" /></div> : <Landing />;
   return user ? <MemberHome /> : <Landing />;
 }
