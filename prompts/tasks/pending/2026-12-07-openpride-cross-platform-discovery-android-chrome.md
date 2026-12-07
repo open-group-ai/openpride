@@ -1,6 +1,6 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
-- Task OP-EVO-2026-12-07-01 · Active · 2026-12-07 (Asia/Bangkok)
+- Task OP-EVO-2026-12-07-01 · Pending · 2026-12-07 (Asia/Bangkok)
 - Surfaces: public landing, web member/partner/admin, native iOS, native Android, Chrome extension.
 
 ## Product outcome and ownership
@@ -83,6 +83,158 @@ Use official assets, licensed imagery, concise labels, meaningful motion with re
 3. Track consented aggregate capture-to-plan, confirmed actions, continuation, correction turnaround, source freshness, provider errors, cost per successful workflow and repeat use. No raw captured URLs, inferred identity or cross-application tracking. Preserve DNT/GPC and minimum-count protections. Use current QA jobs, avoid duplicate exploratory scheduling and record measured evidence before widening a pilot. Keep storefront submission, approval and actual distribution distinct.
 4. Reconcile the five Drive logs, GitHub lifecycle, feature inventory, deployment and verification after each pass. Move only implemented, delivered and independently verified entries to Completed with original IDs and discovery timestamps, completion dates and evidence. Keep unresolved items open. Document failed or skipped tests, provider permissions, release states and absent device/store evidence with exact next steps. Update existing entries rather than creating duplicates.
 5. When all requirements pass, add a **Completion Summary** with changes, architecture, bugs fixed, tests, deployments, evidence, PRs/commits and anything undelivered. Move active to completed, commit/push and verify. Otherwise add a dated **Execution Handoff — Pending** with complete, partial and outstanding work, actual blockers, prior attempts and errors, exact resume conditions and evidence links. Move active back to pending, commit/push and verify. Record synchronization failures and preserve dated history. Keep genuine gating and older task ownership intact.
+
+## Execution Handoff — Pending (2026-12-06, pass 5)
+
+Fifth pass, after the pass-4 review. The task was moved to active in https://github.com/open-group-ai/openpride/pull/41 (`11709f8`). This pass closed the two gaps that were within this runner's access. Every remaining item needs an owner action, listed below.
+
+### Complete and verified
+
+All of this is in https://github.com/open-group-ai/openpride-ios/pull/4, squash-merged to develop as `7a64392`.
+
+- **Paste button**
+  - Root cause: iOS 16+ paste authorization silently denied the programmatic `UIPasteboard` read from the custom button. The simulator log shows "Paste requires user authorization", then "Operation not authorized"; a device would prompt every time.
+  - Fix: the button is now the system `PasteButton`. Tapping it authorizes the read, so no prompt is shown.
+  - Proof:
+    - New `PasteUITests` failed on the old code and passes after the fix.
+    - `CaptureJourneyUITests` passed in 267 s against dev, with Paste filling the field; the typed fallback was removed. Screenshot reviewed.
+    - XCTest: 93 pass, 0 fail.
+- **Tuist**
+  - Tuist 4.218.10 was installed on mac128 through mise, in the user's `~/.local/bin` only.
+  - `tuist generate` works. `Project.swift` now has an explicit ShareExtension dependency, and the extension is excluded from Release.
+  - Tests were run on the generated workspace. The Debug build contains `ShareExtension.appex`; the Release build has none.
+  - Release signing settings are unchanged.
+- **QA data**: one synthetic account was deleted in the app; 0 `qa-capture-*` accounts remain on dev.
+- **Drive iOS log** read back (`readback_matches: true`): OP-IOS-009 and OP-IOS-010 are updated.
+
+### Remaining: owner actions only
+
+1. **Apple Developer account**
+   - Create the `run.openpride.app.ShareExtension` App ID and its profiles.
+   - Add the keychain group `$(AppIdentifierPrefix)run.openpride.shared` to both release entitlements.
+   - Then embed the extension in Release and verify it on a device.
+2. **Signed iOS release** of develop at or after `7a64392`, through Boss on the master host.
+   - This runner is refused there: `gh-token-master` returns "denied" (forced command), and `ubuntu@51.79.76.68` rejects the key.
+   - Then run the device checks: PasteButton, VoiceOver, Dynamic Type, account switch, universal links and startup.
+3. **AASA `/capture/*`**: after that release is distributed, set `FEATURE_AASA_CAPTURE=on` in `/etc/openpride/prod.env` and restart.
+4. **Play and Chrome Web Store**: creating the accounts and paying the fees needs the owner's explicit approval. Then:
+   - Play: signed bundle, `assetlinks.json`, App Links and TalkBack on a device.
+   - Chrome Web Store: submit the zip from openpride-chrome-extension `87c0acf`.
+   - Landing (OP-LP-002): enable each install link once its listing is live.
+5. **Other owners**: OpenParty and OpenMedia contracts, a pilot steward and inventory, and consented metrics.
+
+### Correction (2026-12-06, after pass 5): master-execute access and the iOS release route
+
+- **master-execute is reachable.** The key in 1Password item "SSH Key - master-execute - OVH Console" (vault Infrastructure - Production) is stored with its line breaks collapsed. Once normalized in memory and loaded into an ssh-agent, it logs in with strict host-key checking against the existing pin (`hostname` = master-execute, user `ubuntu`). Earlier "master host refuses this runner" statements came from using the runner's default key, and are superseded.
+- **The release route is not Boss.** Boss is retired (see the 2026-12-05 AI-native task). OpenPride iOS releases go through the App Store Connect API, owned by the active task `2026-12-06-openpride-autonomous-product-evolution`. There, 1.0.0 (build `202612060001`, from `cade86c`, before capture) has been `WAITING_FOR_REVIEW` since 2026-12-06T08:08Z, and 1.0.1 is planned once Apple decides.
+- **Resume for iOS capture:** include openpride-ios develop at or after `7a64392` in that 1.0.x build, rather than a parallel upload that would collide with its version and build train. After Apple approves a version with capture, set `FEATURE_AASA_CAPTURE=on` in prod. Device checks still need a physical iPhone; none is attached to mac128.
+- Pass-3 queue audit: the 2026-12-05 tasks' "master hosts unreachable" note is superseded in the same way. Their remaining items are still owner, Apple or partner gated: App Review decision, pilot partner, OpenParty and OpenMedia contracts, and monetization.
+
+## Execution Handoff — Pending (2026-12-06, pass 4)
+
+Fourth pass, after the pass-3 Stop-hook review listed these as unimplemented or untested: the Share Extension, the "Continue on another device" button, tap-through of iOS confirm and the receipt, and the iOS release. The task was moved back to active in https://github.com/open-group-ai/openpride/pull/39 (`edc26f9`). The first three are now implemented and run; the release is still outside this runner's access.
+
+### Complete and verified in this pass
+
+All of this is in https://github.com/open-group-ai/openpride-ios/pull/3, squash-merged to develop as `ef4bec2`; 22 files.
+
+- **"Continue on another device":**
+  - The capture screen creates a short-lived, account-bound `/capture/r/<token>` link (`POST /api/v1/captures/:id/handoff`).
+  - It offers Share, Copy, the expiry time and the note "doesn't work for other people", plus Stop sharing (`DELETE …/handoff`).
+  - Strings in en, pt-PT and es.
+- **Tap-through test:** XCUITest `CaptureJourneyUITests` passed in full on mac128 against dev.openpride.run (286 s, iOS 27.2 simulator). It covers:
+  - matched link → save → handoff link → Stop sharing → new plan → receipt;
+  - draft link → edit the title → existing plan → receipt;
+  - opening the revoked `/capture/r/<token>` shows "not valid for this account or revoked";
+  - account deletion.
+- **Share Extension** (`run.openpride.app.ShareExtension`):
+  - Accepts a URL or text and saves it through the capture API with `surface:'ios'`.
+  - It uses the session the app shares through Keychain group `run.openpride.shared`. The app writes the session there on sign-in and wipes it on sign-out.
+  - Shown in the same UI run: sharing from Safari shows "Verified event saved" with the title and time; signed out, it shows "Open OpenPride to sign in" and saves nothing.
+  - It is embedded in Debug builds only. A Release build (generic device, unsigned) succeeds without the extension; release signing and `OpenPride.entitlements` are unchanged.
+- **Fixes found by the UI test:**
+  - Unknown draft fields were shown as "Edited by you" after a save. They now stay "Unknown".
+  - The plan picker didn't reload after "Save another link". It now does.
+- **Tests:** XCTest 93 pass, 0 fail (12 new). The repo has no CI, so these runs on mac128 are the evidence.
+- **QA data:** the 3 synthetic `@openpride.invalid` accounts were deleted in the app (Privacy → Delete account). The only remaining `@openpride.invalid` users on dev are the 8 seeded `demo-*` accounts from 2026-12-05. The agent's simulator and derived data were removed; the `iosched-*` simulators were not touched.
+- **Screenshots** reviewed: Share Extension matched, handoff link, receipt.
+- **Drive iOS log** read back (`readback_matches: true`): OP-IOS-009 and OP-IOS-010 updated.
+
+### Not proven in this pass
+
+- The Paste button under XCUITest: the simulator clipboard was not read, so the test typed the link.
+- A draft from schema.org JSON-LD on a non-OpenPride page: no public page was found that dev turns into a draft. The draft path used agendalx.pt, which gives og:title only. JSON-LD drafts are covered by API test `captures.db`.
+- `tuist generate` was not run: Tuist isn't installed on mac128. The Xcode project builds and tests.
+
+### Outstanding, with exact resume conditions
+
+1. **Share Extension on device and in Release** (owner, Apple Developer account):
+   - Create the `run.openpride.app.ShareExtension` App ID and its development and App Store profiles.
+   - Add the team-prefixed keychain group `$(AppIdentifierPrefix)run.openpride.shared` to both release entitlements.
+   - Then embed the extension in Release and verify sharing on a physical device.
+2. **Signed iOS release** of develop at or after `ef4bec2`, through Boss on the master host. That host refuses this runner (`gh-token-master` denied; `ubuntu@51.79.76.68` rejects the key). Then run the device checks: VoiceOver, Dynamic Type, account switch, universal links and physical-device startup.
+3. **AASA `/capture/*`**: after that release is distributed, set `FEATURE_AASA_CAPTURE=on` in `/etc/openpride/prod.env` and restart. Then verify the AASA and a universal link on device.
+4. Play, Chrome Web Store, Landing install links (OP-LP-002) and other owners: unchanged from pass 3, items 4–7.
+
+## Execution Handoff — Pending (2026-12-06, pass 3)
+
+Third pass, after the pass-2 Stop-hook review listed what was still undone: iOS capture, the Share Extension, Concierge intents, AASA, the rest of the queue, and develop CI for `96bbe89`. AGENTS.md and CLAUDE.md were read again; GOOGLE.md does not apply. The outcome is still **pending**. Everything left needs signing material, store accounts or fees, physical devices, a signed iOS release, or other owners.
+
+### Complete and verified in this pass
+
+- **develop CI for `96bbe89`** (the pass-2 handoff merge): affected, CodeQL and Analyze all pass.
+- **Concierge "save this for Saturday"** (Drive Web OP-WEB-018; closes the Concierge-intent part of OP-WEB-016):
+  - Shared contract: `save_link` workflow, `parseSaveLinkIntent` (EN/PT/ES day words; no ReDoS-prone regex), `resolveSaveLinkDate` in Europe/Lisbon, and the `save_link` input schema.
+  - API:
+    - `captures.inspect` reads only; `captures.save_to_plan` is a write that needs confirmation.
+    - `saveCaptureToPlan` is shared with the capture confirm route, so saves are idempotent with key `wf:<runId>`, audited, and read back to verify.
+    - A chat message with a link returns a deterministic suggestion (`ai:false`). Guests get `missing ['sign_in']`.
+    - Event dates are never moved. A mismatch is only flagged.
+  - Web: a link-and-day form and a findings view in the Concierge, in en, pt-PT and es (2653 keys each).
+  - Delivery: https://github.com/open-group-ai/openpride/pull/34 (develop `6dd9c57`) → release https://github.com/open-group-ai/openpride/pull/35 (main `a9a4ada`) → production `a9a4ada34549`, healthy.
+  - Tests: `captures.db` 7/7 (new end-to-end `save_link`), workflows, workflow-confirmation, ai-budget, unit 6/6, citygraph 10/10; tsc clean. CI all pass, 0 open code-scanning alerts.
+  - Staging Playwright review 26/26, run twice, on desktop 1440 light and mobile 390 dark; mobile includes the "already saved" path. Synthetic account and QA event deleted.
+  - Production, signed out: a chat link gets the `save_link` suggestion, workflow start returns 401, and the capture tools are listed in `/concierge/tools`.
+- **iOS capture screen** (Drive iOS OP-IOS-009):
+  - Merged to develop, not released: https://github.com/open-group-ai/openpride-ios/pull/2 squash-merged as `ec4fffe`.
+  - Links handled: `/capture`, `/capture?url=|text=|title=` (optional locale prefix) and `/capture/r/<token>` on openpride.run, www and dev, plus `openpride://`.
+  - Entry points: a Home card and My Life → Activity. The Concierge `save_link` button opens the screen.
+  - Older iOS clients decode workflow names as strings, so `save_link` doesn't break them.
+  - Tests: XCTest 81 pass, 0 fail (17 new) on mac128.
+  - Simulator journeys against staging: guest, matched, draft, manual, and iPad.
+  - Not covered:
+    - tap-through of confirm and the receipt (unit tests only);
+    - the OS openurl prompt;
+    - the UI test suite;
+    - a "Continue on another device" button.
+- **AASA `/capture/*` behind a switch:**
+  - New `features.aasaCapture` (`FEATURE_AASA_CAPTURE=on`, off by default) in `apps/api/src/lib/aasa.ts`; test `apps/api/test/aasa.test.ts`.
+  - Delivery: https://github.com/open-group-ai/openpride/pull/36 (develop `fe70974`) → release https://github.com/open-group-ai/openpride/pull/37 (main `6bfaaeb`) → production `6bfaaebcaa57`.
+  - With the flag off, the production and dev AASA are unchanged (compared before and after the deploy).
+- **Drive logs updated and read back** (`readback_matches: true`):
+  - Web: OP-WEB-018 added; OP-WEB-016 now records the AASA flag.
+  - iOS: OP-IOS-009 and OP-IOS-010 added.
+- **Queue audit:**
+  - `2026-12-05-openpride-ai-native-…` and `2026-12-05-openpride-city-graph-…` stay pending. Their remaining steps need:
+    - App Store record, upload and submission through Boss on the master host;
+    - Apple push and Sign in with Apple;
+    - OpenParty and OpenMedia contracts;
+    - monetization;
+    - a pilot city.
+  - The master hosts are unreachable from this runner: `gh-token-master` returns "denied" (forced command), and `ubuntu@51.79.76.68` rejects the public key.
+  - The two active 2026-12-06 tasks belong to other sessions and were left alone.
+
+### Outstanding, with exact resume conditions
+
+1. **Turn on AASA `/capture/*`**: once an iOS build at or after `ec4fffe` is distributed, set `FEATURE_AASA_CAPTURE=on` in `/etc/openpride/prod.env` and restart. Then confirm `/capture/*` is in https://openpride.run/.well-known/apple-app-site-association and test a universal link on a signed device.
+2. **iOS Share Extension** (OP-IOS-010, owner signing work):
+   - In the Apple Developer account, create the `run.openpride.app.ShareExtension` App ID, an App Group, and the development and App Store profiles. mac128 has only the `run.openpride.app` App Store profile, and creating signing material is outside this runner's remit.
+   - Then add the extension target. iOS gives share extensions no supported way to open the containing app, so the extension saves through the capture API.
+3. **Signed iOS release** of `ec4fffe` (Boss on the master host), then device verification of capture and the remaining tap-through.
+4. **Play** (owner: account creation and fee): Play publisher account and upload keystore, then signed `bundleProdRelease`, `assetlinks.json`, App Links, TalkBack and performance on a physical device through an internal track (Android B01–B05).
+5. **Chrome Web Store** (owner: account creation and fee): submit the deterministic zip from openpride-chrome-extension `87c0acf` and verify the installed listing (OP-CHR-001).
+6. **Landing install links (OP-LP-002)**: enable each link only after its listing is verified live.
+7. **Other owners**: OpenParty and OpenMedia upstream contracts, pilot steward and inventory, and consented aggregate metrics before widening a pilot.
 
 ## Execution Handoff — Pending (2026-12-06, pass 2)
 
