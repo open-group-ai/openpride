@@ -17,7 +17,9 @@ async function mkUser() {
   await pool.query(`INSERT INTO sessions(id, user_id, csrf, expires_at) VALUES ($1,$2,$3, now() + interval '1 day')`, [sha(raw), id, csrf]);
   return { id, headers: { cookie: `__Host-op_session=${raw}`, 'x-csrf-token': csrf } };
 }
-const call = (method: string, url: string, u: any, payload?: unknown) => app.inject({ method, url, headers: u?.headers, payload });
+// Each test may use its own client address so the global per-IP write limit (120/min) is not shared across tests.
+let clientIp = '127.0.0.1';
+const call = (method: string, url: string, u: any, payload?: unknown) => app.inject({ method, url, headers: u?.headers, payload, remoteAddress: clientIp });
 const skip = !enabled && 'no local test database';
 // Fixed UTC+0 zone so local wall-clock times in assertions do not depend on daylight saving.
 const TZ = 'Atlantic/Reykjavik';
@@ -363,3 +365,26 @@ test('Concierge decide_plan: aggregates only, exact digest confirm, deterministi
   await pool.query('DELETE FROM plans WHERE id = $1', [plan]);
   assert.equal(await count('plan_decision_rounds', 'id', round), 0);
 });
+
+test('lock order: item replace racing decision confirm never deadlocks (OP-WEB-019)', { skip }, async () => {
+  clientIp = '10.19.0.1';
+  const owner = await mkUser(); const m = await mkUser();
+  const start = `${day}T18:00:00Z`;
+  for (let i = 0; i < 4; i++) {
+    const [a, b, alt] = [await mkEvent(owner.id, { start, end: null }), await mkEvent(owner.id, { start, end: null }), await mkEvent(owner.id, { start, end: null })];
+    const { plan, items } = await mkPlanWithItems(owner, [a, b]);
+    await pool.query(`INSERT INTO plan_members(plan_id, user_id, status) VALUES ($1,$2,'accepted')`, [plan, m.id]);
+    const opened = await call('POST', `/api/v1/plans/${plan}/decision`, owner, { itemIds: items, deadline: deadline(1) });
+    assert.equal(opened.statusCode, 201, opened.body);
+    const round = opened.json().id;
+    let v = await view(plan, owner);
+    for (const u of [owner, m]) await answer(plan, round, u, choices([v.options[0].id], ['yes']));
+    v = await view(plan, owner);
+    const race = await Promise.all([
+      call('POST', `/api/v1/plans/${plan}/decision/${round}/confirm`, owner, { optionId: v.options[0].id, expectedRevision: v.plan_revision, idempotencyKey: `race-replace-${i}-0001` }),
+      call('POST', `/api/v1/plans/${plan}/items/${items[1]}/replace`, owner, { eventId: alt, fromEventId: b }),
+    ]);
+    assert.ok(race.every((r) => r.statusCode < 500), `no deadlock or server error: ${race.map((r) => r.statusCode)}`);
+  }
+});
+
