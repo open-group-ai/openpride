@@ -1,6 +1,6 @@
 # OpenPride App Review recovery and private group planning
 
-Task OP-EVO-2026-12-07-02. Authored 2026-12-07 Asia/Bangkok. Target surfaces are the landing page, web app and native Chrome extension. The existing iOS 1.0.0 App Review request is the immediate release priority. Android and later iOS capture work continue through the cross-platform task.
+Task OP-EVO-2026-12-07-02 · Active (claimed 2026-12-07, Claude session d658b137). Authored 2026-12-07 Asia/Bangkok. Target surfaces are the landing page, web app and native Chrome extension. The existing iOS 1.0.0 App Review request is the immediate release priority. Android and later iOS capture work continue through the cross-platform task.
 
 ## 1. Starting point and ownership
 
