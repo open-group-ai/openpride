@@ -42,7 +42,7 @@ export function PlanDecision({ planId, items, onPlanChanged }: { planId: string;
           {round && (round.state === 'open' || round.state === 'closed') && (
             <>
               <Results d={d} />
-              {round.organizer && <OrganizerActions planId={planId} d={d} onDone={(v) => { if (v) set(v); else q.reload(); onPlanChanged(); }} />}
+              {(round.can_manage || round.can_confirm) && <OrganizerActions planId={planId} d={d} onDone={(v) => { if (v) set(v); else q.reload(); onPlanChanged(); }} />}
             </>
           )}
           {round && round.state !== 'confirmed' && <p className="hint">{t('plan.decide.resume')}</p>}
@@ -88,6 +88,7 @@ function StartRound({ planId, items, onStarted }: { planId: string; items: PlanI
   const [picked, setPicked] = useState<string[]>([]);
   const [days, setDays] = useState(3);
   const [min, setMin] = useState(2);
+  // At least two responses: one person alone never decides for the group.
   const usable = items.filter((i) => (i.kind === 'event' || i.kind === 'place') && i.ref_id && (!i.continuity || ['ok', 'changed', 'stale'].includes(i.continuity.state)));
   const valid = picked.length >= 2 && picked.length <= 8;
   return (
@@ -118,7 +119,7 @@ function StartRound({ planId, items, onStarted }: { planId: string; items: PlanI
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label={t('plan.decide.deadline')}>{(p) => <select {...p} className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 {DAY_CHOICES.map((n) => <option key={n} value={n}>{t('plan.decide.days', { n })}</option>)}</select>}</Field>
-              <Field label={t('plan.decide.minResponses')}>{(p) => <input {...p} type="number" min={1} max={50} className="input" value={min} onChange={(e) => setMin(Math.max(1, Math.min(50, Number(e.target.value) || 1)))} />}</Field>
+              <Field label={t('plan.decide.minResponses')}>{(p) => <input {...p} type="number" min={2} max={50} className="input" value={min} onChange={(e) => setMin(Math.max(2, Math.min(50, Number(e.target.value) || 2)))} />}</Field>
             </div>
           </form>
         )}
@@ -214,17 +215,22 @@ function Results({ d }: { d: DecisionView }) {
   const p = d.participation!;
   const opts = d.options ?? [];
   if (!p.aggregates_visible) {
-    // Below the privacy threshold: no totals, no ordering by answers, only which options fit everyone so far.
-    const fitting = opts.filter((o) => (d.fitting_option_ids ?? []).includes(o.id));
+    // Hidden aggregates: shortlist order and answer-independent facts only. No fit, totals or requirement labels.
     return (
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <h3 className="font-semibold">{t('plan.decide.results')}</h3>
-        <p className="text-[14px]">{t('plan.decide.belowThreshold', { n: p.threshold })}</p>
-        {fitting.length ? (
-          <ul className="flex flex-col gap-2">
-            {fitting.map((o) => <li key={o.id} className="flex flex-col gap-1 min-w-0"><OptionTitle o={o} /><OptionFacts o={o} /></li>)}
-          </ul>
-        ) : <p className="text-sub text-[14px]">{t('plan.decide.noneFit')}</p>}
+        <p className="text-[14px]">{p.suppressed ? t('plan.decide.suppressed') : t('plan.decide.belowThreshold', { n: p.threshold })}</p>
+        <ol className="flex flex-col gap-2">
+          {opts.map((o) => (
+            <li key={o.id} className="flex flex-col gap-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <OptionTitle o={o} />
+                {!o.available && o.unavailable_reason && <span className="badge">{t(`plan.decide.unavailable.${o.unavailable_reason}`)}</span>}
+              </div>
+              <OptionFacts o={o} />
+            </li>
+          ))}
+        </ol>
       </div>
     );
   }
@@ -263,15 +269,16 @@ function OrganizerActions({ planId, d, onDone }: { planId: string; d: DecisionVi
   const short = Math.max(0, r.min_responses - p.responded);
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3">
-      {!p.enough_responses && <p className="hint">{t('plan.decide.needMore', { n: short })}</p>}
+      {r.can_confirm && !p.enough_responses && <p className="hint">{t('plan.decide.needMore', { n: short })}</p>}
+      {!r.can_confirm && <p className="hint">{t('plan.decide.ownerConfirms')}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn btn-primary" disabled={!p.enough_responses || !available.length}
-          onClick={() => { setChoice(d.recommended_option_id ?? available[0]?.id ?? ''); setKey(uuid()); setConfirming(true); }}>{t('plan.decide.confirm')}</button>
-        {r.state === 'open' && <button type="button" className="btn btn-outline" disabled={pending === 'close'} onClick={async () => {
+        {r.can_confirm && <button type="button" className="btn btn-primary" disabled={!p.enough_responses || !available.length}
+          onClick={() => { setChoice(d.recommended_option_id ?? available[0]?.id ?? ''); setKey(uuid()); setConfirming(true); }}>{t('plan.decide.confirm')}</button>}
+        {r.can_manage && r.state === 'open' && <button type="button" className="btn btn-outline" disabled={pending === 'close'} onClick={async () => {
           const v = await run('close', () => post<DecisionView>(`/plans/${planId}/decision/${r.id}/close`), t('plan.decide.closed'));
           if (v) onDone(v);
         }}>{t('plan.decide.close')}</button>}
-        <button type="button" className="btn btn-ghost text-danger" onClick={() => setCancelling(true)}>{t('plan.decide.cancel')}</button>
+        {r.can_manage && <button type="button" className="btn btn-ghost text-danger" onClick={() => setCancelling(true)}>{t('plan.decide.cancel')}</button>}
       </div>
       <Dialog open={cancelling} onClose={() => setCancelling(false)} title={t('plan.decide.cancelTitle')}
         footer={<>

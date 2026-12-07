@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS plan_decision_rounds (
   opened_by uuid REFERENCES users(id) ON DELETE SET NULL,
   state text NOT NULL DEFAULT 'open' CHECK (state IN ('open', 'closed', 'cancelled', 'confirmed')),
   deadline timestamptz NOT NULL,
-  min_responses smallint NOT NULL DEFAULT 2 CHECK (min_responses BETWEEN 1 AND 50),
+  min_responses smallint NOT NULL DEFAULT 2,
   -- Budget answers are compared only with prices in this currency; other currencies stay unknown.
   currency text NOT NULL DEFAULT 'EUR' CHECK (length(currency) = 3),
   chosen_option_id uuid,
@@ -25,11 +25,19 @@ CREATE TABLE IF NOT EXISTS plan_decision_rounds (
   receipt jsonb,
   responded_frozen integer,
   eligible_frozen integer,
+  -- Set when someone who had responded leaves the round (withdraws, leaves the plan, is removed or blocked).
+  -- From then on totals, fit and requirement labels stay hidden for this round, so nobody can work out the
+  -- departed person's answers by comparing totals before and after.
+  aggregates_suppressed boolean NOT NULL DEFAULT false,
   closed_at timestamptz,
   confirmed_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE plan_decision_rounds ADD COLUMN IF NOT EXISTS aggregates_suppressed boolean NOT NULL DEFAULT false;
+-- A decision needs at least two people; one person alone could otherwise confirm.
+ALTER TABLE plan_decision_rounds DROP CONSTRAINT IF EXISTS plan_decision_rounds_min_responses_check;
+ALTER TABLE plan_decision_rounds ADD CONSTRAINT plan_decision_rounds_min_responses_check CHECK (min_responses BETWEEN 2 AND 50);
 CREATE UNIQUE INDEX IF NOT EXISTS plan_decision_rounds_one_open ON plan_decision_rounds(plan_id) WHERE state = 'open';
 CREATE INDEX IF NOT EXISTS plan_decision_rounds_plan ON plan_decision_rounds(plan_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS plan_decision_rounds_deadline ON plan_decision_rounds(deadline) WHERE state = 'open';
@@ -54,6 +62,9 @@ CREATE TABLE IF NOT EXISTS plan_decision_options (
   UNIQUE (round_id, item_id)
 );
 CREATE INDEX IF NOT EXISTS plan_decision_options_round ON plan_decision_options(round_id, position);
+-- Options are only deleted together with their round, so SET NULL never fires on a live confirmed round.
+ALTER TABLE plan_decision_rounds DROP CONSTRAINT IF EXISTS plan_decision_rounds_chosen_option_fk;
+ALTER TABLE plan_decision_rounds ADD CONSTRAINT plan_decision_rounds_chosen_option_fk FOREIGN KEY (chosen_option_id) REFERENCES plan_decision_options(id) ON DELETE SET NULL;
 
 -- One row per participant who responded (answers can be edited until the round closes).
 CREATE TABLE IF NOT EXISTS plan_decision_responses (
@@ -93,6 +104,9 @@ BEGIN
   ELSIF NEW.status <> 'accepted' AND OLD.status = 'accepted' THEN pid := NEW.plan_id; uid := NEW.user_id;
   ELSE RETURN NEW;
   END IF;
+  -- A respondent leaving would let others subtract their answers from the totals: hide totals for the round.
+  UPDATE plan_decision_rounds r SET aggregates_suppressed = true WHERE r.plan_id = pid AND r.state = 'open' AND NOT r.aggregates_suppressed
+    AND EXISTS (SELECT 1 FROM plan_decision_responses x WHERE x.round_id = r.id AND x.user_id = uid);
   DELETE FROM plan_decision_constraints c USING plan_decision_rounds r WHERE c.round_id = r.id AND r.plan_id = pid AND c.user_id = uid;
   DELETE FROM plan_decision_answers a USING plan_decision_rounds r WHERE a.round_id = r.id AND r.plan_id = pid AND a.user_id = uid;
   DELETE FROM plan_decision_responses x USING plan_decision_rounds r WHERE x.round_id = r.id AND r.plan_id = pid AND x.user_id = uid;

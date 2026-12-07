@@ -160,7 +160,8 @@ export type DecisionOption = {
   price: { is_free: boolean | null; cost_min: number | string | null; currency: string | null }; step_free: boolean | null;
   available: boolean; unavailable_reason: 'removed' | 'replaced' | 'cancelled' | 'past' | null; changed: boolean; unknown: string[];
   source: { provider: string | null; url: string | null; checked_at: string | null; freshness: Freshness };
-  fits_all: boolean; counts: { yes: number; maybe: number; no: number } | null; affected: DecisionConstraintType[] | null; unchecked: DecisionConstraintType[] | null;
+  /** null, like counts, affected and unchecked, whenever aggregates are hidden from this viewer. */
+  fits_all: boolean | null; counts: { yes: number; maybe: number; no: number } | null; affected: DecisionConstraintType[] | null; unchecked: DecisionConstraintType[] | null;
 };
 export type DecisionReceipt = {
   round_id: string; plan_id: string; option_id: string; kept_item_id: string | null; kind: string; ref_id: string; title: string | null; starts_at: string | null;
@@ -170,10 +171,10 @@ export type DecisionView = {
   plan_revision: number;
   round: null | {
     id: string; state: 'open' | 'closed' | 'cancelled' | 'confirmed'; deadline: string; min_responses: number; currency: string; created_at: string;
-    closed_at: string | null; confirmed_at: string | null; organizer: boolean; chosen_option_id: string | null; receipt: DecisionReceipt | null;
+    closed_at: string | null; confirmed_at: string | null; can_manage: boolean; can_confirm: boolean; chosen_option_id: string | null; receipt: DecisionReceipt | null;
   };
-  participation?: { responded: number; eligible: number; threshold: number; aggregates_visible: boolean; enough_responses: boolean };
-  options?: DecisionOption[]; fitting_option_ids?: string[]; recommended_option_id?: string | null;
+  participation?: { responded: number; eligible: number; threshold: number; aggregates_visible: boolean; suppressed: boolean; enough_responses: boolean };
+  options?: DecisionOption[]; recommended_option_id?: string | null;
   me?: { responded: boolean; answers: Record<string, DecisionChoice>; constraints: DecisionConstraints | null } | null;
 };
 

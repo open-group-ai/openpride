@@ -8,9 +8,11 @@ import { freshnessOf } from './cityGraph.ts';
  * Decision rounds (OP-EVO-2026-12-07-02 §3). Deterministic only: availability, constraint fit, unknown venue
  * facts and ranking are computed in code from published facts. No model sees answers or constraints.
  *
- * Small-group privacy: nobody (organizer included) ever sees who answered what or anyone's constraints.
- * Option-level counts and "affected by" labels appear only once DECISION_AGGREGATE_MIN participants responded;
- * below that only "N of M responded" and which options fit everyone's constraints are shown, in shortlist order.
+ * Small-group privacy: nobody (owner included) ever sees who answered what or anyone's constraints. Anything that
+ * depends on answers or requirements (counts, fit, "affected by" labels, ranking, recommendation) is shown to a
+ * viewer only when at least DECISION_AGGREGATE_MIN people other than that viewer responded, and never again in a
+ * round after a respondent left it (aggregates_suppressed). Otherwise the view is "N of M responded" plus the
+ * options in shortlist order with facts that do not depend on anyone's answers (availability, unknowns, source).
  */
 
 export type Constraint = { earliest_start: string | null; latest_end: string | null; max_budget: number | null; needs_step_free: boolean };
@@ -119,7 +121,7 @@ export function rankOptions<T extends { position: number; available: boolean; fi
 /* Storage                                                             */
 /* ------------------------------------------------------------------ */
 
-export const ROUND_COLS = `id, plan_id, opened_by, state, deadline, min_responses, currency, chosen_option_id, confirm_key, receipt, responded_frozen, eligible_frozen, closed_at, confirmed_at, created_at`;
+export const ROUND_COLS = `id, plan_id, opened_by, state, deadline, min_responses, currency, chosen_option_id, confirm_key, receipt, responded_frozen, eligible_frozen, aggregates_suppressed, closed_at, confirmed_at, created_at`;
 
 export async function optionFacts(roundId: string, c: Q = pool): Promise<OptionFacts[]> {
   return q<OptionFacts>(`SELECT o.id, o.item_id, o.kind, o.ref_id, o.position, o.event_revision, o.fit_frozen, o.affected_frozen, o.yes_frozen, o.maybe_frozen, o.no_frozen,
@@ -158,11 +160,12 @@ export const bumpRevision = async (planId: string, c: Q) => (await one<{ revisio
  * End a round. Closing or confirming freezes the option aggregates and constraint fit first; every path then deletes
  * all individual answers and constraints, so nothing attributable to a participant outlives the round.
  */
-export async function endRound(c: Q, round: { id: string; plan_id: string; currency: string }, state: 'closed' | 'cancelled' | 'confirmed') {
+export async function endRound(c: Q, round: { id: string; plan_id: string; currency: string; aggregates_suppressed?: boolean }, state: 'closed' | 'cancelled' | 'confirmed') {
   if (state !== 'cancelled') {
     const live = await liveCounts(round.plan_id, round.id, c);
     const now = new Date();
-    for (const o of await optionFacts(round.id, c)) {
+    // After a departure the aggregates are never shown again, so they are not kept either.
+    if (!round.aggregates_suppressed) for (const o of await optionFacts(round.id, c)) {
       const ev = evaluateOption(o, live.constraints, round.currency, now);
       const n = live.counts.get(o.id) ?? { yes: 0, maybe: 0, no: 0 };
       await c.query(`UPDATE plan_decision_options SET fit_frozen = $2, affected_frozen = $3, yes_frozen = $4, maybe_frozen = $5, no_frozen = $6 WHERE id = $1`,
@@ -179,24 +182,36 @@ export async function endRound(c: Q, round: { id: string; plan_id: string; curre
 /** Close open rounds whose deadline passed (lazily on access and from the worker sweep). */
 export async function closeExpiredRounds(planId?: string) {
   const due = await q<{ id: string; plan_id: string }>(`SELECT id, plan_id FROM plan_decision_rounds WHERE state = 'open' AND deadline <= now() ${planId ? 'AND plan_id = $1' : ''} ORDER BY deadline LIMIT 200`, planId ? [planId] : []);
-  let closed = 0;
+  let closed = 0; const failed: unknown[] = [];
   for (const d of due) {
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
-      const r = (await c.query(`SELECT id, plan_id, currency, state FROM plan_decision_rounds WHERE id = $1 FOR UPDATE`, [d.id])).rows[0];
+      // Lock order on every decision path: plans, then the round.
+      await c.query('SELECT id FROM plans WHERE id = $1 FOR UPDATE', [d.plan_id]);
+      const r = (await c.query(`SELECT id, plan_id, currency, state, aggregates_suppressed FROM plan_decision_rounds WHERE id = $1 FOR UPDATE`, [d.id])).rows[0];
       if (r?.state === 'open') {
         await endRound(c, r, 'closed'); await bumpRevision(r.plan_id, c);
         await audit(null, 'plan.decision_closed', { kind: 'plan', id: r.plan_id }, { round: r.id, reason: 'deadline' }, 'system', c);
         closed++;
       }
       await c.query('COMMIT');
-    } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { c.release(); }
+    } catch (e) { await c.query('ROLLBACK').catch(() => {}); failed.push(e); } finally { c.release(); }
   }
+  // One bad round must not keep the others open: close what we can, then report the first failure.
+  if (failed.length) throw failed[0];
   return { closed };
 }
 
-export const isOrganizer = (round: { opened_by: string | null }, plan: { owner_id: string }, userId: string) => round.opened_by === userId || plan.owner_id === userId;
+/** Close or cancel: the person who opened the round or the plan owner. */
+export const canManage = (round: { opened_by: string | null }, plan: { owner_id: string }, userId: string) => round.opened_by === userId || plan.owner_id === userId;
+/** Confirm removes other shortlisted items, which members may not have added, so only the plan owner confirms. */
+export const canConfirm = (plan: { owner_id: string }, userId: string) => plan.owner_id === userId;
+
+/** Whether answer-dependent data may be shown: enough respondents other than the viewer, and nobody left the round. */
+export function aggregatesVisible(round: { aggregates_suppressed?: boolean | null }, responded: number, viewerResponded: boolean) {
+  return !round.aggregates_suppressed && responded - (viewerResponded ? 1 : 0) >= DECISION_AGGREGATE_MIN;
+}
 
 /** The viewer's privacy-filtered view of a round. Never contains another participant's answers or constraints. */
 export async function decisionView(plan: { id: string; owner_id: string }, viewerId: string, roundId?: string, c: Q = pool) {
@@ -207,12 +222,13 @@ export async function decisionView(plan: { id: string; owner_id: string }, viewe
   const live = open ? await liveCounts(plan.id, round.id, c) : null;
   const responded: number = open ? live!.responded : round.responded_frozen ?? 0;
   const eligible: number = open ? live!.eligible : round.eligible_frozen ?? 0;
-  const visible = responded >= DECISION_AGGREGATE_MIN;
+  const me = open ? await viewerAnswers(round.id, viewerId, c) : null;
+  // Ended rounds no longer know who responded, so assume the viewer did (the stricter case).
+  const visible = round.state !== 'cancelled' && aggregatesVisible(round, responded, open ? me!.responded : true);
   const now = new Date();
   const opts = (await optionFacts(round.id, c)).map((o) => {
-    const ev = evaluateOption(o, live?.constraints ?? [], round.currency, now);
-    const fitsAll = open ? ev.fitsAll : o.fit_frozen ?? true;
-    const affected = open ? ev.affected : ((o.affected_frozen ?? []) as DecisionConstraintType[]);
+    const ev = evaluateOption(o, visible && open ? live!.constraints : [], round.currency, now);
+    const fitsAll = !ev.unavailable && (open ? ev.fitsAll : o.fit_frozen ?? true);
     const counts: Counts | null = !visible ? null : open ? live!.counts.get(o.id) ?? { yes: 0, maybe: 0, no: 0 } : { yes: o.yes_frozen ?? 0, maybe: o.maybe_frozen ?? 0, no: o.no_frozen ?? 0 };
     return {
       id: o.id, item_id: o.item_id, kind: o.kind, ref_id: o.ref_id, position: o.position, title: o.title, slug: o.slug, venue_name: o.venue_name, city: o.city,
@@ -221,28 +237,30 @@ export async function decisionView(plan: { id: string; owner_id: string }, viewe
       step_free: stepFreeFact(o),
       available: !ev.unavailable, unavailable_reason: ev.unavailable, changed: ev.changed, unknown: ev.unknown,
       source: { provider: o.source_provider, url: o.source_url, checked_at: o.checked_at, freshness: o.checked_at ? freshnessOf(o.kind, o.checked_at, now) : 'unknown' },
-      fitsAll: !ev.unavailable && fitsAll,
+      // Everything below depends on answers or requirements: null unless aggregates are visible to this viewer.
+      fitsAll: visible ? fitsAll : null,
       counts,
-      // Requirement types only (never who), and only once enough people responded.
-      affected: visible ? affected : null,
+      affected: visible ? (open ? ev.affected : ((o.affected_frozen ?? []) as DecisionConstraintType[])) : null,
       unchecked: visible && open ? ev.unchecked : null,
     };
   });
-  const ranked = rankOptions(opts);
-  const me = open ? await viewerAnswers(round.id, viewerId, c) : null;
-  const best = ranked.find((o) => o.available && o.fitsAll) ?? null;
+  // Hidden aggregates: shortlist order only, so the order cannot leak anything either.
+  const ranked = visible ? rankOptions(opts.map((o) => ({ ...o, fitsAll: !!o.fitsAll }))).map((r) => opts.find((o) => o.id === r.id)!) : [...opts].sort((x, y) => x.position - y.position);
+  const best = visible ? ranked.find((o) => o.available && o.fitsAll) ?? null : null;
   return {
     round: {
       id: round.id, state: round.state, deadline: round.deadline, min_responses: round.min_responses, currency: round.currency,
       created_at: round.created_at, closed_at: round.closed_at, confirmed_at: round.confirmed_at,
-      organizer: isOrganizer(round, plan, viewerId), chosen_option_id: round.chosen_option_id,
+      can_manage: canManage(round, plan, viewerId), can_confirm: canConfirm(plan, viewerId), chosen_option_id: round.chosen_option_id,
       receipt: round.state === 'confirmed' ? round.receipt : null,
     },
     plan_revision: revision,
-    participation: { responded, eligible, threshold: DECISION_AGGREGATE_MIN, aggregates_visible: visible, enough_responses: responded >= round.min_responses },
+    participation: {
+      responded, eligible, threshold: DECISION_AGGREGATE_MIN, aggregates_visible: visible, suppressed: !!round.aggregates_suppressed,
+      enough_responses: responded >= round.min_responses,
+    },
     options: ranked.map(({ fitsAll, ...o }) => ({ ...o, fits_all: fitsAll })),
-    fitting_option_ids: ranked.filter((o) => o.available && o.fitsAll).map((o) => o.id),
-    recommended_option_id: visible && best ? best.id : null,
+    recommended_option_id: best ? best.id : null,
     me,
   };
 }
@@ -273,10 +291,10 @@ export async function confirmDecision(c: Q, p: { planId: string; roundId: string
   const round = (await c.query(`SELECT ${ROUND_COLS} FROM plan_decision_rounds WHERE id = $1 AND plan_id = $2 FOR UPDATE`, [p.roundId, p.planId])).rows[0];
   if (!round) return { code: 404, body: { error: 'not_found' } };
   if (round.state === 'confirmed') {
-    if (round.confirm_key === p.key && isOrganizer(round, plan, p.userId)) return { code: 200, body: { receipt: round.receipt, replayed: true } };
+    if (round.confirm_key === p.key && canConfirm(plan, p.userId)) return { code: 200, body: { receipt: round.receipt, replayed: true } };
     return { code: 409, body: { error: 'already_confirmed' } };
   }
-  if (!isOrganizer(round, plan, p.userId)) return { code: 403, body: { error: 'organizer_only' } };
+  if (!canConfirm(plan, p.userId)) return { code: 403, body: { error: 'plan_owner_only' } };
   if (round.state === 'cancelled') return { code: 409, body: { error: 'round_cancelled' } };
   if (plan.revision !== p.expectedRevision) return { code: 409, body: { error: 'plan_changed', revision: plan.revision } };
   const facts = await optionFacts(round.id, c);

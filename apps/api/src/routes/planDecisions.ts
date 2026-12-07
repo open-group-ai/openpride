@@ -5,7 +5,7 @@ import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
 import { planAccess } from './plans.ts';
-import { availability, bumpRevision, closeExpiredRounds, confirmDecision, decisionView, endRound, isOrganizer, notifyConfirmed, optionFacts, ROUND_COLS } from '../lib/planDecisions.ts';
+import { availability, bumpRevision, closeExpiredRounds, confirmDecision, decisionView, canManage, endRound, notifyConfirmed, optionFacts, ROUND_COLS } from '../lib/planDecisions.ts';
 
 /**
  * "Decide together": one private decision round per plan. Owner and accepted members only; invited (not yet
@@ -16,7 +16,8 @@ async function participant(req: FastifyRequest, reply: FastifyReply) {
   const { id } = req.params as { id: string };
   const acc = await planAccess(id, u.id);
   if (!acc || acc.role === 'invited') { reply.code(404).send({ error: 'not_found' }); return null; }
-  await closeExpiredRounds(acc.plan.id);
+  // A failed lazy deadline sweep must not block reading or answering; the worker sweep retries it.
+  try { await closeExpiredRounds(acc.plan.id); } catch (e) { req.log.error({ err: e, plan: acc.plan.id }, 'plan decision deadline sweep failed'); }
   return { u, plan: acc.plan as { id: string; owner_id: string }, role: acc.role };
 }
 
@@ -47,6 +48,8 @@ export function planDecisionRoutes(app: FastifyInstance) {
     const planCurrency = (await one<{ currency: string }>('SELECT c.currency FROM plans p JOIN cities c ON c.id = p.city_id WHERE p.id = $1', [ctx.plan.id]))?.currency;
     const currency = ordered.find((i) => i.kind === 'event' && i.priced)?.currency ?? planCurrency ?? 'EUR';
     const r = await tx(async (c) => {
+      // Lock order on every decision path: plans, then the round.
+      await c.query('SELECT id FROM plans WHERE id = $1 FOR UPDATE', [ctx.plan.id]);
       const round = (await c.query(`INSERT INTO plan_decision_rounds(plan_id, opened_by, deadline, min_responses, currency) VALUES ($1,$2,$3,$4,$5)
         ON CONFLICT (plan_id) WHERE state = 'open' DO NOTHING RETURNING id`, [ctx.plan.id, ctx.u.id, deadline, p.data.minResponses, currency])).rows[0];
       if (!round) return { error: 'round_open' as const };
@@ -72,6 +75,12 @@ export function planDecisionRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`plan-decision-answer:${ctx.u.id}`, 240, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const roundId = (req.params as any).roundId as string;
     const r = await tx(async (c) => {
+      // Recheck membership inside the transaction and hold it: a concurrent removal waits for this commit and its
+      // trigger then deletes what was written here, so answers never outlive a removal. Member row before round.
+      if (ctx.plan.owner_id !== ctx.u.id) {
+        const m = (await c.query(`SELECT 1 FROM plan_members WHERE plan_id = $1 AND user_id = $2 AND status = 'accepted' FOR SHARE`, [ctx.plan.id, ctx.u.id])).rows[0];
+        if (!m) return { code: 404, error: 'not_found' };
+      }
       const round = isUuid(roundId) ? (await c.query(`SELECT id, state, deadline FROM plan_decision_rounds WHERE id = $1 AND plan_id = $2 FOR SHARE`, [roundId, ctx.plan.id])).rows[0] : null;
       if (!round) return { code: 404, error: 'not_found' };
       if (round.state !== 'open' || new Date(round.deadline) <= new Date()) return { code: 409, error: 'round_closed' };
@@ -103,7 +112,10 @@ export function planDecisionRoutes(app: FastifyInstance) {
     if (!round) return reply.code(404).send({ error: 'not_found' });
     if (round.state !== 'open') return reply.code(409).send({ error: 'round_closed' });
     await tx(async (c) => {
-      for (const t of ['plan_decision_constraints', 'plan_decision_answers', 'plan_decision_responses']) await c.query(`DELETE FROM ${t} WHERE round_id = $1 AND user_id = $2`, [round.id, ctx.u.id]);
+      const had = (await c.query('DELETE FROM plan_decision_responses WHERE round_id = $1 AND user_id = $2', [round.id, ctx.u.id])).rowCount;
+      for (const t of ['plan_decision_constraints', 'plan_decision_answers']) await c.query(`DELETE FROM ${t} WHERE round_id = $1 AND user_id = $2`, [round.id, ctx.u.id]);
+      // Same rule as leaving the plan: a respondent leaving the round hides its totals from then on.
+      if (had) await c.query('UPDATE plan_decision_rounds SET aggregates_suppressed = true WHERE id = $1', [round.id]);
     });
     return decisionView(ctx.plan, ctx.u.id, round.id);
   });
@@ -114,9 +126,10 @@ export function planDecisionRoutes(app: FastifyInstance) {
       const roundId = (req.params as any).roundId as string;
       if (!isUuid(roundId)) return reply.code(404).send({ error: 'not_found' });
       const r = await tx(async (c) => {
+        await c.query('SELECT id FROM plans WHERE id = $1 FOR UPDATE', [ctx.plan.id]);
         const round = (await c.query(`SELECT ${ROUND_COLS} FROM plan_decision_rounds WHERE id = $1 AND plan_id = $2 FOR UPDATE`, [roundId, ctx.plan.id])).rows[0];
         if (!round) return { code: 404, error: 'not_found' };
-        if (!isOrganizer(round, ctx.plan, ctx.u.id)) return { code: 403, error: 'organizer_only' };
+        if (!canManage(round, ctx.plan, ctx.u.id)) return { code: 403, error: 'organizer_only' };
         // Closed rounds can still be cancelled (nothing is confirmed then); confirmed and cancelled rounds are final.
         if (round.state !== 'open' && !(action === 'cancel' && round.state === 'closed')) return { code: 409, error: 'round_closed' };
         await endRound(c, round, action === 'close' ? 'closed' : 'cancelled');
@@ -129,7 +142,7 @@ export function planDecisionRoutes(app: FastifyInstance) {
     });
   }
 
-  /** Confirm one option. Retries with the same idempotency key return the same receipt; a stale plan revision is 409. */
+  /** Confirm one option (plan owner only). Retries with the same idempotency key return the same receipt; a stale plan revision is 409. */
   app.post('/api/v1/plans/:id/decision/:roundId/confirm', async (req, reply) => {
     const ctx = await participant(req, reply); if (!ctx) return;
     const roundId = (req.params as any).roundId as string;

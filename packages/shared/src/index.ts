@@ -328,7 +328,7 @@ export const PLAN_CONTINUITY_STATES = ['ok', 'changed', 'cancelled', 'stale', 'p
 /* Decision rounds (OP-EVO-2026-12-07-02 §3): private group choice on an existing plan. */
 export const DECISION_CHOICES = ['yes', 'maybe', 'no'] as const;
 export type DecisionChoice = (typeof DECISION_CHOICES)[number];
-/** Option-level counts are shown only once at least this many participants responded (small-group privacy). */
+/** Counts, fit and requirement labels are shown to a viewer only once at least this many people other than that viewer responded (small-group privacy). */
 export const DECISION_AGGREGATE_MIN = 3;
 export const DECISION_MAX_DAYS = 14;
 export const DECISION_MIN_OPTIONS = 2;
@@ -338,7 +338,7 @@ export type DecisionConstraintType = (typeof DECISION_CONSTRAINT_TYPES)[number];
 export const decisionOpenSchema = z.object({
   itemIds: z.array(z.string().uuid()).min(DECISION_MIN_OPTIONS).max(DECISION_MAX_OPTIONS),
   deadline: z.string().datetime({ offset: true }),
-  minResponses: z.number().int().min(1).max(50).default(2),
+  minResponses: z.number().int().min(2).max(50).default(2),
 }).strict();
 /** Practical requirements only: no reasons and no free text (unknown keys are rejected). */
 export const decisionConstraintsSchema = z.object({

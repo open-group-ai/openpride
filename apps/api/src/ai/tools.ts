@@ -266,14 +266,14 @@ const inspectCapture = defineTool({
 /** Decision round summary for a participant. Aggregates only: the privacy threshold applies, and the viewer's own answers
  *  and requirements are left out so they are never persisted in workflow step records. */
 const decisionSummary = defineTool({
-  name: 'plans.decision_summary', description: 'Summarize a plan decision round: response count, availability, unknown venue facts, source and freshness, constraint fit and, from 3 responses, option counts and which requirement type affected an option. Never who answered what.',
+  name: 'plans.decision_summary', description: 'Summarize a plan decision round: response count, availability, unknown venue facts, source and freshness. Counts, requirement fit and affected requirement types only when 3 people other than the viewer responded and nobody left the round. Never who answered what.',
   provider: 'openpride', scope: 'member:read', capability: null, write: false, requiresConfirmation: false, timeoutMs: 5000, maxAttempts: 2,
   input: z.object({ planId: uuid }),
   output: z.object({ found: z.boolean(), planTitle: z.string().nullable(), view: z.any() }),
   run: async (ctx, i) => {
     const acc = await planAccess(i.planId, ctx.userId, ctx.client);
     if (!acc || acc.role === 'invited') return { found: false, planTitle: null, view: null };
-    await closeExpiredRounds(acc.plan.id);
+    await closeExpiredRounds(acc.plan.id).catch(() => {}); // the worker sweep retries; a summary must still work
     const v: any = await decisionView(acc.plan, ctx.userId, undefined, ctx.client);
     return { found: true, planTitle: acc.plan.title, view: { ...v, me: v.me ? { responded: v.me.responded } : null } };
   },
@@ -382,7 +382,7 @@ const saveLinkToPlan = defineTool({
 });
 
 const decisionConfirm = defineTool({
-  name: 'plans.decision_confirm', description: 'Confirm one option of a plan decision round (round organizer only). Checks the plan revision, keeps the chosen item, removes the other shortlisted items and stores a receipt. Participants who turned on plan alerts get a generic notice.',
+  name: 'plans.decision_confirm', description: 'Confirm one option of a plan decision round (plan owner only). Checks the plan revision, keeps the chosen item, removes the other shortlisted items and stores a receipt. Participants who turned on plan alerts get a generic notice.',
   provider: 'openpride', scope: 'plan:write', capability: null, write: true, requiresConfirmation: true, timeoutMs: 8000, maxAttempts: 1,
   input: z.object({ planId: uuid, roundId: uuid, optionId: uuid, expectedRevision: z.number().int().min(1) }),
   output: z.object({ planId: uuid, roundId: uuid, itemId: uuid.nullable(), planRevision: z.number().int(), replayed: z.boolean(), calendarUrl: z.string(), url: z.string() }),

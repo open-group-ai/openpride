@@ -311,9 +311,10 @@ function optionLine(ctx: PlanCtx, o: any, showCounts: boolean): string {
   const type = (x: string) => ({ time: ctx.t('horário', 'horario', 'time'), budget: ctx.t('orçamento', 'presupuesto', 'budget'), access: ctx.t('acesso sem degraus', 'acceso sin escalones', 'step-free access') } as Record<string, string>)[x] ?? x;
   const parts: string[] = [];
   if (showCounts && o.counts) parts.push(ctx.t(`${o.counts.yes} sim, ${o.counts.maybe} talvez, ${o.counts.no} não`, `${o.counts.yes} sí, ${o.counts.maybe} quizás, ${o.counts.no} no`, `${o.counts.yes} yes, ${o.counts.maybe} maybe, ${o.counts.no} no`));
-  if (o.fits_all) parts.push(ctx.t('serve a todos os requisitos', 'cumple todos los requisitos', 'fits everyone’s requirements'));
-  else if (o.affected?.length) parts.push(ctx.t(`afetado por um requisito de ${o.affected.map(type).join(', ')}`, `afectado por un requisito de ${o.affected.map(type).join(', ')}`, `affected by a ${o.affected.map(type).join(', ')} requirement`));
-  else parts.push(ctx.t('não serve a todos os requisitos', 'no cumple todos los requisitos', 'does not fit everyone’s requirements'));
+  // Fit wording only when the API made fit visible (fits_all is null below the privacy threshold).
+  if (o.fits_all === true) parts.push(ctx.t('serve a todos os requisitos', 'cumple todos los requisitos', 'fits everyone’s requirements'));
+  else if (o.fits_all === false && o.affected?.length) parts.push(ctx.t(`afetado por um requisito de ${o.affected.map(type).join(', ')}`, `afectado por un requisito de ${o.affected.map(type).join(', ')}`, `affected by a ${o.affected.map(type).join(', ')} requirement`));
+  else if (o.fits_all === false) parts.push(ctx.t('não serve a todos os requisitos', 'no cumple todos los requisitos', 'does not fit everyone’s requirements'));
   if (o.changed) parts.push(ctx.t('mudou desde que foi escolhido', 'cambió desde que se eligió', 'changed since it was shortlisted'));
   if (o.unknown?.length) parts.push(ctx.t(`por saber: ${o.unknown.join(', ')}`, `por saber: ${o.unknown.join(', ')}`, `unknown: ${o.unknown.join(', ')}`));
   parts.push(ctx.t(`fonte ${o.source?.provider ?? '?'}, ${o.source?.freshness}`, `fuente ${o.source?.provider ?? '?'}, ${o.source?.freshness}`, `source ${o.source?.provider ?? '?'}, ${o.source?.freshness}`));
@@ -321,7 +322,7 @@ function optionLine(ctx: PlanCtx, o: any, showCounts: boolean): string {
 }
 
 const decidePlan: WorkflowDef = {
-  name: 'decide_plan', description: 'Summarize a plan decision round from aggregates only and, for its organizer, propose confirming one option. Nothing changes before exact confirmation; no inference is used.', writes: ['plans.decision_confirm'],
+  name: 'decide_plan', description: 'Summarize a plan decision round from aggregates only and, for the plan owner, propose confirming one option. Nothing changes before exact confirmation; no inference is used.', writes: ['plans.decision_confirm'],
   plan: async (ctx, input) => {
     const s = await ctx.call('plans.decision_summary', { planId: input.planId });
     if (!s.found) return { outcome: 'no_data', findings: {}, missing: [], proposals: [], reply: ctx.t('Não encontrei este plano.', 'No encontré este plan.', 'I couldn’t find this plan.') };
@@ -339,11 +340,13 @@ const decidePlan: WorkflowDef = {
       notes: { privacy: 'aggregates_only', threshold: p.threshold, inference: 'not_used', unknown: 'stays_unknown' },
     };
     const head = ctx.t(`${p.responded} de ${p.eligible} responderam.`, `${p.responded} de ${p.eligible} respondieron.`, `${p.responded} of ${p.eligible} responded.`);
-    const hidden = p.aggregates_visible ? '' : ctx.t(` Os totais só aparecem a partir de ${p.threshold} respostas, para proteger respostas individuais.`, ` Los totales solo aparecen a partir de ${p.threshold} respuestas, para proteger las respuestas individuales.`, ` Totals appear from ${p.threshold} responses, to protect individual answers.`);
+    const hidden = p.aggregates_visible ? '' : p.suppressed
+      ? ctx.t(' Alguém saiu desta decisão, por isso os totais ficam ocultos até ao fim, para proteger as respostas dessa pessoa.', ' Alguien salió de esta decisión, así que los totales quedan ocultos hasta el final para proteger sus respuestas.', ' Someone left this decision, so totals stay hidden to protect their answers.')
+      : ctx.t(` Os totais e os requisitos só aparecem quando ${p.threshold} outras pessoas responderem, para proteger respostas individuais.`, ` Los totales y los requisitos solo aparecen cuando respondan otras ${p.threshold} personas, para proteger las respuestas individuales.`, ` Totals and requirement fit appear once ${p.threshold} other people respond, to protect individual answers.`);
     const lines = v.options.map((o: any) => optionLine(ctx, o, p.aggregates_visible)).join(' · ');
     const summary = `${head}${hidden} ${lines}`;
     if (v.round.state === 'confirmed') return { outcome: 'answered', findings, missing: [], proposals: [], reply: ctx.t(`Este plano já foi confirmado. ${summary}`, `Este plan ya está confirmado. ${summary}`, `This plan is already confirmed. ${summary}`) };
-    if (v.round.state === 'cancelled' || !v.round.organizer) return { outcome: 'answered', findings, missing: [], proposals: [], reply: summary };
+    if (v.round.state === 'cancelled' || !v.round.can_confirm) return { outcome: 'answered', findings, missing: [], proposals: [], reply: summary };
     const pick = input.optionId ? v.options.find((o: any) => o.id === input.optionId) : v.options.find((o: any) => o.id === v.recommended_option_id);
     if (!pick) {
       return { outcome: 'needs_input', findings, missing: ['optionId'], proposals: [],

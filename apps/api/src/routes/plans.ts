@@ -202,7 +202,12 @@ export function planRoutes(app: FastifyInstance) {
     if (!acc || acc.role !== 'owner' || !isUuid(inviteId)) return reply.code(404).send({ error: 'not_found' });
     // Revoking a link also removes the access it granted: people who joined through it leave the plan, and the
     // membership trigger deletes their decision answers, requirements and alert subscription.
+    // Limitation: members who joined before migration 0021 have no invite_id (it cannot be backfilled), so revoking
+    // an older link does not remove them; the owner can remove them from the plan directly. `removed` counts only
+    // the people this revoke took out.
     const removed = await tx(async (c) => {
+      // Lock order shared with decision confirm: plans first, then members (whose trigger touches rounds).
+      await c.query('SELECT id FROM plans WHERE id = $1 FOR UPDATE', [acc.plan.id]);
       const r = await c.query('UPDATE plan_invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 AND plan_id = $2', [inviteId, acc.plan.id]);
       if (!r.rowCount) return null;
       const m = await c.query('DELETE FROM plan_members WHERE plan_id = $1 AND invite_id = $2', [acc.plan.id, inviteId]);
