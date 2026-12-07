@@ -144,10 +144,38 @@ export type PlanMember = {
 };
 export type PlanInvite = { id: string; expires_at: string; revoked_at: string | null; max_uses: number; uses: number; created_at: string; state: 'ok' | 'expired' | 'revoked' | 'exhausted' };
 export type PlanDetail = {
-  plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean; travel_buffer_min?: number };
+  plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean; travel_buffer_min?: number; revision?: number };
   role: 'owner' | 'member' | 'invited';
   me?: { show_profile: boolean; show_attendance: boolean; status: string } | null;
   items: PlanItem[]; members: PlanMember[]; invites: PlanInvite[]; alerts?: boolean;
+};
+
+/* ---------------- Group decisions ("Decide together") ---------------- */
+export type DecisionChoice = 'yes' | 'maybe' | 'no';
+export type DecisionConstraintType = 'time' | 'budget' | 'access';
+export type DecisionConstraints = { earliest_start: string | null; latest_end: string | null; max_budget: number | string | null; needs_step_free: boolean };
+export type DecisionOption = {
+  id: string; item_id: string | null; kind: 'event' | 'place'; ref_id: string; position: number; title: string | null; slug: string | null; venue_name: string | null; city: string | null;
+  starts_at: string | null; ends_at: string | null; timezone: string | null;
+  price: { is_free: boolean | null; cost_min: number | string | null; currency: string | null }; step_free: boolean | null;
+  available: boolean; unavailable_reason: 'removed' | 'replaced' | 'cancelled' | 'past' | null; changed: boolean; unknown: string[];
+  source: { provider: string | null; url: string | null; checked_at: string | null; freshness: Freshness };
+  /** null, like counts, affected and unchecked, whenever aggregates are hidden from this viewer. */
+  fits_all: boolean | null; counts: { yes: number; maybe: number; no: number } | null; affected: DecisionConstraintType[] | null; unchecked: DecisionConstraintType[] | null;
+};
+export type DecisionReceipt = {
+  round_id: string; plan_id: string; option_id: string; kept_item_id: string | null; kind: string; ref_id: string; title: string | null; starts_at: string | null;
+  removed_item_ids: string[]; plan_revision: number; confirmed_at: string; calendar_url: string;
+};
+export type DecisionView = {
+  plan_revision: number;
+  round: null | {
+    id: string; state: 'open' | 'closed' | 'cancelled' | 'confirmed'; deadline: string; min_responses: number; currency: string; created_at: string;
+    closed_at: string | null; confirmed_at: string | null; can_manage: boolean; can_confirm: boolean; chosen_option_id: string | null; receipt: DecisionReceipt | null;
+  };
+  participation?: { responded: number; eligible: number; threshold: number; aggregates_visible: boolean; suppressed: boolean; enough_responses: boolean };
+  options?: DecisionOption[]; recommended_option_id?: string | null;
+  me?: { responded: boolean; answers: Record<string, DecisionChoice>; constraints: DecisionConstraints | null } | null;
 };
 
 /* ---------------- Concierge workflows ---------------- */

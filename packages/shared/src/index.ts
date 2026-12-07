@@ -325,10 +325,38 @@ export const planAlertsSchema = z.object({ enabled: z.boolean() });
 export const planReplaceSchema = z.object({ eventId: z.string().uuid(), fromEventId: z.string().uuid() });
 export const PLAN_CONTINUITY_STATES = ['ok', 'changed', 'cancelled', 'stale', 'past', 'unavailable'] as const;
 
+/* Decision rounds (OP-EVO-2026-12-07-02 §3): private group choice on an existing plan. */
+export const DECISION_CHOICES = ['yes', 'maybe', 'no'] as const;
+export type DecisionChoice = (typeof DECISION_CHOICES)[number];
+/** Counts, fit and requirement labels are shown to a viewer only once at least this many people other than that viewer responded (small-group privacy). */
+export const DECISION_AGGREGATE_MIN = 3;
+export const DECISION_MAX_DAYS = 14;
+export const DECISION_MIN_OPTIONS = 2;
+export const DECISION_MAX_OPTIONS = 8;
+export const DECISION_CONSTRAINT_TYPES = ['time', 'budget', 'access'] as const;
+export type DecisionConstraintType = (typeof DECISION_CONSTRAINT_TYPES)[number];
+export const decisionOpenSchema = z.object({
+  itemIds: z.array(z.string().uuid()).min(DECISION_MIN_OPTIONS).max(DECISION_MAX_OPTIONS),
+  deadline: z.string().datetime({ offset: true }),
+  minResponses: z.number().int().min(2).max(50).default(2),
+}).strict();
+/** Practical requirements only: no reasons and no free text (unknown keys are rejected). */
+export const decisionConstraintsSchema = z.object({
+  earliestStart: hhmm.nullable().optional(), latestEnd: hhmm.nullable().optional(),
+  maxBudget: z.number().min(0).max(100000).nullable().optional(), needsStepFree: z.boolean().optional(),
+}).strict();
+export const decisionAnswerSchema = z.object({
+  answers: z.array(z.object({ optionId: z.string().uuid(), choice: z.enum(DECISION_CHOICES) }).strict()).min(1).max(DECISION_MAX_OPTIONS),
+  constraints: decisionConstraintsSchema.nullable().optional(),
+}).strict();
+export const decisionConfirmSchema = z.object({
+  optionId: z.string().uuid(), expectedRevision: z.number().int().min(1), idempotencyKey: z.string().trim().min(8).max(80),
+}).strict();
+
 /* ------------------------------------------------------------------ */
 /* Concierge workflows                                                 */
 /* ------------------------------------------------------------------ */
-export const WORKFLOW_NAMES = ['plan_weekend', 'plan_with_friends', 'explore_city', 'organize_event', 'find_resource', 'creator_campaign', 'save_link'] as const;
+export const WORKFLOW_NAMES = ['plan_weekend', 'plan_with_friends', 'explore_city', 'organize_event', 'find_resource', 'creator_campaign', 'save_link', 'decide_plan'] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
 export const WORKFLOW_STATES = ['planning', 'awaiting_confirmation', 'executing', 'verifying', 'completed', 'failed', 'cancelled'] as const;
 export type WorkflowState = (typeof WORKFLOW_STATES)[number];
@@ -390,6 +418,8 @@ export const workflowInputSchemas = {
     url: z.string().trim().min(4).max(2048), when: z.enum(SAVE_LINK_WHEN).optional(), date: isoDate.optional(),
     planId: z.string().uuid().optional(), title: z.string().trim().max(120).optional(),
   }),
+  /** Summarize a plan's decision round (aggregates only) and, for its organizer, propose confirming one option. */
+  decide_plan: z.object({ planId: z.string().uuid(), optionId: z.string().uuid().optional() }),
 } as const;
 export const workflowStartSchema = z.object({
   input: z.record(z.string(), z.unknown()).default({}),

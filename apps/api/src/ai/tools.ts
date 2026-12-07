@@ -8,7 +8,8 @@ import { cityQuality, findPublicCity, freshnessOf, listPlaces, provenanceOf } fr
 import { uniqueSlug } from '../lib/security.ts';
 import { AiUnavailable } from './gateway.ts';
 import { extractEventDraft } from './agents.ts';
-import { addPlanItem, createInviteLink, refIsPublic } from '../routes/plans.ts';
+import { addPlanItem, createInviteLink, planAccess, refIsPublic } from '../routes/plans.ts';
+import { closeExpiredRounds, confirmDecision, decisionView, notifyConfirmed } from '../lib/planDecisions.ts';
 import { inviteState } from '../lib/linkTokens.ts';
 import { CAPTURE_CONTRACT_VERSION, CAPTURE_TTL_DAYS, CaptureError, emptyDraft, matchCanonical, missingFields, normalizeCaptureUrl, readSource, type Draft } from '../lib/capture.ts';
 import { captureFetcher, eventFacts, saveCaptureToPlan } from '../routes/captures.ts';
@@ -262,6 +263,22 @@ const inspectCapture = defineTool({
   },
 });
 
+/** Decision round summary for a participant. Aggregates only: the privacy threshold applies, and the viewer's own answers
+ *  and requirements are left out so they are never persisted in workflow step records. */
+const decisionSummary = defineTool({
+  name: 'plans.decision_summary', description: 'Summarize a plan decision round: response count, availability, unknown venue facts, source and freshness. Counts, requirement fit and affected requirement types only when 3 people other than the viewer responded and nobody left the round. Never who answered what.',
+  provider: 'openpride', scope: 'member:read', capability: null, write: false, requiresConfirmation: false, timeoutMs: 5000, maxAttempts: 2,
+  input: z.object({ planId: uuid }),
+  output: z.object({ found: z.boolean(), planTitle: z.string().nullable(), view: z.any() }),
+  run: async (ctx, i) => {
+    const acc = await planAccess(i.planId, ctx.userId, ctx.client);
+    if (!acc || acc.role === 'invited') return { found: false, planTitle: null, view: null };
+    await closeExpiredRounds(acc.plan.id).catch(() => {}); // the worker sweep retries; a summary must still work
+    const v: any = await decisionView(acc.plan, ctx.userId, undefined, ctx.client);
+    return { found: true, planTitle: acc.plan.title, view: { ...v, me: v.me ? { responded: v.me.responded } : null } };
+  },
+});
+
 /* ---------------------------- write tools ---------------------------- */
 
 const planItemIn = z.object({ kind: z.enum(['event', 'place', 'note']), refId: uuid.nullable().optional(), note: z.string().max(1000).default(''),
@@ -364,6 +381,27 @@ const saveLinkToPlan = defineTool({
   },
 });
 
+const decisionConfirm = defineTool({
+  name: 'plans.decision_confirm', description: 'Confirm one option of a plan decision round (plan owner only). Checks the plan revision, keeps the chosen item, removes the other shortlisted items and stores a receipt. Participants who turned on plan alerts get a generic notice.',
+  provider: 'openpride', scope: 'plan:write', capability: null, write: true, requiresConfirmation: true, timeoutMs: 8000, maxAttempts: 1,
+  input: z.object({ planId: uuid, roundId: uuid, optionId: uuid, expectedRevision: z.number().int().min(1) }),
+  output: z.object({ planId: uuid, roundId: uuid, itemId: uuid.nullable(), planRevision: z.number().int(), replayed: z.boolean(), calendarUrl: z.string(), url: z.string() }),
+  run: async (ctx, i) => {
+    const acc = await planAccess(i.planId, ctx.userId, ctx.client);
+    if (!acc || acc.role === 'invited') throw new ToolError('plan_not_found', false);
+    const r = await confirmDecision(ctx.client, { ...i, key: `wf:${ctx.runId}`.slice(0, 80), userId: ctx.userId });
+    if (r.code !== 200) throw new ToolError(String(r.body.error ?? 'confirm_failed'), false);
+    if (r.notifyUsers?.length) await notifyConfirmed(i.planId, r.notifyUsers, ctx.client);
+    const rc = r.body.receipt as { kept_item_id: string | null; plan_revision: number; calendar_url: string };
+    return { planId: i.planId, roundId: i.roundId, itemId: rc.kept_item_id, planRevision: rc.plan_revision, replayed: !!r.body.replayed, calendarUrl: rc.calendar_url, url: `${config.publicUrl}/me/plans/${i.planId}` };
+  },
+  verify: async (_ctx, i, o) => {
+    const r = await one(`SELECT r.state, r.chosen_option_id, (SELECT count(*)::int FROM plan_items pi WHERE pi.id = $3 AND pi.plan_id = $2) AS kept
+      FROM plan_decision_rounds r WHERE r.id = $1 AND r.plan_id = $2`, [i.roundId, i.planId, o.itemId]);
+    return { ok: r?.state === 'confirmed' && r.chosen_option_id === i.optionId && r.kept === 1, evidence: { roundId: i.roundId, state: r?.state ?? 'missing', itemKept: r?.kept === 1, planRevision: o.planRevision } };
+  },
+});
+
 const publishCampaign = defineTool({
   name: 'openmedia.publish_campaign', description: 'Publish or send a creator campaign through OpenMedia. Disabled until OpenMedia enables and tests the capability.', provider: 'openmedia', scope: 'openmedia:campaign',
   capability: { app: 'openmedia', capability: 'publishing' }, write: true, requiresConfirmation: true, timeoutMs: 10000, maxAttempts: 1,
@@ -380,8 +418,8 @@ export class ToolError extends Error {
   constructor(code: string, retryable = true) { super(code); this.code = code; this.retryable = retryable; }
 }
 
-export const TOOLS = [resolveCity, searchCityEvents, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability, inspectCapture,
-  createPrivatePlan, createInvite, saveEventDraft, saveLinkToPlan, publishCampaign] as const;
+export const TOOLS = [resolveCity, searchCityEvents, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability, inspectCapture, decisionSummary,
+  createPrivatePlan, createInvite, saveEventDraft, saveLinkToPlan, decisionConfirm, publishCampaign] as const;
 export const TOOL_REGISTRY: Record<string, ToolDef<any, any>> = Object.fromEntries(TOOLS.map((t) => [t.name, t as ToolDef<any, any>]));
 export const getTool = (name: string) => TOOL_REGISTRY[name] ?? null;
 
