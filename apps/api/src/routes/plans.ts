@@ -79,6 +79,8 @@ async function syncEventIds(planId: string, c: Q = pool) {
 }
 
 export async function addPlanItem(planId: string, userId: string, d: { kind: 'event' | 'place' | 'note'; refId?: string | null; note?: string; startsAt?: string | null; endsAt?: string | null; position?: number }, c: Q = pool) {
+  // Lock order: plans first, then items (same as decision confirm/close). A no-op outside a transaction.
+  await c.query('SELECT 1 FROM plans WHERE id = $1 FOR UPDATE', [planId]);
   const pos = d.position ?? ((await one<{ n: number }>('SELECT coalesce(max(position), -1)::int + 1 AS n FROM plan_items WHERE plan_id = $1', [planId], c))?.n ?? 0);
   const row = await one<{ id: string }>(`INSERT INTO plan_items(plan_id, kind, ref_id, note, starts_at, ends_at, position, added_by, ack_revision, ack_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT revision FROM events WHERE id = $3 AND $2 = 'event'),CASE WHEN $2 = 'event' THEN now() END) RETURNING id`,
@@ -324,6 +326,8 @@ export function planRoutes(app: FastifyInstance) {
     if (p.data.eventId === p.data.fromEventId) return reply.code(400).send({ error: 'same_event' });
     if (!(await refIsPublic('event', p.data.eventId))) return reply.code(404).send({ error: 'ref_not_found' });
     const r = await tx(async (c) => {
+      // Lock order: plans first, then items (same as decision confirm), so replace and confirm cannot deadlock.
+      await c.query('SELECT 1 FROM plans WHERE id = $1 FOR UPDATE', [acc.plan.id]);
       if ((await c.query(`SELECT 1 FROM plan_items WHERE plan_id = $1 AND kind = 'event' AND ref_id = $2`, [acc.plan.id, p.data.eventId])).rowCount) return 'already_in_plan' as const;
       const row = (await c.query(`UPDATE plan_items SET ref_id = $3, starts_at = NULL, ends_at = NULL, ack_revision = (SELECT revision FROM events WHERE id = $3), ack_at = now()
         WHERE id = $2 AND plan_id = $1 AND kind = 'event' AND ref_id = $4 RETURNING id`, [acc.plan.id, itemId, p.data.eventId, p.data.fromEventId])).rows[0];
