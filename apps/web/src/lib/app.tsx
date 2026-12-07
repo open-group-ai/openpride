@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LOCALES, t as translate, type Locale } from '@openpride/shared';
+import { LOCALES, type Locale } from '@openpride/shared';
+import { isLoaded, loadMessages, t as translate } from './i18n';
 import { ApiError, get, onAuthLost, patch, post, setCsrf } from './api';
 import type { Me } from './types';
 
@@ -41,7 +42,7 @@ function normaliseLocale(l: string | null | undefined): Locale | null {
   return null;
 }
 
-function initialLocale(): Locale {
+export function initialLocale(): Locale {
   // A persisted manual choice wins; otherwise the first supported browser language; Portugal-first default.
   const browser = typeof navigator !== 'undefined' ? [...(navigator.languages ?? []), navigator.language] : [];
   return normaliseLocale(store.get('op.locale')) ?? browser.map(normaliseLocale).find((l): l is Locale => !!l) ?? 'pt-PT';
@@ -62,13 +63,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const toastId = useRef(0);
   const explicitLocale = useRef(!!store.get('op.locale'));
 
-  const t = useCallback((key: string, vars?: Record<string, string | number>) => translate(locale, key, vars), [locale]);
+  // Bumped when a catalogue arrives so text re-renders in the newly loaded locale.
+  const [catalogs, setCatalogs] = useState(0);
+  useEffect(() => {
+    if (isLoaded(locale)) return;
+    let live = true;
+    loadMessages(locale).then(() => { if (live) setCatalogs((n) => n + 1); }).catch(() => { /* keeps the last loaded locale; retried on next change */ });
+    return () => { live = false; };
+  }, [locale]);
+  const t = useCallback((key: string, vars?: Record<string, string | number>) => translate(locale, key, vars), [locale, catalogs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const errorText = useCallback((e: unknown) => {
     const code = e instanceof ApiError ? e.code : 'generic';
     const msg = translate(locale, `errors.${code}`);
     return msg === `errors.${code}` ? translate(locale, 'errors.generic') : msg;
-  }, [locale]);
+  }, [locale, catalogs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toast = useCallback((text: string, tone: Toast['tone'] = 'ok') => {
     const id = ++toastId.current;
