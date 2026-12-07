@@ -74,6 +74,7 @@ function HeroSearch() {
 function Landing() {
   const { t } = useApp();
   useDocumentTitle(t('home.landingTitle'));
+  const appId = document.querySelector<HTMLMetaElement>('meta[name="apple-itunes-app"]')?.content.match(/^app-id=([1-9][0-9]+)$/)?.[1];
   const events = useQuery<{ events: EventItem[] }>('/events?limit=6');
   const promises = [
     { icon: ShieldCheck, k: 'p1' }, { icon: EyeOff, k: 'p2' }, { icon: Lock, k: 'p3' }, { icon: HeartHandshake, k: 'p4' },
@@ -93,6 +94,7 @@ function Landing() {
             <HeroSearch />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
               <Link to="/signup" className="link">{t('home.ctaJoin')}</Link>
+              {appId && <a className="link" href={`https://apps.apple.com/app/id${appId}`}>App Store</a>}
               <Link to="/organize" className="link inline-flex items-center gap-1.5"><Megaphone size={16} aria-hidden />{t('home.search.organizer')}</Link>
               <Link to="/capture" className="link inline-flex items-center gap-1.5"><Link2 size={16} aria-hidden />{t('home.captureLink')}</Link>
             </div>

@@ -3,7 +3,21 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'app-store-banner',
+      transformIndexHtml() {
+        const appId = process.env.OPENPRIDE_PUBLIC_APP_STORE_ID?.trim();
+        if (!appId) return [];
+        if (!/^[1-9][0-9]+$/.test(appId)) {
+          throw new Error('OPENPRIDE_PUBLIC_APP_STORE_ID must be a numeric App Store ID');
+        }
+        return [{ tag: 'meta', attrs: { name: 'apple-itunes-app', content: `app-id=${appId}` }, injectTo: 'head' }];
+      },
+    },
+  ],
   server: {
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:29977', changeOrigin: false } },
