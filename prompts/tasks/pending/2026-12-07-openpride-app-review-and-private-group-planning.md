@@ -149,3 +149,7 @@ Pass 2 was claimed in #52 and ran from 05:25Z to 06:10Z. It worked on what could
 - **Apple 2.1:** the submission is still `UNRESOLVED_ISSUES` and the version `REJECTED`. mac48 (SSH timeout) and mac128 (no route) were both unreachable this pass, so device availability could not be rechecked. Next actions are unchanged from the first handoff.
 - **AgendaLX:** production still has 1 published event. Human-admin activation is required.
 - **Unchanged from the first handoff:** partner endpoints (specs only), the Chrome Web Store account (OP-CHR-001), landing install badges (PR #27, held until the listings are live), OP-WEB-019, and AASA `/capture/*` staying off.
+
+### Addendum (2026-12-07 06:40Z)
+
+OP-WEB-019 is fixed and live. Item replace and `addPlanItem` lock `plans` before items (#60, released in #61, prod `b2593bc`). A new race test fails 3/3 without the fix and passes with it. The remaining outstanding items are all human, device, partner or store-account gated, as listed above.
