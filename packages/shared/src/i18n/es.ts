@@ -1,6 +1,6 @@
 /* eslint-disable */
 // es UI catalogue. Keys must match pt-PT.ts exactly.
-import type { Messages } from './index.ts';
+import type { Messages } from './core.ts';
 
 export const es: Messages = {
   "app": {
