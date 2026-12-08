@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import { planChangesSeenSchema, planRecoveryConfirmSchema, planRecoveryInputSchema } from '@openpride/shared';
+import { planChangesSeenSchema, planRecoveryConfirmSchema, planRecoveryInputSchema, planRecoverySuggestSchema } from '@openpride/shared';
 import { one, q, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
-import { buildProposal, changesSince, confirmRecovery, markSeen, recoveryDigest, RECOVERY_TTL_MIN } from '../lib/planRecovery.ts';
+import { buildProposal, changesSince, confirmRecovery, markSeen, recoveryDigest, RECOVERY_TTL_MIN, suggestRecovery } from '../lib/planRecovery.ts';
 import { planAccess } from './plans.ts';
 
 /**
@@ -29,6 +29,15 @@ export function planRecoveryRoutes(app: FastifyInstance) {
     const x = await ctx(req, reply); if (!x) return;
     const p = planChangesSeenSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     return { marked: await markSeen(x.plan.id, x.u.id, p.data.itemIds) };
+  });
+
+  /** Concierge suggestion from the organizer's priority: pre-fills choices only. Falls back to the deterministic rule. */
+  app.post('/api/v1/plans/:id/recovery/suggest', async (req, reply) => {
+    const x = await ctx(req, reply); if (!x) return;
+    if (x.role !== 'owner') return reply.code(403).send({ error: 'owner_only' });
+    const p = planRecoverySuggestSchema.safeParse(req.body ?? {}); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`plan-recovery-suggest:${x.u.id}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    return suggestRecovery(x.plan, x.u.id, p.data.priority, p.data.bufferMin);
   });
 
   /** Preview: compute and store a revised plan from the organizer's choices; returns what would change and its digest. */

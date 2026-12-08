@@ -4,6 +4,8 @@ import { one, pool, q, type Q } from '../db.ts';
 import { audit } from './audit.ts';
 import { alternatives, conflicts, continuityState, mergeChanges, type FieldChange } from './planContinuity.ts';
 import { bumpRevision } from './planDecisions.ts';
+import { inferJson, UNTRUSTED_NOTE, wrapUntrusted } from '../ai/gateway.ts';
+import { z } from 'zod';
 
 /**
  * Change recovery (OP-EVO-2026-12-08-01 §2.3). Deterministic only: the organizer chooses the inputs (travel buffer,
@@ -181,4 +183,84 @@ export async function confirmRecovery(c: Q, p: { planId: string; recoveryId: str
   await c.query(`UPDATE plan_recoveries SET state = 'confirmed', confirm_key = $2, receipt = $3, confirmed_at = $4 WHERE id = $1`, [rec.id, p.key, receipt, confirmedAt]);
   await audit(p.userId, 'plan.recovery_confirmed', { kind: 'plan', id: p.planId }, { recovery: rec.id, revision, replaced: receipt.replaced.length, removed: removed.length, buffer: payload.buffer?.to ?? null }, 'user', c);
   return { code: 200, body: { receipt, replayed: false } };
+}
+
+/* ------------------------------------------------------------------ */
+/* Concierge suggestion (pre-fills the preview; never confirms)        */
+/* ------------------------------------------------------------------ */
+
+export type RecoveryPriority = 'keep_time' | 'same_type' | 'fewest_changes';
+export type RecoverySuggestion = {
+  source: 'concierge' | 'deterministic'; fallback_reason: string | null; priority: RecoveryPriority;
+  input: RecoveryInput & { bufferMin: number };
+  candidates: { item_id: string; title: string | null; state: string; alternatives: { id: string; title: string; starts_at: string; why: string[] }[] }[];
+};
+
+const suggestionSchema = z.object({
+  replacements: z.array(z.object({ itemId: z.string(), eventId: z.string() })).max(10).default([]),
+  removeItemIds: z.array(z.string()).max(20).default([]),
+  bufferMin: z.number().int().min(0).max(120).nullable().optional(),
+});
+
+/** Reproducible rule used when the model is unavailable, refused or returns nothing usable. */
+export function deterministicSuggestion(cands: RecoverySuggestion['candidates'], priority: RecoveryPriority, bufferMin: number): RecoveryInput & { bufferMin: number } {
+  const replacements: { itemId: string; eventId: string }[] = []; const removeItemIds: string[] = []; const used = new Set<string>();
+  for (const c of cands) {
+    const needs = c.state === 'cancelled' || c.state === 'unavailable' || (priority !== 'fewest_changes' && c.state === 'conflict');
+    if (!needs) continue;
+    const ranked = [...c.alternatives].filter((a) => !used.has(a.id))
+      .sort((a, b) => (priority === 'same_type' ? Number(b.why.includes('same_category')) - Number(a.why.includes('same_category')) : 0)
+        || Number(b.why.includes('same_day')) - Number(a.why.includes('same_day')));
+    const pick = ranked[0];
+    if (pick) { replacements.push({ itemId: c.item_id, eventId: pick.id }); used.add(pick.id); }
+    else if (c.state !== 'conflict') removeItemIds.push(c.item_id);
+  }
+  return { bufferMin, replacements, removeItemIds };
+}
+
+/**
+ * Concierge proposal: the model may only pick among deterministic candidates (item ids and public alternatives computed
+ * here); anything outside that set is dropped. Only public event facts reach the model, never notes, members or votes.
+ * On any model failure the deterministic rule answers instead, and the caller always previews with buildProposal.
+ */
+export async function suggestRecovery(plan: { id: string; travel_buffer_min: number | null }, userId: string, priority: RecoveryPriority, bufferIn?: number): Promise<RecoverySuggestion> {
+  const items = await itemFacts(plan.id);
+  const bufferMin = bufferIn ?? plan.travel_buffer_min ?? 15;
+  const states = new Map(items.map((i) => [i.id, continuityState({ ...i, updated_at: i.event_updated_at })]));
+  const clash = conflicts(items.map((i) => ({ id: i.id, starts_at: i.starts_at, ends_at: i.ends_at, skip: ['cancelled', 'unavailable', 'past'].includes(states.get(i.id)!) })), bufferMin);
+  const cands: RecoverySuggestion['candidates'] = [];
+  for (const i of items) {
+    if (i.kind !== 'event') continue;
+    const st = states.get(i.id)!;
+    const state = ['cancelled', 'unavailable', 'changed'].includes(st) ? st : clash.has(i.id) ? 'conflict' : null;
+    if (!state) continue;
+    const alts = ((await alternatives(plan.id, i.id, 5)) ?? []).map((a: any) => ({ id: a.id as string, title: a.title as string, starts_at: new Date(a.starts_at).toISOString(), why: a.why as string[] }));
+    cands.push({ item_id: i.id, title: i.title, state, alternatives: alts });
+  }
+  const fallback = (reason: string): RecoverySuggestion => ({ source: 'deterministic', fallback_reason: reason, priority, input: deterministicSuggestion(cands, priority, bufferMin), candidates: cands });
+  if (!cands.length) return fallback('nothing_to_recover');
+  const facts = cands.map((c, n) => ({ ref: `I${n}`, state: c.state, title: c.title, alternatives: c.alternatives.map((a, m) => ({ ref: `I${n}A${m}`, title: a.title, starts_at: a.starts_at, why: a.why })) }));
+  let out: z.infer<typeof suggestionSchema>;
+  try {
+    out = await inferJson('concierge.explain', suggestionSchema,
+      `You help an organizer repair a private event plan after published changes. ${UNTRUSTED_NOTE}
+Choose, per item ref, either one alternative ref as a replacement, removal, or nothing. Only use refs that appear in the data. Priority: ${priority} (keep_time = stay close to the original time; same_type = prefer the same type of event; fewest_changes = change only cancelled or unavailable items). bufferMin is the travel time in minutes between items; the organizer chose ${bufferMin}, keep it unless overlaps clearly need more.
+JSON fields: replacements [{itemId: item ref, eventId: alternative ref}], removeItemIds [item refs], bufferMin (integer or null).`,
+      wrapUntrusted(JSON.stringify(facts)), { maxTokens: 220, userId });
+  } catch (e: any) {
+    return fallback(String(e?.message ?? 'unavailable').slice(0, 40));
+  }
+  // Map refs back and drop anything the model made up.
+  const byRef = new Map(cands.map((c, n) => [`I${n}`, c]));
+  const replacements: { itemId: string; eventId: string }[] = []; const removeItemIds: string[] = []; const seen = new Set<string>();
+  for (const r of out.replacements) {
+    const c = byRef.get(r.itemId); const m = /^I(\d+)A(\d+)$/.exec(r.eventId);
+    if (!c || !m || `I${m[1]}` !== r.itemId || seen.has(c.item_id)) continue;
+    const alt = c.alternatives[Number(m[2])]; if (!alt || replacements.some((x) => x.eventId === alt.id)) continue;
+    replacements.push({ itemId: c.item_id, eventId: alt.id }); seen.add(c.item_id);
+  }
+  for (const ref of out.removeItemIds) { const c = byRef.get(ref); if (c && !seen.has(c.item_id)) { removeItemIds.push(c.item_id); seen.add(c.item_id); } }
+  const buf = out.bufferMin ?? bufferMin;
+  if (!replacements.length && !removeItemIds.length && buf === (plan.travel_buffer_min ?? 15)) return fallback('empty_suggestion');
+  return { source: 'concierge', fallback_reason: null, priority, input: { bufferMin: buf, replacements, removeItemIds }, candidates: cands };
 }
