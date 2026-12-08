@@ -109,7 +109,7 @@ export function NextStop({ d, online }: { d: PlanDetail; online: boolean }) {
           <MapPin size={15} className="shrink-0 mt-0.5" aria-hidden />
           <span className="break-words">{venue ? [venue, i.city].filter(Boolean).join(', ') : t('day.locationUnknown')}</span>
         </p>
-        {changed && <p className="inline-flex items-center gap-1 text-[14px] font-semibold text-warn"><AlertTriangle size={15} aria-hidden />{t('plan.continuity.changed')}</p>}
+        {changed && <p className="inline-flex items-center gap-1 text-[14px] font-semibold text-warn"><AlertTriangle size={15} aria-hidden />{t('plan.continuity.stateChanged')}</p>}
         <p className="text-sub text-[13px] flex flex-wrap gap-x-3">
           <span>{checked ? t('day.sourceChecked', { when: fmtRelative(checked, locale) }) : t('day.notChecked')}</span>
           {i.source_url && <a href={i.source_url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">{t('day.source')}<ExternalLink size={12} aria-hidden /></a>}
