@@ -324,6 +324,16 @@ export const planInviteInputSchema = z.object({
 export const planMemberPrefsSchema = z.object({ showProfile: z.boolean().optional(), showAttendance: z.boolean().optional() });
 export const planAlertsSchema = z.object({ enabled: z.boolean() });
 export const planReplaceSchema = z.object({ eventId: z.string().uuid(), fromEventId: z.string().uuid() });
+/* Change recovery (OP-EVO-2026-12-08-01 §2.3): organizer-chosen inputs for a deterministic revised plan. */
+export const planRecoveryInputSchema = z.object({
+  bufferMin: z.number().int().min(0).max(120).optional(),
+  replacements: z.array(z.object({ itemId: z.string().uuid(), eventId: z.string().uuid() }).strict()).max(10).default([]),
+  removeItemIds: z.array(z.string().uuid()).max(20).default([]),
+}).strict();
+export const planRecoveryConfirmSchema = z.object({
+  digest: z.string().regex(/^[0-9a-f]{64}$/), expectedRevision: z.number().int().min(1), idempotencyKey: z.string().trim().min(8).max(80),
+}).strict();
+export const planChangesSeenSchema = z.object({ itemIds: z.array(z.string().uuid()).min(1).max(100) }).strict();
 export const PLAN_CONTINUITY_STATES = ['ok', 'changed', 'cancelled', 'stale', 'past', 'unavailable'] as const;
 
 /* Decision rounds (OP-EVO-2026-12-07-02 §3): private group choice on an existing plan. */
