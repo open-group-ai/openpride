@@ -3275,5 +3275,31 @@ export const en: Messages = {
     "resumeExpired": "This continue link has expired. Create a new one on the other device.",
     "resumeInvalid": "This link is not valid for this account or was revoked.",
     "startNew": "Save another link"
+  },
+  "day": {
+    "title": "Next stop",
+    "now": "Happening now",
+    "allDone": "That's everything for now",
+    "nothingTimed": "Add a time to a stop to see what's next.",
+    "directions": "Directions",
+    "reviewChange": "Review change",
+    "source": "Source",
+    "sourceChecked": "Source checked {when}",
+    "notChecked": "Not checked yet",
+    "night": "Tonight's stops",
+    "statusPast": "Done",
+    "statusNow": "Now",
+    "statusNext": "Next",
+    "statusCancelled": "Cancelled",
+    "statusLater": "Later",
+    "tzNote": "{tz} time",
+    "locationUnknown": "Location not confirmed — see source",
+    "offline": "You're offline. Showing this plan as of {time}. Changes are paused.",
+    "offlineExpired": "This saved view has expired. Reconnect to see your plan.",
+    "backOnline": "Back online. Plan updated.",
+    "changedSince": "This plan changed while you were away.",
+    "updated": "Updated {time}",
+    "previous": "Previous: {title}",
+    "calendarHint": "Re-importing updates the same entries. Some calendar apps need a manual refresh."
   }
 };

@@ -3273,5 +3273,31 @@ export const pt = {
     "resumeExpired": "Este link para continuar expirou. Cria um novo no outro dispositivo.",
     "resumeInvalid": "Este link não é válido para esta conta ou foi revogado.",
     "startNew": "Guardar outro link"
+  },
+  "day": {
+    "title": "Próxima paragem",
+    "now": "A acontecer agora",
+    "allDone": "Por agora é tudo",
+    "nothingTimed": "Adiciona uma hora a uma paragem para veres o que vem a seguir.",
+    "directions": "Direções",
+    "reviewChange": "Ver alteração",
+    "source": "Fonte",
+    "sourceChecked": "Fonte verificada {when}",
+    "notChecked": "Ainda não verificado",
+    "night": "Paragens desta noite",
+    "statusPast": "Feito",
+    "statusNow": "Agora",
+    "statusNext": "A seguir",
+    "statusCancelled": "Cancelado",
+    "statusLater": "Mais tarde",
+    "tzNote": "Hora de {tz}",
+    "locationUnknown": "Local por confirmar — vê a fonte",
+    "offline": "Estás offline. A mostrar este plano tal como estava às {time}. As alterações estão em pausa.",
+    "offlineExpired": "Esta vista guardada expirou. Volta a ligar-te para veres o teu plano.",
+    "backOnline": "Ligação reposta. Plano atualizado.",
+    "changedSince": "Este plano mudou enquanto estavas fora.",
+    "updated": "Atualizado {time}",
+    "previous": "Anterior: {title}",
+    "calendarHint": "Importar de novo atualiza as mesmas entradas. Algumas apps de calendário precisam de atualização manual."
   }
 };

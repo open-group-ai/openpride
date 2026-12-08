@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export * from './i18n/index.ts';
+export * from './dayPlan.ts';
 
 export const EVENT_CATEGORIES = [
   'pride', 'party', 'culture', 'arts', 'sports', 'community', 'workshop',
