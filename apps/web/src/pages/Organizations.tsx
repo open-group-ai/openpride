@@ -39,7 +39,7 @@ export default function Organizations() {
       </div>
       <Async q={res}>
         {(d) => d.organizations.length ? (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {d.organizations.map((o) => (
               <li key={o.id}>
                 <Link to={`/organizations/${o.slug}`} className="card p-5 flex flex-col gap-2 h-full hover:border-sub/40">

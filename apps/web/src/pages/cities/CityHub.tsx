@@ -124,12 +124,12 @@ export default function CityHub() {
                   {d.free.length ? <EventGrid events={d.free} compact /> : <Empty title={t('cities.noFree')} />}
                 </Section>
                 <Section id="places" title={t('cities.sec.places')} action={<Link to={`/places?city=${d.city.slug}${accessible ? '&accessible=true' : ''}`} className="link text-[15px]">{t('common.seeAll')}</Link>}>
-                  {d.places.length ? <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{d.places.map((p) => <PlaceCard key={p.id} p={p} />)}</ul>
+                  {d.places.length ? <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{d.places.map((p) => <PlaceCard key={p.id} p={p} />)}</ul>
                     : <Empty title={accessible ? t('cities.noAccessiblePlaces') : t('cities.noPlaces')} />}
                 </Section>
                 <Section id="orgs" title={t('cities.sec.orgs')}>
                   {d.organizations.length ? (
-                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {d.organizations.map((o) => (
                         <li key={o.id} className="card p-4 flex flex-col gap-2 relative hover:border-accent-line min-w-0">
                           <div className="flex flex-wrap gap-1.5"><span className="badge">{t(`organize.kinds.${o.kind}`) === `organize.kinds.${o.kind}` ? o.kind : t(`organize.kinds.${o.kind}`)}</span><DemoBadge show={o.is_demo} /></div>
@@ -143,7 +143,7 @@ export default function CityHub() {
                 </Section>
                 <Section id="resources" title={t('cities.sec.resources')} action={<Link to="/resources" className="link text-[15px]">{t('common.seeAll')}</Link>}>
                   {d.resources.length ? (
-                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {d.resources.map((r) => (
                         <li key={r.id} className="card p-4 flex flex-col gap-2 min-w-0">
                           <p className="font-bold flex items-center gap-2 break-words"><LifeBuoy size={16} className="text-accent shrink-0" aria-hidden />{r.name}<DemoBadge show={r.is_demo} /></p>
@@ -166,7 +166,7 @@ export default function CityHub() {
             )}
 
             <Section title={t('cities.dataTitle')}>
-              <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
                 <QualityCard d={d} />
                 <div className="card p-5 text-[14px] flex flex-col gap-2">
                   <p className="font-bold">{t('cities.notesTitle')}</p>

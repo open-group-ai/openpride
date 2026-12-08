@@ -71,7 +71,7 @@ export function EventCard({ e, compact, note }: { e: EventItem; compact?: boolea
 
 export function EventGrid<E extends EventItem>({ events, compact, note }: { events: E[]; compact?: boolean; note?: (e: E) => ReactNode }) {
   return (
-    <ul className="grid gap-3 md:grid-cols-2" role="list">
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" role="list">
       {events.map((e) => <li key={e.id}><EventCard e={e} compact={compact} note={note?.(e)} /></li>)}
     </ul>
   );

@@ -1,6 +1,6 @@
 // Loads one UI catalogue at a time. The shared barrel's eager MESSAGES/t stay unused here, so Rollup drops all three
 // catalogues from the entry chunk and each locale becomes its own lazily fetched chunk.
-import { catalogLocale, formatMessage, type CatalogLocale, type Messages } from '@openpride/shared';
+import { catalogLocale, formatMessage, type CatalogLocale, type Messages } from '@openpride/shared/src/i18n/core.ts';
 
 const loaders: Record<CatalogLocale, () => Promise<Messages>> = {
   'pt-PT': () => import('@openpride/shared/src/i18n/pt-PT.ts').then((m) => m.pt),

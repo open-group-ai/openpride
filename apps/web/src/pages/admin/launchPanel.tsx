@@ -194,7 +194,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
         <button type="button" className="btn btn-primary" disabled={busy || (!fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
       </>}>
       {!preview ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('admin.launch.imp.format')}>{(p) => (
             <select {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as 'ics' | 'csv' | 'agendalx')}><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option></select>)}</Field>
           <Field label={t('admin.launch.imp.category')}>{(p) => (
@@ -271,7 +271,7 @@ function SourceDialog({ open, slug, onClose, onDone }: { open: boolean; slug: st
           } catch (e) { toast(humanErr(e, t, errorText), 'error'); } finally { setBusy(false); }
         }}>{t('admin.launch.addSource')}</button>
       </>}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {text('name', t('admin.launch.s.name'), true)}
         <Field label={t('admin.launch.s.kind')}>{(p) => (
           <select {...p} className="input" value={f.kind} onChange={(e) => set('kind', e.target.value)}>

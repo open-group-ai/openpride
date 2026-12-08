@@ -2,7 +2,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { isExplorePath } from './ExploreNav';
 import { Bell, Building2, ChevronDown, Compass, Home, LogOut, Monitor, Moon, Newspaper, Settings, Shield, Sparkles, Sun, User, Users, CalendarHeart } from 'lucide-react';
-import { LOCALES, type Locale } from '@openpride/shared';
+import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
 import { Spinner } from './ui';

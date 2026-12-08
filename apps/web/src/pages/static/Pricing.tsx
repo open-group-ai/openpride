@@ -12,7 +12,7 @@ export default function Pricing() {
     <div className="container-op">
       <PageHeader title={t('pricing.title')} subtitle={t('pricing.subtitle')} />
       <p className="notice notice-accent mb-6">{t('pricing.noPayment')}</p>
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="list">
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" role="list">
         {PLANS.map((p) => (
           <li key={p.id} className={`card p-5 flex flex-col gap-3 ${p.available ? 'card-shadow border-accent-line' : 'bg-bg2'}`}>
             <div className="flex items-center justify-between gap-2">

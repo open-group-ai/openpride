@@ -88,7 +88,7 @@ function OrganizeHome() {
               <Empty icon={<Building2 size={32} />} title={t('organize.noOrgs')} body={t('organize.noOrgsBody')}
                 action={<Link to="/organize/orgs/new" className="btn btn-primary">{t('organize.newOrg')}</Link>} />
             ) : (
-              <ul className="grid gap-3 md:grid-cols-2" role="list">
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" role="list">
                 {d.orgs.map((o) => (
                   <li key={o.id} className="card p-4 flex items-center gap-3">
                     <div className="flex-1 min-w-0">

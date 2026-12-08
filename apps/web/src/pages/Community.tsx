@@ -83,7 +83,7 @@ export default function Community() {
         actions={user ? <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={18} aria-hidden />{t('community.createGroup')}</button> : undefined} />
       <Tabs label={t('community.title')} value={tab} onChange={(v) => setSp({ tab: v }, { replace: true })}
         items={[{ id: 'feed', label: t('community.feed') }, { id: 'groups', label: t('community.groups') }]} />
-      <div className="grid gap-8 lg:grid-cols-[1fr_320px] mt-5">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_320px] mt-5">
         <div>
           {tab === 'feed' ? (
             <Async q={feed}>
@@ -99,7 +99,7 @@ export default function Community() {
               <input id="g-q" type="search" className="input mb-4 sm:max-w-md" placeholder={t('community.searchGroups')} value={q} onChange={(e) => setQ(e.target.value)} />
               <Async q={groups}>
                 {(d) => d.groups.length ? (
-                  <ul className="grid gap-3 sm:grid-cols-2">{d.groups.map((g) => <li key={g.id}><GroupCard g={g} /></li>)}</ul>
+                  <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{d.groups.map((g) => <li key={g.id}><GroupCard g={g} /></li>)}</ul>
                 ) : <Empty icon={<Users size={28} />} title={t('community.noGroups')} body={t('community.noGroupsBody')} />}
               </Async>
             </>

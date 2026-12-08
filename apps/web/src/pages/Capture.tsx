@@ -218,7 +218,7 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
               <p className={cap.state === 'manual' ? 'notice' : 'hint'}>{cap.state === 'manual' ? t('capture.manual') : fromPage.length ? t('capture.fromPage', { fields: fromPage.join(', ') }) : t('capture.draftHint')}</p>
               {cap.draft.cancelled && <p className="notice notice-danger" role="status">{t('capture.sourceCancelled')}</p>}
               <Field label={t('capture.field.title')} required>{(p) => <input {...p} className="input" value={form.title} maxLength={200} onChange={(e) => setForm({ ...form, title: e.target.value })} />}</Field>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Field label={t('capture.field.starts_at')}>{(p) => <input {...p} className="input" type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />}</Field>
                 <Field label={t('capture.field.timezone')} hint={t('capture.tzHint')}>{(p) => <input {...p} className="input" value={form.timezone} placeholder="Europe/Lisbon" maxLength={64} onChange={(e) => setForm({ ...form, timezone: e.target.value })} />}</Field>
               </div>
