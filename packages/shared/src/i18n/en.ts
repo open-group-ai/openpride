@@ -2727,7 +2727,7 @@ export const en: Messages = {
       "keepItem": "Keep as is",
       "removeItem": "Remove from plan",
       "replaceWith": "Replace with {title} ({when})",
-      "manual": "Revised plans are computed from published facts only, with no AI. Nothing changes until you confirm, and participants are not contacted.",
+      "manual": "Previews use published facts only. Concierge can only suggest from the options listed here; nothing changes until you confirm, and participants are not contacted.",
       "preview": "Preview revised plan",
       "previewTitle": "Revised plan: check before confirming",
       "bufferChange": "Travel time: {from} → {to} min",

@@ -2727,7 +2727,7 @@ export const es: Messages = {
       "keepItem": "Mantener como está",
       "removeItem": "Quitar del plan",
       "replaceWith": "Sustituir por {title} ({when})",
-      "manual": "Los planes revisados se calculan solo a partir de datos publicados, sin IA. Nada cambia hasta que confirmes y no se contacta a los participantes.",
+      "manual": "Las vistas previas usan solo datos publicados. Concierge solo puede sugerir entre las opciones de esta lista; nada cambia hasta que confirmes y no se contacta a los participantes.",
       "preview": "Previsualizar plan revisado",
       "previewTitle": "Plan revisado: revísalo antes de confirmar",
       "bufferChange": "Tiempo de desplazamiento: {from} → {to} min",
