@@ -136,8 +136,8 @@ export function NextStop({ d, online }: { d: PlanDetail; online: boolean }) {
             {tonight.map((s) => (
               <li key={s.id}>
                 <button type="button" onClick={() => scrollTo(s.id)} aria-current={s.id === focus?.id ? 'step' : undefined}
-                  className={`w-full text-left flex items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-bg2 ${s.id === focus?.id ? 'bg-bg2 font-semibold' : ''}`}>
-                  <span className="tabular-nums text-[14px] w-14 shrink-0">{fmtTime(s.starts_at, locale, s.timezone)}</span>
+                  className={`w-full text-left flex items-center gap-2 sm:gap-3 rounded-lg px-2 py-1.5 hover:bg-bg2 ${s.id === focus?.id ? 'bg-bg2 font-semibold' : ''}`}>
+                  <span className="tabular-nums text-[14px] whitespace-nowrap shrink-0 min-w-[3.25rem]">{fmtTime(s.starts_at, locale, s.timezone)}</span>
                   <span className={`flex-1 min-w-0 truncate text-[15px] ${s.status === 'cancelled' || s.status === 'past' ? 'text-sub' : ''} ${s.status === 'cancelled' ? 'line-through' : ''}`}>{s.item.title ?? s.item.note}</span>
                   <span className={`badge shrink-0 ${s.status === 'now' || s.status === 'next' ? 'badge-accent' : s.status === 'cancelled' ? 'badge-danger' : ''}`}>{t(statusKey[s.status])}</span>
                 </button>
