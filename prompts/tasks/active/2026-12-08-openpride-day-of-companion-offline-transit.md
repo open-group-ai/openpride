@@ -1,6 +1,6 @@
 # OpenPride — Day-of companion, offline plans and transit context
 
-**Task** OP-EVO-2026-12-08-01 · **Created** 2026-12-08 Asia/Bangkok · **State** Pending.
+**Task** OP-EVO-2026-12-08-01 · **Created** 2026-12-08 Asia/Bangkok · **State** Pending (pass 1 handoff 2026-12-08, Claude session d658b137; see Execution Handoff below).
 **Product outcome** A person who already has an OpenPride plan can see what is next, get there, and recover from a change even with poor service. Keep this useful for an individual and for an existing private group. Deliver a coherent landing, web, native iOS, native Android and Chrome experience.
 
 ## 1. Starting point and work boundaries
@@ -69,3 +69,120 @@ Move this task to `prompts/tasks/active/` at execution start. Each pass ends in 
 
 - **COMPLETED** only when the five applicable surfaces, dependencies, feature gates and launch outcomes are functional, secure, polished, tested, deployed and independently verified. Append a dated Completion Summary with delivered changes, decisions, architecture, integrations, bugs, tests, releases, verification links and any scope deviations. Update all affected Shared Drive logs and move only deployed and verified issues to completed, retaining original IDs, discovery and completion dates and evidence. Move the spec to `prompts/tasks/completed/`, commit, push and read back GitHub and Drive.
 - **PENDING** when any requirement remains. Append a dated Execution Handoff — Pending with complete/partial/outstanding outcomes, blocker causes, attempts, error evidence, missing access/dependencies, failed/skipped tests, exact replay and next actions. Reconcile Drive without closing unresolved rows. Return the spec to `prompts/tasks/pending/`, commit, push and verify. If either write cannot be completed, preserve the handoff and document the precise error and retry path. Keep dated history, store credentials only in authorized 1Password, and keep private QA data out of Git. Review the newest handoff on resumption and avoid repeating failed attempts absent new evidence.
+
+## Execution Handoff — Pending (2026-12-08, pass 1)
+
+Executed by a Claude Code session (d658b137) on 2026-12-08. The spec moved to `active/` in #65 and returns to `pending/` with this handoff. Host access went through direct SSH from the session host to `ogp` and to mac128/mac48 (macOS 27.2, Xcode 27.2); Remote Desktop Commander was not used.
+
+### Complete (deployed and independently verified)
+
+- **Web/API: next stop, memory-only offline view and conflict-safe calendar** ([#66](https://github.com/open-group-ai/openpride/pull/66), [#67](https://github.com/open-group-ai/openpride/pull/67), [#68](https://github.com/open-group-ai/openpride/pull/68); release [#69](https://github.com/open-group-ai/openpride/pull/69), prod `d1119ac`).
+  - `packages/shared/src/dayPlan.ts` defines the shared logic:
+    - night of a stop, rolling over at 05:00 local wall-clock time, with Intl parts so DST is handled;
+    - statuses: cancelled, past, now, next, later and untimed;
+    - offline-view expiry: last live stop end + 6 h, capped at server check + 48 h; a device clock more than 5 min earlier than the check counts as expired;
+    - a destination-only Google Maps URL built from the public venue and city.
+  - `GET /plans/:id` returns `plan.timezone` and `checked_at`.
+  - The ICS adds `METHOD:PUBLISH`, `SEQUENCE` (revision − 1), `STATUS:CANCELLED`, `LAST-MODIFIED` and an end-before-start guard. Notes are never exported.
+  - The web plan page gains:
+    - a Next stop card with one action per state (Review change, else Directions, else Source);
+    - tonight's list with status badges;
+    - an offline banner and a read-only `fieldset` while offline;
+    - an expired-offline message;
+    - reload on reconnect, with a toast when something changed.
+  - The offline view lives in memory only; nothing goes to web storage. Strings are in en, pt-PT and es.
+  - **Verification:**
+    - `apps/api/test/day-plan.test.ts` (7 tests: zones, DST, midnight, expiry, ICS).
+    - DB test in `plan-continuity.db.test.ts`: timezone, checked_at, SEQUENCE/CANCELLED, notes excluded, outsider 404, signed-out 401, revocation.
+    - `qa-day.mjs` on dev `35bb624` passed in full, covering next stop, directions with `noopener`, tonight list, keyboard focus ring, offline banner and read-only state, reconnect ingesting a sourced change and switching the action to Review change, 1440 EN light / 390 PT dark / 320 ES light layouts, axe WCAG 2.2 AA clean, no raw translation keys, calendar, outsider, signed-out and revoked member, and no web storage.
+    - Prod: `prod-check.mjs` ALL PASS; signed-out plan API and calendar return 401.
+  - **Performance:** right after #69, landing slow-4G LCP measured 2.36–2.42 s against the 2.30–2.38 s baseline, with 236 kB transferred.
+    - **Cause:** the entry graph imported the `@openpride/shared` barrel, whose top-level zod schemas cannot be tree-shaken, so every landing view preloaded the 26.9 kB gzip zod chunk.
+    - **Fix:** [#70](https://github.com/open-group-ai/openpride/pull/70) adds a zod-free `packages/shared/src/core.ts`.
+    - **Result:** released in [#72](https://github.com/open-group-ai/openpride/pull/72), prod `4bbcb7c`. Over 3 runs, landing slow-4G + 4× CPU at 390 px gives LCP 2.07–2.12 s with CLS 0.027 and 206 kB; fast LCP is 1.02–1.11 s. The entry chunk shrank from 15.1 to 11.4 kB gzip.
+- **Web: 320 px overflow fix** ([#71](https://github.com/open-group-ai/openpride/pull/71), prod `4bbcb7c`).
+  - The dev smoke found event cards 15 px wider than a 320 px viewport, because responsive grids had an implicit `auto` base track. 46 grids now get `grid-cols-1`.
+  - Dev and prod smoke at 1440/390/320: ALL PASS. `qa-day.mjs` on dev `f0b6be8`: 46/46.
+  - An earlier interrupted QA run had left 3 synthetic users on dev; they and their plans and events were deleted (0 left).
+- **iOS: next stop, tonight list and memory-only offline view** ([openpride-ios#5](https://github.com/open-group-ai/openpride-ios/pull/5), develop `9781b49`).
+  - `DayItinerary.swift` mirrors the shared logic, with an Apple Maps `daddr` destination-only handoff.
+  - `NextStopSection` sits in the existing plan route, with `TimelineView` refreshing every 60 s.
+  - `PlanScreens` keeps the last server copy on `APIError.offline`, disables add and vote offline, reloads on reconnect (`NWPathMonitor`), resets on a session-epoch change, and shows the expired message.
+  - 19 `day.*` strings in en, pt-PT and es.
+  - **Verification:** `xcodebuild test -only-testing:OpenPrideTests` on the iPhone 18 Pro simulator (mac128) passed 99/99, including the new `DayItineraryTests` (rollover, DST spring/fall, statuses, zone override, offline expiry, directions).
+  - **Calendar follow-up** [openpride-ios#6](https://github.com/open-group-ai/openpride-ios/pull/6), develop `e8615d5`. EventKit plan entries:
+    - now carry the event's own zone (else the plan's); before, the zone was nil, so entries floated with the device zone;
+    - no longer copy plan notes, which was a privacy fix matching the server ICS;
+    - skip cancelled and unavailable stops;
+    - on a rerun in the same signed-in session, report "Already in your calendar" instead of adding duplicates (cleared on sign-out).
+
+    Simulator tests: 100/100.
+  - Running with `CODE_SIGNING_ALLOWED=NO` makes the 4 Keychain-based `SessionWipeTests` fail. This is an environment artefact; they pass with normal simulator signing.
+- **Android: next stop card** ([openpride-android#1](https://github.com/open-group-ai/openpride-android/pull/1)).
+  - `data/DayPlan.kt` holds the same logic, with a Google Maps destination URL. Its unit test caught and fixed an instant-offset DST bug at the October fall-back.
+  - `ApiClient.plan(id)` is added.
+  - `DayUi` lives in memory only: it picks the nearest of up to 3 upcoming plans with a now/next stop, keeps the last copy read-only on network loss, reloads on `registerDefaultNetworkCallback`, and is cleared on sign-out and on 401.
+  - `NextStopCard` on Account offers one primary action (Review change opens the web plan anchor, else Directions, else Source), plus Open plan and tonight's list.
+  - Strings are generated from `scripts/strings.py`, en/pt/es, in the formal pt register used by the rest of the app.
+  - **Verification:** `testProdDebugUnitTest` 24/24 (new `DayPlanTest` 6), `lintProdDebug` with no new findings, CI pass; merged to develop as `144337c`.
+  - **Follow-up** [openpride-android#2](https://github.com/open-group-ai/openpride-android/pull/2): Add to calendar now opens the system editor (`Intent.ACTION_INSERT`) with the stop's own zone and the public page link. It needs no calendar permission and never includes notes or members. Unit tests 25/25 and CI pass; merged.
+- **Chrome: focus and refused-state polish** ([openpride-chrome-extension#2](https://github.com/open-group-ai/openpride-chrome-extension/pull/2), develop `8a13765`).
+  - The field gets `aria-invalid` while a typed link is refused.
+  - The incognito refusal focuses the heading.
+  - No new permission, storage, network client or plan data.
+  - **Verification:** check ok, vitest 4/4, build, Playwright 6/6 (axe WCAG 2.2 AA), CI build-test pass.
+
+### Decisions
+
+- **Offline storage.** Web, iOS and Android keep the offline view in process memory only. Persisting it encrypted, with a device opt-in, needs a separate design. That design must cover:
+  - Keychain/Keystore separation;
+  - eviction on logout, account switch and delete;
+  - revocation at reconnect.
+
+  The memory-only form meets the spec's web fallback rule and avoids storing member data. "Save and reopen without network" after a cold launch is therefore **not** delivered on any surface yet.
+- **Transit.** No source is enabled; the destination-only Maps handoff is the shipped fallback. Findings so far:
+
+  | Source | What was found | Unconfirmed |
+  | --- | --- | --- |
+  | Carris Metropolitana | GTFS at `api.carrismetropolitana.pt/gtfs`, CC-BY-4.0 per its GitHub; `/v2/alerts` (JSON, 200) and `/v2/alerts.pb` (GTFS-RT) need no key; labelled beta. The official open-data page returned HTTP 523. | Coverage of Lisbon city: `/v2/municipalities` returned 404, and it covers 15 of 18 municipalities. |
+  | Metro Lisboa | Open-data page states the licence only as "CC4.0" with no version. | GTFS zip returned 403; status API needs a token and was last updated in 2019. |
+
+  Licence, attribution and coverage for the pilot venue range remain unconfirmed.
+- **Chrome.** The extension keeps no plan data. Chrome users get the day view from the first-party web plan page after an explicit continuation.
+
+### Outstanding, with blockers and resume conditions
+
+1. **Persisted opt-in offline snapshot**, native and web: needs a privacy design review. `Resume when:` a product/privacy owner approves the encrypted-snapshot design (fields, retention, eviction, revocation), or confirms that memory-only is acceptable for launch.
+2. **Change recovery via Concierge proposals and the opt-in reminder:** existing continuity alternatives and acknowledgement are reused; nothing new was built. Generic lock-screen copy needs APNs/FCM credentials (OP-EVO-015). `Resume when:` APNs/FCM credentials are verified, or the owner scopes reminders to web push only.
+3. **Physical-device acceptance** (iOS offline cold launch, VoiceOver, Dynamic Type, iPad, permission denial; Android TalkBack, large fonts, process recreation, signed build).
+   - No iPhone is online: both iPhones paired to mac48 are offline.
+   - No Android emulator or device is available to this session.
+   - The Android signed build still needs Play signing and assetlinks (OP-AND-B01–B05).
+   - Do not touch the iOS 2.1 App Review submission (still rejected; owned by OP-EVO-2026-12-07-02).
+
+   `Resume when:` an iPhone is connected and unlocked on mac48/mac128, and Android signing plus a physical device are available.
+4. **Native calendar handoff:** delivered on the iOS plan screen (#6) and the Android next-stop card (#2). Device verification of EventKit writes and the Android calendar editor is part of item 3. Across launches, write-only EventKit access cannot detect earlier entries; the ICS export (stable UID + SEQUENCE) remains the update route, and the app says so.
+5. **Transit pilot:** `Resume when:` the Carris Metropolitana open-data page is reachable and confirms coverage and licence for the pilot venues, or Metro Lisboa publishes a versioned licence and an accessible GTFS. Then add a sourced stop/alert note, labelled schedule-only where it applies, behind the adapter contract in §3 Operations.
+6. **Landing day-plan example from real inventory:** production has 1 published event, and AgendaLX activation needs a human admin to review terms (`terms_reviewed_at` is not set on anyone's behalf). `Resume when:` the AgendaLX licence review is done by an admin and the pilot gate (OP-LP-001) is met.
+7. **Chrome Web Store install test:** `Resume when:` the organisation's Chrome Web Store developer account exists (OP-CHR-001; account creation or fees need explicit owner approval).
+8. **Benchmark and cohort research** (Meetup, Partiful, Citymapper, steward-validated metrics): not started; needs a local steward and consented users. `Resume when:` a steward is named for the pilot city.
+9. **Landing LCP:** resolved. Prod `4bbcb7c` measures 2.07–2.12 s slow-4G against the 2.30–2.38 s baseline; see Complete.
+
+### Exact replay
+
+- Web: `pnpm --filter api test -- day-plan`; the DB tests with `DATABASE_URL='postgresql:///openpride_local?host=/var/run/postgresql'`; then the `qa-day.mjs` journey against dev (synthetic `@openpride.invalid` accounts, deleted afterwards).
+- iOS on mac128: `xcodegen generate`, then `xcodebuild test -project OpenPride.xcodeproj -scheme OpenPride -destination id=<iPhone 18 Pro sim> -only-testing:OpenPrideTests` (do not pass `CODE_SIGNING_ALLOWED=NO`).
+- Android: `python3 scripts/strings.py && ./gradlew testProdDebugUnitTest lintProdDebug`.
+- Chrome: `npm run check && npm test && npm run build && npx playwright test`.
+
+### Drive reconciliation (2026-12-08)
+
+Updated in place through the NSVX Drive service account (file IDs kept; each write read back byte-identical); no unresolved row was closed.
+
+| Log | File ID | Changes |
+| --- | --- | --- |
+| Web | `13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK` | open row OP-EVO-2026-12-08-01 (partial); completed OP-WEB-020, OP-WEB-021, OP-WEB-022 |
+| iOS | `1adefb29gPw44_45yO8zw99xZEUSUdjQQ` | OP-IOS-013 and OP-IOS-014, both "implemented — awaiting release" |
+| Android | `1EZxyhQeCf98ZB8ySzdfwtnw9BR_Ei5ty` | OP-AND-V05 and OP-AND-V06; B01–B05 unchanged |
+| Chrome | `1SUziUTVZsKlqcskbrEwWklYKY6puzZGb` | OP-CHR-V07; OP-CHR-001 unchanged |
+| Landing | `1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ` | completed OP-LP-005; OP-LP-001 note that it gates the day-plan example |
