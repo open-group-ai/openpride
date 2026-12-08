@@ -20,15 +20,21 @@ export function icsForEvents(events: any[], name = 'OpenPride') {
   return lines.join('\r\n') + '\r\n';
 }
 
-/** Calendar for a shared plan: only timed items; public venue names only, never private addresses. */
-export function icsForPlan(plan: { id: string; title: string }, items: { id: string; title: string; starts_at: string | Date | null; ends_at: string | Date | null; location?: string | null; url?: string | null; note?: string | null }[]) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OpenPride//openpride.run//EN', 'CALSCALE:GREGORIAN', `X-WR-CALNAME:${esc(plan.title)}`];
+/**
+ * Calendar for a shared plan: only timed items; public venue names only, never private addresses,
+ * member names or notes. UIDs are stable per plan item, SEQUENCE follows the event revision and a
+ * cancelled event is exported as STATUS:CANCELLED, so re-importing updates entries instead of duplicating them.
+ */
+export function icsForPlan(plan: { id: string; title: string }, items: { id: string; title: string; starts_at: string | Date | null; ends_at: string | Date | null; location?: string | null; url?: string | null; note?: string | null; sequence?: number; cancelled?: boolean; updated_at?: string | Date | null }[]) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OpenPride//openpride.run//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${esc(plan.title)}`];
   for (const i of items) {
     if (!i.starts_at) continue;
     const start = new Date(i.starts_at);
-    const end = i.ends_at ? new Date(i.ends_at) : new Date(start.getTime() + 2 * 3600_000);
+    const end = i.ends_at && new Date(i.ends_at) > start ? new Date(i.ends_at) : new Date(start.getTime() + 2 * 3600_000);
     lines.push('BEGIN:VEVENT', `UID:plan-${plan.id}-${i.id}@openpride.run`, `DTSTAMP:${dt(new Date())}`, `DTSTART:${dt(start)}`, `DTEND:${dt(end)}`,
-      fold(`SUMMARY:${esc(i.title)}`));
+      `SEQUENCE:${Math.max(0, Math.floor(i.sequence ?? 0))}`, `STATUS:${i.cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
+      fold(`SUMMARY:${esc(i.title)}${i.cancelled ? ' (cancelled)' : ''}`));
+    if (i.updated_at) lines.push(`LAST-MODIFIED:${dt(i.updated_at)}`);
     if (i.location) lines.push(fold(`LOCATION:${esc(i.location)}`));
     if (i.note || i.url) lines.push(fold(`DESCRIPTION:${esc([i.note, i.url].filter(Boolean).join('\n'))}`));
     if (i.url) lines.push(`URL:${i.url}`);

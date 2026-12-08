@@ -131,7 +131,7 @@ export type PlanItem = {
   is_free: boolean | null; cost_min: number | string | null; currency: string | null; event_accessibility: string[] | null; ticket_url: string | null; source_url: string | null;
   source_kind: string | null; event_status: string | null; place_address: string | null; place_kind: string | null; place_accessibility: Record<string, AccessAttr> | null;
   score: number; up: number; down: number; my_vote: number | null;
-  cancel_reason?: string | null; last_verified_at?: string | null;
+  cancel_reason?: string | null; last_verified_at?: string | null; timezone?: string | null;
   continuity?: PlanContinuity;
 };
 export type PlanContinuityState = 'ok' | 'changed' | 'cancelled' | 'stale' | 'past' | 'unavailable';
@@ -144,10 +144,10 @@ export type PlanMember = {
 };
 export type PlanInvite = { id: string; expires_at: string; revoked_at: string | null; max_uses: number; uses: number; created_at: string; state: 'ok' | 'expired' | 'revoked' | 'exhausted' };
 export type PlanDetail = {
-  plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean; travel_buffer_min?: number; revision?: number };
+  plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean; travel_buffer_min?: number; revision?: number; timezone?: string };
   role: 'owner' | 'member' | 'invited';
   me?: { show_profile: boolean; show_attendance: boolean; status: string } | null;
-  items: PlanItem[]; members: PlanMember[]; invites: PlanInvite[]; alerts?: boolean;
+  items: PlanItem[]; members: PlanMember[]; invites: PlanInvite[]; alerts?: boolean; checked_at?: string;
 };
 
 /* ---------------- Group decisions ("Decide together") ---------------- */

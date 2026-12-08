@@ -10,6 +10,7 @@ import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/
 import { placeKind } from '../cities/shared';
 import { ContinuityBadge, ContinuityPanel, PlanAlerts } from './PlanContinuity';
 import { PlanDecision } from './PlanDecision';
+import { NextStop, OfflineBanner, offlineStillUsable, useReconnect } from './PlanDay';
 
 export default function PlanDetailPage() {
   return <RequireAuth><PlanDetailInner /></RequireAuth>;
@@ -37,7 +38,7 @@ function ItemRow({ i, planId, canRemove, isOwner, bufferMin, onVote, onRemove, o
   const price = priceText(i, locale, t);
   const access = i.kind === 'event' ? (i.event_accessibility ?? []) : Object.entries(i.place_accessibility ?? {}).filter(([, a]) => a?.value).map(([k]) => k);
   return (
-    <li className="card p-4 flex gap-3 items-start min-w-0">
+    <li id={`item-${i.id}`} className="card p-4 flex gap-3 items-start min-w-0 scroll-mt-20">
       <div className="flex flex-col items-center gap-0.5 shrink-0" role="group" aria-label={t('plan.voteLabel', { title: i.title ?? i.note })}>
         <button type="button" className={`btn btn-icon btn-sm ${i.my_vote === 1 ? 'btn-primary' : 'btn-ghost'}`} aria-pressed={i.my_vote === 1} aria-label={t('plan.voteUp')} disabled={pending === 'vote'} onClick={() => vote(1)}><ThumbsUp size={16} aria-hidden /></button>
         <span className="text-[14px] font-bold tabular-nums" aria-label={t('plan.score', { up: i.up, down: i.down })}>{i.score}</span>
@@ -171,9 +172,10 @@ function Invites({ planId, invites, reload }: { planId: string; invites: PlanInv
 
 function PlanDetailInner() {
   const { id = '' } = useParams();
-  const { t, locale } = useApp();
+  const { t, locale, toast } = useApp();
   const nav = useNavigate();
   const q = useQuery<Detail>(`/plans/${id}`);
+  const online = useReconnect(q.data, q.reload, toast, t);
   const { pending, run } = useAction();
   const [leaving, setLeaving] = useState(false);
   useDocumentTitle(q.data?.plan.title ?? t('me.tabs.plans'));
@@ -194,9 +196,12 @@ function PlanDetailInner() {
               </div>
             </div>
           );
+          // Offline, the plan stays readable from memory only until its event window ends.
+          if (!online && !offlineStillUsable(d)) return <div className="card p-6 mt-4 text-center" role="status">{t('day.offlineExpired')}</div>;
           const items = [...d.items].sort((a, b) => b.score - a.score || (itemTime(a) ?? '9').localeCompare(itemTime(b) ?? '9'));
           return (
             <div>
+              <OfflineBanner d={d} online={online} />
               <header className="pt-4 pb-6 flex flex-col gap-2">
                 <div className="flex flex-wrap gap-1.5">
                   {p.by_assistant && <span className="badge badge-accent"><Sparkles size={12} aria-hidden />{t('me.plans.byAssistant')}</span>}
@@ -206,12 +211,14 @@ function PlanDetailInner() {
                 <h1 className="text-[28px] sm:text-[36px] font-extrabold break-words">{p.title}</h1>
                 <p className="text-sub">{p.starts_on ? (p.ends_on && p.ends_on !== p.starts_on ? `${fmtDate(p.starts_on, locale, 'UTC')} – ${fmtDate(p.ends_on, locale, 'UTC')}` : fmtDate(p.starts_on, locale, 'UTC', { dateStyle: 'full' })) : t('me.plans.noDate')}</p>
                 {p.notes && <p className="whitespace-pre-line max-w-2xl">{p.notes}</p>}
-                <div className="flex flex-wrap gap-2 mt-2">
+                <div className="flex flex-wrap gap-2 mt-2" hidden={!online}>
                   <AddItem planId={p.id} onAdded={q.reload} />
-                  <a href={`/api/v1/plans/${p.id}/calendar.ics`} download className="btn btn-outline"><CalendarPlus size={18} aria-hidden />{t('plan.ics')}</a>
+                  <a href={`/api/v1/plans/${p.id}/calendar.ics`} download className="btn btn-outline" title={t('day.calendarHint')}><CalendarPlus size={18} aria-hidden />{t('plan.ics')}</a>
                   {d.role === 'member' && <button type="button" className="btn btn-danger-outline" onClick={() => setLeaving(true)}><LogOut size={18} aria-hidden />{t('plan.leave')}</button>}
                 </div>
               </header>
+              <NextStop d={d} online={online} />
+              <fieldset disabled={!online} className="contents">
               <div className="grid gap-6 lg:grid-cols-[3fr_2fr] items-start">
                 <section aria-labelledby="items-h" className="min-w-0">
                   <h2 id="items-h" className="text-[20px] font-bold mb-1">{t('plan.items')}</h2>
@@ -253,6 +260,7 @@ function PlanDetailInner() {
                   {d.role === 'owner' && <Invites planId={p.id} invites={d.invites} reload={q.reload} />}
                 </aside>
               </div>
+              </fieldset>
               <Dialog open={leaving} onClose={() => setLeaving(false)} title={t('plan.leaveTitle')}
                 footer={<>
                   <button type="button" className="btn btn-ghost" onClick={() => setLeaving(false)}>{t('common.cancel')}</button>

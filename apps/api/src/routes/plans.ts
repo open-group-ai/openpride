@@ -41,7 +41,7 @@ export async function refIsPublic(kind: 'event' | 'place' | 'note', id: string |
 export async function planItems(planId: string, viewerId: string) {
   return q(`SELECT i.id, i.kind, i.ref_id, i.note, i.starts_at, i.ends_at, i.position, i.created_at, (i.added_by = $2) AS added_by_me,
       coalesce(e.title, pl.name) AS title, coalesce(e.slug, pl.slug) AS slug,
-      e.starts_at AS event_starts_at, e.ends_at AS event_ends_at, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.accessibility AS event_accessibility,
+      e.starts_at AS event_starts_at, e.ends_at AS event_ends_at, e.timezone, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.accessibility AS event_accessibility,
       e.ticket_url, e.source_url, e.source_kind, e.status AS event_status, e.cancel_reason, e.revision, i.ack_revision, e.last_verified_at, e.updated_at AS event_updated_at, pl.address AS place_address, pl.kind AS place_kind, pl.accessibility AS place_accessibility,
       coalesce((SELECT sum(value)::int FROM plan_votes v WHERE v.plan_item_id = i.id), 0) AS score,
       (SELECT count(*)::int FROM plan_votes v WHERE v.plan_item_id = i.id AND v.value = 1) AS up,
@@ -115,8 +115,9 @@ export function planRoutes(app: FastifyInstance) {
     const invites = role === 'owner' ? await q(`SELECT id, expires_at, revoked_at, max_uses, uses, created_at FROM plan_invites WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 20`, [plan.id]) : [];
     const { owner_id, member_status, ...pub } = plan;
     const alerts = !!(await one('SELECT 1 FROM plan_alert_subs WHERE plan_id = $1 AND user_id = $2', [plan.id, u.id]));
+    const tz = await one<{ timezone: string }>(`SELECT coalesce((SELECT timezone FROM cities WHERE id = $1), (SELECT e.timezone FROM plan_items i JOIN events e ON e.id = i.ref_id WHERE i.plan_id = $2 AND i.kind = 'event' ORDER BY e.starts_at LIMIT 1), 'Europe/Lisbon') AS timezone`, [plan.city_id, plan.id]);
     return {
-      plan: { ...pub, by_assistant: !!plan.created_by_agent_run }, role, me, alerts,
+      plan: { ...pub, by_assistant: !!plan.created_by_agent_run, timezone: tz?.timezone ?? 'Europe/Lisbon' }, role, me, alerts, checked_at: new Date().toISOString(),
       items: await planItemsWithContinuity(plan.id, u.id, plan.travel_buffer_min ?? 15),
       members: await planMembersView(plan.id, owner_id, u.id),
       invites: invites.map((i) => ({ ...i, state: inviteState(i) })),
@@ -349,7 +350,10 @@ export function planRoutes(app: FastifyInstance) {
     const items = await planItems(acc.plan.id, u.id);
     const ics = icsForPlan(acc.plan, items.map((i) => ({
       id: i.id, title: i.title ?? (i.note || acc.plan.title), starts_at: i.starts_at ?? i.event_starts_at, ends_at: i.ends_at ?? i.event_ends_at,
-      location: [i.venue_name ?? i.place_address, i.city].filter(Boolean).join(', ') || null, note: i.note || null,
+      location: [i.venue_name ?? i.place_address, i.city].filter(Boolean).join(', ') || null,
+      // Member notes stay in OpenPride; only a note item's own text becomes its title.
+      note: null, sequence: i.kind === 'event' ? Math.max(0, (i.revision ?? 1) - 1) : 0,
+      cancelled: i.kind === 'event' && i.event_status === 'cancelled', updated_at: i.event_updated_at ?? null,
       url: i.kind === 'event' && i.slug ? `${config.publicUrl}/events/${i.slug}` : i.kind === 'place' && i.slug ? `${config.publicUrl}/places/${i.slug}` : null,
     })));
     reply.header('content-type', 'text/calendar; charset=utf-8').header('content-disposition', 'attachment; filename="openpride-plan.ics"');

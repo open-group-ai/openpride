@@ -147,3 +147,35 @@ test('plan continuity: change → one opt-in notice → inspect → replace with
   await pool.query('DELETE FROM plans WHERE id = $1', [plan]);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM plan_alert_subs WHERE plan_id = $1', [plan])).rows[0].n, 0);
 });
+
+test('day-of companion: plan timezone, check time, calendar SEQUENCE/cancel and access isolation (OP-EVO-2026-12-08-01)', { skip }, async () => {
+  const [owner, friend, stranger] = [await mkUser(), await mkUser(), await mkUser()];
+  const plan = (await pool.query(`INSERT INTO plans(owner_id, title, starts_on) VALUES ($1,'Day-of test plan', current_date + 1) RETURNING id`, [owner.id])).rows[0].id;
+  await pool.query(`INSERT INTO plan_members(plan_id, user_id, status) VALUES ($1,$2,'accepted')`, [plan, friend.id]);
+  const ev = await mkEvent(owner.id, 30);
+  assert.equal((await call('POST', `/api/v1/plans/${plan}/items`, owner, { kind: 'event', refId: ev.id, note: 'Bring the banner' })).statusCode, 201);
+  const d = await getPlan(plan, friend);
+  assert.equal(d.plan.timezone, 'Europe/Lisbon');
+  assert.ok(Math.abs(Date.parse(d.checked_at) - Date.now()) < 60_000);
+  assert.equal(d.items[0].timezone, 'Europe/Lisbon');
+  // Signed-out and non-member access stay closed.
+  assert.equal((await call('GET', `/api/v1/plans/${plan}`, null)).statusCode, 401);
+  assert.equal((await call('GET', `/api/v1/plans/${plan}`, stranger)).statusCode, 404);
+  assert.equal((await call('GET', `/api/v1/plans/${plan}/calendar.ics`, stranger)).statusCode, 404);
+  // A material change then a cancellation: same UID, higher SEQUENCE, STATUS:CANCELLED, never the member note.
+  const ics1 = (await call('GET', `/api/v1/plans/${plan}/calendar.ics`, friend)).body;
+  await pool.query(`UPDATE events SET starts_at = starts_at + interval '1 hour', ends_at = ends_at + interval '1 hour' WHERE id = $1`, [ev.id]);
+  await pool.query(`UPDATE events SET status = 'cancelled' WHERE id = $1`, [ev.id]);
+  const ics2 = (await call('GET', `/api/v1/plans/${plan}/calendar.ics`, friend)).body;
+  const uid = (s: string) => s.match(/UID:(\S+)/)![1];
+  const seq = (s: string) => Number(s.match(/SEQUENCE:(\d+)/)![1]);
+  assert.equal(uid(ics1), uid(ics2));
+  assert.ok(seq(ics2) > seq(ics1));
+  assert.match(ics2, /STATUS:CANCELLED/);
+  assert.ok(!ics1.includes('Bring the banner') && !ics2.includes('Bring the banner'));
+  const after = await getPlan(plan, friend);
+  assert.equal(after.items[0].continuity.state, 'cancelled');
+  // A member who leaves loses access immediately (revocation on next check).
+  await pool.query(`UPDATE plan_members SET status = 'declined' WHERE plan_id = $1 AND user_id = $2`, [plan, friend.id]);
+  assert.equal((await call('GET', `/api/v1/plans/${plan}`, friend)).statusCode, 404);
+});
