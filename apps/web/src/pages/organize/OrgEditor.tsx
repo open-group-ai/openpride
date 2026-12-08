@@ -179,7 +179,7 @@ function OrgEditorInner() {
         <Field label={t('organize.org.website')} hint="https://…" error={errors.website}>
           {(p) => <input {...p} type="url" className="input" value={form.website} onChange={(e) => set('website', e.target.value)} />}
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={t('common.city')} error={errors.city}>
             {(p) => <input {...p} className="input" maxLength={80} value={form.city} onChange={(e) => set('city', e.target.value)} />}
           </Field>

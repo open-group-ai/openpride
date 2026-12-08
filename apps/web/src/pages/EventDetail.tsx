@@ -74,7 +74,7 @@ function VolunteerRoles({ roles, cap, onChange }: { roles: VolunteerRole[]; cap?
     <section className="mt-10">
       <h2 className="text-[20px] font-bold mb-1">{t('event.volunteer')}</h2>
       <p className="text-[14px] text-sub mb-3">{cap ? t('event.volunteerCap', { n: cap }) : t('event.volunteerNoOverlap')}</p>
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {roles.map((r) => (
           <li key={r.id} className="card p-4 flex flex-col gap-2">
             <p className="font-bold">{r.title}</p>
@@ -152,7 +152,7 @@ export default function EventDetail() {
   return (
     <div className="container-op pb-6">
       <Link to="/discover" className="inline-flex items-center gap-1 text-sub hover:text-ink mt-5 min-h-[44px] text-[15px]"><ArrowLeft size={16} aria-hidden />{t('event.backToDiscover')}</Link>
-      <div className="grid gap-8 lg:grid-cols-[1fr_360px] mt-2">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px] mt-2">
         <article>
           <EventBadges e={{ ...e, rsvp: d.viewer.rsvp ?? undefined }} />
           <h1 className="text-[30px] sm:text-[40px] font-extrabold mt-2 leading-tight">{e.title}</h1>

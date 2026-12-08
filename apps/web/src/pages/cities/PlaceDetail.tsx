@@ -41,7 +41,7 @@ export default function PlaceDetail() {
             <h1 className="text-[28px] sm:text-[38px] font-extrabold mt-2 break-words">{p.name}</h1>
             {p.description && <p className="text-[16px] mt-2 max-w-2xl whitespace-pre-line">{p.description}</p>}
 
-            <div className="grid gap-6 lg:grid-cols-[3fr_2fr] mt-6 items-start">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] mt-6 items-start">
               <div className="flex flex-col gap-6 min-w-0">
                 <div className="card p-5 flex flex-col gap-3 text-[15px]">
                   {(p.address || p.neighborhood) && (

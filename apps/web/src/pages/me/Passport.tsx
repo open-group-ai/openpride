@@ -205,7 +205,7 @@ export function PassportTab() {
         const list = filter === 'all' ? d.entries : d.entries.filter((e) => e.kind === filter);
         const canAdd = d.settings.enabled && !d.settings.paused;
         return (
-          <div className="grid gap-6 lg:grid-cols-[2fr_1fr] items-start">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr] items-start">
             <div className="flex flex-col gap-4 min-w-0">
               <div className="notice flex gap-2 text-[14px]"><Lock size={16} className="shrink-0 mt-0.5" aria-hidden /><span>{t('passport.intro')}</span></div>
               {!d.settings.enabled && <p className="notice notice-warn">{t('passport.disabledNotice')}</p>}

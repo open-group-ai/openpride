@@ -165,7 +165,7 @@ function WorkflowForm({ name, prefill, onStarted }: { name: WorkflowName; prefil
 
   const cityField = <Field label={t('workflows.f.city')} hint={t('workflows.f.cityHint')}>{(p) => <input {...p} className="input" value={String(f.city)} maxLength={80} onChange={(e) => set('city', e.target.value)} />}</Field>;
   const dates = (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Field label={t('workflows.f.from')}>{(p) => <input {...p} type="date" className="input" value={String(f.from)} onChange={(e) => set('from', e.target.value)} />}</Field>
       <Field label={t('workflows.f.to')}>{(p) => <input {...p} type="date" className="input" value={String(f.to)} onChange={(e) => set('to', e.target.value)} />}</Field>
     </div>
@@ -307,9 +307,9 @@ function Findings({ name, f }: { name: string; f: Record<string, any> }) {
       {f.itinerary?.slots?.length > 0 && <>{h('workflows.itinerary')}<Itinerary it={f.itinerary} events={events} /></>}
       {f.thisWeek?.length > 0 && <>{h('cities.sec.week')}<EventList events={f.thisWeek} /></>}
       {f.alternatives?.length > 0 && <>{h(name === 'plan_with_friends' ? 'workflows.candidates' : 'workflows.alternatives')}<EventList events={f.alternatives} /></>}
-      {f.places?.length > 0 && <>{h('cities.sec.places')}<ul className="grid gap-3 sm:grid-cols-2">{(f.places as Place[]).map((p) => <PlaceCard key={p.id} p={p} />)}</ul></>}
+      {f.places?.length > 0 && <>{h('cities.sec.places')}<ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{(f.places as Place[]).map((p) => <PlaceCard key={p.id} p={p} />)}</ul></>}
       {f.resources?.length > 0 && <>{h('cities.sec.resources')}
-        <ul className="grid gap-3 sm:grid-cols-2">{f.resources.map((r: any) => (
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{f.resources.map((r: any) => (
           <li key={r.id} className="card p-4 flex flex-col gap-1.5 min-w-0 text-[14px]">
             <span className="font-bold flex flex-wrap items-center gap-2 break-words">{r.name}<DemoBadge show={r.is_demo} /></span>
             <span className="text-sub line-clamp-2">{r.description}</span>
@@ -567,7 +567,7 @@ export function WorkflowsPanel({ selected, prefill, onSelect }: { selected: Work
   return (
     <div>
       <p className="text-sub">{t('workflows.intro')}</p>
-      <ul className="grid gap-3 sm:grid-cols-2 mt-4">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 mt-4">
         {WORKFLOWS.map((w) => (
           <li key={w} className="card p-4 flex flex-col gap-2 min-w-0">
             <p className="font-bold text-[17px] flex flex-wrap items-center gap-2">{t(`workflows.name.${w}`)}<CapBadge name={w} caps={caps} /></p>

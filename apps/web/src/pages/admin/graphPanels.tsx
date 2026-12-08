@@ -152,7 +152,7 @@ function CreatePlaceDialog({ open, onClose, onDone, cities }: { open: boolean; o
         <button type="button" className="btn btn-ghost" onClick={close}>{t('common.cancel')}</button>
         <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>{t('admin.places.createDraft')}</button>
       </>}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <p className="hint sm:col-span-2">{t('admin.places.createHint')}</p>
         <Field label={t('admin.places.name')} required>{(p) => <input {...p} className="input" maxLength={140} value={f.name} onChange={(e) => set('name', e.target.value)} />}</Field>
         <Field label={t('admin.places.kind')}>{(p) => (

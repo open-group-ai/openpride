@@ -64,7 +64,7 @@ export function ProfileTab() {
         {PROFILE_FIELDS.map((k) => {
           const key = fieldKey[k];
           return (
-            <div key={k} className="grid gap-3 sm:grid-cols-[1fr_180px] items-start">
+            <div key={k} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px] items-start">
               <Field label={t(`me.fields.${k}`)} hint={hints[k]} error={fieldErrs.includes(key) ? t('errors.invalid') : null}>
                 {(p) => k === 'bio'
                   ? <textarea {...p} className="input" maxLength={600} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
@@ -88,7 +88,7 @@ export function ProfileTab() {
         <h2 className="text-[18px] font-bold">{t('me.profile.notifications')}</h2>
         <label className="check"><input type="checkbox" checked={prefs.reminders} onChange={(e) => setPrefs({ ...prefs, reminders: e.target.checked })} /> {t('me.profile.reminders')}</label>
         <label className="check"><input type="checkbox" checked={prefs.eventChanges} onChange={(e) => setPrefs({ ...prefs, eventChanges: e.target.checked })} /> {t('me.profile.eventChanges')}</label>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <Field label={t('me.profile.quietStart')}>
             {(p) => <input {...p} type="time" className="input" value={prefs.quietStart} onChange={(e) => setPrefs({ ...prefs, quietStart: e.target.value })} />}
           </Field>
