@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ExternalLink, History, WifiOff, Wrench } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, History, Sparkles, WifiOff, Wrench } from 'lucide-react';
 import { ApiError, get, post, uuid } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useQuery } from '../../lib/hooks';
@@ -14,6 +14,8 @@ import { valueText } from './PlanContinuity';
  */
 const STALE = new Set(['plan_changed', 'source_changed', 'replacement_changed', 'replacement_unavailable', 'expired', 'confirmation_mismatch', 'cancelled', 'already_in_plan']);
 const BUFFERS = [0, 10, 15, 20, 30, 45, 60, 90];
+const PRIORITIES = ['keep_time', 'same_type', 'fewest_changes'] as const;
+type Suggestion = { source: 'concierge' | 'deterministic'; fallback_reason: string | null; input: { bufferMin: number; replacements: { itemId: string; eventId: string }[]; removeItemIds: string[] }; candidates: { item_id: string; alternatives: PlanAlternative[] }[] };
 
 type Preview = { id: string; digest: string; expires_at: string; proposal: PlanRecoveryProposal; key: string };
 
@@ -30,6 +32,8 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
   const [alts, setAlts] = useState<Record<string, PlanAlternative[]>>({});
   const [preview, setPreview] = useState<Preview | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [priority, setPriority] = useState<(typeof PRIORITIES)[number]>('keep_time');
+  const [suggested, setSuggested] = useState<Suggestion['source'] | null>(null);
   const wasOnline = useRef(online);
 
   // Re-read diffs and receipts whenever the plan revision moves.
@@ -55,6 +59,18 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
     }));
     setAlts(found);
   };
+  // Concierge only pre-fills the manual controls from candidates the server computed; preview and confirm stay deterministic.
+  const ask = async () => {
+    setErr(null);
+    const r = await run('ask', () => post<Suggestion>(`/plans/${planId}/recovery/suggest`, { priority, bufferMin: buffer }));
+    if (!r) { setErr(t('plan.recovery.askFailed')); return; }
+    const next: Record<string, string> = {};
+    for (const x of r.input.replacements) next[x.itemId] = x.eventId;
+    for (const id of r.input.removeItemIds) next[id] = 'remove';
+    // Make sure every suggested event is selectable even if the alternatives list moved since it was loaded.
+    setAlts((cur) => { const m = { ...cur }; for (const c of r.candidates) { const have = new Set((m[c.item_id] ?? []).map((x) => x.id)); m[c.item_id] = [...(m[c.item_id] ?? []), ...c.alternatives.filter((x) => !have.has(x.id))]; } return m; });
+    setChoice(next); setBuffer(r.input.bufferMin); setSuggested(r.source);
+  };
   const doPreview = async () => {
     setErr(null);
     const replacements = Object.entries(choice).filter(([, v]) => v && v !== 'remove').map(([itemId, eventId]) => ({ itemId, eventId }));
@@ -70,7 +86,7 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
     try {
       await post(`/plans/${planId}/recovery/${preview.id}/confirm`, { digest: preview.digest, expectedRevision: revision, idempotencyKey: preview.key });
       toast(t('plan.recovery.confirmed'), 'ok');
-      setPreview(null); setOpen(false); setChoice({});
+      setPreview(null); setOpen(false); setChoice({}); setSuggested(null);
       onPlanChanged();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'generic';
@@ -123,9 +139,19 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
           <div className="flex flex-col gap-3 border-t border-line pt-3">
             <label className="flex flex-col gap-1 text-[14px]"><span className="label">{t('plan.recovery.bufferLabel')}</span>
               <select className="input" value={buffer} onChange={(e) => setBuffer(Number(e.target.value))}>
-                {BUFFERS.map((b) => <option key={b} value={b}>{b}</option>)}
+                {(BUFFERS.includes(buffer) ? BUFFERS : [...BUFFERS, buffer].sort((a, b) => a - b)).map((b) => <option key={b} value={b}>{b}</option>)}
               </select>
             </label>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="flex flex-col gap-1 text-[14px]"><span className="label">{t('plan.recovery.priorityLabel')}</span>
+                <select className="input" value={priority} onChange={(e) => setPriority(e.target.value as (typeof PRIORITIES)[number])}>
+                  {PRIORITIES.map((p) => <option key={p} value={p}>{t(`plan.recovery.priority_${p}`)}</option>)}
+                </select>
+              </label>
+              <button type="button" className="btn btn-sm btn-outline" onClick={ask} disabled={!online || pending === 'ask'}>
+                <Sparkles size={16} aria-hidden />{t(pending === 'ask' ? 'plan.recovery.asking' : 'plan.recovery.ask')}</button>
+            </div>
+            {suggested && <p className="hint" role="status">{t(suggested === 'concierge' ? 'plan.recovery.byConcierge' : 'plan.recovery.byRules')}</p>}
             {problems.map((i) => (
               <label key={i.id} className="flex flex-col gap-1 text-[14px]"><span className="label break-words">{i.title ?? '—'}</span>
                 <select className="input" value={choice[i.id] ?? ''} onChange={(e) => setChoice((c) => ({ ...c, [i.id]: e.target.value }))}>
@@ -138,7 +164,7 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
             <p className="hint">{t('plan.recovery.manual')}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn btn-sm btn-primary" onClick={doPreview} disabled={!online}>{t('plan.recovery.preview')}</button>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setOpen(false); setErr(null); }}>{t('common.cancel')}</button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setOpen(false); setErr(null); setSuggested(null); }}>{t('common.cancel')}</button>
             </div>
           </div>
         ) : (
