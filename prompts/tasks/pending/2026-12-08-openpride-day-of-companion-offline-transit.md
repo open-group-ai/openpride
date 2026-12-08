@@ -233,3 +233,42 @@ Same session (d658b137). Pass 1 wrongly listed spec §2 item 3 as blocked. This 
 ### Drive reconciliation (2026-12-08, pass 2)
 
 The Web, iOS and Android logs were updated in place (IDs kept; each write read back). See the dated pass-2 notes on OP-EVO-2026-12-08-01 and the new rows OP-WEB-023, OP-IOS-015 and OP-AND-V07.
+
+## Execution Handoff — Pending (2026-12-08, pass 3: Concierge proposals)
+
+Same session (d658b137). *Correction:* pass 2 delivered only the deterministic manual path for change recovery. It did not deliver or disclose the Concierge proposal path required by spec §2 item 3: a revised order, timing buffer and source-backed replacement drawn from what the user chooses. This pass moved the spec to `active/` ([#79](https://github.com/open-group-ai/openpride/pull/79)), delivered that path and returns the spec to `pending/`.
+
+### Complete (deployed and independently verified)
+
+- **Concierge recovery suggestions** ([#80](https://github.com/open-group-ai/openpride/pull/80), copy fix [#81](https://github.com/open-group-ai/openpride/pull/81); release [#82](https://github.com/open-group-ai/openpride/pull/82), prod `cca2914`, dev `c14fc37`).
+  - `POST /api/v1/plans/:id/recovery/suggest`:
+    - Owner only. A member gets 403, a non-member 404, a signed-out caller 401. Rate limit: 20/h.
+    - Input is the organizer's chosen `priority` (`keep_time` | `same_type` | `fewest_changes`) and an optional `bufferMin`.
+  - Deterministic code owns candidates, item states, conflicts, alternatives, date math, permissions, expiry and transitions.
+    - The model (`concierge.explain` via the inference gateway, 220 max tokens, per-user budget) sees only public event facts behind opaque refs (`I{n}` / `I{n}A{m}`), never notes, plan titles or user ids, and can only choose among those refs.
+    - Invented refs and raw ids are dropped.
+  - Fallback: a gateway error, the kill switch (`inference.concierge.explain` off) or an empty or invalid answer returns a reproducible rule-based suggestion. It is labelled `source: 'deterministic'` and carries a `fallback_reason`.
+  - A suggestion changes nothing. It only pre-fills the manual controls; the existing preview → digest → confirm path from pass 2 runs unchanged.
+  - Web: a "What matters most" select and an "Ask Concierge" button. Each suggestion is labelled either "Suggested by Concierge" or "Suggested by rules (Concierge unavailable)". The manual controls stay available. The hint no longer says "no AI" (#81). Strings are in en, pt-PT and es.
+  - **Verification:**
+    - `apps/api/test/plan-recovery-concierge.db.test.ts` runs against a fake local gateway. It covers ref mapping, dropping invented refs, the absence of private note, title and user id from the prompt, 503 and kill-switch fallbacks (the same answer twice), member and signed-out refusals, and a suggestion going through to a 201 preview.
+    - The full local API suite passes 97/99. Its two failures (pilot-metrics, review-deadlines / scheduled-refresh) are existing parallel-run flakes that pass on their own and also fail without this change.
+    - Dev `qa-recovery.mjs` passes 48/48 with the **real dev gateway** (`source=concierge`, the replacement mapped to a real event), and again 48/48 with the kill switch off on dev (`source=deterministic`, `fallback_reason=disabled`). The flag was then deleted, and 0 synthetic `qa-day-%` users remain.
+    - Prod: `prod-check` ALL PASS, and a signed-out `POST /recovery/suggest` returns 401. The model path was not exercised on prod with a signed-in account, because prod is checked signed-out only.
+
+### Decisions
+
+- Native apps still only read the diff and receipts and link to the web for revising, so Concierge suggestions are web-only for now. A native button would call the same endpoint.
+
+### Outstanding (unchanged from pass 2)
+
+- **Opt-in brief reminder with generic lock-screen copy:** `Resume when:` APNs/FCM credentials are verified (OP-EVO-015), or the owner scopes reminders to in-app or web push only.
+- Pass 1 items 1, 3 and 5–8 keep their `Resume when:` lines.
+
+### Exact replay
+
+- API: `DATABASE_URL='postgresql:///openpride_local?host=/var/run/postgresql' node --experimental-strip-types --test test/plan-recovery-concierge.db.test.ts` (in `apps/api`).
+
+### Drive reconciliation (2026-12-08, pass 3)
+
+The Web log was updated in place (ID kept; the write was read back). See the dated pass-3 note on OP-EVO-2026-12-08-01 and the new row OP-WEB-024.
