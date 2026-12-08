@@ -22,7 +22,7 @@ export default function NewsSources() {
       </div>
       <Async q={q}>
         {(d) => d.sources.length ? (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {d.sources.map((s) => (
               <li key={s.id} className="card p-5 flex flex-col gap-2">
                 <div className="flex items-start justify-between gap-3">

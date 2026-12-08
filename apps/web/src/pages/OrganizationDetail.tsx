@@ -91,7 +91,7 @@ export default function OrganizationDetail() {
               </Section>
               {d.groups.length > 0 && (
                 <Section title={t('orgs.groups')}>
-                  <ul className="grid gap-3 sm:grid-cols-2">
+                  <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {d.groups.map((g) => <li key={g.id}><Link to={`/groups/${g.slug}`} className="card p-4 block hover:border-sub/40"><p className="font-bold">{g.name}</p><p className="text-sub text-[14px] line-clamp-2">{g.description}</p></Link></li>)}
                   </ul>
                 </Section>

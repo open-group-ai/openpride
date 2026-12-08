@@ -63,7 +63,7 @@ export default function Resources() {
       <div className="mt-5">
         <Async q={res}>
           {(d) => d.resources.length ? (
-            <ul className="grid gap-3 md:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {d.resources.map((r) => (
                 <li key={r.id} className="card p-5 flex flex-col gap-2">
                   <div className="flex flex-wrap gap-1.5"><span className={`badge ${r.category === 'crisis' ? 'badge-danger' : 'badge-accent'}`}>{t(`resources.cat.${r.category}`)}</span>

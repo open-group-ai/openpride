@@ -78,7 +78,7 @@ export function PointsMap({ points, label }: { points: MapPoint[]; label: string
   const y = (lat: number) => H - ((lat - (minLat - pad)) / (maxLat - minLat + 2 * pad)) * H;
   const bbox = `${minLng - pad},${minLat - pad},${maxLng + pad},${maxLat + pad}`;
   return (
-    <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
       <figure className="card p-2 overflow-hidden">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto bg-bg2 rounded-[14px]" role="img" aria-label={label}>
           {pts.map((p, i) => (

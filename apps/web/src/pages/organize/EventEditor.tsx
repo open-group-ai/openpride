@@ -341,7 +341,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
               {(TIMEZONES.includes(f.timezone) ? TIMEZONES : [f.timezone, ...TIMEZONES]).map((z) => <option key={z} value={z}>{z}</option>)}
             </select>}
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {text('start', t('organize.event.start'), { required: true, type: 'datetime-local', hint: t('organize.event.inTimezone', { tz: f.timezone }) })}
             {text('end', t('organize.event.end'), { type: 'datetime-local' })}
           </div>
@@ -350,7 +350,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
         <fieldset className="card p-5 grid gap-4">
           <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionWhere')}</legend>
           {text('venueName', t('organize.event.venue'), { max: 140 })}
-          <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_140px]">
             {text('city', t('common.city'), { required: true, max: 80 })}
             {text('country', t('common.country'), { required: true, max: 2, hint: t('organize.countryHint'), className: 'uppercase' })}
           </div>
@@ -359,7 +359,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
 
         <fieldset className="card p-5 grid gap-4">
           <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionAccess')}</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label={t('common.visibility')}>
               {(p) => <select {...p} className="input" value={f.visibility} onChange={(e) => set('visibility', e.target.value)}>
                 {['public', 'unlisted', 'private'].map((v) => <option key={v} value={v}>{t(`visibility.${v}`)}</option>)}
@@ -395,7 +395,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
           <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionPrice')}</legend>
           <label className={`check${uc('isFree')}`}><input type="checkbox" checked={f.isFree} onChange={(e) => set('isFree', e.target.checked)} />{t('organize.event.isFree')}</label>
           {!f.isFree && (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {text('costMin', t('organize.event.costMin'), { type: 'number' })}
               {text('costMax', t('organize.event.costMax'), { type: 'number' })}
               {text('currency', t('organize.event.currency'), { max: 3, className: 'uppercase' })}
@@ -542,12 +542,12 @@ function Roles({ data, reload }: { data: Manage; reload: () => void }) {
         if (await run('role', () => post(`/organize/events/${data.event.id}/roles`, body), t('organize.roles.added'))) { setR({ title: '', description: '', start: '', end: '', slots: '1' }); reload(); }
       }}>
         <h3 className="font-semibold">{t('organize.roles.add')}</h3>
-        <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_120px]">
           <Field label={t('organize.roles.roleTitle')} required>{(p) => <input {...p} className="input" minLength={2} maxLength={100} required value={r.title} onChange={(e) => setR({ ...r, title: e.target.value })} />}</Field>
           <Field label={t('organize.roles.slots')} required>{(p) => <input {...p} type="number" min={1} max={500} className="input" required value={r.slots} onChange={(e) => setR({ ...r, slots: e.target.value })} />}</Field>
         </div>
         <Field label={t('common.description')}>{(p) => <input {...p} className="input" maxLength={1000} value={r.description} onChange={(e) => setR({ ...r, description: e.target.value })} />}</Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('organize.roles.shiftStart')} hint={tz}>{(p) => <input {...p} type="datetime-local" className="input" value={r.start} onChange={(e) => setR({ ...r, start: e.target.value })} />}</Field>
           <Field label={t('organize.roles.shiftEnd')}>{(p) => <input {...p} type="datetime-local" className="input" value={r.end} onChange={(e) => setR({ ...r, end: e.target.value })} />}</Field>
         </div>

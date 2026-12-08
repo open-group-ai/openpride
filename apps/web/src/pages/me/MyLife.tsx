@@ -72,7 +72,7 @@ function Overview() {
           </Section>
           <Section title={t('me.overview.plans')} action={<Link to="/me/plans" className="link text-[15px]">{t('common.seeAll')}</Link>}>
             {d.plans.length ? (
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {d.plans.map((p) => (
                   <li key={p.id} className="card p-4">
                     <Link to={`/me/plans/${p.id}`} className="font-semibold hover:underline">{p.title}</Link>
@@ -136,7 +136,7 @@ function Saved() {
           <div>
             {d.events.length > 0 && (
               <Section className="!mt-0" title={t('me.saved.events')}>
-                <ul className="grid gap-3 md:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {d.events.map((e) => <li key={e.id} className="flex flex-col gap-1"><EventCard e={e} compact /><div className="self-end"><Unsave kind="event" id={e.id} /></div></li>)}
                 </ul>
               </Section>

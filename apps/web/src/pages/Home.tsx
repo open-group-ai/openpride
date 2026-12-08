@@ -118,7 +118,7 @@ function Landing() {
         </Section>
 
         <Section title={t('home.pillarsTitle')}>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {pillars.map((p) => (
               <li key={p.k}>
                 <Link to={p.to} className="card p-5 flex flex-col gap-2 h-full hover:border-sub/40">
@@ -225,7 +225,7 @@ function MemberHome() {
               <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />}</Async>
             </Section>
             {d.followedOrgEvents.length > 0 && <Section title={t('home.fromFollowed')}><EventGrid events={d.followedOrgEvents} compact /></Section>}
-            <div className="grid gap-6 lg:grid-cols-3 mt-10">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mt-10">
               <section className="card p-5">
                 <h2 className="font-bold text-[18px] mb-3">{t('home.plans')}</h2>
                 {d.plans.length ? (

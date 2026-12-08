@@ -107,12 +107,12 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
       {m.ai === false && <p className="hint flex gap-1.5"><Info size={14} className="shrink-0 mt-0.5" aria-hidden />{t('concierge.basicModeHint')}</p>}
       {r && r.resources.some((x) => x.category === 'crisis') && <CrisisBanner />}
       {r && r.events.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedEvents')}>
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedEvents')}>
           {r.events.map((e) => <li key={e.id}><EventCard e={e} compact /></li>)}
         </ul>
       )}
       {r && r.resources.length > 0 && (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedResources')}>
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedResources')}>
           {r.resources.map((x) => (
             <li key={x.id} className="card p-4 text-[14px]">
               <p className="font-bold flex items-center gap-2"><LifeBuoy size={16} className="text-accent" aria-hidden />{x.name}</p>

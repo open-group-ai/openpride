@@ -219,7 +219,7 @@ function PlanDetailInner() {
               </header>
               <NextStop d={d} online={online} />
               <fieldset disabled={!online} className="contents">
-              <div className="grid gap-6 lg:grid-cols-[3fr_2fr] items-start">
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] items-start">
                 <section aria-labelledby="items-h" className="min-w-0">
                   <h2 id="items-h" className="text-[20px] font-bold mb-1">{t('plan.items')}</h2>
                   <p className="hint mb-3">{t('plan.itemsHint')}</p>

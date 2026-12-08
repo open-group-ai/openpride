@@ -76,7 +76,7 @@ export default function News() {
       <p className="notice mb-5 text-[14px]">{t('news.policy')}</p>
       <Async q={res}>
         {(d) => d.news.length ? (
-          <ul className="grid gap-3 md:grid-cols-2">{d.news.map((n) => <li key={n.id}><NewsCard n={n} /></li>)}</ul>
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{d.news.map((n) => <li key={n.id}><NewsCard n={n} /></li>)}</ul>
         ) : <Empty icon={<Newspaper size={28} />} title={t('news.empty')} body={t('news.emptyBody')} action={<Link to="/news/sources" className="btn btn-outline">{t('news.sourcesLink')}</Link>} />}
       </Async>
     </div>

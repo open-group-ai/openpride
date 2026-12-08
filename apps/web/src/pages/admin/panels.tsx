@@ -57,7 +57,7 @@ function IntegrationsList({ items }: { items: Integration[] }) {
   const { t, locale } = useApp();
   if (!items.length) return <p className="text-sub">{t('admin.integrations.none')}</p>;
   return (
-    <ul className="grid gap-3 md:grid-cols-2" role="list">
+    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" role="list">
       {items.map((i) => (
         <li key={i.app} className="card p-4">
           <div className="flex items-center justify-between gap-2">
