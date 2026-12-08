@@ -330,6 +330,12 @@ export const planRecoveryInputSchema = z.object({
   replacements: z.array(z.object({ itemId: z.string().uuid(), eventId: z.string().uuid() }).strict()).max(10).default([]),
   removeItemIds: z.array(z.string().uuid()).max(20).default([]),
 }).strict();
+/** Organizer-chosen priorities for a Concierge recovery suggestion; the suggestion only pre-fills the deterministic preview. */
+export const RECOVERY_PRIORITIES = ['keep_time', 'same_type', 'fewest_changes'] as const;
+export const planRecoverySuggestSchema = z.object({
+  priority: z.enum(RECOVERY_PRIORITIES).default('keep_time'),
+  bufferMin: z.number().int().min(0).max(120).optional(),
+}).strict();
 export const planRecoveryConfirmSchema = z.object({
   digest: z.string().regex(/^[0-9a-f]{64}$/), expectedRevision: z.number().int().min(1), idempotencyKey: z.string().trim().min(8).max(80),
 }).strict();
