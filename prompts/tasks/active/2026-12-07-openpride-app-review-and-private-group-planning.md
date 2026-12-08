@@ -149,3 +149,11 @@ Pass 2 was claimed in #52 and ran from 05:25Z to 06:10Z. It worked on what could
 - **Apple 2.1:** the submission is still `UNRESOLVED_ISSUES` and the version `REJECTED`. mac48 (SSH timeout) and mac128 (no route) were both unreachable this pass, so device availability could not be rechecked. Next actions are unchanged from the first handoff.
 - **AgendaLX:** production still has 1 published event. Human-admin activation is required.
 - **Unchanged from the first handoff:** partner endpoints (specs only), the Chrome Web Store account (OP-CHR-001), landing install badges (PR #27, held until the listings are live), OP-WEB-019, and AASA `/capture/*` staying off.
+
+### Addendum (2026-12-07 06:40Z)
+
+OP-WEB-019 is fixed and live. Item replace and `addPlanItem` lock `plans` before items (#60, released in #61, prod `b2593bc`). A new race test fails 3/3 without the fix and passes with it. The remaining outstanding items are all human, device, partner or store-account gated, as listed above.
+
+### Status correction (2026-12-07)
+
+Execution started on 2026-12-07, but the earlier passes left this file in `pending/` (see the "when execution starts" rule above). It moves to `active/` now. It stays there because these items are still open and each needs a person or an external party: the physical-iPhone recording for build `202612060001` (mac48 times out on SSH and mac128 has no route, rechecked today), the Resolution Center reply in the App Store Connect web UI, AgendaLX activation by a human admin, the OpenParty #365 and OpenMedia #720 endpoints, and the Chrome Web Store account (OP-CHR-001).

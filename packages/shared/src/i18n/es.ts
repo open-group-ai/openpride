@@ -3275,5 +3275,31 @@ export const es: Messages = {
     "resumeExpired": "Este enlace para continuar ha caducado. Crea uno nuevo en el otro dispositivo.",
     "resumeInvalid": "Este enlace no es válido para esta cuenta o fue revocado.",
     "startNew": "Guardar otro enlace"
+  },
+  "day": {
+    "title": "Próxima parada",
+    "now": "Sucediendo ahora",
+    "allDone": "Eso es todo por ahora",
+    "nothingTimed": "Añade una hora a una parada para ver qué viene después.",
+    "directions": "Cómo llegar",
+    "reviewChange": "Ver cambio",
+    "source": "Fuente",
+    "sourceChecked": "Fuente verificada {when}",
+    "notChecked": "Aún no verificado",
+    "night": "Paradas de esta noche",
+    "statusPast": "Hecho",
+    "statusNow": "Ahora",
+    "statusNext": "Siguiente",
+    "statusCancelled": "Cancelado",
+    "statusLater": "Más tarde",
+    "tzNote": "Hora de {tz}",
+    "locationUnknown": "Lugar sin confirmar — consulta la fuente",
+    "offline": "Sin conexión. Mostrando este plan tal como estaba a las {time}. Los cambios están en pausa.",
+    "offlineExpired": "Esta vista guardada ha caducado. Vuelve a conectarte para ver tu plan.",
+    "backOnline": "Conexión restablecida. Plan actualizado.",
+    "changedSince": "Este plan cambió mientras no estabas.",
+    "updated": "Actualizado {time}",
+    "previous": "Anterior: {title}",
+    "calendarHint": "Volver a importar actualiza las mismas entradas. Algunas apps de calendario necesitan actualización manual."
   }
 };
