@@ -3,7 +3,7 @@
  * no ids, URLs, referrers or free text, no cookies of its own and no third-party scripts. Honours DNT and GPC locally
  * (the server also drops requests carrying them).
  */
-import { ANALYTICS_MAX_BATCH, type AnalyticsEvent, type AnalyticsRouteGroup } from '@openpride/shared';
+import { ANALYTICS_MAX_BATCH, type AnalyticsEvent, type AnalyticsRouteGroup } from '@openpride/shared/src/core.ts';
 import { getCsrf } from './api';
 
 type Item = { event: AnalyticsEvent; surface: 'web' };

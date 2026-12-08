@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LOCALES, type Locale } from '@openpride/shared';
+import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { isLoaded, loadMessages, t as translate } from './i18n';
 import { ApiError, get, onAuthLost, patch, post, setCsrf } from './api';
 import type { Me } from './types';
