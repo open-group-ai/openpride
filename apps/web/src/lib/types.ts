@@ -200,3 +200,17 @@ export type WorkflowRun = {
   created_at: string; updated_at: string; steps?: WorkflowStep[];
   confirm_digest?: string | null; confirm_expires_at?: string | null; replanned_from?: string | null;
 };
+/* Change recovery (OP-EVO-2026-12-08-01 §2.3). */
+export type PlanSourceChange = { item_id: string; event_id: string; title: string | null; status: string | null; from_revision: number; to_revision: number;
+  changed_at: string | null; changes: { field: string; before: unknown; after: unknown }[]; source_url: string | null; source_kind: string | null };
+export type PlanRecoveryProposal = {
+  plan_id: string; base_revision: number; buffer: { from: number; to: number } | null;
+  replacements: { item_id: string; from_title: string | null; to_event_id: string; to_title: string; to_starts_at: string; to_venue_name: string | null; source_url: string | null; suggested: boolean }[];
+  removals: { item_id: string; title: string | null; state: PlanContinuityState }[];
+  order: { item_id: string; title: string | null; starts_at: string | null }[];
+  conflicts_before: [string, string][]; conflicts_after: [string, string][];
+};
+export type PlanRecoveryReceipt = {
+  recovery_id: string; plan_revision: number; previous_revision: number; confirmed_at: string; buffer: { from: number; to: number } | null;
+  replaced: { item_id: string; from_title: string | null; to_title: string; to_starts_at: string; source_url: string | null }[]; removed_titles: (string | null)[]; conflicts_after: number;
+};

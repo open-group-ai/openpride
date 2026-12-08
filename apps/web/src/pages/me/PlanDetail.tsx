@@ -10,6 +10,7 @@ import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/
 import { placeKind } from '../cities/shared';
 import { ContinuityBadge, ContinuityPanel, PlanAlerts } from './PlanContinuity';
 import { PlanDecision } from './PlanDecision';
+import { PlanRecovery } from './PlanRecovery';
 import { NextStop, OfflineBanner, offlineStillUsable, useReconnect } from './PlanDay';
 
 export default function PlanDetailPage() {
@@ -255,6 +256,7 @@ function PlanDetailInner() {
                       </div>
                     )}
                   </section>
+                  <PlanRecovery planId={p.id} isOwner={d.role === 'owner'} items={d.items} bufferMin={p.travel_buffer_min ?? 15} revision={p.revision ?? 1} online={online} onPlanChanged={q.reload} />
                   <PlanDecision planId={p.id} items={d.items} onPlanChanged={q.reload} />
                   <PlanAlerts planId={p.id} enabled={!!d.alerts} onSet={(v) => q.setData((x) => x && { ...x, alerts: v })} />
                   {d.role === 'owner' && <Invites planId={p.id} invites={d.invites} reload={q.reload} />}

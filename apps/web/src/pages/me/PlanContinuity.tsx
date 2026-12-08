@@ -23,7 +23,7 @@ export function ContinuityBadge({ state }: { state?: PlanContinuityState }) {
   return <span className={`badge ${STATE_BADGE[state]}`}>{t(`plan.continuity.${STATE_KEY[state]}`)}</span>;
 }
 
-function valueText(field: string, v: unknown, locale: string, t: T, currency: string | null) {
+export function valueText(field: string, v: unknown, locale: string, t: T, currency: string | null) {
   if (v === null || v === undefined || v === '') return t('plan.continuity.unknown');
   if (field === 'starts_at' || field === 'ends_at') return fmtDateTime(String(v), locale);
   if (field === 'status') return v === 'cancelled' ? t('event.cancelled') : String(v);
