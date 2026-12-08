@@ -2725,7 +2725,7 @@ export const pt = {
       "keepItem": "Manter como está",
       "removeItem": "Remover do plano",
       "replaceWith": "Substituir por {title} ({when})",
-      "manual": "Os planos revistos são calculados apenas a partir de factos publicados, sem IA. Nada muda até confirmar e os participantes não são contactados.",
+      "manual": "As pré-visualizações usam apenas factos publicados. O Concierge só pode sugerir entre as opções aqui listadas; nada muda até confirmar e os participantes não são contactados.",
       "preview": "Pré-visualizar plano revisto",
       "previewTitle": "Plano revisto: verifique antes de confirmar",
       "bufferChange": "Tempo de deslocação: {from} → {to} min",
