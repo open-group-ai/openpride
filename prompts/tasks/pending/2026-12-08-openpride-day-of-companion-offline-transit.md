@@ -153,7 +153,7 @@ Executed by a Claude Code session (d658b137) on 2026-12-08. The spec moved to `a
 ### Outstanding, with blockers and resume conditions
 
 1. **Persisted opt-in offline snapshot**, native and web: needs a privacy design review. `Resume when:` a product/privacy owner approves the encrypted-snapshot design (fields, retention, eviction, revocation), or confirms that memory-only is acceptable for launch.
-2. **Change recovery via Concierge proposals and the opt-in reminder:** existing continuity alternatives and acknowledgement are reused; nothing new was built. Generic lock-screen copy needs APNs/FCM credentials (OP-EVO-015). `Resume when:` APNs/FCM credentials are verified, or the owner scopes reminders to web push only.
+2. **Change recovery via Concierge proposals and the opt-in reminder:** existing continuity alternatives and acknowledgement are reused; nothing new was built. *(Correction, 2026-12-08 pass 2: this was wrongly listed as externally blocked. Change recovery is now delivered; only the opt-in reminder remains. See pass 2 below.)* Generic lock-screen copy needs APNs/FCM credentials (OP-EVO-015). `Resume when:` APNs/FCM credentials are verified, or the owner scopes reminders to web push only.
 3. **Physical-device acceptance** (iOS offline cold launch, VoiceOver, Dynamic Type, iPad, permission denial; Android TalkBack, large fonts, process recreation, signed build).
    - No iPhone is online: both iPhones paired to mac48 are offline.
    - No Android emulator or device is available to this session.
@@ -186,3 +186,50 @@ Updated in place through the NSVX Drive service account (file IDs kept; each wri
 | Android | `1EZxyhQeCf98ZB8ySzdfwtnw9BR_Ei5ty` | OP-AND-V05 and OP-AND-V06; B01–B05 unchanged |
 | Chrome | `1SUziUTVZsKlqcskbrEwWklYKY6puzZGb` | OP-CHR-V07; OP-CHR-001 unchanged |
 | Landing | `1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ` | completed OP-LP-005; OP-LP-001 note that it gates the day-plan example |
+
+## Execution Handoff — Pending (2026-12-08, pass 2: change recovery)
+
+Same session (d658b137). Pass 1 wrongly listed spec §2 item 3 as blocked. This pass moved the spec to `active/` ([#74](https://github.com/open-group-ai/openpride/pull/74)), delivered change recovery and returns the spec to `pending/`, because the items with external owners remain.
+
+### Complete (deployed and independently verified)
+
+- **Web/API change recovery** ([#75](https://github.com/open-group-ai/openpride/pull/75); release [#76](https://github.com/open-group-ai/openpride/pull/76), prod `73f7f94`, dev `3eae01e`).
+  - Migration `0022_plan_recovery.sql` is additive: `plan_item_views` holds each participant's last viewed source revision per item; `plan_recoveries` holds proposals and receipts.
+  - `GET /api/v1/plans/:id/changes` returns a per-participant, source-backed diff from the last viewed revision to the current one, built from the `event_revisions` log, with the source URL. `POST .../changes/seen` updates only the caller's own baseline.
+  - `POST /api/v1/plans/:id/recovery` (owner only) takes the organizer's choices: travel buffer, replacements and removals. Deterministic logic returns the revised order, overlaps before and after, whether each replacement is in the suggested alternatives, every event's source revision, a sha256 digest and a 15-minute expiry. It uses no model, so a Concierge model outage changes nothing; this is the reproducible manual path.
+  - `POST .../recovery/:rid/confirm` requires the digest of what was shown (also recomputed from the stored payload), the expected plan revision, unchanged source revisions and an unchanged, still-available replacement.
+    - A stale preview is rejected: `plan_changed`, `source_changed`, `replacement_changed`, `replacement_unavailable` or `expired`.
+    - A retry with the same idempotency key returns the original receipt (`replayed: true`); a different key gets `already_confirmed`.
+    - Confirmation sends no notification, shares no location and never silently switches a venue.
+  - `POST .../recovery/:rid/cancel` is idempotent. Rate limits are 30/h for previews and 30/h for confirmations.
+  - Receipts (`GET .../recovery[/:rid]`) are readable by current participants. Unconfirmed proposals stay with the organizer. Removed members, non-members and signed-out users get 404/401.
+  - The web "Recover this plan" panel shows the diff with sources, mark as seen, the choices, a preview and the receipts.
+    - Confirm is disabled offline.
+    - On reconnect the preview is dropped and has to be recomputed.
+    - Strings are available in en, pt-PT and es.
+  - **Verification:**
+    - `apps/api/test/plan-recovery.db.test.ts` covers a different user, a member, a revoked member, a signed-out user, replay, a stale revision, a source change, a replacement change, cancel and expiry.
+    - The full API suite passes 97/98 locally. The one failure (pilot-metrics) is an existing parallel-run flake that passes on its own both before and after this change.
+    - The dev journey `qa-recovery.mjs` passes 39/39: diff, preview, offline/reconnect, confirm, replay, receipts, boundaries, axe WCAG 2.2 AA, no overflow at 390 px, pt-PT dark. Its synthetic `@openpride.invalid` users were deleted (0 left).
+    - Prod: `prod-check` ALL PASS, and signed-out calls to every new endpoint return 401.
+- **iOS** ([openpride-ios#7](https://github.com/open-group-ai/openpride-ios/pull/7), develop `7709bd1`): `PlanRecoverySection` on the plan screen shows the source diff (with source link and mark as seen) and the receipts. The owner gets a link to the web, where confirmation happens. Nothing loads offline and nothing is written to disk. 17 strings in en, pt-PT and es; `PlanRecoveryTests`. Tests: 102/102 on the simulator (mac128).
+- **Android** ([openpride-android#3](https://github.com/open-group-ai/openpride-android/pull/3), develop `49bcc64`): the next-stop card shows the source diff (https sources only, mark as seen) and the latest receipt, with a link to the web for revising. It is disabled offline. Strings come from `scripts/strings.py`. Unit tests 26/26, lint clean, CI `unit` passes.
+
+### Decisions
+
+- Building and confirming a revised plan happens only on the web, where the digest-bound preview lives; native apps read the diff and the receipts. A native confirm screen would reuse the same endpoints and needs no backend change.
+- A "revised order" is the time-sorted itinerary after the changes. Positions only matter for untimed items, which keep their order.
+
+### Outstanding (unchanged from pass 1 unless noted)
+
+- **Opt-in brief reminder with generic lock-screen copy** (the only part of §2 item 3 left): `Resume when:` APNs/FCM credentials are verified (OP-EVO-015), or the owner scopes reminders to in-app or web push only.
+- Pass 1 items 1, 3 and 5–8 keep their `Resume when:` lines. Physical-device acceptance (item 3) now also covers the native recovery sections.
+
+### Exact replay
+
+- API: `DATABASE_URL='postgresql:///openpride_local?host=/var/run/postgresql' node --experimental-strip-types --test test/plan-recovery.db.test.ts` (in `apps/api`).
+- Dev journey: the `qa-recovery.mjs` pattern from `qa-day.mjs` (synthetic users, deleted in `finally`).
+
+### Drive reconciliation (2026-12-08, pass 2)
+
+The Web, iOS and Android logs were updated in place (IDs kept; each write read back). See the dated pass-2 notes on OP-EVO-2026-12-08-01 and the new rows OP-WEB-023, OP-IOS-015 and OP-AND-V07.
