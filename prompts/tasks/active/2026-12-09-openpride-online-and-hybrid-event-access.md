@@ -235,3 +235,54 @@ Update the [feature index](https://github.com/open-group-ai/index-openpride/blob
 5. Provider connector once access is authorized.
 6. Five-surface QA matrix.
 7. Live pilot.
+
+## Execution Handoff — Pending · 9 December 2026 · Pass 2 (batch C, B leftovers, parity)
+
+### Complete (released and independently verified)
+- **Released to prod `c4c6232`** via release PR #117. Migrations 0026–0028 applied; DB health ok.
+  - #110: online-only events no longer need a city or country (migration 0026).
+  - #111: Concierge knows the options. It shows times in the member's own zone and gives a mode hint for each option.
+  - #112: Eventbrite connector (batch C). It sits behind admin auth, adds the `eventbrite` input kind (0027) and reads `EVENTBRITE_TOKEN`. Provider errors map to 422, 409 (which pauses the source), 429 with Retry-After, and 502.
+  - #113: withdrawn-option history (0028). Members see when an option they chose was withdrawn.
+  - #114: Discover "Also look online", with a separate remote section.
+  - #115: options can apply to later dates in a series (`scope: 'future'`).
+  - #116: found in dev QA and fixed. `/api/v1/cities` returned a null city for online-only events, which crashed Discover.
+- **Tests:**
+  - `eventbrite.db` 6/6 and `attendance.db` 10/10. CI was green on #110–#117.
+  - Dev journey 16/16.
+  - UI matrix 18/18 (batch D for web): 320/768/1440 px × light/dark × en/pt-PT/es. axe serious/critical 0, no overflow, no console errors, and Back restores the search.
+  - Synthetic dev data cleaned to 0/0/0.
+- **Prod read-only checks:**
+  - the city list has no null city;
+  - `alsoOnline` returns an empty list with `remote` set;
+  - anonymous options PUT and Eventbrite import both return 401;
+  - the web pages return 200.
+- **Parity (link policy v1, from the shared vectors):**
+  - Chrome: openpride-chrome-extension #3 merged. Vectors 39/39 URL and 9/9 text.
+  - Android: openpride-android #5 merged to develop (`cad6a56`). Vectors 39/39 and 9/9, unit CI and lint pass.
+  - Both now also refuse ambiguous links (shorteners), matching the server.
+- **Docs and logs:**
+  - docs-dev-openpride #4: pass-2 addendum to the release note.
+  - index-openpride #1: FEATURES.md.
+  - Drive logs updated and read back: web OP-WEB-032, ios OP-IOS-018 update, and landing, android and chrome pass-2 sections. The pass-1 lines that another session's rewrite had dropped were restored.
+
+### Partial
+- **iOS link policy:** openpride-ios #9 is open and has not been compiled. No Swift toolchain or CI is available here, so it needs an Xcode build and test run before merge.
+- **Android:** merged to develop only. It is not in a released build and has not been tried on a device.
+
+### Outstanding
+- **Eventbrite live proof** needs an authorized organisation token and terms. The connector stays `not_configured`.
+- **Native attendance:** the Ways to attend panel and private choice are not built on iOS or Android.
+- **Importer:** it does not withdraw an option when a provider drops `online_event`.
+- **Old native clients:** may show online-only events in saved items and plans without the remote label. Needs an audit.
+- **Discover:** the format control placed beside the date is not built (the attend select exists).
+- **Plan-level receipts and tests:** the plan-level receipt for two members and its concurrency tests, the legacy snapshot replay, and the rollback and visibility tests are still open from pass 1.
+- **Batch E live proof:** needs real inventory and a consented pilot. Prod inventory is empty, and Web Vitals and search p95 have not been measured.
+
+### Resume with
+1. Build and merge iOS #9 on a Mac.
+2. Native attendance panel on iOS and Android.
+3. Importer withdrawal on provider drop, and the old-client audit.
+4. Plan-level receipts and concurrency tests.
+5. Eventbrite token once authorized.
+6. Live pilot.

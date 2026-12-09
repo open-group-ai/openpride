@@ -124,6 +124,8 @@ export function parseEventbrite(items: unknown[], defaultCategory: string): { ro
       isFree: e.is_free === true ? true : null, costMin: null, cancelled: e.status === 'canceled',
       priceStatus: e.is_free === true ? 'free' : 'unknown', currency: typeof e.currency === 'string' ? e.currency.toUpperCase().slice(0, 3) : null,
       attendance: online ? 'online' : venueName ? 'in_person' : undefined,
+      // Eventbrite states the flag on every event: an explicit false withdraws an online option we imported earlier.
+      ...(e.online_event === false ? { deniedModes: ['online' as const] } : {}),
       warnings: online && venueName ? ['hybrid_needs_organizer_confirmation'] : !online && !venueName ? ['no_venue_not_online_evidence'] : [],
     });
   }
