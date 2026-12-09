@@ -10,7 +10,7 @@ import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
 import { AiUnavailable, type GatewayImage } from '../ai/gateway.ts';
 import { IntakeError, prepareFile, type PreparedFile } from '../lib/intake.ts';
 import { draftSocial, extractEventDraft } from '../ai/agents.ts';
-import { OPTION_COLS, optionInputSchema } from '../lib/attendance.ts';
+import { OPTION_COLS, ensureOnlineOption, optionInputSchema } from '../lib/attendance.ts';
 
 export const ORG_EDIT = ['owner', 'admin', 'editor'];
 
@@ -30,7 +30,7 @@ export async function canEditEvent(eventId: string, u: SessionUser) {
 }
 
 function eventValues(d: EventInput) {
-  return [d.title, d.summary, d.description, d.category, d.startsAt, d.endsAt ?? null, d.timezone, d.venueName ?? null, d.city, d.country.toUpperCase(),
+  return [d.title, d.summary, d.description, d.category, d.startsAt, d.endsAt ?? null, d.timezone, d.venueName ?? null, d.city ?? null, d.country?.toUpperCase() ?? null,
     d.lat ?? null, d.lng ?? null, d.addressPrivate ?? null, d.visibility, d.accessibility, d.ageSuitability, d.isFree, d.costMin ?? null, d.costMax ?? null,
     d.currency.toUpperCase(), d.alcoholFree, d.familyFriendly, d.languages, d.capacity ?? null, d.ticketUrl ?? null, d.sourceUrl ?? null, d.imageUrl ?? null, d.imageAlt ?? null];
 }
@@ -245,6 +245,7 @@ export function organizeRoutes(app: FastifyInstance) {
     const vals = eventValues(d);
     const ph = vals.map((_, i) => `$${i + 4}`).join(',');
     const e = await one(`INSERT INTO events(slug, org_id, created_by, ${EVENT_COLS.join(',')}) VALUES ($1,$2,$3,${ph}) RETURNING id, slug, status`, [uniqueSlug(d.title), d.orgId ?? null, u.id, ...vals]);
+    if (!d.city) await ensureOnlineOption(e.id);
     await audit(u.id, 'event.created', { kind: 'event', id: e.id });
     return e;
   });
@@ -258,7 +259,9 @@ export function organizeRoutes(app: FastifyInstance) {
     const before = await one<{ starts_at: Date; status: string; capacity: number | null }>('SELECT starts_at, status, capacity FROM events WHERE id = $1', [id]);
     const vals = eventValues(d);
     const sets = EVENT_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ');
-    await pool.query(`UPDATE events SET ${sets}, updated_at = now(), last_verified_at = now() WHERE id = $1`, [id, ...vals]);
+    // Becoming online-only drops the physical links in the same statement (events_online_no_place).
+    await pool.query(`UPDATE events SET ${sets}${d.city ? '' : ', city_id = NULL, place_id = NULL'}, updated_at = now(), last_verified_at = now() WHERE id = $1`, [id, ...vals]);
+    if (!d.city) await ensureOnlineOption(id);
     const moved = before && before.status === 'published' && new Date(before.starts_at).getTime() !== new Date(d.startsAt).getTime();
     if (moved) {
       await pool.query('UPDATE events SET rescheduled_from = $2 WHERE id = $1', [id, before!.starts_at]);
@@ -281,6 +284,10 @@ export function organizeRoutes(app: FastifyInstance) {
       return reply.code(meeting ? 422 : 400).send(meeting ? { error: 'meeting_link', hint: 'Use the public event page' } : { error: 'invalid', issues: p.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
     }
     if (new Set(p.data.options.map((o) => o.mode)).size !== p.data.options.length) return reply.code(400).send({ error: 'duplicate_mode' });
+    // An online-only occurrence has no place: it cannot offer an in-person option and must keep its online one.
+    const geo = await one<{ city: string | null }>('SELECT city FROM events WHERE id = $1', [id]);
+    if (!geo?.city && p.data.options.some((o) => o.mode === 'in_person')) return reply.code(400).send({ error: 'needs_place' });
+    if (!geo?.city && !p.data.options.some((o) => o.mode === 'online')) return reply.code(400).send({ error: 'online_only_needs_option' });
     const rows = await tx(async (c) => {
       const keep = p.data.options.map((o) => o.mode);
       await c.query('DELETE FROM event_attendance_options WHERE event_id = $1 AND NOT (mode = ANY($2::text[]))', [id, keep]);

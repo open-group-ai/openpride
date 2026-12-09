@@ -727,6 +727,9 @@ export const en: Messages = {
     "nearbyTitle": "Other cities with events"
   },
   "attend": {
+    "onlineOnly": "Online only (no venue)",
+    "onlineOnlyHint": "No city, map or address is shown. Add how to register under Ways to attend after saving.",
+    "placeOnline": "Online",
     "editHint": "Describe each way to attend. Link only the public registration page; meeting links stay with you and your attendees.",
     "urlHint": "Public registration page (never a Zoom/Meet/Teams join link).",
     "cutoffHint": "Event time zone: {tz}",

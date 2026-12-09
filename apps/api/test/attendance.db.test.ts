@@ -134,3 +134,39 @@ test('Bangkok reader, Lisbon book club: options, attend filter, viewer-zone basi
   assert.equal(del.statusCode, 200); assert.equal(del.json().choice, null);
   assert.equal((await call('GET', `/api/v1/me/event-options/${club}`, reader)).json().choice, null);
 });
+
+test('online-only occurrence: no place, withheld from venue-assuming clients, online option kept', { skip }, async () => {
+  const host = await mkUser();
+  const geo = { 'x-op-geo': 'optional' };
+  const body = { title: `Online circle ${tag} (QA synthetic)`, category: 'community', startsAt: '2027-04-02T19:00:00+01:00', timezone: 'Europe/Lisbon' };
+  // Half a place or a venue without a city is refused (no placeholder geography).
+  assert.equal((await call('POST', '/api/v1/organize/events', host, { ...body, city: 'Lisboa' })).statusCode, 400);
+  assert.equal((await call('POST', '/api/v1/organize/events', host, { ...body, venueName: 'Somewhere' })).statusCode, 400);
+  const created = await call('POST', '/api/v1/organize/events', host, body);
+  assert.equal(created.statusCode, 200, created.body);
+  const id = created.json().id;
+  const row = (await pool.query('SELECT city, country, venue_name FROM events WHERE id = $1', [id])).rows[0];
+  assert.deepEqual(row, { city: null, country: null, venue_name: null });
+  // The online option exists from creation; an in-person option or removing the online one is refused.
+  assert.deepEqual((await pool.query('SELECT mode, registration FROM event_attendance_options WHERE event_id = $1', [id])).rows, [{ mode: 'online', registration: 'unknown' }]);
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host, { options: [{ mode: 'in_person', registration: 'walk_in' }] })).json().error, 'needs_place');
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host, { options: [] })).json().error, 'online_only_needs_option');
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host,
+    { options: [{ mode: 'online', registration: 'required', actionUrl: 'https://circle.example.org/register', priceStatus: 'free' }] })).statusCode, 200);
+  await pool.query(`UPDATE events SET status = 'published' WHERE id = $1`, [id]);
+  // Old clients (no x-op-geo) never receive the row; new clients do, with format online.
+  const ids = (r: any) => r.json().events.map((e: any) => e.id);
+  assert.ok(!ids(await app.inject({ method: 'GET', url: `/api/v1/events?q=${tag}` })).includes(id));
+  assert.equal((await app.inject({ method: 'GET', url: `/api/v1/events/${id}` })).statusCode, 404);
+  const listed = (await app.inject({ method: 'GET', url: `/api/v1/events?q=${tag}&attend=online`, headers: geo })).json().events.find((e: any) => e.id === id);
+  assert.equal(listed?.format, 'online'); assert.equal(listed?.city, null); assert.equal(listed?.lat, null);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/v1/events/${id}`, headers: geo })).json().event.format, 'online');
+  // Calendar export works without a place and never carries a conference field.
+  const ics = (await app.inject({ method: 'GET', url: `/api/v1/events/${id}/calendar.ics` })).body;
+  assert.match(ics, /LOCATION:Online/); assert.doesNotMatch(ics, /CONFERENCE|X-GOOGLE-CONFERENCE/);
+  // Switching back to a physical place re-requires city and country; becoming online-only again clears city_id.
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}`, host, { ...body, city: 'Lisboa', country: 'PT', venueName: 'Sala' })).statusCode, 200);
+  await pool.query(`UPDATE events SET city_id = (SELECT id FROM cities LIMIT 1) WHERE id = $1`, [id]);
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}`, host, body)).statusCode, 200);
+  assert.deepEqual((await pool.query('SELECT city, city_id FROM events WHERE id = $1', [id])).rows[0], { city: null, city_id: null });
+});

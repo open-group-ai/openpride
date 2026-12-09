@@ -72,7 +72,7 @@ export async function changesFor(items: { id: string; kind: string; ref_id: stri
 
 /** Deterministic replacement suggestions: public, upcoming, same city, near the original time, not already planned, no clash. */
 export async function alternatives(planId: string, itemId: string, limit = 5) {
-  const base = await one<any>(`SELECT i.id, i.ref_id, e.category, e.city, e.starts_at, e.ends_at, p.starts_on, p.ends_on, p.travel_buffer_min, c.slug AS city_slug
+  const base = await one<any>(`SELECT i.id, i.ref_id, e.category, e.city, (e.id IS NOT NULL AND e.city IS NULL) AS online_only, e.starts_at, e.ends_at, p.starts_on, p.ends_on, p.travel_buffer_min, c.slug AS city_slug
     FROM plan_items i JOIN plans p ON p.id = i.plan_id LEFT JOIN events e ON e.id = i.ref_id LEFT JOIN cities c ON c.id = p.city_id
     WHERE i.id = $1 AND i.plan_id = $2 AND i.kind = 'event'`, [itemId, planId]);
   if (!base) return null;
@@ -83,10 +83,10 @@ export async function alternatives(planId: string, itemId: string, limit = 5) {
   const to = base.ends_on ? new Date(new Date(base.ends_on).getTime() + DAY) : new Date(anchor.getTime() + 3 * DAY);
   const rows = await q<any>(`SELECT e.id, e.slug, e.title, e.category, e.starts_at, e.ends_at, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.source_url, e.source_kind, e.accessibility
     FROM events e WHERE e.status = 'published' AND e.visibility = 'public' AND e.is_demo = false AND e.starts_at > now()
-      AND e.starts_at BETWEEN $1 AND $2 AND ($3::text IS NULL OR lower(e.city) = lower($3))
+      AND e.starts_at BETWEEN $1 AND $2 AND (CASE WHEN $7::boolean THEN EXISTS (SELECT 1 FROM event_attendance_options o WHERE o.event_id = e.id AND o.mode = 'online' AND o.status = 'scheduled') ELSE ($3::text IS NULL OR lower(e.city) = lower($3)) END)
       AND NOT EXISTS (SELECT 1 FROM plan_items x WHERE x.plan_id = $4 AND x.kind = 'event' AND x.ref_id = e.id)
     ORDER BY (e.category = $5) DESC, abs(extract(epoch FROM e.starts_at - $6::timestamptz)) LIMIT 40`,
-    [from, to, base.city ?? null, planId, base.category ?? null, anchor]);
+    [from, to, base.city ?? null, planId, base.category ?? null, anchor, !!base.online_only]);
   const out = [];
   for (const r of rows) {
     const clash = conflicts([...others, { id: 'cand', starts_at: r.starts_at, ends_at: r.ends_at }], base.travel_buffer_min ?? 15).has('cand');

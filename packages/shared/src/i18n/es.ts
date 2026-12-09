@@ -727,6 +727,9 @@ export const es: Messages = {
     "nearbyTitle": "Otras ciudades con eventos"
   },
   "attend": {
+    "onlineOnly": "Solo en línea (sin lugar)",
+    "onlineOnlyHint": "No se muestra ciudad, mapa ni dirección. Después de guardar, indica cómo inscribirse en Formas de participar.",
+    "placeOnline": "En línea",
     "editHint": "Describe cada forma de participar. Enlaza solo la página pública de inscripción; los enlaces de reunión quedan contigo y con quienes participan.",
     "urlHint": "Página pública de inscripción (nunca un enlace para entrar a Zoom/Meet/Teams).",
     "cutoffHint": "Zona horaria del evento: {tz}",
