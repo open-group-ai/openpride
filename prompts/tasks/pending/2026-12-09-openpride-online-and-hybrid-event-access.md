@@ -286,3 +286,35 @@ Update the [feature index](https://github.com/open-group-ai/index-openpride/blob
 4. Plan-level receipts and concurrency tests.
 5. Eventbrite token once authorized.
 6. Live pilot.
+
+## Execution Handoff — Pending · 9 December 2026 · Pass 3 (importer, Discover, native parity)
+
+### Complete (released or merged, and independently verified)
+- **Prod `634e60a`** (#119, release #120):
+  - **Importer withdrawal:** when a provider explicitly stops offering online (Eventbrite `online_event: false`), only the imported online option is withdrawn, with history. Organizer options are untouched. An online-only event that gains a venue gets the source city back, and rollback restores both.
+  - **Discover:** a compact format control sits right after the dates.
+  - **Prod check:** the format control is live, and keyboard selection sets `attend=online`.
+- **#121, tests:**
+  - migrations 0025–0028 replayed twice leave data unchanged;
+  - a private event refuses a choice;
+  - account deletion removes the choice.
+  - Two members on one plan, privacy across plan/ics/export, and the concurrent single receipt were already covered in pass 2.
+- **Dev `6425c60`:** journey 16/16; UI matrix 18/18, now including the format control (placement, keyboard, reset, axe, overflow); synthetic data cleaned to 0/0/0.
+- **Native parity:**
+  - iOS #9 (link policy, 118/118) and #10 (Ways to attend and private choice, 137/137): built and unit-tested on mac128 (Xcode 27.2, iPhone 18 Pro simulator) and merged to develop.
+  - Android #5 (link policy) and #6 (panel and choice, 25 focused tests): unit CI green, merged to develop.
+  - Chrome #3 (link policy): merged.
+  - Both native apps send `x-op-geo: optional`.
+- **Old-client audit:** event `city` is optional in the iOS and Android models, and the city list excludes null (#116). Older builds decode online-only saved items and plans safely.
+- **Docs and logs:** release addendum (docs-dev-openpride #5), FEATURES.md (index-openpride #2), product guide (docs-openpride #1). All five Drive logs updated and read back: web OP-WEB-033, ios OP-IOS-018 (implemented, awaiting release), android, chrome and landing pass-3 sections.
+
+### Outstanding (external)
+- **Eventbrite live proof** needs an organisation-authorized token and terms. None exists among the service account's 2,120 vault items, so the connector stays `not_configured`.
+- **Batch E live proof** needs real reviewed inventory and a consented pilot (4 of 5 participants). Prod inventory is empty, and Web Vitals and search p95 need real traffic.
+- **Native release:** the iOS and Android changes are on develop only. Release goes through the store pipelines owned by the 2026-12-06 evolution task: App Store Connect review and the Play track.
+- **Hands-on device checks:** VoiceOver/TalkBack and Dynamic Type on the new native panels, against a live hybrid event, were not done. Only unit tests ran.
+
+### Resume with
+1. Get an authorized Eventbrite token, then run preview/refresh/cancel/disconnect live.
+2. Include the native develop builds in the next store releases, and check them on a device.
+3. Run the live pilot once there is reviewed online inventory.
