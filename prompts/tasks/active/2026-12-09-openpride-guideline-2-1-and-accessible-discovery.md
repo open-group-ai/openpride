@@ -1,6 +1,6 @@
 # OpenPride App Review recovery and accessible discovery
 
-**Task** OP-EVO-2026-12-09-01 · **Status** PENDING · **Priority** P0 App Review, then P1 product and QA · **Scope** Landing, web, iOS, Android and Chrome
+**Task** OP-EVO-2026-12-09-01 · **Status** ACTIVE · **Priority** P0 App Review, then P1 product and QA · **Scope** Landing, web, iOS, Android and Chrome
 
 Resolve the iOS Guideline 2.1 request with evidence from the actual release candidate. Then help people choose an outing they can attend by showing which practical details the event source has confirmed, what remains uncertain, and how to find a suitable alternative. Pilot the experience with real local inventory and carry the same evidence into each client.
 
