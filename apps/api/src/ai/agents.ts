@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
 import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
-import { one } from '../db.ts';
+import { one, q } from '../db.ts';
 
 /* ------------------------------------------------------------------ */
 /* Pride Concierge                                                     */
@@ -211,18 +211,49 @@ Only use facts present in the material. Use null for anything not stated. List e
 }
 
 /**
- * Posters state local wall-clock times. When the material names no time zone, any offset the model attached is a guess:
- * keep the literal wall-clock time and take the zone from a known city, otherwise flag the zone for review.
+ * Time integrity (OP-EVO-2026-12-09-03 §2). Four shapes are kept apart:
+ *  - an offset-bearing instant from STRUCTURED data (schema.org, ICS): authoritative; the instant, seconds and the
+ *    supplied offset are preserved exactly (`2027-03-28T19:30:00+01:00` stays that string = 18:30Z);
+ *  - a wall-clock time with a verified IANA zone;
+ *  - unresolved wall time (no zone yet): kept and flagged `timezone`;
+ *  - date-only: kept as is.
+ * Free-text extraction (posters, pasted text) states local wall-clock times; there an offset the model attached is a
+ * guess, so the literal wall time is kept and the zone comes from a verified unique city, else it is flagged.
+ * A zone is never inferred from the viewer, an abbreviation or an ambiguous city.
  */
 const WALL = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
-export async function settleTimezone(d: { timezone?: string | null; starts_at?: string | null; ends_at?: string | null; city?: string | null }, uncertain: string[]) {
+export type CityZoneLookup = (city: string) => Promise<string[]>;
+/** Distinct zones of cities matching the name, slug or an alias (at most 2: one = verified, two = ambiguous). */
+export const dbCityZones: CityZoneLookup = async (city) =>
+  (await q<{ timezone: string }>(`SELECT DISTINCT timezone FROM cities WHERE lower(name) = lower($1) OR lower(slug) = lower($1)
+     OR lower($1) = ANY(SELECT lower(a) FROM unnest(aliases) a) LIMIT 2`, [city])).map((r) => r.timezone);
+const zoneOffsetMin = (tz: string, at: Date) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(at).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
+  return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - at.getTime()) / 60000);
+};
+const offsetMin = (o: string) => (o === 'Z' ? 0 : (o[0] === '-' ? -1 : 1) * (Number(o.slice(1, 3)) * 60 + Number(o.replace(':', '').slice(3, 5))));
+export async function settleTimezone(d: { timezone?: string | null; starts_at?: string | null; ends_at?: string | null; city?: string | null }, uncertain: string[],
+  opts: { structured?: boolean; lookup?: CityZoneLookup } = {}) {
+  const flag = () => { if (!uncertain.includes('timezone')) uncertain.push('timezone'); };
   const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
   if (d.timezone && validTz(d.timezone)) return;
   d.timezone = null;
-  for (const k of ['starts_at', 'ends_at'] as const) { const m = d[k] ? WALL.exec(d[k]!.trim()) : null; if (m) d[k] = m[1]; }
-  const c = d.city ? await one<{ timezone: string }>('SELECT timezone FROM cities WHERE lower(name) = lower($1) OR lower(slug) = lower($1) LIMIT 1', [d.city.trim()]).catch(() => null) : null;
-  if (c?.timezone) d.timezone = c.timezone;
-  else if (!uncertain.includes('timezone')) uncertain.push('timezone');
+  const keys = ['starts_at', 'ends_at'] as const;
+  const parsed = keys.map((k) => (d[k] ? WALL.exec(d[k]!.trim()) : null));
+  const hasInstant = parsed.some((m) => m?.[4]);
+  if (!opts.structured) for (const [i, k] of keys.entries()) { const m = parsed[i]; if (m) d[k] = m[1]; }
+  let zones: string[] | null = null;
+  if (d.city?.trim()) { try { zones = await (opts.lookup ?? dbCityZones)(d.city.trim()); } catch { zones = null; } }
+  const zone = zones && zones.length === 1 && validTz(zones[0]) ? zones[0] : null;
+  if (opts.structured && hasInstant) {
+    // The instant is already fixed. A verified zone only adds the display zone, and only when it agrees with the offset.
+    const m = parsed[0]?.[4] ? parsed[0] : parsed[1];
+    if (zone && m && zoneOffsetMin(zone, new Date(d[m === parsed[0] ? 'starts_at' : 'ends_at']!)) === offsetMin(m[4]!)) d.timezone = zone;
+    return;
+  }
+  if (zone) d.timezone = zone;
+  else flag();
 }
 
 /** Fetch only public http(s) pages (SSRF-guarded at DNS/connect time) and return plain text. */

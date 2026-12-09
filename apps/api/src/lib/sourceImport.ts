@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
-import { EVENT_CATEGORIES } from '@openpride/shared';
+import { EVENT_CATEGORIES, classifyLink, findPrivateAccess } from '@openpride/shared';
 import { one, pool, q } from '../db.ts';
 import { EVENT_IN_CITY } from './cityGraph.ts';
 import { uniqueSlug } from './security.ts';
@@ -392,6 +392,23 @@ export function fieldMismatches(r: Row, ev: { starts_at: string | Date; venue_na
 
 const hashId = (...parts: string[]) => 'h:' + createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 24);
 
+/* ------------------------------ meeting-link policy (OP-EVO-2026-12-09-03 §2) ------------------------------ */
+/**
+ * Every imported field is untrusted. A record whose title, venue/LOCATION, URL or DESCRIPTION carries a private room
+ * link, an invitation or a passcode is held before preview persistence: its text is blanked so the value never reaches
+ * a preview, diff, summary, alert, export or rollback payload, and the stable reason names the policy, not the value.
+ */
+export function holdPrivateAccess<T extends Row>(r: T): T {
+  if (r.issues?.length && !r.title && !r.description) return r;
+  const urlBad = r.url ? classifyLink(r.url).class !== 'public_listing' && classifyLink(r.url).class !== 'public_registration' : false;
+  const textBad = [r.title, r.venue, r.description].some((v) => v && findPrivateAccess(v));
+  const idBad = !!findPrivateAccess(r.sourceRecordId) || !!(r.seriesKey && findPrivateAccess(r.seriesKey));
+  if (!urlBad && !textBad && !idBad) return r;
+  const id = idBad ? 'held:' + createHash('sha256').update(r.sourceRecordId).digest('hex').slice(0, 24) : r.sourceRecordId;
+  return { ...r, sourceRecordId: id, ...(idBad && r.seriesKey ? { seriesKey: id } : {}), title: '', venue: null, url: null, description: '', warnings: [], issues: ['private_access_held'] };
+}
+export const holdRows = <T extends Row>(rows: T[]): T[] => rows.map(holdPrivateAccess);
+
 /* ------------------------------ validation + allowed fields ------------------------------ */
 const OPTIONAL_FIELDS: Record<string, keyof Row> = { description: 'description', venue: 'venue', url: 'url', price: 'costMin', end: 'endsAt' };
 export function applyAllowedFields(r: Row, allowed: string[]): Row {
@@ -647,7 +664,7 @@ export async function scheduledRefresh(fetcher: Fetcher = safeGetText, limit = 1
       await audit(null, 'import.auto_refresh_failed', { kind: 'graph_source', id: src.id }, { error }, 'system');
       out.push({ sourceId: src.id, ok: false, error }); continue;
     }
-    const rows = agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics' ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows;
+    const rows = holdRows(agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics' ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows);
     const planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
     const confirm = planned.filter((r) => r.action === 'unchanged' && r.matchId);
     const c = await pool.connect();

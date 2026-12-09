@@ -281,6 +281,7 @@ export const pt = {
     "not_replannable": "Este tipo de pedido não pode ser replaneado.",
     "busy": "Ainda estamos a trabalhar neste pedido. Tente daqui a pouco.",
     "not_https": "Usa um link público que comece por https://.",
+    "meeting_link": "Isto parece um link ou convite privado de reunião. O OpenPride nunca o guarda nem abre. Usa a página pública do evento.",
     "private_url": "Este link parece privado ou contém credenciais, por isso não o enviamos.",
     "invalid_url": "Isto não parece um link válido.",
     "unsupported_url": "Este tipo de link não é suportado. Usa o link público do evento.",

@@ -9,8 +9,14 @@ import { isUuid, rateLimit } from '../lib/security.ts';
 import { hashLinkToken, isLinkToken, newLinkToken } from '../lib/linkTokens.ts';
 import {
   CAPTURE_CONTRACT_VERSION, CAPTURE_TTL_DAYS, CaptureError, RESUME_TTL_MIN, captureView, emptyDraft, matchCanonical, missingFields,
-  normalizeCaptureUrl, readSource, type Draft, type Fetcher,
+  isMeetingMaterial, normalizeCaptureUrl, readSource, type Draft, type Fetcher,
 } from '../lib/capture.ts';
+import { MEETING_LINK_HINT, findPrivateAccess } from '@openpride/shared';
+
+/** Stable refusal body; a meeting link carries the local correction and never echoes the submitted value. */
+export const captureErrorBody = (e: CaptureError) => (e.message === 'meeting_link' ? { error: 'meeting_link', hint: MEETING_LINK_HINT } : { error: e.message });
+/** Free text a member typed into a draft must not carry a room link or passcode either. */
+const hasMeetingText = (...v: (string | null | undefined)[]) => v.some((x) => typeof x === 'string' && findPrivateAccess(x) !== null);
 import { addPlanItem, planAccess, refIsPublic } from './plans.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
 
@@ -60,6 +66,9 @@ type Cx = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>
  * receipt. Shared by the member confirm route and the Concierge save_link workflow so both save exactly the same way.
  */
 export async function saveCaptureToPlan(cx: Cx, userId: string, c: any, target: { planId?: string | null; newPlanTitle?: string | null; startsOn?: string | null }, key: string) {
+  // Re-validate at confirmation: rows written before the meeting-link policy (or edited since) never reach a plan note.
+  const d0 = (c.draft ?? {}) as Draft;
+  if ((c.url && isMeetingMaterial(String(c.url))) || hasMeetingText(d0.title, d0.venue, d0.notes)) return { code: 422, body: { error: 'meeting_link', hint: MEETING_LINK_HINT } };
   let planId = target.planId ?? null;
   if (planId) {
     const acc = await planAccess(planId, userId, cx as any);
@@ -105,7 +114,7 @@ export function captureRoutes(app: FastifyInstance) {
       const m = await matchCanonical(n);
       return { contract_version: CAPTURE_CONTRACT_VERSION, url: n.url, host: n.host, removed: n.removed, event: m ? await eventFacts(m.id) : null, match: m?.how ?? null };
     } catch (e) {
-      if (e instanceof CaptureError) return reply.code(422).send({ error: e.message });
+      if (e instanceof CaptureError) return reply.code(422).send(captureErrorBody(e));
       throw e;
     }
   });
@@ -115,7 +124,7 @@ export function captureRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const p = createSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     let n;
-    try { n = normalizeCaptureUrl(p.data.url); } catch (e) { if (e instanceof CaptureError) return reply.code(422).send({ error: e.message }); throw e; }
+    try { n = normalizeCaptureUrl(p.data.url); } catch (e) { if (e instanceof CaptureError) return reply.code(422).send(captureErrorBody(e)); throw e; }
     if (!(await rateLimit(`capture:${u.id}`, 40, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     // Same link again within its lifetime: resume the existing capture instead of duplicating it.
     const existing = await one(`SELECT * FROM captures WHERE owner_id = $1 AND url = $2 AND expires_at > now() ORDER BY created_at DESC LIMIT 1`, [u.id, n.url]);
@@ -156,6 +165,7 @@ export function captureRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const p = patchSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (p.data.timezone && !validTz(p.data.timezone)) return reply.code(400).send({ error: 'invalid_timezone' });
+    if (hasMeetingText(p.data.title, p.data.venue, p.data.notes)) return reply.code(422).send({ error: 'meeting_link', hint: MEETING_LINK_HINT });
     return tx(async (cx) => {
       const c = (await cx.query(`SELECT * FROM captures WHERE id = $1 AND owner_id = $2 FOR UPDATE`, [isUuid((req.params as any).id) ? (req.params as any).id : null, u.id])).rows[0];
       if (!c) return reply.code(404).send({ error: 'not_found' });

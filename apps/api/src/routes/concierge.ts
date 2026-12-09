@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { trackServer } from '../lib/analytics.ts';
 import { z } from 'zod';
-import { conciergeInputSchema, parseSaveLinkIntent, proposedActionSchema, type ProposedAction } from '@openpride/shared';
+import { MEETING_LINK_HINT, conciergeInputSchema, findPrivateAccess, parseSaveLinkIntent, proposedActionSchema, type ProposedAction } from '@openpride/shared';
 import { one, pool, q } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
@@ -51,8 +51,17 @@ export function conciergeRoutes(app: FastifyInstance) {
     if (!city && uid) city = (await one<{ city: string | null }>('SELECT city FROM users WHERE id = $1', [uid]))?.city ?? undefined;
     // A shared link ("save this for Saturday https://…") goes to the save_link workflow deterministically: the link is
     // never sent to a model, costs no inference budget and is only saved after the member confirms the exact proposal.
-    const link = parseSaveLinkIntent(p.data.message);
     const L = locale.startsWith('pt') ? 0 : locale.startsWith('es') ? 1 : 2;
+    // Meeting-link policy v1: a room link, invitation or passcode is refused before tool dispatch, inference and chat
+    // storage. Nothing about the message is kept, and the reply never repeats it.
+    if (findPrivateAccess(p.data.message)) {
+      return { runId: null, reply: [`Isto parece um link privado de reunião. Não o guardo nem o abro. Usa a página pública do evento.`,
+        `Esto parece un enlace privado de reunión. No lo guardo ni lo abro. Usa la página pública del evento.`,
+        `This looks like a private meeting link. I don't store or open it. Use the public event page.`][L],
+        intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: [],
+        steps: [{ label: 'meeting_link_refused', ok: false }], error: 'meeting_link', hint: MEETING_LINK_HINT, suggestedWorkflow: null, suggestedInput: null, signedIn: !!uid };
+    }
+    const link = parseSaveLinkIntent(p.data.message);
     const result: ConciergeResult = link
       ? { reply: [`Posso guardar este link num plano. Abre “Guardar link num plano” para veres o que encontrei e confirmares.`,
           `Puedo guardar este enlace en un plan. Abre “Guardar enlace en un plan” para ver lo que encontré y confirmar.`,
