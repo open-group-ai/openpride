@@ -172,6 +172,33 @@ test('route: not configured → 422; auth → 409 + paused; 429 → Retry-After;
     assert.equal(inPerson.source_id, 'eventbrite:7001'); assert.equal(inPerson.city_id, cityId); assert.equal(inPerson.mode, 'in_person');
     assert.equal(online.source_id, 'eventbrite:7002'); assert.equal(online.city, null); assert.equal(online.country, null); assert.equal(online.city_id, null);
     assert.equal(online.mode, 'online'); assert.equal(online.source, 'import'); assert.equal(online.action_url, 'https://www.eventbrite.com/e/qa-synthetic-tickets-7002');
+
+    // The provider drops online_event on 7002 and gives it a venue: our imported online option is withdrawn (with
+    // history), an in-person option replaces it and the source city comes back. An organizer's own online option on
+    // 7001 is never touched by the provider's "false".
+    const id7001 = (await pool.query(`SELECT id FROM events WHERE graph_source_id = $1 AND source_id = 'eventbrite:7001'`, [sourceId])).rows[0].id;
+    const id7002 = (await pool.query(`SELECT id FROM events WHERE graph_source_id = $1 AND source_id = 'eventbrite:7002'`, [sourceId])).rows[0].id;
+    await pool.query(`INSERT INTO event_attendance_options(event_id, mode, source) VALUES ($1, 'online', 'organizer')`, [id7001]);
+    setEventbriteFetcherForTests(async () => ({ status: 200, body: page([ev('7001'), ev('7002')], null) }));
+    r = await imp();
+    assert.equal(r.statusCode, 201, r.body);
+    const b2 = r.json().batch;
+    const row7002 = b2.rows.find((x: any) => x.sourceRecordId === 'eventbrite:7002');
+    assert.equal(row7002.action, 'update'); assert.ok(row7002.reasons.includes('attendance_withdrawn'), JSON.stringify(row7002.reasons));
+    r = await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin);
+    assert.equal(r.statusCode, 200, r.body);
+    const modes = async (id: string) => (await pool.query('SELECT mode, source FROM event_attendance_options WHERE event_id = $1 ORDER BY mode', [id])).rows;
+    assert.deepEqual(await modes(id7002), [{ mode: 'in_person', source: 'import' }]);
+    assert.deepEqual(await modes(id7001), [{ mode: 'in_person', source: 'import' }, { mode: 'online', source: 'organizer' }]);
+    assert.equal((await pool.query('SELECT city_id FROM events WHERE id = $1', [id7002])).rows[0].city_id, cityId);
+    assert.deepEqual((await pool.query('SELECT mode, source, prior->>\'action_url\' AS url FROM event_option_withdrawals WHERE event_id = $1', [id7002])).rows,
+      [{ mode: 'online', source: 'import', url: 'https://www.eventbrite.com/e/qa-synthetic-tickets-7002' }]);
+
+    // Rolling the batch back restores the imported online option and the online-only place.
+    r = await call('POST', `/api/v1/admin/imports/${b2.id}/rollback`, admin, { reason: 'QA synthetic rollback' });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.ok((await modes(id7002)).some((o: any) => o.mode === 'online' && o.source === 'import'));
+    assert.equal((await pool.query('SELECT city_id FROM events WHERE id = $1', [id7002])).rows[0].city_id, null);
   } finally {
     config.eventbrite.token = saved;
     setEventbriteFetcherForTests(null);
