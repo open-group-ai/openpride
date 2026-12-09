@@ -10,7 +10,7 @@ import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
 import { AiUnavailable, type GatewayImage } from '../ai/gateway.ts';
 import { IntakeError, prepareFile, type PreparedFile } from '../lib/intake.ts';
 import { draftSocial, extractEventDraft } from '../ai/agents.ts';
-import { OPTION_COLS, ensureOnlineOption, optionInputSchema } from '../lib/attendance.ts';
+import { NEXT_REVISION_SQL, OPTION_COLS, ensureOnlineOption, optionInputSchema, withdrawOptions } from '../lib/attendance.ts';
 
 export const ORG_EDIT = ['owner', 'admin', 'editor'];
 
@@ -290,10 +290,10 @@ export function organizeRoutes(app: FastifyInstance) {
     if (!geo?.city && !p.data.options.some((o) => o.mode === 'online')) return reply.code(400).send({ error: 'online_only_needs_option' });
     const rows = await tx(async (c) => {
       const keep = p.data.options.map((o) => o.mode);
-      await c.query('DELETE FROM event_attendance_options WHERE event_id = $1 AND NOT (mode = ANY($2::text[]))', [id, keep]);
+      const withdrawn = await withdrawOptions(id, keep, c as any);
       for (const o of p.data.options) {
-        await c.query(`INSERT INTO event_attendance_options(event_id, mode, registration, action_url, cutoff_at, cutoff_tz, status, price_status, cost_min, currency, language, accessibility, access_note, source, checked_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'organizer', now())
+        await c.query(`INSERT INTO event_attendance_options(event_id, mode, registration, action_url, cutoff_at, cutoff_tz, status, price_status, cost_min, currency, language, accessibility, access_note, source, checked_at, revision)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'organizer', now(), ${NEXT_REVISION_SQL('$1::uuid', '$2::text')})
           ON CONFLICT (event_id, mode) DO UPDATE SET registration = EXCLUDED.registration, action_url = EXCLUDED.action_url, cutoff_at = EXCLUDED.cutoff_at,
             cutoff_tz = EXCLUDED.cutoff_tz, status = EXCLUDED.status, price_status = EXCLUDED.price_status, cost_min = EXCLUDED.cost_min, currency = EXCLUDED.currency,
             language = EXCLUDED.language, accessibility = EXCLUDED.accessibility, access_note = EXCLUDED.access_note, source = 'organizer', checked_at = now(),
@@ -305,7 +305,7 @@ export function organizeRoutes(app: FastifyInstance) {
           [id, o.mode, o.registration, o.actionUrl ?? null, o.cutoffAt ?? null, o.cutoffTz ?? null, o.status, o.priceStatus, o.costMin ?? null, o.currency?.toUpperCase() ?? null,
             o.language ?? null, o.accessibility, o.accessNote ?? null]);
       }
-      await audit(u.id, 'event.attendance_options', { kind: 'event', id }, { modes: keep }, 'user', c as any);
+      await audit(u.id, 'event.attendance_options', { kind: 'event', id }, { modes: keep, withdrawn }, 'user', c as any);
       return (await c.query(`SELECT ${OPTION_COLS} FROM event_attendance_options WHERE event_id = $1 ORDER BY mode`, [id])).rows;
     });
     return { options: rows };

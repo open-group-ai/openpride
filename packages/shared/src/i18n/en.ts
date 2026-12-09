@@ -764,6 +764,11 @@ export const en: Messages = {
       "full": "Full",
       "closed": "Registration closed",
       "removed": "No longer offered",
+      "withdrawn": "Withdrawn by the host"
+    },
+    "withdrawnNote": {
+      "online": "Online option withdrawn by the host",
+      "in_person": "In-person option withdrawn by the host"
     },
     "field": {
       "status": "Status",

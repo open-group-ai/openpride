@@ -265,7 +265,7 @@ export default function EventDetail() {
               {e.also_listed_by.map((s, i) => <span key={s.name}>{i > 0 && ', '}{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="link">{s.name}</a> : s.name}</span>)}</p>}
             <p className="text-sub">{t('event.safetyHint')} <Link to="/safety" className="link">{t('footer.safety')}</Link></p>
           </div>
-          <AttendOptions eventId={e.id} startsAt={e.starts_at} eventTz={e.timezone} format={e.format ?? 'unknown'} options={e.attendance_options ?? []} />
+          <AttendOptions eventId={e.id} startsAt={e.starts_at} eventTz={e.timezone} format={e.format ?? 'unknown'} options={e.attendance_options ?? []} withdrawn={e.withdrawn_options ?? []} />
           {d.series && <SeriesPanel s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
           <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />
         </aside>

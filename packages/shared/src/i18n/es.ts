@@ -764,6 +764,11 @@ export const es: Messages = {
       "full": "Completo",
       "closed": "Inscripciones cerradas",
       "removed": "Ya no disponible",
+      "withdrawn": "Retirada por la organización"
+    },
+    "withdrawnNote": {
+      "online": "Opción en línea retirada por la organización",
+      "in_person": "Opción presencial retirada por la organización"
     },
     "field": {
       "status": "Estado",
