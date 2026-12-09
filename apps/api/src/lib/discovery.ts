@@ -34,7 +34,7 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   if (f.from) w.push(`e.starts_at >= ${p(f.from)}::timestamptz`);
   if (f.to) w.push(`e.starts_at <= ${p(f.to)}::timestamptz`);
   if (f.toExclusive) w.push(`e.starts_at < ${p(f.toExclusive)}::timestamptz`);
-  const local = f.viewerTz ? `(e.starts_at AT TIME ZONE ${p(f.viewerTz)})::time` : `(e.starts_at AT TIME ZONE e.timezone)::time`;
+  const local = f.viewerTz && (f.startAfter || f.startBefore) ? `(e.starts_at AT TIME ZONE ${p(f.viewerTz)}::text)::time` : `(e.starts_at AT TIME ZONE e.timezone)::time`;
   if (f.startAfter && f.startBefore && f.startAfter > f.startBefore) w.push(`(${local} >= ${p(f.startAfter)}::time OR ${local} <= ${p(f.startBefore)}::time)`);
   else {
     if (f.startAfter) w.push(`${local} >= ${p(f.startAfter)}::time`);
