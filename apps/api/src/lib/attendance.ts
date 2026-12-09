@@ -21,7 +21,7 @@ export type AttendanceOption = {
 export const OPTION_COLS = `mode, registration, action_url, cutoff_at, cutoff_tz, status, price_status, cost_min::float AS cost_min, currency, language,
   accessibility, access_note, source, checked_at, revision, updated_at`;
 
-const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+export const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 
 /** Organizer input for one option. Only meaningful combinations are accepted; values are checked by the link policy. */
 export const optionInputSchema = z.object({

@@ -170,3 +170,34 @@ test('online-only occurrence: no place, withheld from venue-assuming clients, on
   assert.equal((await call('PUT', `/api/v1/organize/events/${id}`, host, body)).statusCode, 200);
   assert.deepEqual((await pool.query('SELECT city, city_id FROM events WHERE id = $1', [id])).rows[0], { city: null, city_id: null });
 });
+
+test('attendHints: mode, evening hour and time basis are read deterministically', async () => {
+  const { attendHints } = await import('../src/ai/agents.ts');
+  assert.deepEqual(attendHints('Find a free online book club after seven my time'), { attend: 'online', startAfter: '19:00', viewerBasis: true });
+  assert.deepEqual(attendHints('clube de leitura online depois das 20h30'), { attend: 'online', startAfter: '20:30', viewerBasis: false });
+  assert.deepEqual(attendHints('evento híbrido después de las 9 am'), { attend: 'hybrid', startAfter: '09:00', viewerBasis: false });
+  assert.deepEqual(attendHints('drag brunch in Lisboa'), { attend: null, startAfter: null, viewerBasis: false });
+  assert.equal(attendHints('after 25').startAfter, null);
+});
+
+test('Concierge: "free online book club after seven my time" from Bangkok, honest relaxation, zone never echoed', { skip }, async () => {
+  const host = await mkUser();
+  const id = (await call('POST', '/api/v1/organize/events', host, { title: `Online book club ${tag} (QA synthetic)`, category: 'community',
+    startsAt: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 5, 14)).toISOString(), timezone: 'Europe/Lisbon' })).json().id; // 21:00 in Bangkok, 14:00–15:00 in Lisbon
+  await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host, { options: [{ mode: 'online', registration: 'required', actionUrl: 'https://club.example.org/join-list', priceStatus: 'free' }] });
+  await pool.query(`UPDATE events SET status = 'published', price_status = 'free' WHERE id = $1`, [id]);
+  const ask = (message: string, tz?: string) => app.inject({ method: 'POST', url: '/api/v1/concierge', headers: { 'x-forwarded-for': `10.9.${randomBytes(1)[0]}.${randomBytes(1)[0]}` },
+    payload: { message, locale: 'en', ...(tz ? { tz } : {}) } });
+  const r = (await ask(`Find a free online book club ${tag} after seven my time`, 'Asia/Bangkok')).json();
+  assert.equal(r.resolved.time_basis, 'viewer'); assert.equal(r.resolved.attend, 'online'); assert.equal(r.resolved.start_after, '19:00');
+  assert.ok(r.events.some((e: any) => e.id === id), JSON.stringify(r.events.map((e: any) => e.title)));
+  assert.match(r.reply, /starting after 19:00 your time/);
+  assert.ok(!JSON.stringify(r).includes('Asia/Bangkok'));
+  assert.ok(!r.missing.includes('city'));
+  // In Lisbon the same session starts at 15:00, so "after seven" finds nothing; one relaxation is previewed.
+  const l = (await ask(`Find a free online book club ${tag} after seven my time`, 'Europe/Lisbon')).json();
+  assert.ok(!l.events.some((e: any) => e.id === id));
+  assert.equal(l.relaxation?.kind, 'any_time'); assert.ok(l.relaxation.count >= 1);
+  // "My time" without a zone asks for it instead of guessing.
+  assert.ok((await ask(`online book club ${tag} after seven my time`)).json().missing.includes('timezone'));
+});
