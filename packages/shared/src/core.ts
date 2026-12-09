@@ -12,6 +12,7 @@ export const ANALYTICS_ACTION_EVENTS = [
   'search_performed', 'event_saved', 'rsvp_submitted', 'plan_created', 'plan_invite_joined', 'workflow_started', 'workflow_completed',
   'passport_entry_saved', 'calendar_feed_enabled', 'push_enabled', 'signup_completed',
   'onboarding_completed', 'onboarding_skipped', 'topic_followed', 'alerts_unsubscribed', 'capture_created', 'capture_confirmed',
+  'practical_source_opened', 'compare_opened', 'shortlist_shown', 'shortlist_saved',
 ] as const;
 /** Every allowlisted event name: `page_view.<route group>` plus the action events. */
 export const ANALYTICS_EVENTS = [...ANALYTICS_ROUTE_GROUPS.map((g) => `page_view.${g}` as const), ...ANALYTICS_ACTION_EVENTS] as const;

@@ -202,6 +202,7 @@ export default function Discover() {
               <p className="text-sub text-[14px] mb-1">{t('discover.count', { n: events.length })}{more ? '+' : ''}</p>
               {why.length > 0 && <p className="text-[14px] mb-3" data-testid="why">{t('discover.why.lead')} {why.join(' · ')}. <span className="text-sub">{t('discover.why.unknowns')}</span></p>}
               {why.length === 0 && <p className="hint mb-3">{t('discover.guestHint')}</p>}
+              <p className="text-[14px] mb-3"><Link to={`/concierge?tab=shortlist${sp.get('city') ? `&city=${encodeURIComponent(sp.get('city')!)}` : ''}`} className="link">{t('practical.shortlistTitle')}</Link></p>
               <EventGrid events={events} />
               {more && <div className="mt-5 text-center"><button type="button" className="btn btn-outline" onClick={loadMore}>{t('common.showMore')}</button></div>}
             </>

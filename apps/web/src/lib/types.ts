@@ -21,7 +21,7 @@ export type EventItem = {
 };
 
 export type EventDetail = EventItem & { description: string; org_id: string | null; address_private: string | null; has_private_address: boolean;
-  volunteer_shift_cap?: number | null; stale_unlisted?: boolean; also_listed_by?: { name: string; url: string | null; last_seen_at: string }[] };
+  volunteer_shift_cap?: number | null; stale_unlisted?: boolean; also_listed_by?: { name: string; url: string | null; last_seen_at: string }[]; practical?: import('@openpride/shared/src/practical.ts').PracticalSummary | null };
 
 export type VolunteerRole = { id: string; title: string; description: string; shift_start: string | null; shift_end: string | null; slots: number; filled: number; mine?: boolean };
 
@@ -214,3 +214,5 @@ export type PlanRecoveryReceipt = {
   recovery_id: string; plan_revision: number; previous_revision: number; confirmed_at: string; buffer: { from: number; to: number } | null;
   replaced: { item_id: string; from_title: string | null; to_title: string; to_starts_at: string; source_url: string | null }[]; removed_titles: (string | null)[]; conflicts_after: number;
 };
+
+export type { PracticalSummary, PracticalFieldSummary, PracticalField, PracticalStatus } from '@openpride/shared/src/practical.ts';

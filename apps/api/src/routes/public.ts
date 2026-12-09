@@ -7,6 +7,7 @@ import { listCapabilities, listIntegrations } from '../lib/integrations.ts';
 import { isUuid } from '../lib/security.ts';
 import { alsoListedBy } from '../lib/sourceImport.ts';
 import { provenanceOf } from '../lib/cityGraph.ts';
+import { practicalEnabled, practicalFor } from '../lib/practical.ts';
 
 /** Provenance block for a public record (reads only provenance columns' source row; nothing private is returned). */
 async function provenanceFor(kind: 'event' | 'organization' | 'resource', table: string, id: string) {
@@ -71,7 +72,8 @@ export function publicRoutes(app: FastifyInstance) {
     const waitlist = await one<{ n: number }>(`SELECT count(*)::int AS n FROM rsvps WHERE event_id = $1 AND status = 'waitlist'`, [e.id]);
     const saved = viewer ? !!(await one(`SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = 'event' AND ref_id = $2`, [viewer.id, e.id])) : false;
     return {
-      event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id) },
+      event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id),
+        practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },
       viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved },
       waitlist: waitlist?.n ?? 0, volunteerRoles: volunteer,
     };

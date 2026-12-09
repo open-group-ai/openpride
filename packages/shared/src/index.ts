@@ -3,6 +3,7 @@ import { LOCALES } from './core.ts';
 
 export * from './i18n/index.ts';
 export * from './dayPlan.ts';
+export * from './practical.ts';
 export * from './core.ts';
 
 export const EVENT_CATEGORIES = [
