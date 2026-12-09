@@ -7,6 +7,7 @@ import { uniqueSlug } from './security.ts';
 import { safeGetText } from './safeFetch.ts';
 import { audit, notify } from './audit.ts';
 import { readComponents, IcsOverflow, ICS_LIMITS, parseTime, instant, wallToUtc, toLocal, slotKey, parseRule, expandRule, dateList, type IcsComponent } from './icsRecurrence.ts';
+import { SEEN_FIELDS } from './attendance.ts';
 
 /**
  * Source import pipeline (OP-EVO-2026-12-06-01 §2.1). Deterministic: parse → normalize → validate →
@@ -29,6 +30,9 @@ export type Row = {
   issues?: string[];
   /** Explicit attendance evidence from the provider (never inferred from a missing venue). */
   attendance?: 'online' | 'in_person';
+  /** Modes the provider explicitly says are NOT offered (e.g. Eventbrite `online_event: false`). An imported option of
+   * such a mode is withdrawn (with history); organizer-entered options are never touched. */
+  deniedModes?: ('online' | 'in_person')[];
 };
 export type Mismatch = { field: 'start' | 'venue' | 'price' | 'cancelled'; source: string | boolean | null; ours: string | boolean | null };
 export type PlannedRow = Row & { action: 'create' | 'update' | 'unchanged' | 'duplicate' | 'expired' | 'invalid'; reasons: string[]; matchId?: string; matchTitle?: string; mismatch?: Mismatch[] };
@@ -478,6 +482,7 @@ export async function planRows(rows: Row[], sourceId: string, cityId: string): P
       if (r.cancelled !== (existing.status === 'cancelled')) changed.push('status');
       changed.push(...priceChanges(r, existing, city?.currency ?? null));
       if (rekey) changed.push('series_identity');
+      if (r.deniedModes?.length && (await one(`SELECT 1 FROM event_attendance_options WHERE event_id = $1 AND source = 'import' AND mode = ANY($2::text[])`, [existing.id, r.deniedModes]))) changed.push('attendance_withdrawn');
       out.push({ ...r, action: changed.length ? 'update' : 'unchanged', reasons: changed, matchId: existing.id });
       continue;
     }
@@ -557,10 +562,17 @@ export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: P
       results.push({ sourceRecordId: r.sourceRecordId, action: 'created', eventId: e.id });
     } else if (r.action === 'update') {
       const prev = (await cx.query(`SELECT id, title, description, summary, starts_at, ends_at, venue_name, source_url, status, cancel_reason, rescheduled_from, last_verified_at,
-          price_status, is_free, cost_min, currency, source_id, series_id, original_start, all_day, source_sequence
+          price_status, is_free, cost_min, currency, source_id, series_id, original_start, all_day, source_sequence, city, country, city_id
         FROM events WHERE id = $1 FOR UPDATE`, [r.matchId])).rows[0];
       if (!prev) continue;
       const seriesId = r.seriesKey ? seriesIds.get(r.seriesKey) ?? prev.series_id : prev.series_id;
+      // An online-only event (no place) that now has a venue gets the source's city back first, so it is findable in
+      // person again; without a known city the venue cannot be stored (events_online_no_place).
+      let venue = r.venue;
+      if (venue && prev.city == null) {
+        if (city?.id) await cx.query('UPDATE events SET city = $2, country = $3, city_id = $4 WHERE id = $1 AND city IS NULL', [prev.id, city.name, city.country, city.id]);
+        else venue = null;
+      }
       await cx.query(`UPDATE events SET title = $2, description = $3, summary = $4, starts_at = $5, ends_at = $6, venue_name = $7, source_url = coalesce($8, source_url),
           status = CASE WHEN $9 THEN 'cancelled' WHEN status = 'cancelled' THEN 'published' ELSE status END,
           cancel_reason = CASE WHEN $9 THEN 'Cancelled by source' ELSE NULL END,
@@ -570,10 +582,18 @@ export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: P
           original_start = CASE WHEN $15::uuid IS NULL THEN original_start ELSE coalesce($16::timestamptz, original_start, starts_at) END, all_day = $17,
           source_sequence = coalesce($18, source_sequence),
           visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`,
-        [prev.id, r.title, r.description, r.description.slice(0, 280), r.startsAt, r.endsAt, r.venue, r.url, r.cancelled, batch.id,
+        [prev.id, r.title, r.description, r.description.slice(0, 280), r.startsAt, r.endsAt, venue, r.url, r.cancelled, batch.id,
           price, price === 'paid' ? r.costMin : null, price === 'paid' ? r.currency ?? null : null, r.sourceRecordId, seriesId, r.originalStart ?? null, !!r.allDay, r.sequence ?? null]);
       await upsertOption(prev.id, r);
-      results.push({ sourceRecordId: r.sourceRecordId, action: 'updated', eventId: prev.id, previous: prev });
+      // The provider no longer offers a mode it used to: withdraw only OUR imported option for it, keeping history so
+      // members who chose it see "withdrawn" (not "not supplied").
+      let withdrew: string[] = [];
+      if (r.deniedModes?.length) {
+        withdrew = (await cx.query(`WITH gone AS (DELETE FROM event_attendance_options WHERE event_id = $1 AND source = 'import' AND mode = ANY($2::text[]) RETURNING *)
+          INSERT INTO event_option_withdrawals(event_id, mode, prior, prior_revision, source)
+          SELECT event_id, mode, jsonb_build_object(${SEEN_FIELDS.map((k) => `'${k}', ${k}`).join(', ')}), revision, source FROM gone RETURNING mode`, [prev.id, r.deniedModes])).rows.map((x: any) => x.mode);
+      }
+      results.push({ sourceRecordId: r.sourceRecordId, action: 'updated', eventId: prev.id, previous: prev, ...(withdrew.length ? { withdrewOptions: withdrew } : {}) });
     } else if (r.action === 'unchanged' && r.matchId) {
       // Freshness: confirmed by the source (or by a merged second source).
       await cx.query(`UPDATE events SET last_verified_at = now(), visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`, [r.matchId]);
@@ -614,6 +634,15 @@ export async function rollbackResults(cx: pg.PoolClient, results: any[]) {
         source_sequence = CASE WHEN $13::text IS NULL THEN source_sequence ELSE $20 END WHERE id = $1`,
         [p.id, p.title, p.description, p.summary, p.starts_at, p.ends_at, p.venue_name, p.source_url, p.status, p.cancel_reason, p.rescheduled_from, p.last_verified_at,
           p.price_status ?? null, p.cost_min ?? null, p.currency ?? null, p.source_id ?? null, p.series_id ?? null, p.original_start ?? null, p.all_day ?? null, p.source_sequence ?? null]);
+      // Undo an option withdrawal made by this batch: restore the imported option from its recorded public facts.
+      for (const mode of r.withdrewOptions ?? []) {
+        await cx.query(`INSERT INTO event_attendance_options(event_id, mode, registration, action_url, cutoff_at, status, price_status, cost_min, currency, language, source, checked_at, revision)
+          SELECT w.event_id, w.mode, coalesce(w.prior->>'registration', 'unknown'), w.prior->>'action_url', (w.prior->>'cutoff_at')::timestamptz, coalesce(w.prior->>'status', 'scheduled'),
+            coalesce(w.prior->>'price_status', 'unknown'), (w.prior->>'cost_min')::numeric, w.prior->>'currency', w.prior->>'language', 'import', now(), w.prior_revision + 1
+          FROM event_option_withdrawals w WHERE w.event_id = $1 AND w.mode = $2 ORDER BY w.withdrawn_at DESC LIMIT 1
+          ON CONFLICT (event_id, mode) DO NOTHING`, [p.id, mode]);
+      }
+      if ('city' in p && p.city == null) await cx.query('UPDATE events SET city = NULL, country = NULL, city_id = NULL WHERE id = $1', [p.id]);
       restored++;
     }
   }

@@ -150,14 +150,6 @@ export default function Discover() {
               <datalist id="city-list">{cities.data?.cities.map((c) => <option key={`${c.city}-${c.country}`} value={c.city}>{`${c.city} (${c.events})`}</option>)}</datalist>
             </div>
             <div className="field">
-              <label className="label" htmlFor="f-attend">{t('attend.filter')}</label>
-              <select id="f-attend" className="input" value={sp.get('attend') ?? ''} onChange={(e) => set('attend', e.target.value || null)}>
-                <option value="">{t('attend.any')}</option>
-                {ATTEND.map((a) => <option key={a} value={a}>{t(`attend.format.${a}`)}</option>)}
-              </select>
-              {sp.get('attend') === 'online' && <p className="hint">{t('attend.basisViewer')}</p>}
-            </div>
-            <div className="field">
               <label className="label" htmlFor="f-cat">{t('discover.category')}</label>
               <select id="f-cat" className="input" value={sp.get('category') ?? ''} onChange={(e) => set('category', e.target.value || null)}>
                 <option value="">{t('common.all')}</option>
@@ -170,6 +162,23 @@ export default function Discover() {
                 <input id="f-from" type="date" className="input !px-2" value={from ?? ''} onChange={(e) => set('from', e.target.value || null)} /></div>
               <div className="field"><label className="hint" htmlFor="f-to">{t('discover.to')}</label>
                 <input id="f-to" type="date" className="input !px-2" value={to ?? ''} min={from ?? undefined} onChange={(e) => set('to', e.target.value || null)} /></div>
+            </fieldset>
+            {/* Format sits next to the date (§5): one compact, reversible radio group; "Any" clears it. */}
+            <fieldset data-testid="format-control">
+              <legend className="label mb-1.5">{t('attend.filter')}</legend>
+              <div className="flex flex-wrap gap-2">
+                {(['', ...ATTEND] as const).map((a) => {
+                  const on = (sp.get('attend') ?? '') === a;
+                  const Icon = a === 'online' ? Globe2 : a === 'in_person' ? MapPin : null;
+                  return (
+                    <label key={a || 'any'} className={`chip cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${on ? 'is-active' : ''}`}>
+                      <input type="radio" name="f-attend" value={a} className="sr-only" checked={on} onChange={() => set('attend', a || null)} />
+                      {Icon && <Icon size={14} aria-hidden />}{a ? t(`attend.format.${a}`) : t('attend.any')}
+                    </label>
+                  );
+                })}
+              </div>
+              {sp.get('attend') === 'online' && <p className="hint mt-1">{t('attend.basisViewer')}</p>}
             </fieldset>
             <fieldset className="grid grid-cols-2 gap-2 items-end">
               <legend className="label mb-1.5">{t('discover.window')}</legend>
