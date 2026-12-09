@@ -15,7 +15,7 @@ async function provenanceFor(kind: 'event' | 'organization' | 'resource', table:
   return r ? provenanceOf(kind, r) : null;
 }
 import { icsForEvents } from '../lib/ics.ts';
-import { decodeCursor, seriesByPublicId, seriesDates, seriesSummary } from '../lib/series.ts';
+import { decodeCursor, nearestEligible, seriesByPublicId, seriesDates, seriesSummary } from '../lib/series.ts';
 
 const bool = (v: unknown) => v === 'true' || v === '1';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -73,12 +73,13 @@ export function publicRoutes(app: FastifyInstance) {
     const waitlist = await one<{ n: number }>(`SELECT count(*)::int AS n FROM rsvps WHERE event_id = $1 AND status = 'waitlist'`, [e.id]);
     const saved = viewer ? !!(await one(`SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = 'event' AND ref_id = $2`, [viewer.id, e.id])) : false;
     // Series (§3): only for a public listing; a private or draft date never reveals its siblings.
-    const series = e.series_public_id && e.visibility === 'public' ? await seriesSummary((await one<{ series_id: string }>('SELECT series_id FROM events WHERE id = $1', [e.id]))!.series_id, e.id) : null;
+    const seriesId = e.series_public_id && e.visibility === 'public' ? (await one<{ series_id: string }>('SELECT series_id FROM events WHERE id = $1', [e.id]))!.series_id : null;
+    const series = seriesId ? await seriesSummary(seriesId, e.id) : null;
     const followingSeries = !!(viewer && series && await one(`SELECT 1 FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1 AND s.public_id = $2`, [viewer.id, series.public_id]));
     return {
       event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id),
         practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },
-      series: series ? { ...series, ...(e.status === 'cancelled' ? { nearest_eligible: series.next } : {}) } : null,
+      series: series ? { ...series, ...(e.status === 'cancelled' ? { nearest_eligible: await nearestEligible(seriesId!, e.id, e.starts_at) } : {}) } : null,
       viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved, followingSeries },
       waitlist: waitlist?.n ?? 0, volunteerRoles: volunteer,
     };

@@ -277,6 +277,12 @@ test('series dates and private follows: guest dates, idempotent follow, private 
   await pool.query(`UPDATE events SET visibility = 'unlisted', stale_hidden_at = now() WHERE id = $1`, [p2.dates[0].id]);
   assert.equal((await call('GET', `/api/v1/events/${slugOf}`, null)).json().series.upcoming_count, 2);
   assert.equal((await call('GET', `/api/v1/series/${d.series.public_id}/dates`, null)).json().dates.length, 2);
+  // A cancelled last date offers the eligible date closest to it, not the earliest upcoming one.
+  const last = p2.dates[0];
+  await pool.query(`UPDATE events SET visibility = 'public', stale_hidden_at = NULL, status = 'cancelled' WHERE id = $1`, [last.id]);
+  const c = (await call('GET', `/api/v1/events/${last.slug}`, null)).json();
+  assert.equal(c.series.nearest_eligible.id, p1.dates[1].id); assert.notEqual(c.series.next.id, c.series.nearest_eligible.id);
+  await pool.query(`UPDATE events SET visibility = 'unlisted', stale_hidden_at = now(), status = 'published' WHERE id = $1`, [last.id]);
 
   // Follow: guest refused; member PUT twice is idempotent; only the member sees it.
   assert.equal((await call('PUT', `/api/v1/me/series-follows/${d.series.public_id}`, null, {})).statusCode, 401);

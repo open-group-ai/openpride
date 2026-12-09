@@ -50,3 +50,10 @@ export async function seriesSummary(seriesId: string, currentEventId: string) {
     FROM events e WHERE e.series_id = $1 AND e.id <> $2 AND ${ELIGIBLE} ORDER BY e.starts_at, e.id LIMIT 5`, [seriesId, currentEventId]);
   return { public_id: s.public_id, title: s.title, upcoming_count: s.upcoming, next: others[0] ?? null, other_dates: others };
 }
+
+/** The eligible sibling closest in time to a (cancelled) date; on a tie the later date wins. */
+export async function nearestEligible(seriesId: string, currentEventId: string, around: string | Date) {
+  return (await one<any>(`SELECT e.id, e.slug, e.starts_at, e.ends_at, e.timezone, e.all_day, e.venue_name, e.price_status, e.is_free, e.cost_min, e.currency, e.rescheduled_from
+    FROM events e WHERE e.series_id = $1 AND e.id <> $2 AND ${ELIGIBLE}
+    ORDER BY abs(extract(epoch FROM e.starts_at - $3::timestamptz)), e.starts_at DESC, e.id LIMIT 1`, [seriesId, currentEventId, around])) ?? null;
+}
