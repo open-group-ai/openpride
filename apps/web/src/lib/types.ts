@@ -13,7 +13,7 @@ export type Me = {
 import type { AttendOption } from '../components/AttendOptions';
 export type EventItem = {
   /** Ways to attend (§3): derived format and the public option facts. */
-  format?: 'unknown' | 'in_person' | 'online' | 'hybrid'; attendance_options?: AttendOption[];
+  format?: 'unknown' | 'in_person' | 'online' | 'hybrid'; attendance_options?: AttendOption[]; withdrawn_options?: { mode: 'in_person' | 'online'; withdrawn_at: string }[];
   id: string; slug: string; title: string; summary: string; category: string; starts_at: string; ends_at: string | null; timezone: string;
   venue_name: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null; status: string; visibility: string;
   accessibility: string[]; age_suitability: string; is_free: boolean; price_status?: 'free' | 'paid' | 'unknown'; all_day?: boolean; series_public_id?: string | null; cost_min: number | string | null; cost_max: number | string | null; currency: string;

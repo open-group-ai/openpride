@@ -762,6 +762,11 @@ export const pt = {
       "full": "Esgotado",
       "closed": "Inscrições fechadas",
       "removed": "Já não disponível",
+      "withdrawn": "Retirada pela organização"
+    },
+    "withdrawnNote": {
+      "online": "Opção online retirada pela organização",
+      "in_person": "Opção presencial retirada pela organização"
     },
     "field": {
       "status": "Estado",

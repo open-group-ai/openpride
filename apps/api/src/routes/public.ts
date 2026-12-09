@@ -16,7 +16,7 @@ async function provenanceFor(kind: 'event' | 'organization' | 'resource', table:
 }
 import { icsForEvents } from '../lib/ics.ts';
 import { decodeCursor, nearestEligible, seriesByPublicId, seriesDates, seriesSummary } from '../lib/series.ts';
-import { deriveFormat, geoOptional, optionsFor, viewerWindow } from '../lib/attendance.ts';
+import { deriveFormat, geoOptional, optionsFor, viewerWindow, withdrawnFor } from '../lib/attendance.ts';
 
 const bool = (v: unknown) => v === 'true' || v === '1';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -94,7 +94,7 @@ export function publicRoutes(app: FastifyInstance) {
     const options = (await optionsFor([e.id])).get(e.id) ?? [];
     return {
       event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id),
-        format: deriveFormat(options, e.venue_name), attendance_options: options,
+        format: deriveFormat(options, e.venue_name), attendance_options: options, withdrawn_options: (await withdrawnFor([e.id])).get(e.id) ?? [],
         practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },
       series: series ? { ...series, ...(e.status === 'cancelled' ? { nearest_eligible: await nearestEligible(seriesId!, e.id, e.starts_at) } : {}) } : null,
       viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved, followingSeries },

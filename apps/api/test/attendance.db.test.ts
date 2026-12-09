@@ -201,3 +201,36 @@ test('Concierge: "free online book club after seven my time" from Bangkok, hones
   // "My time" without a zone asks for it instead of guessing.
   assert.ok((await ask(`online book club ${tag} after seven my time`)).json().missing.includes('timezone'));
 });
+
+test('withdrawal history: withdrawn ≠ never supplied, member sees "withdrawn", re-added option continues its revision', { skip }, async () => {
+  const host = await mkUser(); const reader = await mkUser();
+  const ev = await mkEvent(host.id, `Hybrid talk ${tag} (QA synthetic)`, new Date(Date.now() + 6 * 86400_000).toISOString(), 'Sala QA');
+  const both = [
+    { mode: 'in_person', registration: 'walk_in', priceStatus: 'free' },
+    { mode: 'online', registration: 'required', actionUrl: 'https://lisboa-pride-example.pt/talk/register', priceStatus: 'free' },
+  ];
+  assert.equal((await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: both })).statusCode, 200);
+  assert.deepEqual((await call('GET', `/api/v1/events/${ev}`, null)).json().event.withdrawn_options, [], 'never withdrawn → empty');
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, reader, { mode: 'online' })).statusCode, 200);
+  // Bump the online revision once so the history keeps a revision > 1.
+  await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: [both[0], { ...both[1], registration: 'optional' }] });
+
+  // Host withdraws the online option.
+  assert.equal((await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: [both[0]] })).statusCode, 200);
+  const d = (await call('GET', `/api/v1/events/${ev}`, null)).json().event;
+  assert.equal(d.format, 'in_person');
+  assert.deepEqual(d.withdrawn_options.map((w: any) => w.mode), ['online']);
+  const hist = (await pool.query('SELECT mode, prior, prior_revision, source FROM event_option_withdrawals WHERE event_id = $1', [ev])).rows;
+  assert.equal(hist.length, 1); assert.equal(hist[0].prior_revision, 2); assert.equal(hist[0].source, 'organizer');
+  assert.equal(hist[0].prior.registration, 'optional'); assert.ok(!('access_note' in hist[0].prior) && !JSON.stringify(hist[0]).includes(reader.id), 'public facts only, no member data');
+  const ch = (await call('GET', `/api/v1/me/event-options/${ev}`, reader)).json().choice;
+  assert.equal(ch.withdrawn, true); assert.deepEqual(ch.changes, [{ field: 'status', from: 'scheduled', to: 'withdrawn' }]);
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, reader, { mode: 'online', revision: ch.revision })).json().error, 'option_unavailable');
+
+  // Re-added: no longer listed as withdrawn, and its revision continues (3), so the member's stale view is detected.
+  const re = (await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: both })).json().options;
+  assert.equal(re.find((o: any) => o.mode === 'online').revision, 3);
+  assert.deepEqual((await call('GET', `/api/v1/events/${ev}`, null)).json().event.withdrawn_options, []);
+  const ch2 = (await call('GET', `/api/v1/me/event-options/${ev}`, reader)).json().choice;
+  assert.equal(ch2.withdrawn, false); assert.deepEqual(ch2.changes, [], 'same facts as last seen');
+});
