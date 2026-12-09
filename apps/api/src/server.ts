@@ -97,7 +97,8 @@ export async function buildServer(): Promise<FastifyInstance> {
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
     reply.header('X-Frame-Options', 'DENY');
     if (config.cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+    // API default is no-store; a route that set its own policy (e.g. `private, no-store`) keeps it.
+    if (req.url.startsWith('/api/') && !reply.hasHeader('cache-control')) reply.header('Cache-Control', 'no-store');
     else reply.header('Content-Security-Policy', CSP);
     return payload;
   });
