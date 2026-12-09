@@ -13,7 +13,8 @@ export type EventFilters = {
 export const PUBLIC_EVENT_COLS = `e.id, e.slug, e.title, e.summary, e.category, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.country,
   round(e.lat::numeric, 2)::float AS lat, round(e.lng::numeric, 2)::float AS lng, e.status, e.visibility, e.accessibility, e.age_suitability, e.is_free, e.cost_min, e.cost_max,
   e.currency, e.alcohol_free, e.family_friendly, e.languages, e.capacity, e.ticket_url, e.source_url, e.source_kind, e.image_url, e.image_alt,
-  e.last_verified_at, e.is_demo, e.cancel_reason, e.rescheduled_from, o.name AS org_name, o.slug AS org_slug, o.verification AS org_verification,
+  e.last_verified_at, e.is_demo, e.cancel_reason, e.rescheduled_from, e.price_status, e.original_start, e.all_day,
+  (SELECT s.public_id FROM event_series s WHERE s.id = e.series_id) AS series_public_id, o.name AS org_name, o.slug AS org_slug, o.verification AS org_verification,
   (SELECT count(*)::int FROM rsvps r WHERE r.event_id = e.id AND r.status = 'going') AS going_count`;
 
 /** Same WHERE clause powers list and map views so results stay consistent. */
@@ -33,8 +34,9 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
     if (f.startAfter) w.push(`${local} >= ${p(f.startAfter)}::time`);
     if (f.startBefore) w.push(`${local} <= ${p(f.startBefore)}::time`);
   }
-  if (f.free) w.push('e.is_free = true');
-  if (f.maxCost != null) w.push(`(e.is_free OR coalesce(e.cost_min, 0) <= ${p(f.maxCost)})`);
+  // §2 P1: only affirmative evidence is free; an unknown price never satisfies a free or budget filter.
+  if (f.free) w.push(`e.price_status = 'free'`);
+  if (f.maxCost != null) w.push(`(e.price_status = 'free' OR (e.price_status = 'paid' AND e.cost_min IS NOT NULL AND e.cost_min <= ${p(f.maxCost)}))`);
   if (f.accessible) w.push(`array_length(e.accessibility, 1) > 0`);
   if (f.alcoholFree) w.push('e.alcohol_free = true');
   if (f.family) w.push('e.family_friendly = true');

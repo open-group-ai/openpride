@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Accessibility, ArrowLeft, Bookmark, BookmarkCheck, CalendarPlus, Clock, ExternalLink, Globe2, MapPin, Share2, ShieldCheck, Ticket, Users } from 'lucide-react';
-import { del, post, put, uuid } from '../lib/api';
+import { Accessibility, ArrowLeft, Bell, BellRing, Bookmark, BookmarkCheck, CalendarPlus, Clock, ExternalLink, Globe2, MapPin, Share2, ShieldCheck, Ticket, Users } from 'lucide-react';
+import { del, get, post, put, uuid } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtDateTime, fmtRange } from '../lib/format';
-import type { EventDetail as Ev, Post, VolunteerRole } from '../lib/types';
+import { fmtDate, fmtDateTime, fmtRange } from '../lib/format';
+import type { EventDetail as Ev, Post, SeriesDate, SeriesSummary, VolunteerRole } from '../lib/types';
 import { EventBadges, priceLabel, sourceName } from '../components/EventCard';
 import { PostCard } from '../components/PostCard';
 import { ReportButton } from '../components/ReportDialog';
@@ -18,7 +18,7 @@ import { MapLinks } from './cities/shared';
 import { BeforeYouGo } from '../components/BeforeYouGo';
 import { CompareToggle } from './Compare';
 
-type Detail = { event: Ev; viewer: { rsvp: string | null; isOrganizer: boolean; saved: boolean }; waitlist: number; volunteerRoles: VolunteerRole[] };
+type Detail = { event: Ev; series?: SeriesSummary | null; viewer: { rsvp: string | null; isOrganizer: boolean; saved: boolean; followingSeries?: boolean }; waitlist: number; volunteerRoles: VolunteerRole[] };
 
 const ACCESS_IDS = ['step_free', 'accessible_toilet', 'sign_language', 'quiet_space', 'seating', 'captions'];
 
@@ -123,6 +123,49 @@ function Discussion({ eventId, published }: { eventId: string; published: boolea
   );
 }
 
+function dateLabel(d: Pick<SeriesDate, 'starts_at' | 'timezone' | 'all_day'>, locale: string, t: (k: string) => string) {
+  return d.all_day ? `${fmtDate(d.starts_at, locale, d.timezone)} · ${t('event.allDay')}` : fmtDateTime(d.starts_at, locale, d.timezone);
+}
+
+/** Other eligible dates of a recurring series, plus a private follow toggle. Each date keeps its own event URL. */
+function SeriesPanel({ s, following, onFollow, cancelled }: { s: SeriesSummary; following: boolean; onFollow: (v: boolean) => void; cancelled: boolean }) {
+  const { t, locale, user } = useApp();
+  const { run, pending } = useAction();
+  const [extra, setExtra] = useState<SeriesDate[]>([]);
+  const [cursor, setCursor] = useState<string | null | undefined>(undefined);
+  const shown = [...s.other_dates, ...extra];
+  async function more() {
+    const r = await run('more', () => get<{ dates: SeriesDate[]; next_cursor: string | null }>(`/series/${s.public_id}/dates${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`));
+    if (!r) return;
+    const seen = new Set(shown.map((x) => x.id));
+    setExtra((x) => [...x, ...r.dates.filter((d) => !seen.has(d.id))]);
+    setCursor(r.next_cursor);
+  }
+  async function toggle() {
+    const was = following;
+    onFollow(!was);
+    const r = await run('follow', () => (was ? del(`/me/series-follows/${s.public_id}`) : put(`/me/series-follows/${s.public_id}`, { alerts: 'in_app' })), was ? t('event.seriesUnfollowed') : t('event.seriesFollowed'));
+    if (!r) onFollow(was);
+  }
+  return (
+    <section className="card p-5 flex flex-col gap-3" aria-labelledby="series-h">
+      <div><h2 id="series-h" className="text-[17px] font-bold">{t('event.seriesTitle')}</h2>
+        <p className="text-[13px] text-sub">{t('event.seriesUpcoming', { n: s.upcoming_count } as any)}</p></div>
+      {cancelled && s.nearest_eligible && <p className="notice notice-warn text-[14px]" role="status">{t('event.seriesNearest', { date: dateLabel(s.nearest_eligible, locale, t) } as any)}{' '}
+        <Link to={`/events/${s.nearest_eligible.slug}`} className="link">{t('common.open')}</Link></p>}
+      {shown.length > 0 && <ul className="flex flex-col gap-1">
+        {shown.map((d) => <li key={d.id}><Link to={`/events/${d.slug}`} className="link text-[15px]">{dateLabel(d, locale, t)}</Link></li>)}
+      </ul>}
+      {cursor !== null && s.upcoming_count > shown.length + 1 && <button type="button" className="btn btn-sm btn-ghost self-start" disabled={pending === 'more'} onClick={more}>{t('event.seriesMore')}</button>}
+      {user ? <>
+        <button type="button" className="btn btn-sm btn-outline self-start" aria-pressed={following} disabled={pending === 'follow'} onClick={toggle}>
+          {following ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}{following ? t('event.seriesFollowing') : t('event.seriesFollow')}</button>
+        <p className="hint">{t('event.seriesFollowHint')}</p>
+      </> : null}
+    </section>
+  );
+}
+
 export default function EventDetail() {
   const { slug } = useParams();
   const { t, locale, user, toast } = useApp();
@@ -219,6 +262,7 @@ export default function EventDetail() {
               {e.also_listed_by.map((s, i) => <span key={s.name}>{i > 0 && ', '}{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="link">{s.name}</a> : s.name}</span>)}</p>}
             <p className="text-sub">{t('event.safetyHint')} <Link to="/safety" className="link">{t('footer.safety')}</Link></p>
           </div>
+          {d.series && <SeriesPanel s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
           <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />
         </aside>
       </div>

@@ -13,7 +13,7 @@ export type Me = {
 export type EventItem = {
   id: string; slug: string; title: string; summary: string; category: string; starts_at: string; ends_at: string | null; timezone: string;
   venue_name: string | null; city: string; country: string; lat: number | null; lng: number | null; status: string; visibility: string;
-  accessibility: string[]; age_suitability: string; is_free: boolean; cost_min: number | string | null; cost_max: number | string | null; currency: string;
+  accessibility: string[]; age_suitability: string; is_free: boolean; price_status?: 'free' | 'paid' | 'unknown'; all_day?: boolean; series_public_id?: string | null; cost_min: number | string | null; cost_max: number | string | null; currency: string;
   alcohol_free: boolean; family_friendly: boolean; languages: string[]; capacity: number | null; ticket_url: string | null; source_url: string | null;
   source_kind: string; image_url: string | null; image_alt: string | null; last_verified_at: string | null; is_demo: boolean;
   cancel_reason: string | null; rescheduled_from: string | null; org_name: string | null; org_slug: string | null; org_verification: string | null;
@@ -22,6 +22,12 @@ export type EventItem = {
 
 export type EventDetail = EventItem & { description: string; org_id: string | null; address_private: string | null; has_private_address: boolean;
   volunteer_shift_cap?: number | null; stale_unlisted?: boolean; also_listed_by?: { name: string; url: string | null; last_seen_at: string }[]; practical?: import('@openpride/shared/src/practical.ts').PracticalSummary | null };
+
+export type SeriesDate = { id: string; slug: string; starts_at: string; ends_at: string | null; timezone: string; all_day?: boolean; venue_name: string | null;
+  price_status?: 'free' | 'paid' | 'unknown'; is_free: boolean; cost_min: number | string | null; currency: string | null; rescheduled_from: string | null };
+export type SeriesSummary = { public_id: string; title: string; upcoming_count: number; next: SeriesDate | null; other_dates: SeriesDate[]; nearest_eligible?: SeriesDate | null };
+export type SeriesFollow = { public_id: string; title: string; alerts: 'in_app' | 'none'; muted: boolean; created_at: string;
+  next: { slug: string; starts_at: string; timezone: string; all_day: boolean; city: string } | null };
 
 export type VolunteerRole = { id: string; title: string; description: string; shift_start: string | null; shift_end: string | null; slots: number; filled: number; mine?: boolean };
 

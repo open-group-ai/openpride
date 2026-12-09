@@ -155,3 +155,41 @@ The needs shortlist is deterministic. Concierge model inference is not used for 
 ### Skipped checks
 - Signed-in moderator review on production: there is no production moderator test account, and destructive tests on production are not allowed.
 - Physical-device checks.
+
+## Execution Handoff — Pending (2026-12-09, pass 2)
+
+**State:** PENDING. Every item that needs no human is now done. Only these remain, and each needs a person or an external party: the physical-device App Review recording and the single Resolution Center reply (with resubmission), the AgendaLX terms review by an accountable admin, partner contracts, store publishing for the native builds, and real organizer facts in production.
+
+### Delivered in pass 2
+- **Web:** raw accessibility machine tags are hidden on event and place pages. [#91](https://github.com/open-group-ai/openpride/pull/91), release [#92](https://github.com/open-group-ai/openpride/pull/92), production `7f0dc1e` healthy. Dev: 9/9 page checks (EN/PT-PT/ES) show no raw tokens.
+- **iOS (OP-IOS-016):** native Before you go, [openpride-ios #8](https://github.com/open-group-ai/openpride-ios/pull/8), develop `34e4f6a`.
+  - mac128 simulator: OpenPrideTests 112/112, BeforeYouGoUITests 4/4 (light and dark at default and AX XL text sizes; one VoiceOver element per row).
+  - Screenshots are in `docs/screenshots/before-you-go/`.
+- **Android (OP-AND-F01):** native Before you go, [openpride-android #4](https://github.com/open-group-ai/openpride-android/pull/4), develop `6c3d100`.
+  - Unit tests 33/33; lint has 0 errors.
+  - Checked on the op35 emulator against the dev event: each row is one TalkBack node with its status in words, and dark mode at font scale 2.0 wraps cleanly.
+- **Blocker fixes:**
+  - The emulator could not start because the `ubuntu` user lacked `/dev/kvm` access; added the user to the `kvm` group.
+  - mac128 `devicectl` timed out waiting for CoreDeviceService; restarting the service fixed it, and devices list again.
+- **§2 App Review:**
+  - The live App Review Notes no longer claim Agenda Cultural de Lisboa, which is inactive while production serves 0 events. Written through the ASC API on review detail `e2d5bbfa-…` and read back. The remaining Notes are accurate.
+  - The reviewer account logs in on production (`/api/v1/auth/login` returns 200, role `member` only).
+  - The response draft is corrected to disclose the Concierge AI assistant and to drop the AgendaLX rights line ([docs-dev-openpride a7767c3](https://github.com/open-group-ai/docs-dev-openpride/commit/a7767c3)).
+- **Records:**
+  - Drive Web, iOS and Android logs updated in place and read back byte-identical.
+  - FEATURES `57e2cd7`; release note addendum `e73b53e`.
+
+### Why the remaining items stay PENDING (evidence)
+- **Physical recording:** after its restart, mac128 `devicectl list devices` shows only simulators, and `system_profiler` shows no iPhone or iPad on USB. mac48 SSH times out (100.96.168.109:22). Remote Desktop Commander lists only Linux servers and one Windows host, offline for 1067 h. No authorized device lab exists. §2 requires a release-matched recording from a physical device, so a simulator recording cannot substitute.
+- **Resolution Center reply:** this depends on the recording and its timecodes. Per §2 it must be one reply through the ASC web UI after the evidence exists.
+- **AgendaLX:** activation requires an accountable human admin to review the source terms in City Launch Studio (human-only decision).
+- **Partners and stores:** OpenParty #365 and OpenMedia #720 contracts, the Chrome Web Store publisher, and Android signing/publisher stay with their owners. The native views ship with the next store builds.
+
+### Exact next actions
+1. **Owner, with an iPhone (and an iPad, since the target supports both):**
+   1. Accept the TestFlight invite for "OpenPride review QA (internal)" and install build 202612060001.
+   2. Record the §2 flows from the home screen.
+   3. Fill the timecodes into the draft.
+   4. Send one reply in the Resolution Center and resubmit.
+2. **Admin:** review the AgendaLX terms. Only then activate the source and verify production events. If AgendaLX is used, re-add its attribution to the Notes.
+3. **Next iOS and Android builds:** include OP-IOS-016 and OP-AND-F01 and verify them on physical devices.
