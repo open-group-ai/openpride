@@ -3,6 +3,7 @@ import { pool, q } from '../db.ts';
 import { aiConfigured, inferenceDisabled } from '../ai/gateway.ts';
 import { pushConfigured } from './push.ts';
 import { uniqueSlug } from './security.ts';
+import { eventbriteCapability } from './eventbrite.ts';
 
 /**
  * Integration registry with honest capability status. Every app owns its data; we only use
@@ -108,6 +109,10 @@ export async function checkIntegrations() {
   const cc = connectorCapabilities(pushConfigured());
   await writeApp('connectors', cc.status, cc.rows,
     'Standards-based member connectors: private calendar subscription (iCalendar) and Web Push (VAPID). Apple services need Apple credentials that are not configured.');
+
+  const eb = eventbriteCapability(!!config.eventbrite.token, null);
+  await writeApp('eventbrite', eb.status, [{ capability: 'org_events_read', status: eb.status, detail: eb.detail }],
+    'Read-only Eventbrite organization events for steward source imports. Unlisted, private, password or invite-only events are excluded.');
 
   for (const [app, detail] of [
     ['opencare', 'Optional chosen-family circles. No member-consented linking contract verified yet.'],
