@@ -7,6 +7,7 @@ import { searchEvents } from '../lib/discovery.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
 import { practicalEnabled, practicalFor, practicalHealth } from '../lib/practical.ts';
 import { canEditEvent } from './organize.ts';
+import { geoOptional } from '../lib/attendance.ts';
 
 /* OP-EVO-2026-12-09-01 §3: compare up to three published options, rules-based shortlist, organizer attestations, admin health. */
 
@@ -20,7 +21,7 @@ export function practicalRoutes(app: FastifyInstance) {
     const raw = String((req.query as any).ids ?? '').split(',').map((s) => s.trim()).filter(Boolean);
     const ids = [...new Set(raw)];
     if (!ids.length || ids.length > PRACTICAL_COMPARE_MAX || !ids.every(isUuid)) return reply.code(400).send({ error: 'invalid_ids', max: PRACTICAL_COMPARE_MAX });
-    const rows = (await searchEvents({ ids, limit: PRACTICAL_COMPARE_MAX })).filter((e: any) => e.status === 'published');
+    const rows = (await searchEvents({ ids, limit: PRACTICAL_COMPARE_MAX, geoOptional: geoOptional(req.headers) })).filter((e: any) => e.status === 'published');
     const practical = await practicalFor(rows as any);
     // Keep the requested order; ids that are no longer published are reported, not silently dropped.
     const events = ids.map((id) => rows.find((r: any) => r.id === id)).filter(Boolean).map((e: any) => ({ ...e, practical: practical.get(e.id) }));

@@ -131,7 +131,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   if (ai && (events.length || resources.length || news.length)) {
     try {
       const listing = [
-        ...events.map((e) => `EVENT ${e.title} | ${e.category} | ${e.city} | ${e.starts_at} | ${e.is_free ? 'free' : `from ${e.cost_min ?? '?'} ${e.currency}`}${e.is_demo ? ' | DEMO' : ''}`),
+        ...events.map((e) => `EVENT ${e.title} | ${e.category} | ${e.city ?? 'online'} | ${e.starts_at} | ${e.is_free ? 'free' : `from ${e.cost_min ?? '?'} ${e.currency}`}${e.is_demo ? ' | DEMO' : ''}`),
         ...resources.map((r) => `RESOURCE ${r.name} | ${r.category} | ${r.geography}`),
         ...news.map((n) => `NEWS ${n.title} | ${n.source_name}`),
       ].join('\n');

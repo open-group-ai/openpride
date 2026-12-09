@@ -125,7 +125,7 @@ function PlanCard({ plan, onEdit, reload }: { plan: Plan; onEdit: () => void; re
             <li key={e.id} className="flex items-center justify-between gap-3 rounded-[14px] bg-bg2 px-4 py-2">
               <div className="min-w-0">
                 <Link to={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</Link>
-                <p className="text-sub text-[13px]">{fmtDateTime(e.starts_at, locale, e.timezone)} · {e.city}{e.status === 'cancelled' ? ` · ${t('me.calendar.cancelled')}` : ''}</p>
+                <p className="text-sub text-[13px]">{fmtDateTime(e.starts_at, locale, e.timezone)} · {e.city ?? t('attend.placeOnline')}{e.status === 'cancelled' ? ` · ${t('me.calendar.cancelled')}` : ''}</p>
               </div>
               {plan.owner && (
                 <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={t('me.plans.removeEvent', { title: e.title })} disabled={pending === `rm:${e.id}`} onClick={() => removeEvent(e.id)}>

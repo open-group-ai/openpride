@@ -12,6 +12,8 @@ export type EventFilters = {
   attend?: 'online' | 'in_person' | 'hybrid';
   /** Opt-in viewer-zone basis: `from`..`toExclusive` is a half-open UTC range; start-time windows use `viewerTz`. */
   toExclusive?: string; viewerTz?: string;
+  /** Include online-only occurrences (no city). Off for clients that assume a venue; see geoOptional(). */
+  geoOptional?: boolean;
 };
 
 /** Public columns only: never exposes address_private or attendee data. */
@@ -27,6 +29,7 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   const w = [`e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
   if (isProd) w.push('e.is_demo = false');
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  if (!f.geoOptional) w.push('e.city IS NOT NULL');
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
   if (f.q) w.push(`(op_fold(e.title) LIKE op_fold(${p(`%${f.q}%`)}) OR op_fold(e.summary) LIKE op_fold($${params.length}) OR op_fold(e.city) LIKE op_fold($${params.length}))`);
   if (f.city) w.push(`lower(e.city) = lower(${p(f.city)})`);

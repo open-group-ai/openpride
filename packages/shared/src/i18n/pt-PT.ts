@@ -725,6 +725,9 @@ export const pt = {
     "nearbyTitle": "Outras cidades com eventos"
   },
   "attend": {
+    "onlineOnly": "Apenas online (sem local)",
+    "onlineOnlyHint": "Não é mostrada cidade, mapa nem morada. Depois de guardar, indique como se inscrever em Formas de participar.",
+    "placeOnline": "Online",
     "editHint": "Descreve cada forma de participar. Liga só a página pública de inscrição; os links de reunião ficam contigo e com quem participa.",
     "urlHint": "Página pública de inscrição (nunca um link para entrar no Zoom/Meet/Teams).",
     "cutoffHint": "Fuso horário do evento: {tz}",

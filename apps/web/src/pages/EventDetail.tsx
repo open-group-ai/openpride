@@ -229,14 +229,16 @@ export default function EventDetail() {
           <div className="card card-shadow p-5 flex flex-col gap-4">
             <div className="flex gap-3"><Clock size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
               <div><p className="font-semibold">{fmtRange(e.starts_at, e.ends_at, locale, e.timezone)}</p><p className="text-[13px] text-sub">{t('event.timezone', { tz: e.timezone })}</p></div></div>
-            <div className="flex gap-3"><MapPin size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
+            {!e.city ? <div className="flex gap-3"><Globe2 size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
+              <p className="font-semibold">{t('attend.placeOnline')}</p></div>
+            : <div className="flex gap-3"><MapPin size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
               <div>
                 <p className="font-semibold">{e.venue_name || e.city}</p>
                 <p className="text-[14px] text-sub">{e.city}, {e.country}</p>
                 {e.lat != null && e.lng != null && <MapLinks lat={e.lat} lng={e.lng} label={e.venue_name || e.city} className="mt-1" />}
                 {e.address_private ? <p className="text-[14px] mt-1"><span className="badge badge-ok mr-1">{t('event.privateAddress')}</span>{e.address_private}</p>
                   : e.has_private_address ? <p className="hint mt-1">{t('event.addressHidden')}</p> : null}
-              </div></div>
+              </div></div>}
             <div className="flex gap-3"><Ticket size={20} className="text-accent shrink-0 mt-0.5" aria-hidden /><p className="font-semibold">{priceLabel(e, locale, t)}</p></div>
             <div className="flex gap-3"><Users size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
               <p className="text-[15px]">{e.capacity ? t('event.goingOfCapacity', { n: e.going_count, cap: e.capacity }) : t('event.goingCount', { n: e.going_count })}{d.waitlist > 0 ? ` · ${t('event.waitlistCount', { n: d.waitlist })}` : ''}</p></div>

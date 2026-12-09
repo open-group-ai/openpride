@@ -12,7 +12,7 @@ export function icsForEvents(events: any[], name = 'OpenPride') {
     const end = e.ends_at ? new Date(e.ends_at) : new Date(start.getTime() + 2 * 3600_000);
     lines.push('BEGIN:VEVENT', `UID:${e.id}@openpride.run`, `DTSTAMP:${dt(new Date())}`, `DTSTART:${dt(start)}`, `DTEND:${dt(end)}`,
       fold(`SUMMARY:${esc(e.title)}${e.status === 'cancelled' ? ' (cancelled)' : ''}`),
-      fold(`LOCATION:${esc([e.venue_name, e.city].filter(Boolean).join(', '))}`),
+      fold(`LOCATION:${esc([e.venue_name, e.city].filter(Boolean).join(', ') || 'Online')}`),
       fold(`DESCRIPTION:${esc(`${e.summary ?? ''}\n${config.publicUrl}/events/${e.slug}`)}`),
       `URL:${config.publicUrl}/events/${e.slug}`, `STATUS:${e.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT');
   }

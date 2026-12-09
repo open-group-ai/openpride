@@ -89,7 +89,7 @@ export default function Compare() {
                     <dl className="text-[14px] flex flex-col gap-1">
                       <div><dt className="sr-only">{t('practical.when')}</dt><dd>{fmtRange(e.starts_at, e.ends_at, locale, e.timezone)}</dd></div>
                       <div><dt className="sr-only">{t('practical.price')}</dt><dd>{t('practical.price')}: {priceLabel(e, locale, t)}</dd></div>
-                      <div className="text-sub"><dd>{e.venue_name || e.city}</dd></div>
+                      <div className="text-sub"><dd>{e.venue_name || e.city || t('attend.placeOnline')}</dd></div>
                     </dl>
                     <ul className="flex flex-col gap-1.5 text-[14px]">
                       {fields.map((f) => {

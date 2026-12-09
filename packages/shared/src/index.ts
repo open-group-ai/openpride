@@ -79,8 +79,9 @@ export const eventInputSchema = z.object({
   endsAt: z.string().datetime({ offset: true }).nullable().optional(),
   timezone: z.string().min(1).max(64),
   venueName: z.string().trim().max(140).nullable().optional(),
-  city: z.string().trim().min(1).max(80),
-  country: z.string().trim().length(2),
+  /** Omit both city and country for an online-only occurrence (no placeholder, no false host city). */
+  city: z.string().trim().min(1).max(80).nullable().optional(),
+  country: z.string().trim().length(2).nullable().optional(),
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
   addressPrivate: z.string().trim().max(240).nullable().optional(),
@@ -100,6 +101,9 @@ export const eventInputSchema = z.object({
   orgId: z.string().uuid().nullable().optional(),
   imageUrl: z.string().url().max(500).nullable().optional(),
   imageAlt: z.string().max(240).nullable().optional(),
+}).superRefine((d, ctx) => {
+  if (!d.city !== !d.country) ctx.addIssue({ code: 'custom', path: [d.city ? 'country' : 'city'], message: 'city_country_pair' });
+  if (!d.city && (d.venueName || d.lat != null || d.lng != null || d.addressPrivate)) ctx.addIssue({ code: 'custom', path: ['city'], message: 'place_needs_city' });
 });
 export type EventInput = z.infer<typeof eventInputSchema>;
 

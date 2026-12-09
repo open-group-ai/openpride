@@ -54,6 +54,18 @@ export function deriveFormat(options: Pick<AttendanceOption, 'mode' | 'status'>[
   return set.has('in_person') && set.has('online') ? 'hybrid' : set.has('online') ? 'online' : 'in_person';
 }
 
+/** An online-only occurrence always carries its online option; facts stay unknown until the host states them. */
+export async function ensureOnlineOption(eventId: string, c: Q = pool) {
+  await c.query(`INSERT INTO event_attendance_options(event_id, mode, source) VALUES ($1, 'online', 'organizer') ON CONFLICT (event_id, mode) DO NOTHING`, [eventId]);
+  await c.query(`DELETE FROM event_attendance_options WHERE event_id = $1 AND mode = 'in_person'`, [eventId]);
+}
+
+/** Clients that understand events without a physical place send `x-op-geo: optional`. Older clients assume a venue city,
+ * so online-only rows (city IS NULL) are withheld from them until they upgrade (§3 Geography). */
+export function geoOptional(headers: Record<string, unknown> | undefined) {
+  return headers?.['x-op-geo'] === 'optional';
+}
+
 export async function optionsFor(eventIds: string[], c: Q = pool): Promise<Map<string, AttendanceOption[]>> {
   const out = new Map<string, AttendanceOption[]>();
   if (!eventIds.length) return out;

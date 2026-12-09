@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Accessibility, Baby, CupSoda, MapPin } from 'lucide-react';
+import { Accessibility, Baby, CupSoda, Globe2, MapPin } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { dayParts, fmtDateTime, fmtMoney } from '../lib/format';
 import type { EventItem } from '../lib/types';
@@ -52,8 +52,8 @@ export function EventCard({ e, compact, note }: { e: EventItem; compact?: boolea
           <time dateTime={e.starts_at}>{fmtDateTime(e.starts_at, locale, e.timezone)}</time>
         </p>
         <p className="text-sub text-[14px] flex items-center gap-1 min-w-0">
-          <MapPin size={14} aria-hidden className="shrink-0" />
-          <span className="truncate">{[e.venue_name, e.city].filter(Boolean).join(' · ')}</span>
+          {e.city ? <MapPin size={14} aria-hidden className="shrink-0" /> : <Globe2 size={14} aria-hidden className="shrink-0" />}
+          <span className="truncate">{e.city ? [e.venue_name, e.city].filter(Boolean).join(' · ') : t('attend.placeOnline')}</span>
         </p>
         {!compact && e.summary && <p className="text-[14px] line-clamp-2 mt-1">{e.summary}</p>}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[13px] text-sub">

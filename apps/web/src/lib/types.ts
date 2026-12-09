@@ -15,7 +15,7 @@ export type EventItem = {
   /** Ways to attend (§3): derived format and the public option facts. */
   format?: 'unknown' | 'in_person' | 'online' | 'hybrid'; attendance_options?: AttendOption[];
   id: string; slug: string; title: string; summary: string; category: string; starts_at: string; ends_at: string | null; timezone: string;
-  venue_name: string | null; city: string; country: string; lat: number | null; lng: number | null; status: string; visibility: string;
+  venue_name: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null; status: string; visibility: string;
   accessibility: string[]; age_suitability: string; is_free: boolean; price_status?: 'free' | 'paid' | 'unknown'; all_day?: boolean; series_public_id?: string | null; cost_min: number | string | null; cost_max: number | string | null; currency: string;
   alcohol_free: boolean; family_friendly: boolean; languages: string[]; capacity: number | null; ticket_url: string | null; source_url: string | null;
   source_kind: string; image_url: string | null; image_alt: string | null; last_verified_at: string | null; is_demo: boolean;
