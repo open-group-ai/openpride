@@ -1,6 +1,6 @@
 # OpenPride — Find the next meeting and follow a series privately
 
-**OP-EVO-2026-12-09-02 · Pending · 9 December 2026**
+**OP-EVO-2026-12-09-02 · Active · 9 December 2026**
 
 Product https://openpride.run · Integration branch https://github.com/open-group-ai/openpride/tree/develop
 
