@@ -32,6 +32,7 @@ export function filtersFrom(qs: any): EventFilters {
     language: qs.language || undefined, bbox: bbox && bbox.length === 4 && bbox.every(Number.isFinite) ? (bbox as any) : undefined,
     limit: qs.limit ? Number(qs.limit) : undefined, offset: qs.offset ? Number(qs.offset) : undefined,
     attend: ['online', 'in_person', 'hybrid'].includes(qs.attend) ? qs.attend : undefined,
+    alsoOnline: qs.alsoOnline === 'true' || undefined,
     ...viewerBasis(qs),
   };
 }

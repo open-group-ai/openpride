@@ -709,6 +709,10 @@ export const en: Messages = {
     "timezone": "Time zone for dates",
     "timezoneHint": "Choose it yourself; we never ask for your location.",
     "maxCostHint": "Events without a stated price are included and marked “price not stated”.",
+    "alsoOnline": "Also look online",
+    "alsoOnlineChip": "Also online",
+    "remoteTitle": "Online, hosted elsewhere",
+    "remoteHint": "These take place online. The host's city is not a place you need to travel to.",
     "guestHint": "You do not need an account to see events. We only ask for one to save a private plan, follow or collaborate.",
     "why": {
       "lead": "Why these appear:",

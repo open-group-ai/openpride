@@ -709,6 +709,10 @@ export const es: Messages = {
     "timezone": "Zona horaria de las fechas",
     "timezoneHint": "Elígela tú; nunca pedimos tu ubicación.",
     "maxCostHint": "Los eventos sin precio indicado también aparecen, marcados como «precio no indicado».",
+    "alsoOnline": "Buscar también en línea",
+    "alsoOnlineChip": "También en línea",
+    "remoteTitle": "En línea, organizado en otro lugar",
+    "remoteHint": "Estos se celebran en línea. La ciudad de la organización no es un lugar al que tengas que ir.",
     "guestHint": "No necesitas cuenta para ver eventos. Solo la pedimos para guardar un plan privado, seguir o colaborar.",
     "why": {
       "lead": "Por qué aparecen:",
