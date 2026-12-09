@@ -220,7 +220,9 @@ export default function Concierge() {
     setErr(null); setBusy(true); setInput('');
     setMsgs((m) => [...m, { id: nid(), role: 'user', text: message }]);
     try {
-      const r = await post<ConciergeResult>('/concierge', { message, locale, ...(runId ? { runId } : {}) });
+      // The zone only resolves "my time" for this request; the API never stores it.
+      const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
+      const r = await post<ConciergeResult>('/concierge', { message, locale, ...(tz ? { tz } : {}), ...(runId ? { runId } : {}) });
       setRunId(r.runId);
       setMsgs((m) => [...m, { id: nid(), role: 'assistant', text: r.reply, ai: r.ai, result: r, runId: r.runId }]);
     } catch (e) {

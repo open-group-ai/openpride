@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
 import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
+import { validTz } from '../lib/attendance.ts';
 import { one, q } from '../db.ts';
 
 /* ------------------------------------------------------------------ */
@@ -24,6 +25,33 @@ const intentSchema = z.object({
   resource_category: z.string().nullable().optional(),
 });
 export type Intent = z.infer<typeof intentSchema>;
+
+const NUM_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  uma: 1, duas: 2, 'três': 3, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12,
+  una: 1, dos: 2, cuatro: 4, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12 };
+
+export type AttendHints = { attend: 'online' | 'in_person' | 'hybrid' | null; startAfter: string | null; viewerBasis: boolean };
+/**
+ * Deterministic reading of how and when someone wants to take part (§3 Concierge step 1). Applied whether or not a model
+ * is available, so filters never depend on inference. A bare hour 1–11 ("after seven") means the evening (19:00) and is
+ * always shown back to the member before results.
+ */
+export function attendHints(msg: string): AttendHints {
+  const m = msg.toLowerCase();
+  const attend = /h[ií]brid/.test(m) ? 'hybrid'
+    : /\bonline\b|\bvirtual|en l[ií]nea|\bremot[oa]s?\b|\bremote(ly)?\b|à distância|a distancia/.test(m) ? 'online'
+    : /in[ -]person|presencial/.test(m) ? 'in_person' : null;
+  const viewerBasis = /\bmy time\b|my time ?zone|minha hora|meu fuso|mi hora|mi zona horaria/.test(m);
+  const at = m.match(/\b(?:after|from|depois das?|a partir das?|despu[eé]s de las?|desde las?)\s+(\d{1,2}|[a-zçêíé]{3,7})(?:[:h.](\d{2}))?\s*(am|pm|h)?(?![\p{L}\d])/u);
+  let startAfter: string | null = null;
+  if (at) {
+    let h = /^\d+$/.test(at[1]) ? Number(at[1]) : NUM_WORDS[at[1]] ?? NaN;
+    const min = at[2] ? Number(at[2]) : 0;
+    if (at[3] === 'pm' && h < 12) h += 12; else if (at[3] === 'am' && h === 12) h = 0; else if (!at[3] && h >= 1 && h <= 11) h += 12;
+    if (Number.isInteger(h) && h >= 0 && h <= 23 && min <= 59) startAfter = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  }
+  return { attend, startAfter, viewerBasis };
+}
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
@@ -70,9 +98,13 @@ export type ConciergeResult = {
   reply: string; intent: Intent; ai: boolean;
   events: any[]; resources: any[]; news: any[];
   proposedActions: ProposedAction[]; missing: string[]; steps: { label: string; ok: boolean }[];
+  /** What was applied, shown back to the member (never the zone itself). */
+  resolved?: { attend: AttendHints['attend']; start_after: string | null; time_basis: 'viewer' | 'event_local' };
+  /** One named relaxation for an empty result, with its previewed effect. */
+  relaxation?: { kind: 'any_time' | 'any_price'; count: number } | null;
 };
 
-export async function runConcierge(message: string, ctx: { locale: string; city?: string; userId?: string | null }): Promise<ConciergeResult> {
+export async function runConcierge(message: string, ctx: { locale: string; city?: string; userId?: string | null; tz?: string }): Promise<ConciergeResult> {
   const steps: { label: string; ok: boolean }[] = [];
   let intent: Intent; let ai = true;
   const today = new Date().toISOString().slice(0, 10);
@@ -89,16 +121,27 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   }
 
   const { from, to } = resolveDates(intent);
+  const hints = attendHints(message);
+  const tz = ctx.tz && validTz(ctx.tz) ? ctx.tz : undefined;
+  // Online searches read times in the member's zone when it is known; "my time" without a zone asks for it.
+  const viewer = !!tz && (hints.viewerBasis || hints.attend === 'online');
+  let relaxation: ConciergeResult['relaxation'] = null;
   let events: any[] = []; let resources: any[] = []; let news: any[] = [];
   if (['plan', 'discover_events', 'other'].includes(intent.intent)) {
     const cats = (intent.categories ?? []).filter((c) => (EVENT_CATEGORIES as readonly string[]).includes(c));
-    const base = { city: intent.city ?? undefined, from, to, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
-      family: intent.family, alcoholFree: intent.alcohol_free, limit: 6 };
-    events = cats.length
-      ? (await Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...base, category })))).flat()
-      : await searchEvents(base);
-    if (!events.length && intent.city) events = await searchEvents({ ...base, city: undefined, limit: 4 });
-    events = dedupeById(events).slice(0, 6);
+    const online = hints.attend === 'online';
+    const base = { city: online ? undefined : intent.city ?? undefined, from, to, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
+      family: intent.family, alcoholFree: intent.alcohol_free, limit: 6, geoOptional: true, attend: hints.attend ?? undefined,
+      startAfter: hints.startAfter ?? undefined, viewerTz: viewer ? tz : undefined };
+    const run = (b: typeof base) => (cats.length ? Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...b, category }))).then((r) => r.flat()) : searchEvents(b));
+    events = await run(base);
+    if (!events.length && intent.city && !online) events = await searchEvents({ ...base, city: undefined, limit: 4 });
+    if (!events.length && hints.attend) {
+      // Preview exactly one relaxation; the requested mode stays a hard limit.
+      if (base.startAfter) relaxation = { kind: 'any_time', count: (await run({ ...base, startAfter: undefined })).length };
+      else if (base.free) relaxation = { kind: 'any_price', count: (await run({ ...base, free: undefined })).length };
+    }
+    events = dedupeById(events).sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || String(a.id).localeCompare(String(b.id))).slice(0, 6);
     steps.push({ label: 'searched_events', ok: true });
   }
   if (intent.intent === 'find_resources' || /crisis|suic|danger|emergên|emergenc/.test(message.toLowerCase())) {
@@ -112,7 +155,8 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   }
 
   const missing: string[] = [];
-  if (['plan', 'discover_events'].includes(intent.intent) && !intent.city) missing.push('city');
+  if (['plan', 'discover_events'].includes(intent.intent) && !intent.city && hints.attend !== 'online') missing.push('city');
+  if (hints.viewerBasis && !tz) missing.push('timezone');
   if (intent.intent === 'plan' && intent.budget_max == null && !intent.free_only) missing.push('budget');
 
   const proposedActions: ProposedAction[] = [];
@@ -127,7 +171,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   }
 
   // Explanation: AI may only reference items we retrieved; deterministic fallback otherwise.
-  let reply = deterministicReply(ctx.locale, intent, events, resources, news, missing);
+  let reply = deterministicReply(ctx.locale, intent, events, resources, news, missing, { hints, viewer, relaxation });
   if (ai && (events.length || resources.length || news.length)) {
     try {
       const listing = [
@@ -138,11 +182,13 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
       const text = await infer('concierge.explain',
         `You are Pride Concierge, OpenPride's assistant. Write in ${langName(ctx.locale)}. In at most 90 words, explain briefly why the listed items match the request. Mention only listed items; never invent events, venues, prices, availability or bookings. Do not claim anything was booked or saved. If items are marked DEMO, say they are demo examples. If the user may be in danger, point them to the listed support resources and local emergency services. ${UNTRUSTED_NOTE}`,
         `Request: ${wrapUntrusted(message)}\nItems:\n${listing}${missing.length ? `\nMissing info to ask for: ${missing.join(', ')}` : ''}`, { maxTokens: 220, userId: ctx.userId });
-      if (text.trim()) reply = text.trim();
+      // The applied mode and time basis stay visible even when a model explains the matches.
+      if (text.trim()) reply = hints.attend || hints.startAfter ? `${reply.split('. ')[0].replace(/\.$/, '')}. ${text.trim()}` : text.trim();
       steps.push({ label: 'explained_matches', ok: true });
     } catch { steps.push({ label: 'explained_matches', ok: false }); }
   }
-  return { reply, intent, ai, events, resources, news, proposedActions, missing, steps };
+  return { reply, intent, ai, events, resources, news, proposedActions, missing, steps, relaxation,
+    resolved: { attend: hints.attend, start_after: hints.startAfter, time_basis: viewer ? 'viewer' : 'event_local' } };
 }
 
 function dedupeById<T extends { id: string }>(a: T[]) { const s = new Set<string>(); return a.filter((x) => (s.has(x.id) ? false : (s.add(x.id), true))); }
@@ -150,16 +196,29 @@ const langName = (l: string) => (l.startsWith('pt') ? 'European Portuguese' : l.
 const planTitle = (l: string, city?: string | null) =>
   (l.startsWith('pt') ? 'Plano de fim de semana' : l.startsWith('es') ? 'Plan de fin de semana' : 'Weekend plan') + (city ? ` · ${city}` : '');
 
-function deterministicReply(locale: string, intent: Intent, events: any[], resources: any[], news: any[], missing: string[]) {
+function deterministicReply(locale: string, intent: Intent, events: any[], resources: any[], news: any[], missing: string[],
+  x: { hints?: AttendHints; viewer?: boolean; relaxation?: ConciergeResult['relaxation'] } = {}) {
   const L = locale.startsWith('pt') ? 0 : locale.startsWith('es') ? 1 : 2;
   const t = (pt: string, es: string, en: string) => [pt, es, en][L];
   const parts: string[] = [];
+  const h = x.hints;
+  if (h?.attend || h?.startAfter) {
+    // State the applied mode and time basis before results (§3 step 1).
+    const mode = h.attend === 'online' ? t(' online', ' en línea', ' online') : h.attend === 'hybrid' ? t(' híbridos', ' híbridos', ' hybrid') : h.attend === 'in_person' ? t(' presenciais', ' presenciales', ' in-person') : '';
+    const when = !h.startAfter ? '' : x.viewer ? t(` a começar depois das ${h.startAfter} na tua hora`, ` que empiezan después de las ${h.startAfter} en tu hora`, ` starting after ${h.startAfter} your time`)
+      : t(` a começar depois das ${h.startAfter} (hora local do evento)`, ` que empiezan después de las ${h.startAfter} (hora local del evento)`, ` starting after ${h.startAfter} (event local time)`);
+    parts.push(L === 2 ? `Looking for${mode} events${when}.` : t(`A procurar eventos${mode}${when}.`, `Buscando eventos${mode}${when}.`, ''));
+  }
   if (events.length === 1) parts.push(t('Encontrei 1 evento que corresponde.', 'Encontré 1 evento que coincide.', 'I found 1 matching event.'));
   else if (events.length) parts.push(t(`Encontrei ${events.length} eventos que correspondem.`, `Encontré ${events.length} eventos que coinciden.`, `I found ${events.length} matching events.`));
   else if (['plan', 'discover_events', 'other'].includes(intent.intent)) parts.push(t('Ainda não há eventos publicados que correspondam a este pedido.', 'Todavía no hay eventos publicados que coincidan con esta solicitud.', 'There are no published events matching this request yet.'));
   if (resources.length) parts.push(t(`Encontrei ${resources.length} recursos verificados.`, `Encontré ${resources.length} recursos verificados.`, `I found ${resources.length} verified resources.`));
   if (news.length) parts.push(t(`Aqui estão ${news.length} notícias recentes com fonte.`, `Aquí tienes ${news.length} noticias recientes con fuente.`, `Here are ${news.length} recent sourced stories.`));
   if (missing.includes('city')) parts.push(t('Em que cidade?', '¿En qué ciudad?', 'Which city?'));
+  if (x.relaxation) parts.push(x.relaxation.kind === 'any_time'
+    ? t(`Sem limite de hora: ${x.relaxation.count} resultado(s).`, `Sin límite de hora: ${x.relaxation.count} resultado(s).`, `Without the time limit: ${x.relaxation.count} result(s).`)
+    : t(`Incluindo eventos pagos: ${x.relaxation.count} resultado(s).`, `Incluyendo eventos de pago: ${x.relaxation.count} resultado(s).`, `Including paid events: ${x.relaxation.count} result(s).`));
+  if (missing.includes('timezone')) parts.push(t('Em que fuso horário estás?', '¿En qué zona horaria estás?', 'Which time zone are you in?'));
   if (missing.includes('budget')) parts.push(t('Qual é o orçamento por pessoa?', '¿Cuál es el presupuesto por persona?', 'What is the budget per person?'));
   return parts.join(' ');
 }

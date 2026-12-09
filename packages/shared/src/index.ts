@@ -148,6 +148,8 @@ export const conciergeInputSchema = z.object({
   runId: z.string().uuid().optional(),
   locale: z.enum(LOCALES).optional(),
   city: z.string().max(80).optional(),
+  /** Viewer's IANA zone, used only to resolve "my time" for this request; never stored or logged. */
+  tz: z.string().max(64).optional(),
 });
 
 /** Proposed consequential action produced by an agent; executed only after confirmation. */
