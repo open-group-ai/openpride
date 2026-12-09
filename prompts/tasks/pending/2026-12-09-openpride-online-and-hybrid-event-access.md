@@ -346,3 +346,26 @@ Update the [feature index](https://github.com/open-group-ai/index-openpride/blob
   - Native dark-mode contrast.
   - The withdrawn and changed-option states on native, with live data.
 - **Minor:** at AX XXXL, the pt-PT "presencialmente" breaks mid-word without a hyphen. At Android font scale 2.0, the top-bar title is cut to one line and the "Save a link" tab label wraps. Both are outside the new panel.
+
+## Execution Handoff — Pending · 9 December 2026 · Pass 5 (native dark mode and option states)
+
+### Complete (verified)
+- **Android** (openpride-android #8, merged `47b829b`): emulator op35, API 35, against dev with a synthetic account.
+  - Dark mode, the withdrawn notice and the changed-option notice are covered by instrumented tests.
+  - Contrast was measured from screenshots: lowest 6.6:1. Accessibility Test Framework results in pass 4 did not include contrast; this pass covers it.
+  - Fixed the pass-4 minor issues: the top-bar title now wraps to 2 lines, and from font scale 1.5 the bottom bar shows icons only.
+- **iOS** (openpride-ios #12, merged `d560f1d`): XCUITest with `performAccessibilityAudit`, iPhone 18 Pro simulator (Xcode 27.2), against dev. Each check runs light and dark, at default size and AX XXXL.
+  - Dark mode, signed out and signed in: pass. Contrast re-measured at 5.9–21:1.
+  - Withdrawn (`lisbon-hybrid` seed): pass. The notice is readable text and no online row is shown. A narrow audit exclusion (`TAB-BAR-OCCLUDED`) covers the "Vou" button when it sits under the tab bar at AX XXXL.
+  - Changed option (Porto seed, `change_porto.sql` then `reset_porto.sql` under a lock): pass in all 4 variants. The notice reads the before → after values.
+  - The hyphenation issue is fixed through copy: pt-PT `attend.choose.in_person` is now "Penso ir em pessoa". It wraps on word boundaries at AX XXXL. The en and es strings are unchanged and the keys stay aligned.
+- **Dev cleanup:** Porto is reset. The synthetic event data is deleted (0/0/0), and the 8 synthetic `@test.openpride.run` accounts left by the native runs are deleted (0 remain).
+
+### Outstanding (external or human)
+- **Eventbrite live proof:** needs an organisation-authorized token. None is in the vault.
+- **Batch E:** a consented live pilot with real reviewed inventory, plus field Web Vitals and search p95 from real traffic.
+- **Native store releases** (App Store review, Play track), owned by the 2026-12-06 evolution task.
+- **VoiceOver and TalkBack** on a physical device by a person, including whether the decorative row icons are skipped on iOS.
+- **Copy parity (minor):** web (`packages/shared/src/i18n/pt-PT.ts`) and Android (`values-pt/strings.xml`) still say "Penso ir presencialmente". Align them with iOS "Penso ir em pessoa" in the next web or Android change.
+- **Missing screenshot (minor):** the iOS dark AX XXXL changed-option screenshot captures the top of the page. The assertion and the audit passed for that variant.
+- **Shared Mac:** any other xcodebuild job on mac128 kills the UI-test runner. Wait until no other xcodebuild is running before starting a test run.
