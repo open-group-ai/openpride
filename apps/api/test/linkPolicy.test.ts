@@ -16,6 +16,6 @@ test('scrub removes room links and passcode lines but keeps the public text', ()
   const s = scrubPrivateAccess('Book club at the library.\nJoin online: https://zoom.us/j/00000000000?pwd=x\nPasscode: 123456\nRegister: https://lisboa-pride-example.pt/register');
   assert.equal(s.removed, true);
   assert.ok(!/zoom|123456|pwd/i.test(s.text), s.text);
-  assert.ok(s.text.includes('https://lisboa-pride-example.pt/register'));
+  assert.ok(s.text.split('\n').includes('Register: https://lisboa-pride-example.pt/register'));
   assert.ok(s.text.includes('Book club at the library.'));
 });

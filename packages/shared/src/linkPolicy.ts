@@ -68,6 +68,9 @@ const providerFor = (host: string) => PROVIDERS.find((p) => p.hosts.some((h) => 
 const PASSCODE_TEXT = /\b(pass ?code|passwor[dt]|pwd|meeting ?id|webinar ?id|access ?code|join ?code|dial[- ]?in|PIN|c[oó]digo de (acesso|acceso|reuni[aã]o|reuni[oó]n)|senha|contrase[ñn]a|id d[ae] reuni[aãoó]n?|kenncode|kennwort|mot de passe|code secret)(\s*[:#=]\s*[\w-]{3,}|\s+\d{4,})/i;
 const MEETING_ID_TEXT = /\b(zoom|meet|teams|webex)\b[^.\n]{0,40}\b\d{3}[ -]?\d{3,4}[ -]?\d{3,5}\b/i;
 
+/** Drop trailing sentence punctuation without a backtracking regex. */
+function trimPunct(s: string): string { let e = s.length; while (e > 0 && '.,;:!?'.includes(s[e - 1])) e--; return s.slice(0, e); }
+
 function decodeDeep(s: string): string {
   let cur = s;
   for (let i = 0; i < 3; i++) { let next: string; try { next = decodeURIComponent(cur); } catch { break; } if (next === cur) break; cur = next; }
@@ -140,12 +143,12 @@ export function findPrivateAccess(text: unknown): LinkReason | null {
   if (typeof text !== 'string' || !text) return null;
   const s = text.slice(0, 20_000);
   for (const m of s.matchAll(/((?:https?|zoommtg|zoomus|msteams|webex|facetime|discord):\/\/?[^\s"'<>)\]]+)/gi)) {
-    const v = classifyLink(m[1].replace(/[.,;:!?]+$/, ''));
+    const v = classifyLink(trimPunct(m[1]));
     if (v.class === 'private_access' || v.class === 'ambiguous') return v.reason ?? 'meeting_link';
   }
   // Bare provider room paths without a scheme ("meet.google.com/abc-defg-hij", "zoom.us/j/123").
   for (const m of s.matchAll(/(?:^|[\s(<"'])((?:[a-z0-9-]+\.)*(?:meet\.google\.com|zoom\.us|zoom\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|meet\.jit\.si|whereby\.com|discord\.gg)\/[^\s"'<>)\]]+)/gi)) {
-    const v = classifyLink('https://' + m[1].replace(/[.,;:!?]+$/, ''));
+    const v = classifyLink('https://' + trimPunct(m[1]));
     if (v.class === 'private_access' || v.class === 'ambiguous') return 'meeting_link';
   }
   if (PASSCODE_TEXT.test(s)) return 'meeting_passcode';
@@ -157,7 +160,7 @@ export function findPrivateAccess(text: unknown): LinkReason | null {
 export function scrubPrivateAccess(text: string): { text: string; removed: boolean } {
   let removed = false;
   let out = text.replace(/((?:https?|zoommtg|zoomus|msteams|webex|facetime|discord):\/\/?[^\s"'<>)\]]+)/gi, (m) => {
-    const v = classifyLink(m.replace(/[.,;:!?]+$/, ''));
+    const v = classifyLink(trimPunct(m));
     if (v.class === 'private_access' || v.class === 'ambiguous') { removed = true; return ''; }
     return m;
   });
