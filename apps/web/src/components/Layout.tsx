@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { isExplorePath } from './ExploreNav';
-import { Bell, Building2, ChevronDown, Compass, Home, LogOut, Monitor, Moon, Newspaper, Settings, Shield, Sparkles, Sun, User, Users, CalendarHeart } from 'lucide-react';
+import { Bell, Building2, ChevronDown, Compass, Home, LogIn, LogOut, Monitor, Moon, Newspaper, Settings, Shield, Sparkles, Sun, User, Users, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
@@ -118,7 +118,9 @@ function Header() {
           )}
           {ready && !user && (
             <>
-              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[40px] max-[380px]:!px-2.5">{t('nav.signIn')}</Link>
+              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[40px] max-[380px]:!px-2.5 max-[360px]:!min-w-[40px]">
+                <LogIn size={18} aria-hidden className="hidden max-[360px]:inline" /><span className="max-[360px]:sr-only">{t('nav.signIn')}</span>
+              </Link>
               <Link to="/signup" className="btn btn-dark btn-sm !min-h-[40px] hidden sm:inline-flex">{t('nav.signUp')}</Link>
             </>
           )}

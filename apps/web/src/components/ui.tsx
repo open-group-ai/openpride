@@ -131,7 +131,7 @@ export function SignInPrompt({ text }: { text?: string }) {
   return (
     <div className="notice notice-accent flex flex-wrap items-center gap-3 justify-between">
       <span>{text ?? t('auth.signInToContinue')}</span>
-      <span className="flex gap-2">
+      <span className="flex flex-wrap gap-2">
         <Link to={`/signin?next=${next}`} className="btn btn-sm btn-primary">{t('nav.signIn')}</Link>
         <Link to={`/signup?next=${next}`} className="btn btn-sm btn-outline">{t('nav.signUp')}</Link>
       </span>
