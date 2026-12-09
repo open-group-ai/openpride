@@ -800,7 +800,7 @@ export const pt = {
     "checkPrice": "Confirmar preço",
     "seriesTitle": "Mais datas",
     "seriesUpcoming": "{n} {n|data futura|datas futuras}",
-    "seriesNearest": "Esta data foi cancelada. A próxima data é {date}.",
+    "seriesNearest": "Esta data foi cancelada. A data mais próxima é {date}.",
     "seriesMore": "Mostrar mais datas",
     "seriesFollow": "Seguir série",
     "seriesFollowing": "A seguir a série",
