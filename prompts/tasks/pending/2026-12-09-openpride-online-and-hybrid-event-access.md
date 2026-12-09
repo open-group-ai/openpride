@@ -366,6 +366,6 @@ Update the [feature index](https://github.com/open-group-ai/index-openpride/blob
 - **Batch E:** a consented live pilot with real reviewed inventory, plus field Web Vitals and search p95 from real traffic.
 - **Native store releases** (App Store review, Play track), owned by the 2026-12-06 evolution task.
 - **VoiceOver and TalkBack** on a physical device by a person, including whether the decorative row icons are skipped on iOS.
-- **Copy parity (minor):** web (`packages/shared/src/i18n/pt-PT.ts`) and Android (`values-pt/strings.xml`) still say "Penso ir presencialmente". Align them with iOS "Penso ir em pessoa" in the next web or Android change.
+- **Copy parity: resolved.** Web (#125, deployed to dev `e301e7b` and prod `a193d49`, served bundles checked) and Android (openpride-android#9, including the `scripts/strings.py` source) now say "Penso ir em pessoa", matching iOS.
 - **Missing screenshot (minor):** the iOS dark AX XXXL changed-option screenshot captures the top of the page. The assertion and the audit passed for that variant.
 - **Shared Mac:** any other xcodebuild job on mac128 kills the UI-test runner. Wait until no other xcodebuild is running before starting a test run.
