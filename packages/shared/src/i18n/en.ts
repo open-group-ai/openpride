@@ -802,7 +802,7 @@ export const en: Messages = {
     "checkPrice": "Check price",
     "seriesTitle": "More dates",
     "seriesUpcoming": "{n} upcoming {n|date|dates}",
-    "seriesNearest": "This date is cancelled. The next date is {date}.",
+    "seriesNearest": "This date is cancelled. The nearest other date is {date}.",
     "seriesMore": "Show more dates",
     "seriesFollow": "Follow series",
     "seriesFollowing": "Following series",
