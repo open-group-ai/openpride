@@ -301,3 +301,12 @@ test('per-date options: a single date overrides; scope "future" applies to later
   assert.deepEqual((await call('GET', `/api/v1/events/${s2}`, null)).json().event.withdrawn_options.map((w: any) => w.mode), ['online']);
   await pool.query('DELETE FROM event_series WHERE id = $1', [series]);
 });
+
+test('city list never contains an online-only (no-city) row — older clients and Discover read city names', { skip }, async () => {
+  const host = await mkUser();
+  const ev = await mkEvent(host.id, `No-city ${tag} (QA synthetic)`, new Date(Date.now() + 4 * 86400_000).toISOString(), null);
+  await pool.query(`UPDATE events SET city = NULL, country = NULL WHERE id = $1`, [ev]);
+  const r = await call('GET', '/api/v1/cities', null);
+  assert.equal(r.statusCode, 200);
+  assert.ok(r.json().cities.every((c: any) => typeof c.city === 'string' && c.city.length > 0));
+});

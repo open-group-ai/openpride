@@ -21,6 +21,8 @@ export function cityRoutes(app: FastifyInstance) {
     const launch = isProd ? `AND c.launch_status IN ('pilot','live')` : '';
     const [cities, hubs] = await Promise.all([
       q(`SELECT city, country, count(*)::int AS events FROM events e WHERE e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${demoFilter('e')}
+         -- Online-only occurrences have no city; they are not a place to list (and older clients assume a name).
+           AND e.city IS NOT NULL
          GROUP BY city, country ORDER BY events DESC LIMIT 50`),
       q(`SELECT c.id, c.slug, c.name, c.country, c.timezone, c.locale, c.currency, c.lat, c.lng, c.launch_status, c.is_demo,
            (SELECT count(*)::int FROM places p WHERE p.city_id = c.id AND p.status = 'active' AND ${demoFilter('p')}) AS places,

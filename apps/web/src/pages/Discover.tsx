@@ -109,7 +109,8 @@ export default function Discover() {
   };
   // Real alternatives when a chosen city has nothing: other cities with listed events, same country first.
   const cityQ = sp.get('city')?.trim().toLowerCase();
-  const cityList = cities.data?.cities ?? [];
+  // Defensive: never trust a row without a city name (online-only occurrences have none).
+  const cityList = (cities.data?.cities ?? []).filter((c) => typeof c.city === 'string' && c.city);
   const homeCountry = cityList.find((c) => c.city.toLowerCase() === cityQ)?.country;
   const nearby = cityQ ? cityList.filter((c) => c.events > 0 && c.city.toLowerCase() !== cityQ)
     .sort((a, b) => Number(b.country === homeCountry) - Number(a.country === homeCountry) || b.events - a.events).slice(0, 5) : [];
