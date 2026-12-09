@@ -8,7 +8,7 @@ import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
-import { applyAllowedFields, commitRows, fetchAgendaLx, parseAgendaLx, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
+import { applyAllowedFields, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
 import { tx } from '../db.ts';
 import { EVENT_CATEGORIES } from '@openpride/shared';
@@ -290,6 +290,15 @@ export function adminGraphRoutes(app: FastifyInstance) {
       if (!src?.enabled) return { code: 409, error: 'source_disabled' };
       if (!src.terms_reviewed_at || !src.license) return { code: 409, error: 'terms_not_reviewed' };
       const city = (await cx.query('SELECT id, name, country, currency FROM cities WHERE id = $1', [b.city_id])).rows[0];
+      // Revalidate at commit (§2 P0.4): the source row is locked, so re-planning sees every earlier commit. If the
+      // outcome differs from what the reviewer saw (an intervening edit, refresh or retry), refuse with a fresh preview.
+      const fresh = await planRows(unplan(b.rows as PlannedRow[]), src.id, b.city_id);
+      if (planDigest(fresh) !== planDigest(b.rows as PlannedRow[])) {
+        await cx.query(`UPDATE import_batches SET status = 'expired' WHERE id = $1`, [id]);
+        const nb = (await cx.query(`INSERT INTO import_batches(source_id, city_id, input_kind, rows, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+          [src.id, b.city_id, b.input_kind, JSON.stringify(fresh), JSON.stringify({ ...summarize(fresh), total: fresh.length, truncated: false, refreshedFrom: id }), a.id])).rows[0];
+        return { code: 409, error: 'stale_preview', refreshed: { id: nb.id, summary: summarize(fresh) } };
+      }
       const results = await commitRows(cx, { id, rows: b.rows as PlannedRow[] }, src, city);
       const counts = results.reduce((m: any, r: any) => ({ ...m, [r.action]: (m[r.action] ?? 0) + 1 }), {});
       await cx.query(`UPDATE import_batches SET status = 'committed', results = $2, summary = summary || $3::jsonb, committed_by = $4, committed_at = now() WHERE id = $1`,
@@ -297,7 +306,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
       await cx.query(`UPDATE graph_sources SET last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
       return { code: 200, counts, sourceId: src.id };
     });
-    if (out.code !== 200) return reply.code(out.code).send({ error: out.error });
+    if (out.code !== 200) return reply.code(out.code).send({ error: out.error, ...('refreshed' in out ? { refreshed: out.refreshed } : {}) });
     await audit(a.id, 'import.committed', { kind: 'graph_source', id: out.sourceId! }, { batchId: id, counts: out.counts }, 'admin');
     // Read back the authoritative stored state before reporting success.
     const stored = await one<any>(`SELECT status, summary, (SELECT count(*)::int FROM events WHERE import_batch_id = $1) AS events FROM import_batches WHERE id = $1`, [id]);

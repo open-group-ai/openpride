@@ -88,20 +88,27 @@ export function partnerRoutes(app: FastifyInstance) {
     if (!src || src.status === 'cancelled') return reply.code(409).send({ error: 'event_cancelled' });
     const step = REPEAT_INTERVALS[p.data.interval];
     const created = await tx(async (c) => {
-      const series = src.series_id ?? id;
-      await c.query('UPDATE events SET series_id = $2 WHERE id = $1 AND series_id IS NULL', [id, series]);
+      // Series row first; the event row is locked so concurrent repeats serialize.
+      const cur = (await c.query<{ series_id: string | null; starts_at: string }>('SELECT series_id, starts_at FROM events WHERE id = $1 FOR UPDATE', [id])).rows[0];
+      let series = cur?.series_id ?? null;
+      if (!series) {
+        // Internal id keeps the existing draft contract (series id = first event id); the public id is separate and opaque.
+        series = (await c.query<{ id: string }>(`INSERT INTO event_series(id, org_id, title, timezone) SELECT id, org_id, title, timezone FROM events WHERE id = $1
+          ON CONFLICT (id) DO UPDATE SET updated_at = now() RETURNING id`, [id])).rows[0].id;
+        await c.query('UPDATE events SET series_id = $2, original_start = coalesce(original_start, starts_at) WHERE id = $1', [id, series]);
+      }
       const out: { id: string; slug: string; starts_at: string }[] = [];
       for (let i = 1; i <= p.data.count; i++) {
         const r = await c.query(`
           INSERT INTO events(slug, org_id, created_by, title, summary, description, category, starts_at, ends_at, timezone, venue_name, city, country, lat, lng,
             address_private, visibility, status, accessibility, age_suitability, is_free, cost_min, cost_max, currency, alcohol_free, family_friendly, languages,
-            capacity, ticket_url, source_url, image_url, image_alt, city_id, place_id, series_id)
+            capacity, ticket_url, source_url, image_url, image_alt, city_id, place_id, series_id, price_status, original_start)
           SELECT $2, e.org_id, $3, e.title, e.summary, e.description, e.category,
             ((e.starts_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone,
             CASE WHEN e.ends_at IS NULL THEN NULL ELSE ((e.ends_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone END,
             e.timezone, e.venue_name, e.city, e.country, e.lat, e.lng, e.address_private, e.visibility, 'draft', e.accessibility, e.age_suitability, e.is_free,
             e.cost_min, e.cost_max, e.currency, e.alcohol_free, e.family_friendly, e.languages, e.capacity, e.ticket_url, e.source_url, e.image_url, e.image_alt,
-            e.city_id, e.place_id, $6
+            e.city_id, e.place_id, $6, e.price_status, ((e.starts_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone
           FROM events e WHERE e.id = $1
             AND NOT EXISTS (SELECT 1 FROM events x WHERE x.series_id = $6 AND x.starts_at = ((e.starts_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone)
           RETURNING id, slug, starts_at`, [id, uniqueSlug(src.title), u.id, step, i, series]);
