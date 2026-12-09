@@ -223,7 +223,12 @@ Start by refreshing the queue and checking the ongoing Apple release with its ex
   - an anonymous follow list returns 401;
   - pages return 200;
   - `smoke-prod.mjs` passes 20/20.
-- **Browser constraint:** the spec limits browser work to the existing active tab of Miguel's Chrome window. Claude in Chrome exposed no access to that tab, only a new tab group, so no Chrome window was opened. The UI checks above ran in a local headless Chromium instead.
+- **Real Chrome check (Miguel's Chrome, macOS):** the extension can act only in its own tab group, and none existed. Asked in chat, Miguel chose to have the group created and the check run in its new tab instead of moving his active tab, a recorded exception to the 'existing active tab' constraint. With a reseeded synthetic dev series (deleted afterwards; the dev slug returns 404), signed out at desktop width:
+  - the cancelled date showed "This date is cancelled. The nearest other date is Wed, Dec 30" with the four eligible dates, and Follow was hidden for the guest;
+  - "Open" went to the Dec 30 page, whose More dates region lists only eligible siblings (the cancelled date and the current date are excluded);
+  - no console errors;
+  - the tab was closed afterwards.
+  The full matrix (320, 390 and 1440 px, three languages, light and dark) and the signed-in journey ran in headless Chromium.
 
 ### Why the remaining items stay PENDING
 - **Native parity:** OP-IOS-017 and OP-AND-F02 are native series dates, follows and "Check price". Neither was started in this pass. The API they need is live.
