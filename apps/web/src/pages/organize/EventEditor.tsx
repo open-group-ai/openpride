@@ -735,7 +735,7 @@ function ManageEvent({ id }: { id: string }) {
       <p className="hint mb-8">{t('organize.stats.measured')}</p>
       <h2 className="text-[22px] font-bold mb-4">{t('organize.event.details')}</h2>
       <EventForm key={`${e.id}-${e.updated_at}`} initial={initial} eventId={e.id} onSaved={reload} />
-      {e.source_kind === 'organizer' && <PracticalEditor eventId={e.id} legacyTags={e.accessibility ?? []} />}
+      {e.source_kind === 'organizer' && <PracticalEditor eventId={e.id} legacyTags={e.accessibility ?? []} onSaved={reload} />}
       {e.status !== 'cancelled' && e.source_kind === 'organizer' && <Repeat data={data} reload={reload} />}
       <Roles data={data} reload={reload} />
       <Attendees data={data} />

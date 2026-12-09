@@ -3372,7 +3372,7 @@ export const es: Messages = {
       "confirmed": "Confirmado para este evento",
       "partial": "Disponible en parte",
       "not_available": "No disponible en este evento",
-      "venue_only": "El local dice que sí, pero no está confirmado para este evento",
+      "venue_only": "Solo hay información general del local, no confirmada para este evento",
       "stale": "Desactualizado: compruébalo antes de ir",
       "conflicting": "Las fuentes no coinciden",
       "unknown": "Sin confirmar"
@@ -3433,6 +3433,7 @@ export const es: Messages = {
     },
     "editorNote": "Nota (opcional)",
     "editorSource": "Enlace a la fuente (opcional, https)",
+    "editorSourceHint": "Usa un enlace que empiece por https://",
     "editorSave": "Guardar detalles prácticos",
     "editorSaved": "Detalles prácticos guardados.",
     "adminTitle": "Estado de los detalles prácticos",
@@ -3440,6 +3441,7 @@ export const es: Messages = {
     "adminEvents": "{n} {n|evento|eventos}",
     "adminDisputed": "Datos en disputa: {n}",
     "adminPending": "Datos pendientes: {n}",
-    "adminOff": "Los detalles prácticos están desactivados (flag practical_facts)."
+    "adminOff": "Los detalles prácticos están desactivados (flag practical_facts).",
+    "unavailable": "Esta opción no está disponible ahora. Las páginas de los eventos siguen mostrando sus detalles."
   }
 };

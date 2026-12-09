@@ -51,7 +51,7 @@ export function NeedsPicker({ value, onChange, legend, hint }: { value: Practica
 export default function Compare() {
   const { t, locale } = useApp();
   useDocumentTitle(t('practical.compareTitle'));
-  const [sp] = useSearchParams();
+  const [sp, setSp] = useSearchParams();
   const tray = useCompare();
   const urlIds = (sp.get('ids') ?? '').split(',').filter(Boolean).slice(0, PRACTICAL_COMPARE_MAX);
   const ids = urlIds.length ? urlIds : tray;
@@ -60,6 +60,12 @@ export default function Compare() {
   useEffect(() => { if (ids.length) track('compare_opened'); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Opening a shared compare link adopts its ids into this tab's tray; unpublished events drop out.
   useEffect(() => { if (q.data) setCompare(q.data.events.map((e) => e.id)); }, [q.data]);
+  // Removing a card updates both the tray and a shared ?ids= link, so the card really disappears.
+  const remove = (id: string) => {
+    toggleCompare(id);
+    const rest = ids.filter((x) => x !== id);
+    setSp(rest.length ? { ids: rest.join(',') } : {}, { replace: true });
+  };
   const fields = useMemo(() => (needs.length ? PRACTICAL_FIELDS.filter((f) => needs.includes(f)) : PRACTICAL_FIELDS), [needs]);
 
   return (
@@ -78,7 +84,7 @@ export default function Compare() {
                   <li key={e.id} className="card p-4 flex flex-col gap-3 min-w-0">
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="font-bold text-[17px] break-words min-w-0"><Link to={`/events/${e.slug}`} className="link">{e.title}</Link></h2>
-                      <button type="button" className="btn btn-sm btn-ghost shrink-0" aria-label={t('practical.compareRemove', { title: e.title })} onClick={() => toggleCompare(e.id)}><X size={16} aria-hidden /></button>
+                      <button type="button" className="btn btn-sm btn-ghost shrink-0" aria-label={t('practical.compareRemove', { title: e.title })} onClick={() => remove(e.id)}><X size={16} aria-hidden /></button>
                     </div>
                     <dl className="text-[14px] flex flex-col gap-1">
                       <div><dt className="sr-only">{t('practical.when')}</dt><dd>{fmtRange(e.starts_at, e.ends_at, locale, e.timezone)}</dd></div>

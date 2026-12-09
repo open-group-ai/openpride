@@ -59,6 +59,7 @@ export function practicalRoutes(app: FastifyInstance) {
   /** Organizer view of every stored fact for an event they can edit (includes withdrawn/disputed history). */
   app.get('/api/v1/organize/events/:id/practical', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
+    if (!(await practicalEnabled())) return reply.code(404).send({ error: 'feature_disabled' });
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
     const facts = await q(`SELECT id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state, revision, updated_at
@@ -69,18 +70,19 @@ export function practicalRoutes(app: FastifyInstance) {
   /** Organizer attestation for this specific event. value null withdraws the organizer's fact for that field. */
   app.put('/api/v1/organize/events/:id/practical', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
+    if (!(await practicalEnabled())) return reply.code(404).send({ error: 'feature_disabled' });
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
     if (!(await rateLimit(`practical-edit:${u.id}`, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const p = practicalFactsInputSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
-    const ev = await one<{ ends_at: Date | null; starts_at: Date; org_name: string | null; display_name: string | null }>(`SELECT e.starts_at, e.ends_at, o.name AS org_name, us.display_name
-      FROM events e LEFT JOIN organizations o ON o.id = e.org_id LEFT JOIN users us ON us.id = $2 WHERE e.id = $1`, [id, u.id]);
+    const ev = await one<{ ends_at: Date | null; starts_at: Date; org_name: string | null }>(`SELECT e.starts_at, e.ends_at, o.name AS org_name
+      FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = $1`, [id]);
     if (!ev) return reply.code(404).send({ error: 'not_found' });
     // Event-specific facts lapse a day after the event; a later edition needs a fresh statement.
     const expires = new Date(new Date(ev.ends_at ?? ev.starts_at).getTime() + DAY);
     const label = ev.org_name ?? 'Organizer';
-    const changed: string[] = [];
+    const changed: string[] = []; const pendingReview: string[] = [];
     await tx(async (c) => {
       for (const f of p.data.facts) {
         if (f.value === null) {
@@ -91,13 +93,16 @@ export function practicalRoutes(app: FastifyInstance) {
           await c.query(`UPDATE events SET accessibility = array_remove(accessibility, $2), updated_at = now() WHERE id = $1`, [id, f.field]);
           continue;
         }
-        await c.query(`INSERT INTO event_practical_facts(event_id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state, updated_by)
+        const saved = (await c.query<{ review_state: string }>(`INSERT INTO event_practical_facts(event_id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state, updated_by)
           VALUES ($1,$2,$3,$4,'organizer',$5,$6, now(), $7, 'approved', $8)
           ON CONFLICT (event_id, field, provider) DO UPDATE SET value = $3, note = $4, source_label = $5, source_url = $6, observed_at = now(), expires_at = $7,
-            review_state = 'approved', revision = event_practical_facts.revision + 1, updated_by = $8, updated_at = now()`,
-          [id, f.field, f.value, f.note, label, f.sourceUrl ?? null, expires, u.id]);
-        // Keep the existing tag list (used by filters and older clients) in step with the field-level fact.
-        await c.query(f.value === 'yes'
+            review_state = CASE WHEN event_practical_facts.moderated_at IS NOT NULL AND event_practical_facts.review_state IN ('disputed','withdrawn','pending') THEN 'pending' ELSE 'approved' END,
+            revision = event_practical_facts.revision + 1, updated_by = $8, updated_at = now()
+          RETURNING review_state`,
+          [id, f.field, f.value, f.note, label, f.sourceUrl ?? null, expires, u.id])).rows[0];
+        if (saved.review_state === 'pending') pendingReview.push(f.field);
+        // Keep the existing tag list (used by filters and older clients) in step with the approved field-level fact.
+        await c.query(f.value === 'yes' && saved.review_state === 'approved'
           ? `UPDATE events SET accessibility = CASE WHEN $2 = ANY(accessibility) THEN accessibility ELSE array_append(accessibility, $2) END, updated_at = now() WHERE id = $1`
           : `UPDATE events SET accessibility = array_remove(accessibility, $2), updated_at = now() WHERE id = $1`, [id, f.field]);
         changed.push(f.field);
@@ -106,7 +111,7 @@ export function practicalRoutes(app: FastifyInstance) {
     });
     const summary = (await practicalFor([{ ...(await one(`SELECT e.id, e.accessibility, e.last_verified_at, e.source_url, e.ticket_url, o.slug AS org_slug, o.name AS org_name
       FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = $1`, [id]))! }])).get(id);
-    return { ok: true, changed, practical: summary };
+    return { ok: true, changed, pendingReview, practical: summary };
   });
 
   /** Aggregate counts only (missing, stale, disputed …) for the admin dashboard. */
@@ -129,8 +134,18 @@ export function practicalRoutes(app: FastifyInstance) {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = practicalReviewSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
-    const r = await one<{ event_id: string; review_state: string }>(`UPDATE event_practical_facts SET review_state = $2, revision = revision + 1, updated_by = $3, updated_at = now()
-      WHERE id = $1 RETURNING event_id, review_state`, [id, p.data.reviewState, a.id]);
+    const r = await tx(async (c) => {
+      const x = (await c.query<{ event_id: string; review_state: string; field: string; provider: string; value: string }>(`UPDATE event_practical_facts SET review_state = $2, revision = revision + 1, updated_by = $3, moderated_at = now(), updated_at = now()
+        WHERE id = $1 RETURNING event_id, review_state, field, provider, value`, [id, p.data.reviewState, a.id])).rows[0];
+      // Keep the legacy tag list (filters, older clients) consistent with the decision on an organizer fact.
+      if (x && x.provider === 'organizer') {
+        const keep = x.review_state === 'approved' && x.value === 'yes';
+        await c.query(keep
+          ? `UPDATE events SET accessibility = CASE WHEN $2 = ANY(accessibility) THEN accessibility ELSE array_append(accessibility, $2) END WHERE id = $1`
+          : `UPDATE events SET accessibility = array_remove(accessibility, $2) WHERE id = $1`, [x.event_id, x.field]);
+      }
+      return x;
+    });
     if (!r) return reply.code(404).send({ error: 'not_found' });
     await audit(a.id, 'event.practical_reviewed', { kind: 'event', id: r.event_id }, { factId: id, reviewState: p.data.reviewState, reason: p.data.reason }, 'admin');
     return { ok: true, reviewState: r.review_state };

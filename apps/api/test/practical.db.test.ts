@@ -156,3 +156,33 @@ test('moderator dispute, admin health and kill switch', { skip }, async () => {
   resetFlag();
   assert.notEqual((await call('GET', `/api/v1/events/${e}`, null)).json().event.practical, null);
 });
+
+test('review fixes: moderator decisions stick; withdrawn tags never resurface as confirmed', { skip }, async () => {
+  const org = await mkUser(); const mod = await mkUser('{member,moderator}');
+  const e = await mkEvent(org.id, { days: 2 });
+  const statusOf = async (f: string) => (await call('GET', `/api/v1/events/${e}`, null)).json().event.practical.fields.find((x: any) => x.field === f).status;
+  await call('PUT', `/api/v1/organize/events/${e}/practical`, org, { facts: [{ field: 'step_free', value: 'yes' }, { field: 'seating', value: 'yes' }] });
+  const fact = async (f: string) => (await pool.query(`SELECT id, review_state FROM event_practical_facts WHERE event_id = $1 AND field = $2`, [e, f])).rows[0];
+  // Moderator withdraws: tag removed, and the legacy fallback cannot bring a "yes" back.
+  await call('PATCH', `/api/v1/admin/practical-facts/${(await fact('step_free')).id}`, mod, { reviewState: 'withdrawn', reason: 'Organizer could not confirm' });
+  assert.equal(await statusOf('step_free'), 'unknown');
+  assert.ok(!(await pool.query('SELECT accessibility FROM events WHERE id = $1', [e])).rows[0].accessibility.includes('step_free'));
+  // Even if an old event-form save re-adds the tag, the withdrawn organizer row still suppresses it.
+  await pool.query(`UPDATE events SET accessibility = array_append(accessibility, 'step_free'), last_verified_at = now() WHERE id = $1`, [e]);
+  assert.equal(await statusOf('step_free'), 'unknown');
+  // Moderator disputes seating; the organizer's next save goes back to review instead of self-approving.
+  await call('PATCH', `/api/v1/admin/practical-facts/${(await fact('seating')).id}`, mod, { reviewState: 'disputed', reason: 'Venue says no chairs' });
+  const again = (await call('PUT', `/api/v1/organize/events/${e}/practical`, org, { facts: [{ field: 'seating', value: 'yes', note: 'We will bring chairs' }] })).json();
+  assert.deepEqual(again.pendingReview, ['seating']);
+  assert.equal((await fact('seating')).review_state, 'pending');
+  assert.equal(await statusOf('seating'), 'unknown', 'pending facts are not shown as confirmed');
+  // A moderator approval publishes it.
+  await call('PATCH', `/api/v1/admin/practical-facts/${(await fact('seating')).id}`, mod, { reviewState: 'approved', reason: 'Organizer confirmed by email' });
+  assert.equal(await statusOf('seating'), 'confirmed');
+  // Organizer routes honour the kill switch too.
+  await pool.query(`INSERT INTO feature_flags(key, enabled, note) VALUES ('practical_facts', false, 'test') ON CONFLICT (key) DO UPDATE SET enabled = false, note = 'test'`);
+  resetFlag();
+  assert.equal((await call('GET', `/api/v1/organize/events/${e}/practical`, org)).statusCode, 404);
+  await pool.query(`UPDATE feature_flags SET enabled = true WHERE key = 'practical_facts'`);
+  resetFlag();
+});

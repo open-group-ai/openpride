@@ -29,6 +29,7 @@ export type PracticalFactRow = {
   id?: string; field: string; value: string; note?: string | null; provider: string; source_label: string; source_url?: string | null;
   observed_at: string | Date; expires_at?: string | Date | null; review_state: string;
 };
+/** Facts in any review state may be passed; only approved/disputed are shown, but any organizer row (even withdrawn) suppresses the legacy tag. */
 /** Venue-level evidence as stored on places.accessibility: {"step_free":{"value":true,"evidence":"…","checkedAt":"…"}} */
 export type VenueAccessibility = Record<string, { value?: boolean; evidence?: string; checkedAt?: string; checked_at?: string } | undefined>;
 
@@ -68,8 +69,8 @@ export function summarizePractical(input: {
   const visible = input.facts.filter((f) => f.review_state === 'approved' || f.review_state === 'disputed');
   const fields = PRACTICAL_FIELDS.map((field): PracticalFieldSummary => {
     let rows = visible.filter((f) => f.field === field);
-    // Existing organizer tags count as an organizer statement of "yes" unless the organizer has since recorded a field-level fact.
-    if (!rows.some((r) => r.provider === 'organizer') && input.legacyTags?.includes(field) && input.legacyObservedAt) {
+    // Existing organizer tags count as an organizer statement of "yes" only while no field-level organizer fact exists in any state.
+    if (!input.facts.some((r) => r.field === field && r.provider === 'organizer') && input.legacyTags?.includes(field) && input.legacyObservedAt) {
       rows = [...rows, { field, value: 'yes', provider: 'organizer', source_label: input.legacyLabel ?? 'Organizer', observed_at: input.legacyObservedAt, review_state: 'approved', note: null }];
     }
     const v = input.venue?.[field];
@@ -102,7 +103,7 @@ export function matchFor(status: PracticalStatus): PracticalMatch {
   return 'uncertain';
 }
 
-/** Deterministic rank for a shortlist: drop explicit "no", then most confirmed needs, fewest unknowns, soonest. */
+/** Deterministic rank for a shortlist: drop explicit "no", then most confirmed needs, then soonest. */
 export function rankByNeeds<T extends { starts_at: string | Date; practical: PracticalSummary }>(events: T[], needs: PracticalField[]) {
   const scored = events.map((e) => {
     const per = needs.map((n) => {

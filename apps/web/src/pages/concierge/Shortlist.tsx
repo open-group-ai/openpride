@@ -42,7 +42,7 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
     try {
       const r = await post<Result>('/discover/shortlist', { needs, ...(city.trim() ? { city: city.trim() } : {}), from, to });
       setRes(r); track('shortlist_shown');
-    } catch (x) { setErr(errorText(x)); setRes(null); } finally { setBusy(false); }
+    } catch (x: any) { setErr(x?.status === 404 ? t('practical.unavailable') : errorText(x)); setRes(null); } finally { setBusy(false); }
   }
   async function save(id: string) {
     if (await run(id, () => put(`/me/saved/event/${id}`), t('event.savedToast'))) { setSaved((s) => new Set(s).add(id)); track('shortlist_saved'); }

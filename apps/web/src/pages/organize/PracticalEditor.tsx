@@ -11,11 +11,13 @@ type Draft = Record<PracticalField, { value: '' | 'yes' | 'no' | 'partial'; note
 const VALUES = ['', 'yes', 'partial', 'no'] as const;
 
 /** Organizer attestation for this event's practical details (event-specific; venue claims do not count). */
-export function PracticalEditor({ eventId, legacyTags }: { eventId: string; legacyTags: string[] }) {
+export function PracticalEditor({ eventId, legacyTags, onSaved }: { eventId: string; legacyTags: string[]; onSaved?: () => void }) {
   const { t, locale } = useApp();
   const { run, pending } = useAction();
   const [facts, setFacts] = useState<Fact[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [base, setBase] = useState<Draft | null>(null);
+  const [off, setOff] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -23,20 +25,25 @@ export function PracticalEditor({ eventId, legacyTags }: { eventId: string; lega
       if (!alive) return;
       setFacts(r.facts);
       const mine = (f: PracticalField) => r.facts.find((x) => x.field === f && x.provider === 'organizer' && x.review_state !== 'withdrawn');
-      setDraft(Object.fromEntries(PRACTICAL_FIELDS.map((f) => {
+      const d = Object.fromEntries(PRACTICAL_FIELDS.map((f) => {
         const m = mine(f);
         return [f, { value: m?.value ?? (legacyTags.includes(f) ? 'yes' : ''), note: m?.note ?? '', sourceUrl: m?.source_url ?? '' }];
-      })) as Draft);
-    }).catch(() => { if (alive) setFacts([]); });
+      })) as Draft;
+      setDraft(d); setBase(d);
+    }).catch((e) => { if (!alive) return; if (e?.status === 404) setOff(true); else setFacts([]); });
     return () => { alive = false; };
   }, [eventId, n]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!draft || !facts) return <Loading rows={2} />;
+  if (off) return null;
+  if (!draft || !facts || !base) return <Loading rows={2} />;
   const set = (f: PracticalField, patch: Partial<Draft[PracticalField]>) => setDraft((d) => (d ? { ...d, [f]: { ...d[f], ...patch } } : d));
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const body = { facts: PRACTICAL_FIELDS.map((f) => ({ field: f, value: draft![f].value || null, note: draft![f].note.trim(), ...(draft![f].sourceUrl.trim() ? { sourceUrl: draft![f].sourceUrl.trim() } : {}) })) };
-    if (await run('practical', () => put(`/organize/events/${eventId}/practical`, body), t('practical.editorSaved'))) setN((x) => x + 1);
+    // Send only what the organizer changed, so untouched (or disputed) fields keep their date and review state.
+    const changedFields = PRACTICAL_FIELDS.filter((f) => JSON.stringify(draft![f]) !== JSON.stringify(base![f]));
+    if (!changedFields.length) return;
+    const body = { facts: changedFields.map((f) => ({ field: f, value: draft![f].value || null, note: draft![f].note.trim(), ...(draft![f].sourceUrl.trim() ? { sourceUrl: draft![f].sourceUrl.trim() } : {}) })) };
+    if (await run('practical', () => put(`/organize/events/${eventId}/practical`, body), t('practical.editorSaved'))) { setN((x) => x + 1); onSaved?.(); }
   }
   return (
     <section className="mt-10" aria-labelledby="pe-h" data-testid="practical-editor">
@@ -60,7 +67,7 @@ export function PracticalEditor({ eventId, legacyTags }: { eventId: string; lega
               {draft[f].value && (
                 <div className="grid gap-2 grid-cols-1 sm:grid-cols-2">
                   <div><label htmlFor={`pe-${f}-note`} className="label">{t('practical.editorNote')}</label><input id={`pe-${f}-note`} className="input" maxLength={200} value={draft[f].note} onChange={(e) => set(f, { note: e.target.value })} /></div>
-                  <div><label htmlFor={`pe-${f}-src`} className="label">{t('practical.editorSource')}</label><input id={`pe-${f}-src`} type="url" inputMode="url" className="input" maxLength={500} value={draft[f].sourceUrl} onChange={(e) => set(f, { sourceUrl: e.target.value })} /></div>
+                  <div><label htmlFor={`pe-${f}-src`} className="label">{t('practical.editorSource')}</label><input id={`pe-${f}-src`} type="url" inputMode="url" pattern="https://.+" title={t('practical.editorSourceHint')} className="input" maxLength={500} value={draft[f].sourceUrl} onChange={(e) => set(f, { sourceUrl: e.target.value })} /></div>
                 </div>
               )}
             </fieldset>

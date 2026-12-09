@@ -24,14 +24,17 @@ export async function practicalFor(events: EventLike[], now = new Date()): Promi
   if (!events.length) return out;
   const ids = events.map((e) => e.id);
   const facts = await q<PracticalFactRow & { event_id: string }>(`SELECT id, event_id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state
-    FROM event_practical_facts WHERE event_id = ANY($1::uuid[]) AND review_state IN ('approved','disputed')`, [ids]);
+    FROM event_practical_facts WHERE event_id = ANY($1::uuid[])`, [ids]);
   const venues = await q<{ id: string; accessibility: Record<string, any> }>(`SELECT e.id, p.accessibility FROM events e JOIN places p ON p.id = e.place_id
     WHERE e.id = ANY($1::uuid[]) AND p.status = 'active'`, [ids]);
+  const byEvent = new Map<string, PracticalFactRow[]>();
+  for (const f of facts) { const l = byEvent.get(f.event_id); if (l) l.push(f); else byEvent.set(f.event_id, [f]); }
+  const venueOf = new Map(venues.map((v) => [v.id, v.accessibility]));
   for (const e of events) {
     out.set(e.id, summarizePractical({
-      facts: facts.filter((f) => f.event_id === e.id),
+      facts: byEvent.get(e.id) ?? [],
       legacyTags: e.accessibility ?? [], legacyObservedAt: e.last_verified_at ?? null, legacyLabel: e.org_name ?? 'Organizer',
-      venue: venues.find((v) => v.id === e.id)?.accessibility ?? null,
+      venue: venueOf.get(e.id) ?? null,
       sourceUrl: e.source_url, ticketUrl: e.ticket_url, orgSlug: e.org_slug, now,
     }));
   }

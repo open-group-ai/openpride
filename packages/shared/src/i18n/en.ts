@@ -3372,7 +3372,7 @@ export const en: Messages = {
       "confirmed": "Confirmed for this event",
       "partial": "Partly available",
       "not_available": "Not available at this event",
-      "venue_only": "Venue says yes, not confirmed for this event",
+      "venue_only": "Only general venue information, not confirmed for this event",
       "stale": "Out of date — check before you go",
       "conflicting": "Sources disagree",
       "unknown": "Not confirmed"
@@ -3433,6 +3433,7 @@ export const en: Messages = {
     },
     "editorNote": "Note (optional)",
     "editorSource": "Source link (optional, https)",
+    "editorSourceHint": "Use a link that starts with https://",
     "editorSave": "Save practical details",
     "editorSaved": "Practical details saved.",
     "adminTitle": "Practical details health",
@@ -3440,6 +3441,7 @@ export const en: Messages = {
     "adminEvents": "{n} {n|event|events}",
     "adminDisputed": "Disputed facts: {n}",
     "adminPending": "Pending facts: {n}",
-    "adminOff": "Practical details are switched off (feature flag practical_facts)."
+    "adminOff": "Practical details are switched off (feature flag practical_facts).",
+    "unavailable": "This option is not available right now. Event pages still show their details."
   }
 };

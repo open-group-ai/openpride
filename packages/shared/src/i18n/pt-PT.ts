@@ -3370,7 +3370,7 @@ export const pt = {
       "confirmed": "Confirmado para este evento",
       "partial": "Parcialmente disponível",
       "not_available": "Não disponível neste evento",
-      "venue_only": "O espaço diz que sim, mas não está confirmado para este evento",
+      "venue_only": "Só há informação geral do espaço, não confirmada para este evento",
       "stale": "Desatualizado — confirme antes de ir",
       "conflicting": "As fontes não coincidem",
       "unknown": "Não confirmado"
@@ -3431,6 +3431,7 @@ export const pt = {
     },
     "editorNote": "Nota (opcional)",
     "editorSource": "Link da fonte (opcional, https)",
+    "editorSourceHint": "Use um link que comece por https://",
     "editorSave": "Guardar detalhes práticos",
     "editorSaved": "Detalhes práticos guardados.",
     "adminTitle": "Estado dos detalhes práticos",
@@ -3438,6 +3439,7 @@ export const pt = {
     "adminEvents": "{n} {n|evento|eventos}",
     "adminDisputed": "Factos contestados: {n}",
     "adminPending": "Factos pendentes: {n}",
-    "adminOff": "Os detalhes práticos estão desligados (flag practical_facts)."
+    "adminOff": "Os detalhes práticos estão desligados (flag practical_facts).",
+    "unavailable": "Esta opção não está disponível de momento. As páginas dos eventos continuam a mostrar os detalhes."
   }
 };

@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS event_practical_facts (
   expires_at timestamptz,
   review_state text NOT NULL DEFAULT 'approved' CHECK (review_state IN ('pending','approved','disputed','withdrawn')),
   revision integer NOT NULL DEFAULT 1,
+  -- Set when a moderator decides; an organizer edit can then no longer self-approve (it goes back to review).
+  moderated_at timestamptz,
   updated_by uuid REFERENCES users(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
