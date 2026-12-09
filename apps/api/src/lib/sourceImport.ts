@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
-import { EVENT_CATEGORIES, classifyLink, findPrivateAccess } from '@openpride/shared';
+import { EVENT_CATEGORIES, classifyLink, findPrivateAccess, isPublicLink } from '@openpride/shared';
 import { one, pool, q } from '../db.ts';
 import { EVENT_IN_CITY } from './cityGraph.ts';
 import { uniqueSlug } from './security.ts';
@@ -27,6 +27,8 @@ export type Row = {
   warnings?: string[];
   /** Parser findings that make the record unusable as-is (e.g. no clear start time stated by the source). */
   issues?: string[];
+  /** Explicit attendance evidence from the provider (never inferred from a missing venue). */
+  attendance?: 'online' | 'in_person';
 };
 export type Mismatch = { field: 'start' | 'venue' | 'price' | 'cancelled'; source: string | boolean | null; ours: string | boolean | null };
 export type PlannedRow = Row & { action: 'create' | 'update' | 'unchanged' | 'duplicate' | 'expired' | 'invalid'; reasons: string[]; matchId?: string; matchTitle?: string; mismatch?: Mismatch[] };
@@ -526,8 +528,20 @@ export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: P
       DO UPDATE SET title = EXCLUDED.title, updated_at = now() RETURNING id`, [src.id, k, first.title.slice(0, 200), first.timezone]);
     seriesIds.set(k, s.rows[0].id);
   }
+  const upsertOption = async (eventId: string, r: PlannedRow) => {
+    if (!r.attendance) return;
+    await cx.query(`INSERT INTO event_attendance_options(event_id, mode, registration, action_url, status, price_status, source, checked_at)
+      VALUES ($1,$2,'required',$3,$4,$5,'import', now())
+      ON CONFLICT (event_id, mode) DO UPDATE SET action_url = EXCLUDED.action_url, status = EXCLUDED.status, price_status = EXCLUDED.price_status, checked_at = now(),
+        revision = event_attendance_options.revision + CASE WHEN (event_attendance_options.action_url, event_attendance_options.status, event_attendance_options.price_status)
+          IS DISTINCT FROM (EXCLUDED.action_url, EXCLUDED.status, EXCLUDED.price_status) THEN 1 ELSE 0 END, updated_at = now()
+      WHERE event_attendance_options.source = 'import'`,
+      [eventId, r.attendance, r.url && isPublicLink(r.url) ? r.url : null, r.cancelled ? 'cancelled' : 'scheduled', rowPriceStatus(r)]);
+  };
   for (const r of batch.rows) {
     const price = rowPriceStatus(r);
+    // An online-only record has no physical destination: no city, country or city link (no false host city).
+    const place = r.attendance === 'online' && !r.venue ? { name: null, country: null, id: null } : city;
     if (r.action === 'create') {
       const seriesId = r.seriesKey ? seriesIds.get(r.seriesKey) ?? null : null;
       const e = (await cx.query(`INSERT INTO events(slug, title, description, summary, category, starts_at, ends_at, timezone, venue_name, city, country, city_id,
@@ -535,10 +549,11 @@ export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: P
           last_verified_at, first_seen_at, import_batch_id, price_status, series_id, original_start, all_day, source_sequence)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'published','public',$13,$14,$15,$16,'import',$17,$18,$19,$20,'source_verified', now(), now(), $21, $22, $23, $24, $25, $26)
         ON CONFLICT DO NOTHING RETURNING id`, [uniqueSlug(r.title), r.title, r.description, r.description.slice(0, 280), r.category, r.startsAt, r.endsAt, r.timezone, r.venue,
-        city.name, city.country, city.id, price === 'free', price === 'paid' ? r.costMin : null, (price === 'paid' && r.currency) || city.currency, r.url ?? src.canonical_url, src.id, r.sourceRecordId,
+        place.name, place.country, place.id, price === 'free', price === 'paid' ? r.costMin : null, (price === 'paid' && r.currency) || city.currency, r.url ?? src.canonical_url, src.id, r.sourceRecordId,
         src.attribution || src.owner, src.license, batch.id, price, seriesId, seriesId ? r.originalStart ?? r.startsAt : null, !!r.allDay, r.sequence ?? null])).rows[0];
       // A concurrent replay already created this slot: nothing to add, and nothing to roll back for this batch.
       if (!e) { results.push({ sourceRecordId: r.sourceRecordId, action: 'skipped_concurrent' }); continue; }
+      await upsertOption(e.id, r);
       results.push({ sourceRecordId: r.sourceRecordId, action: 'created', eventId: e.id });
     } else if (r.action === 'update') {
       const prev = (await cx.query(`SELECT id, title, description, summary, starts_at, ends_at, venue_name, source_url, status, cancel_reason, rescheduled_from, last_verified_at,
@@ -557,6 +572,7 @@ export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: P
           visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`,
         [prev.id, r.title, r.description, r.description.slice(0, 280), r.startsAt, r.endsAt, r.venue, r.url, r.cancelled, batch.id,
           price, price === 'paid' ? r.costMin : null, price === 'paid' ? r.currency ?? null : null, r.sourceRecordId, seriesId, r.originalStart ?? null, !!r.allDay, r.sequence ?? null]);
+      await upsertOption(prev.id, r);
       results.push({ sourceRecordId: r.sourceRecordId, action: 'updated', eventId: prev.id, previous: prev });
     } else if (r.action === 'unchanged' && r.matchId) {
       // Freshness: confirmed by the source (or by a merged second source).

@@ -222,6 +222,10 @@ export const pt = {
     "nothing_to_confirm": "Não há ações por confirmar neste pedido.",
     "already_confirmed": "Estas ações já foram confirmadas.",
     "ai_unavailable": "O assistente de IA não está disponível agora. Preenche o formulário manualmente.",
+    "provider_not_configured": "Este fornecedor ainda não está ligado neste ambiente.",
+    "organization_unknown": "A ligação da fonte não identifica uma organização Eventbrite.",
+    "provider_auth": "O fornecedor recusou o acesso. A ligação fica em pausa até a organização voltar a autorizar.",
+    "provider_rate_limited": "O fornecedor pediu para aguardar. Tente novamente daqui a pouco.",
     "fetch_failed": "Não foi possível ler essa ligação.",
     "fetch_blocked": "Essa ligação não pode ser lida.",
     "not_org_editor": "Não podes publicar em nome desta organização.",
@@ -2221,7 +2225,9 @@ export const pt = {
         },
         "mergeHint": "Eventos repetidos de outra fonte não são criados de novo: ficam ligados ao evento existente, com a origem guardada.",
         "rowsLabel": "Registos da pré-visualização",
-        "agendalx": "Agenda Cultural de Lisboa (JSON)"
+        "agendalx": "Agenda Cultural de Lisboa (JSON)",
+        "eventbrite": "Organização Eventbrite (só leitura)",
+        "eventbriteHint": "Lê as listagens públicas da organização através da API Eventbrite autorizada. Eventos não listados, privados ou só por convite nunca são preparados."
       },
       "s": {
         "name": "Nome",

@@ -27,6 +27,8 @@ export const config = {
     baseUrl: env.OPENPARTY_BASE_URL ?? 'https://app.openparty.run/api/v1',
     webUrl: env.OPENPARTY_WEB_URL ?? 'https://app.openparty.run',
   },
+  /** Organization-authorized, read-only Eventbrite token for this environment (server-side only; never logged). */
+  eventbrite: { token: env.EVENTBRITE_TOKEN ?? '' },
   openmedia: {
     baseUrl: env.OPENMEDIA_BASE_URL ?? 'https://app.openmedia.run/api/v1',
     webUrl: env.OPENMEDIA_WEB_URL ?? 'https://openmedia.run',

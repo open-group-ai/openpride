@@ -224,6 +224,10 @@ export const en: Messages = {
     "nothing_to_confirm": "There are no actions to confirm in this request.",
     "already_confirmed": "These actions have already been confirmed.",
     "ai_unavailable": "The AI assistant isn't available right now. Please fill in the form manually.",
+    "provider_not_configured": "This provider isn't connected on this environment yet.",
+    "organization_unknown": "The source link doesn't identify an Eventbrite organization.",
+    "provider_auth": "The provider refused access. The connection is paused until an organizer re-authorizes.",
+    "provider_rate_limited": "The provider asked us to wait. Try again shortly.",
     "fetch_failed": "We couldn't read that link.",
     "fetch_blocked": "That link can't be read.",
     "not_org_editor": "You can't publish on behalf of this organisation.",
@@ -2223,7 +2227,9 @@ export const en: Messages = {
         },
         "mergeHint": "Repeats from another source are not created again: they are linked to the existing event and their source is kept.",
         "rowsLabel": "Preview records",
-        "agendalx": "Agenda Cultural de Lisboa (JSON)"
+        "agendalx": "Agenda Cultural de Lisboa (JSON)",
+        "eventbrite": "Eventbrite organization (read-only)",
+        "eventbriteHint": "Reads the organization's public listings through the authorized Eventbrite API. Unlisted, private or invite-only events are never staged."
       },
       "s": {
         "name": "Name",
