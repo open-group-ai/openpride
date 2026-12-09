@@ -10,6 +10,7 @@ import { EventCard } from '../components/EventCard';
 import { Dialog, SignInPrompt, Spinner, Tabs } from '../components/ui';
 import { isWorkflow, WorkflowsPanel, type WorkflowName } from './concierge/Workflows';
 import { CrisisBanner } from './Resources';
+import { ShortlistPanel } from './concierge/Shortlist';
 
 type Msg =
   | { id: string; role: 'user'; text: string }
@@ -253,7 +254,7 @@ export default function Concierge() {
   }
 
   const wfParam = sp.get('workflow');
-  const tab: 'chat' | 'workflows' = sp.get('tab') === 'workflows' || isWorkflow(wfParam) ? 'workflows' : 'chat';
+  const tab: 'chat' | 'workflows' | 'shortlist' = sp.get('tab') === 'workflows' || isWorkflow(wfParam) ? 'workflows' : sp.get('tab') === 'shortlist' ? 'shortlist' : 'chat';
   // The link to save stays in memory, never in the page URL (it can carry private browsing context).
   const [linkPrefill, setLinkPrefill] = useState<{ url?: string; when?: string }>({});
   function openWorkflow(w: WorkflowName | null, city?: string, extra?: { url?: string; when?: string }) {
@@ -264,7 +265,7 @@ export default function Concierge() {
     if (c) n.set('city', c);
     setSp(n);
   }
-  const setTab = (v: 'chat' | 'workflows') => (v === 'chat' ? setSp({}) : openWorkflow(null));
+  const setTab = (v: 'chat' | 'workflows' | 'shortlist') => (v === 'chat' ? setSp({}) : v === 'shortlist' ? setSp({ tab: 'shortlist' }) : openWorkflow(null));
 
   const examples = ['home.conciergeEx1', 'home.conciergeEx2', 'home.conciergeEx3', 'concierge.ex4'];
 
@@ -283,8 +284,10 @@ export default function Concierge() {
 
       <div className="notice text-[14px] flex gap-2"><Info size={16} className="shrink-0 mt-0.5" aria-hidden /><span>{t('concierge.promise')}</span></div>
 
-      <div className="mt-5"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }]} /></div>
-      {tab === 'workflows' ? (
+      <div className="mt-5"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }, { id: 'shortlist', label: t('practical.shortlistTitle') }]} /></div>
+      {tab === 'shortlist' ? (
+        <div className="mt-5 mb-8"><ShortlistPanel initialCity={sp.get('city') ?? undefined} /></div>
+      ) : tab === 'workflows' ? (
         <div className="mt-5 mb-8"><WorkflowsPanel key={wfParam ?? 'none'} selected={isWorkflow(wfParam) ? wfParam : null} prefill={{ city: sp.get('city') ?? undefined, ...linkPrefill }} onSelect={(w) => openWorkflow(w)} /></div>
       ) : (<>
       <section className="mt-5 flex flex-col gap-5" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('concierge.conversation')}>
