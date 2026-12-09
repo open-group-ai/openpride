@@ -14,6 +14,7 @@ import { track } from '../lib/analytics';
 
 const PAGE = 24;
 const BOOL_KEYS = ['free', 'family', 'alcoholFree', 'accessible'] as const;
+const ATTEND = ['in_person', 'online', 'hybrid'] as const;
 
 export default function Discover() {
   const { t, locale } = useApp();
@@ -46,6 +47,9 @@ export default function Discover() {
     startAfter, startBefore,
     maxCost: sp.get('maxCost'),
     ...Object.fromEntries(BOOL_KEYS.map((k) => [k, sp.get(k) === 'true'])),
+    // Ways to attend (§3). For online events, start-time windows are read in the viewer's zone (never sent elsewhere).
+    attend: ATTEND.includes(sp.get('attend') as any) ? sp.get('attend') : null,
+    ...(sp.get('attend') === 'online' ? { basis: 'viewer', tz } : {}),
   };
   const key = qs(params);
 
@@ -86,6 +90,7 @@ export default function Discover() {
     sp.get('q') && { k: 'q', label: `“${sp.get('q')}”` },
     sp.get('city') && { k: 'city', label: sp.get('city')! },
     sp.get('category') && { k: 'category', label: t(`categories.${sp.get('category')}`) },
+    ATTEND.includes(sp.get('attend') as any) && { k: 'attend', label: t(`attend.format.${sp.get('attend')}`) },
     from && { k: 'from', label: `${t('discover.from')} ${day(from)}` },
     to && { k: 'to', label: `${t('discover.to')} ${day(to)}` },
     startAfter && { k: 'startAfter', label: `${t('discover.startAfter')} ${startAfter}` },
@@ -102,7 +107,7 @@ export default function Discover() {
   const nearby = cityQ ? cityList.filter((c) => c.events > 0 && c.city.toLowerCase() !== cityQ)
     .sort((a, b) => Number(b.country === homeCountry) - Number(a.country === homeCountry) || b.events - a.events).slice(0, 5) : [];
 
-  const activeCount = ['city', 'category', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
+  const activeCount = ['city', 'category', 'attend', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
   // Plain-language explanation of why these results are shown, built only from the filters the visitor chose.
   const why = [
     sp.get('city') && t('discover.why.city', { city: sp.get('city')! }),
@@ -130,6 +135,14 @@ export default function Discover() {
               <label className="label" htmlFor="f-city">{t('common.city')}</label>
               <input id="f-city" className="input" list="city-list" value={sp.get('city') ?? ''} onChange={(e) => set('city', e.target.value || null)} placeholder={t('discover.anyCity')} />
               <datalist id="city-list">{cities.data?.cities.map((c) => <option key={`${c.city}-${c.country}`} value={c.city}>{`${c.city} (${c.events})`}</option>)}</datalist>
+            </div>
+            <div className="field">
+              <label className="label" htmlFor="f-attend">{t('attend.filter')}</label>
+              <select id="f-attend" className="input" value={sp.get('attend') ?? ''} onChange={(e) => set('attend', e.target.value || null)}>
+                <option value="">{t('attend.any')}</option>
+                {ATTEND.map((a) => <option key={a} value={a}>{t(`attend.format.${a}`)}</option>)}
+              </select>
+              {sp.get('attend') === 'online' && <p className="hint">{t('attend.basisViewer')}</p>}
             </div>
             <div className="field">
               <label className="label" htmlFor="f-cat">{t('discover.category')}</label>

@@ -41,6 +41,8 @@ export function filtersFrom(qs: any): EventFilters {
  */
 function viewerBasis(qs: any): Partial<EventFilters> {
   if (qs.basis !== 'viewer') return {};
+  // Zone only (no dates): start-time windows are read in the viewer's zone; date bounds stay as given (instants).
+  if (!qs.fromDate && viewerWindow(qs.tz, '2000-01-01', null)) return { viewerTz: qs.tz };
   const w = viewerWindow(qs.tz, qs.fromDate, qs.toDate);
   if (!w) return {};
   return { from: w.from, toExclusive: w.toExclusive, to: undefined, viewerTz: qs.tz };
