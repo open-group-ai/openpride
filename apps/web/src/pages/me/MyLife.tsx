@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Bell, CalendarDays, Download } from 'lucide-react';
-import { del, post, qs } from '../../lib/api';
+import { del, patch, post, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { fmtDate, fmtDateTime, fmtRelative } from '../../lib/format';
-import type { EventItem, Notification } from '../../lib/types';
+import type { EventItem, Notification, SeriesFollow } from '../../lib/types';
 import { Async, Empty, Field, PageHeader, RequireAuth, Section, Tabs } from '../../components/ui';
 import { EventCard, EventGrid } from '../../components/EventCard';
 import { PlansTab } from './Plans';
@@ -113,6 +113,42 @@ type SavedData = {
   resources: { id: string; slug: string; name: string; provider: string; category: string; url: string }[];
 };
 
+/** Private list of followed recurring series. Renders nothing until the member follows one. */
+function FollowingSeries() {
+  const { t, locale } = useApp();
+  const q = useQuery<{ follows: SeriesFollow[]; next_cursor: string | null }>('/me/series-follows');
+  const { pending, run } = useAction();
+  const follows = q.data?.follows ?? [];
+  if (!follows.length) return null;
+  const unfollow = async (id: string) => {
+    if (await run(`u:${id}`, () => del(`/me/series-follows/${id}`), t('event.seriesUnfollowed'))) q.setData((d) => d && ({ ...d, follows: d.follows.filter((f) => f.public_id !== id) }));
+  };
+  const mute = async (f: SeriesFollow) => {
+    const r = await run(`m:${f.public_id}`, () => patch<{ muted: boolean }>(`/me/series-follows/${f.public_id}`, { muted: !f.muted }));
+    if (r) q.setData((d) => d && ({ ...d, follows: d.follows.map((x) => (x.public_id === f.public_id ? { ...x, muted: r.muted } : x)) }));
+  };
+  return (
+    <Section className="!mt-0 mb-8" title={t('me.saved.following')}>
+      <p className="hint mb-3">{t('me.saved.followingHint')}</p>
+      <ul className="flex flex-col gap-2">
+        {follows.map((f) => (
+          <li key={f.public_id} className="card p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              {f.next ? <Link to={`/events/${f.next.slug}`} className="font-semibold hover:underline">{f.title}</Link> : <span className="font-semibold">{f.title}</span>}
+              {f.muted && <span className="badge ml-2">{t('me.saved.muted')}</span>}
+              <p className="text-sub text-[14px]">{f.next ? t('me.saved.nextDate', { date: f.next.all_day ? fmtDate(f.next.starts_at, locale, f.next.timezone) : fmtDateTime(f.next.starts_at, locale, f.next.timezone) }) : t('me.saved.noUpcoming')}</p>
+            </div>
+            <div className="flex gap-1">
+              <button type="button" className="btn btn-sm btn-ghost" aria-pressed={f.muted} disabled={pending === `m:${f.public_id}`} onClick={() => mute(f)}>{f.muted ? t('me.saved.unmute') : t('me.saved.mute')}</button>
+              <button type="button" className="btn btn-sm btn-ghost text-sub" disabled={pending === `u:${f.public_id}`} onClick={() => unfollow(f.public_id)}>{t('me.saved.unfollow')}</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
 function Saved() {
   const { t, locale } = useApp();
   const q = useQuery<SavedData>('/me/saved');
@@ -128,6 +164,8 @@ function Saved() {
     <button type="button" className="btn btn-sm btn-ghost text-sub relative z-10" disabled={pending === `${kind}:${id}`} onClick={() => unsave(kind, id)}>{t('me.saved.unsave')}</button>
   );
   return (
+    <>
+    <FollowingSeries />
     <Async q={q}>
       {(d) => {
         const empty = !d.events.length && !d.organizations.length && !d.news.length && !d.resources.length;
@@ -183,6 +221,7 @@ function Saved() {
         );
       }}
     </Async>
+    </>
   );
 }
 

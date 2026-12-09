@@ -155,7 +155,7 @@ export async function cityEvents(cityId: string, opts: { from?: Date; to?: Date;
   const w = [EVENT_IN_CITY('$1'), `e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`, demoFilter('e')];
   if (opts.from) w.push(`e.starts_at >= ${p(opts.from.toISOString())}::timestamptz`);
   if (opts.to) w.push(`e.starts_at <= ${p(opts.to.toISOString())}::timestamptz`);
-  if (opts.free) w.push('e.is_free = true');
+  if (opts.free) w.push(`e.price_status = 'free'`);
   if (opts.accessible) w.push('array_length(e.accessibility, 1) > 0');
   const rows = await q(`SELECT ${PUBLIC_EVENT_COLS}, ${EVENT_PROV_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
     WHERE ${w.join(' AND ')} ORDER BY e.starts_at LIMIT ${p(Math.min(opts.limit ?? 20, 100))}`, params);

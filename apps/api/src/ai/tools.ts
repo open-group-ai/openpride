@@ -53,7 +53,7 @@ const provenance = z.object({
 });
 const eventOut = z.object({
   id: uuid, slug: z.string(), title: z.string(), starts_at: z.any(), ends_at: z.any(), timezone: z.string(), venue_name: z.string().nullable(), city: z.string(),
-  is_free: z.boolean(), cost_min: z.number().nullable(), currency: z.string(), accessibility: z.array(z.string()), source_kind: z.string(),
+  is_free: z.boolean(), price_status: z.enum(['free', 'paid', 'unknown']).optional(), cost_min: z.number().nullable(), currency: z.string(), accessibility: z.array(z.string()), source_kind: z.string(),
   url: z.string(), handoff_url: z.string().nullable(), is_demo: z.boolean(), provenance,
 });
 const placeOut = z.object({
@@ -94,7 +94,7 @@ const searchCityEvents = defineTool({
     return {
       events: rows.sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at)).slice(0, i.limit).map((e) => ({
         id: e.id, slug: e.slug, title: e.title, starts_at: e.starts_at, ends_at: e.ends_at, timezone: e.timezone, venue_name: e.venue_name, city: e.city,
-        is_free: e.is_free, cost_min: e.cost_min, currency: e.currency, accessibility: e.accessibility ?? [], source_kind: e.source_kind,
+        is_free: e.is_free, price_status: e.price_status, cost_min: e.cost_min, currency: e.currency, accessibility: e.accessibility ?? [], source_kind: e.source_kind,
         url: `${config.publicUrl}/events/${e.slug}`, handoff_url: e.source_kind !== 'organizer' ? (e.ticket_url ?? e.source_url ?? null) : null, is_demo: e.is_demo,
         provenance: provenanceOf('event', prov.find((p) => p.id === e.id) ?? e),
       })),

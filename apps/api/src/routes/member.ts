@@ -11,6 +11,8 @@ import { forYou } from '../lib/activation.ts';
 import { icsForEvents } from '../lib/ics.ts';
 import { triageReport } from '../ai/agents.ts';
 import { trackServer } from '../lib/analytics.ts';
+import { decodeCursor, encodeCursor, seriesByPublicId } from '../lib/series.ts';
+import { isProd } from '../config.ts';
 
 /** RSVP state machine with capacity + waitlist. Deterministic, transactional, idempotent. */
 export async function rsvp(userId: string, eventId: string, want: 'going' | 'cancelled') {
@@ -108,6 +110,59 @@ export function memberRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     await pool.query(`DELETE FROM follows WHERE user_id = $1 AND target_kind = 'organization' AND target_id = $2`, [u.id, (req.params as any).id]);
     return { following: false };
+  });
+
+  /*
+   * Private series follows (§3). A follow grants no attendance, access, ticket, calendar entry, organizer contact or
+   * group membership; it is visible only to its member and is never counted publicly. PUT/DELETE are idempotent.
+   */
+  app.put('/api/v1/me/series-follows/:publicId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const s = await seriesByPublicId((req.params as any).publicId);
+    if (!s) return reply.code(404).send({ error: 'unavailable' });
+    const p = z.object({ alerts: z.enum(['in_app', 'none']).optional() }).safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`series-follow:${u.id}`, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const r = await one<{ alerts: string; muted_at: string | null; created_at: string }>(`INSERT INTO series_follows(user_id, series_id, alerts) VALUES ($1,$2,coalesce($3,'in_app'))
+      ON CONFLICT (user_id, series_id) DO UPDATE SET alerts = coalesce($3, series_follows.alerts) RETURNING alerts, muted_at, created_at`, [u.id, s.id, p.data.alerts ?? null]);
+    reply.header('cache-control', 'no-store');
+    return { following: true, series: s.public_id, alerts: r!.alerts, muted: !!r!.muted_at };
+  });
+  app.patch('/api/v1/me/series-follows/:publicId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = z.object({ muted: z.boolean().optional(), alerts: z.enum(['in_app', 'none']).optional() }).safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const r = await one<{ alerts: string; muted_at: string | null }>(`UPDATE series_follows f SET alerts = coalesce($3, f.alerts),
+        muted_at = CASE WHEN $4::boolean IS NULL THEN f.muted_at WHEN $4 THEN coalesce(f.muted_at, now()) ELSE NULL END
+      FROM event_series s WHERE s.id = f.series_id AND f.user_id = $1 AND s.public_id = $2 RETURNING f.alerts, f.muted_at`, [u.id, (req.params as any).publicId, p.data.alerts ?? null, p.data.muted ?? null]);
+    if (!r) return reply.code(404).send({ error: 'not_following' });
+    reply.header('cache-control', 'no-store');
+    return { following: true, alerts: r.alerts, muted: !!r.muted_at };
+  });
+  app.delete('/api/v1/me/series-follows/:publicId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    // Saved dates are separate records and are kept. Nothing else is queued for series follows.
+    await pool.query(`DELETE FROM series_follows f USING event_series s WHERE s.id = f.series_id AND f.user_id = $1 AND s.public_id = $2`, [u.id, (req.params as any).publicId]);
+    reply.header('cache-control', 'no-store');
+    return { following: false };
+  });
+  app.get('/api/v1/me/series-follows', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const qs = req.query as { cursor?: string; limit?: string };
+    const limit = Math.min(Math.max(Number(qs.limit) || 20, 1), 50);
+    const cur = qs.cursor ? decodeCursor(qs.cursor) : null;
+    if (qs.cursor && !cur) return reply.code(400).send({ error: 'invalid_cursor' });
+    const rows = await q<any>(`SELECT s.public_id, s.title, f.alerts, f.muted_at, f.created_at, f.series_id,
+        (SELECT json_build_object('slug', e.slug, 'starts_at', e.starts_at, 'timezone', e.timezone, 'all_day', e.all_day, 'city', e.city) FROM events e
+          WHERE e.series_id = s.id AND e.visibility = 'public' AND e.status = 'published' AND e.stale_hidden_at IS NULL AND coalesce(e.ends_at, e.starts_at) >= now()
+          ${isProd ? 'AND e.is_demo = false' : ''} ORDER BY e.starts_at, e.id LIMIT 1) AS next
+      FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1
+        ${cur ? 'AND (f.created_at, f.series_id) < ($2::timestamptz, $3::uuid)' : ''}
+      ORDER BY f.created_at DESC, f.series_id DESC LIMIT ${limit + 1}`, cur ? [u.id, cur.t, cur.id] : [u.id]);
+    const page = rows.slice(0, limit); const last = page[page.length - 1];
+    reply.header('cache-control', 'no-store');
+    return { follows: page.map(({ series_id, ...r }) => ({ ...r, muted: !!r.muted_at })),
+      next_cursor: rows.length > limit && last ? encodeCursor({ t: new Date(last.created_at).toISOString(), id: last.series_id }) : null };
   });
 
   app.post('/api/v1/events/:id/rsvp', async (req, reply) => {

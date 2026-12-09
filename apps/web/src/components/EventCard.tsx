@@ -6,13 +6,14 @@ import { dayParts, fmtDateTime, fmtMoney } from '../lib/format';
 import type { EventItem } from '../lib/types';
 import { DemoBadge } from './ui';
 
-export function priceLabel(e: Pick<EventItem, 'is_free' | 'cost_min' | 'cost_max' | 'currency'>, locale: string, t: (k: string, v?: any) => string) {
-  if (e.is_free) return t('event.free');
+export function priceLabel(e: Pick<EventItem, 'is_free' | 'cost_min' | 'cost_max' | 'currency'> & { price_status?: string }, locale: string, t: (k: string, v?: any) => string) {
+  // Only an explicit free status reads as free; legacy rows without price_status fall back to is_free.
+  if (e.price_status ? e.price_status === 'free' : e.is_free) return t('event.free');
   const min = fmtMoney(e.cost_min, e.currency, locale);
   const max = fmtMoney(e.cost_max, e.currency, locale);
   if (min && max && min !== max) return `${min}–${max}`;
   if (min) return t('event.fromPrice', { price: min });
-  return t('event.priceUnknown');
+  return t('event.checkPrice');
 }
 
 export function EventBadges({ e }: { e: EventItem }) {

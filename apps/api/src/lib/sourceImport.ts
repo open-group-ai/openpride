@@ -6,6 +6,7 @@ import { EVENT_IN_CITY } from './cityGraph.ts';
 import { uniqueSlug } from './security.ts';
 import { safeGetText } from './safeFetch.ts';
 import { audit, notify } from './audit.ts';
+import { readComponents, IcsOverflow, ICS_LIMITS, parseTime, instant, wallToUtc, toLocal, slotKey, parseRule, expandRule, dateList, type IcsComponent } from './icsRecurrence.ts';
 
 /**
  * Source import pipeline (OP-EVO-2026-12-06-01 §2.1). Deterministic: parse → normalize → validate →
@@ -14,9 +15,16 @@ import { audit, notify } from './audit.ts';
  */
 
 export const MAX_IMPORT_ROWS = 500;
+export type PriceStatus = 'free' | 'paid' | 'unknown';
 export type Row = {
   sourceRecordId: string; title: string; startsAt: string; endsAt: string | null; timezone: string;
   venue: string | null; url: string | null; description: string; category: string; isFree: boolean | null; costMin: number | null; cancelled: boolean;
+  /** Explicit price state (§2 P1): only affirmative evidence makes a record free. Absent = derive from isFree/costMin. */
+  priceStatus?: PriceStatus; currency?: string | null;
+  /** Recurring series (§2 P0): provider series key (UID), the ORIGINAL slot instant, whether the slot was moved, all-day. */
+  seriesKey?: string; originalStart?: string; moved?: boolean; allDay?: boolean; sequence?: number;
+  /** Non-blocking notes for reviewers (e.g. a price that could not be parsed safely). */
+  warnings?: string[];
   /** Parser findings that make the record unusable as-is (e.g. no clear start time stated by the source). */
   issues?: string[];
 };
@@ -40,44 +48,165 @@ export function zonedToUtc(y: number, mo: number, d: number, h: number, mi: numb
 
 /* ------------------------------ ICS ------------------------------ */
 const unescapeIcs = (v: string) => v.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
-function icsDate(value: string, params: Record<string, string>, fallbackTz: string): Date | null {
-  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(value.trim());
-  if (!m) return null;
-  const [, y, mo, d, h = '00', mi = '00', s = '00', z] = m;
-  if (z) return new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +s));
-  const tz = params.TZID && validTimeZone(params.TZID) ? params.TZID : fallbackTz;
-  return zonedToUtc(+y, +mo, +d, +h, +mi, +s, tz);
+export const ICS_HORIZON_DAYS = 90;
+type Comp = IcsComponent;
+const first = (c: Comp, k: string) => c[k]?.[0];
+const val = (c: Comp, k: string) => first(c, k)?.value;
+/** Revision order for duplicate deliveries: SEQUENCE, then DTSTAMP / LAST-MODIFIED. Order-independent. */
+const revKey = (c: Comp) => [Number(val(c, 'SEQUENCE') ?? 0) || 0, val(c, 'LAST-MODIFIED') ?? '', val(c, 'DTSTAMP') ?? ''] as const;
+const newer = (a: Comp, b: Comp) => { const x = revKey(a), y = revKey(b); return x[0] !== y[0] ? x[0] > y[0] : x[1] !== y[1] ? x[1] > y[1] : x[2] > y[2]; };
+function durationMs(c: Comp, startMs: number, fallbackTz: string, zone: string): number | null {
+  const end = first(c, 'DTEND');
+  if (end) { const t = parseTime(end.value, end.params, fallbackTz); return t ? (t.allDay ? Date.UTC(t.local.y, t.local.mo - 1, t.local.d) : instant(t, zone)) - startMs : null; }
+  const d = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(val(c, 'DURATION') ?? '');
+  return d ? ((+(d[1] ?? 0) * 7 + +(d[2] ?? 0)) * 86400 + +(d[3] ?? 0) * 3600 + +(d[4] ?? 0) * 60 + +(d[5] ?? 0)) * 1000 : null;
 }
-export function parseIcs(text: string, fallbackTz: string, defaultCategory: string): Row[] {
-  const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+const isPrivate = (c: Comp) => ['PRIVATE', 'CONFIDENTIAL'].includes((val(c, 'CLASS') ?? 'PUBLIC').toUpperCase()) || /^x-.*(invit|private)/i.test(val(c, 'CLASS') ?? '');
+/** Fields of one VEVENT (allow-listed); overrides fall back to their master for anything they omit (sparse overrides). */
+function fields(c: Comp, master: Comp | null, defaultCategory: string) {
+  const g = (k: string) => val(c, k) ?? (master ? val(master, k) : undefined);
+  const cats = (g('CATEGORIES') ?? '').toLowerCase().split(',').map((x) => x.trim());
+  return {
+    title: unescapeIcs(g('SUMMARY') ?? '').trim(), venue: g('LOCATION') ? unescapeIcs(g('LOCATION')!).trim() : null,
+    url: g('URL')?.trim() ? stripTracking(g('URL')!.trim()) : null, description: unescapeIcs(g('DESCRIPTION') ?? '').trim(),
+    category: cats.find((x) => (EVENT_CATEGORIES as readonly string[]).includes(x)) ?? defaultCategory,
+  };
+}
+/** Tracking parameters and secret-looking query values never leave the parser. */
+export function stripTracking(u: string): string | null {
+  try {
+    const url = new URL(u);
+    if (!/^https?:$/.test(url.protocol)) return null;
+    for (const k of [...url.searchParams.keys()]) if (/^(utm_|fbclid|gclid|mc_|_hs|token|key|secret|sig|auth|pwd|pass)/i.test(k)) url.searchParams.delete(k);
+    url.hash = ''; url.username = ''; url.password = '';
+    return url.toString();
+  } catch { return null; }
+}
+
+/**
+ * ICS → rows. A non-recurring VEVENT keeps its UID as the record id (existing identities are preserved). A recurring
+ * one becomes one row per dated slot keyed `UID#<original slot>` with its series key, so moved and cancelled instances
+ * keep their identity. Private/confidential components are withheld entirely (no title, venue or text reaches the
+ * preview). Unsupported constructs and overflow are review issues, never guesses.
+ */
+export function parseIcs(text: string, fallbackTz: string, defaultCategory: string, opts: { now?: Date; horizonDays?: number } = {}): Row[] {
+  const now = (opts.now ?? new Date()).getTime();
+  const windowStart = now - 6 * 3600_000, windowEnd = now + (opts.horizonDays ?? ICS_HORIZON_DAYS) * 86400_000;
+  let comps: Comp[];
+  try { comps = readComponents(text); }
+  catch (e) { if (e instanceof IcsOverflow) return [withheld('ics:input', fallbackTz, [`partial_input_${e.reason}`])]; throw e; }
   const rows: Row[] = [];
-  let cur: Record<string, { value: string; params: Record<string, string> }> | null = null;
-  for (const line of lines) {
-    if (line === 'BEGIN:VEVENT') { cur = {}; continue; }
-    if (line === 'END:VEVENT') {
-      if (cur) {
-        const g = (k: string) => cur![k]?.value;
-        const tz = cur.DTSTART?.params.TZID && validTimeZone(cur.DTSTART.params.TZID) ? cur.DTSTART.params.TZID : fallbackTz;
-        const start = cur.DTSTART ? icsDate(cur.DTSTART.value, cur.DTSTART.params, fallbackTz) : null;
-        const end = cur.DTEND ? icsDate(cur.DTEND.value, cur.DTEND.params, fallbackTz) : null;
-        const cats = (g('CATEGORIES') ?? '').toLowerCase().split(',').map((x) => x.trim());
-        rows.push({
-          sourceRecordId: (g('UID') ?? '').slice(0, 300) || hashId(g('SUMMARY') ?? '', cur.DTSTART?.value ?? ''),
-          title: unescapeIcs(g('SUMMARY') ?? '').trim(), startsAt: start ? start.toISOString() : '', endsAt: end ? end.toISOString() : null, timezone: tz,
-          venue: g('LOCATION') ? unescapeIcs(g('LOCATION')!).trim() : null, url: g('URL')?.trim() ?? null,
-          description: unescapeIcs(g('DESCRIPTION') ?? '').trim(), category: cats.find((c) => (EVENT_CATEGORIES as readonly string[]).includes(c)) ?? defaultCategory,
-          isFree: null, costMin: null, cancelled: (g('STATUS') ?? '').toUpperCase() === 'CANCELLED',
-        });
-      }
-      cur = null; continue;
+  const byUid = new Map<string, Comp[]>();
+  for (const c of comps) {
+    const uid = (val(c, 'UID') ?? '').trim().slice(0, 200);
+    if (!uid) {
+      if (c.RRULE || c.RDATE || c['RECURRENCE-ID']) { rows.push(withheld(hashId(val(c, 'SUMMARY') ?? '', val(c, 'DTSTART') ?? ''), fallbackTz, ['missing_uid'])); continue; }
+      rows.push(...single(c, hashId(val(c, 'SUMMARY') ?? '', val(c, 'DTSTART') ?? ''), fallbackTz, defaultCategory));
+      continue;
     }
-    if (!cur) continue;
-    const colon = line.indexOf(':'); if (colon < 1) continue;
-    const [name, ...ps] = line.slice(0, colon).split(';');
-    const params = Object.fromEntries(ps.map((p) => { const i = p.indexOf('='); return [p.slice(0, i).toUpperCase(), p.slice(i + 1).replace(/^"|"$/g, '')]; }));
-    cur[name.toUpperCase()] ??= { value: line.slice(colon + 1), params };
+    (byUid.get(uid) ?? byUid.set(uid, []).get(uid)!).push(c);
+  }
+  for (const [uid, group] of byUid) {
+    try { rows.push(...series(uid, group, fallbackTz, defaultCategory, windowStart, windowEnd)); }
+    catch (e) { if (e instanceof IcsOverflow) rows.push(withheld(uid, fallbackTz, [e.reason], uid)); else throw e; }
   }
   return rows;
+}
+function withheld(id: string, tz: string, issues: string[], seriesKey?: string): Row {
+  return { sourceRecordId: id, title: '', startsAt: '', endsAt: null, timezone: tz, venue: null, url: null, description: '', category: 'community',
+    isFree: null, costMin: null, priceStatus: 'unknown', cancelled: false, issues, ...(seriesKey ? { seriesKey } : {}) };
+}
+function single(c: Comp, id: string, fallbackTz: string, defaultCategory: string): Row[] {
+  if (isPrivate(c)) return [withheld(id, fallbackTz, ['private_source'])];
+  const ds = first(c, 'DTSTART');
+  const st = ds ? parseTime(ds.value, ds.params, fallbackTz) : null;
+  const zone = st?.tz ?? fallbackTz;
+  const startMs = st ? (st.allDay ? wallToUtc({ ...st.local, h: 0, mi: 0, s: 0 }, zone) : instant(st, zone)) : null;
+  const dur = startMs != null ? durationMs(c, st!.allDay ? Date.UTC(st!.local.y, st!.local.mo - 1, st!.local.d) : startMs, fallbackTz, zone) : null;
+  const issues = ds && st && !st.utc && !st.tz ? ['uncertain_zone'] : [];
+  return [{ sourceRecordId: id, ...fields(c, null, defaultCategory), startsAt: startMs != null ? new Date(startMs).toISOString() : '',
+    endsAt: startMs != null && dur != null && dur > 0 ? new Date(startMs + dur).toISOString() : null, timezone: zone, isFree: null, costMin: null, priceStatus: 'unknown',
+    cancelled: (val(c, 'STATUS') ?? '').toUpperCase() === 'CANCELLED', ...(st?.allDay ? { allDay: true } : {}), ...(issues.length ? { issues } : {}),
+    sequence: revKey(c)[0] }];
+}
+function series(uid: string, group: Comp[], fallbackTz: string, defaultCategory: string, windowStart: number, windowEnd: number): Row[] {
+  let master: Comp | null = null;
+  const overrides = new Map<string, { c: Comp; ms: number; allDay: boolean }>();
+  const seriesIssues: string[] = [];
+  for (const c of group) {
+    const rid = first(c, 'RECURRENCE-ID');
+    if (!rid) { if (!master || newer(c, master)) master = c; continue; }
+    if (rid.params.RANGE) seriesIssues.push('unsupported_range');
+    const t = parseTime(rid.value, rid.params, fallbackTz);
+    if (!t || (!t.utc && !t.tz)) { seriesIssues.push('uncertain_zone'); continue; }
+    const ms = t.allDay ? Date.UTC(t.local.y, t.local.mo - 1, t.local.d) : instant(t, fallbackTz);
+    const k = slotKey(ms, t.allDay);
+    const prev = overrides.get(k);
+    if (!prev || newer(c, prev.c)) overrides.set(k, { c, ms, allDay: t.allDay });
+  }
+  if (group.some(isPrivate)) return [withheld(uid, fallbackTz, ['private_source'], uid)];
+  // A plain one-off event: keep the legacy UID identity.
+  if (master && !master.RRULE && !master.RDATE && !overrides.size) return single(master, uid.slice(0, 300), fallbackTz, defaultCategory).map((r) => ({ ...r, sourceRecordId: uid.slice(0, 300) }));
+  const ds = master ? first(master, 'DTSTART') : undefined;
+  const st = ds ? parseTime(ds.value, ds.params, fallbackTz) : null;
+  if (master && !st) seriesIssues.push('start');
+  if (st && !st.utc && !st.tz) seriesIssues.push('uncertain_zone');
+  const zone = st?.tz && st.tz !== 'UTC' ? st.tz : fallbackTz;
+  if ((master?.RRULE?.length ?? 0) > 1) seriesIssues.push('unsupported_multiple_rrule');
+  // Original slots generated by the rule and RDATEs, minus EXDATEs.
+  const slots = new Map<string, { ms: number; allDay: boolean }>();
+  let excluded = new Set<string>();
+  if (master && st) {
+    const masterMs = st.allDay ? Date.UTC(st.local.y, st.local.mo - 1, st.local.d) : instant(st, zone);
+    const rr = val(master, 'RRULE');
+    if (rr) {
+      const rule = parseRule(rr, zone);
+      if ('unsupported' in rule) seriesIssues.push(`unsupported_rule_${rule.unsupported}`);
+      else for (const l of expandRule(rule, st, windowEnd + 400 * 86400_000, zone)) {
+        const ms = st.allDay ? Date.UTC(l.y, l.mo - 1, l.d) : wallToUtc(l, zone);
+        if (ms > windowEnd) break;
+        slots.set(slotKey(ms, st.allDay), { ms, allDay: st.allDay });
+      }
+    } else slots.set(slotKey(masterMs, st.allDay), { ms: masterMs, allDay: st.allDay });
+    const rd = dateList(master.RDATE, zone), ex = dateList(master.EXDATE, zone);
+    if (rd.bad || ex.bad) seriesIssues.push('unsupported_date_list');
+    for (const ms of rd.ms) slots.set(slotKey(ms, st.allDay), { ms, allDay: st.allDay });
+    excluded = new Set(ex.ms.map((ms) => slotKey(ms, st.allDay)));
+    for (const k of excluded) slots.delete(k);
+  }
+  const out: Row[] = [];
+  const base = master ?? null;
+  const masterDur = master && st ? durationMs(master, st.allDay ? Date.UTC(st.local.y, st.local.mo - 1, st.local.d) : instant(st, zone), fallbackTz, zone) : null;
+  const keys = new Set([...slots.keys(), ...overrides.keys()]);
+  for (const k of keys) {
+    const slot = slots.get(k), ov = overrides.get(k);
+    const origMs = slot?.ms ?? ov!.ms, allDay = slot?.allDay ?? ov!.allDay;
+    const issues: string[] = [];
+    if (ov && excluded.has(k) && (val(ov.c, 'STATUS') ?? '').toUpperCase() !== 'CANCELLED') issues.push('contradictory_exception');
+    if (ov && !slot && !excluded.has(k) && master) issues.push('orphan_override');
+    let startMs = origMs, dur = masterDur;
+    const ovStart = ov ? first(ov.c, 'DTSTART') : undefined;
+    if (ovStart) {
+      const t = parseTime(ovStart.value, ovStart.params, zone);
+      if (!t || (!t.utc && !t.tz)) issues.push('uncertain_zone');
+      else { startMs = t.allDay ? Date.UTC(t.local.y, t.local.mo - 1, t.local.d) : instant(t, zone); const d = durationMs(ov!.c, startMs, zone, zone); if (d != null) dur = d; }
+    }
+    // Window: slots by their original instant; overrides also by their new start, so updates crossing either edge apply.
+    const inWindow = (ms: number) => ms >= windowStart && ms <= windowEnd;
+    if (!(inWindow(origMs) || (ov && startMs >= windowStart))) continue;
+    const realStart = allDay ? wallToUtc({ ...toLocal(startMs, 'UTC'), h: 0, mi: 0, s: 0 }, zone) : startMs;
+    const f = fields(ov?.c ?? base!, ov ? base : null, defaultCategory);
+    out.push({
+      sourceRecordId: `${uid}#${slotKey(origMs, allDay)}`.slice(0, 300), ...f, startsAt: new Date(realStart).toISOString(),
+      endsAt: dur != null && dur > 0 ? new Date(realStart + dur).toISOString() : null, timezone: zone, isFree: null, costMin: null, priceStatus: 'unknown',
+      cancelled: (val(ov?.c ?? base ?? {}, 'STATUS') ?? (base ? val(base, 'STATUS') : '') ?? '').toUpperCase() === 'CANCELLED',
+      seriesKey: uid, originalStart: new Date(origMs).toISOString(), moved: startMs !== origMs, sequence: revKey(ov?.c ?? base!)[0],
+      ...(allDay ? { allDay: true } : {}), ...(issues.length || seriesIssues.length ? { issues: [...new Set([...seriesIssues, ...issues])] } : {}),
+    });
+    if (out.length > ICS_LIMITS.maxSlotsPerSeries) throw new IcsOverflow('excessive_expansion');
+  }
+  if (!out.length && seriesIssues.length) return [withheld(uid, fallbackTz, [...new Set(seriesIssues)], uid)];
+  return out.sort((a, b) => (a.originalStart! < b.originalStart! ? -1 : 1));
 }
 
 /* ------------------------------ CSV ------------------------------ */
@@ -123,18 +252,53 @@ export function parseCsv(text: string, fallbackTz: string, defaultCategory: stri
     const g = (k: string) => (map[k] !== undefined ? (r[map[k]] ?? '').trim() : '');
     const tz = g('timezone') && validTimeZone(g('timezone')) ? g('timezone') : fallbackTz;
     const start = csvDate(g('start'), tz); const end = csvDate(g('end'), tz);
-    const price = g('price').replace(',', '.').replace(/[^\d.]/g, '');
+    const pr = parsePrice(g('price'));
     const cat = g('category').toLowerCase();
     return {
       sourceRecordId: (g('id') || hashId(g('title'), g('start'))).slice(0, 300), title: g('title'), startsAt: start ? start.toISOString() : '', endsAt: end ? end.toISOString() : null,
       timezone: tz, venue: g('venue') || null, url: g('url') || null, description: g('description'),
       category: (EVENT_CATEGORIES as readonly string[]).includes(cat) ? cat : defaultCategory,
-      isFree: g('price') ? (price === '' ? /free|grátis|gratis|gratuito/i.test(g('price')) : Number(price) === 0) : null,
-      costMin: price !== '' && Number(price) > 0 ? Number(price) : null, cancelled: /cancel/i.test(g('status')),
+      isFree: pr.status === 'free' ? true : pr.status === 'paid' ? false : null, costMin: pr.amount, priceStatus: pr.status, currency: pr.currency,
+      cancelled: /cancel/i.test(g('status')), ...(pr.warning ? { warnings: [pr.warning] } : {}),
     };
   });
   return { rows, mapping: map };
 }
+/* ------------------------------ prices (§2 P1) ------------------------------ */
+const CURRENCY: [RegExp, string][] = [[/€|\beur\b|euros?\b/i, 'EUR'], [/£|\bgbp\b/i, 'GBP'], [/us\$|\busd\b|(?<![r])\$/i, 'USD'], [/\bbrl\b|r\$/i, 'BRL'], [/\bchf\b/i, 'CHF']];
+/**
+ * A source price → explicit status. Free needs affirmative evidence ("free", "grátis", "0", "0,00 €"). Negative,
+ * malformed, ranges with mixed currencies and ambiguous thousand/decimal separators are not guessed: unknown + warning.
+ * A known minimum ("from 5 €", "5–10 €") is stored as cost_min; it is never presented as a guaranteed total.
+ */
+export function parsePrice(raw: string): { status: PriceStatus; amount: number | null; currency: string | null; warning?: string } {
+  const t = String(raw ?? '').trim();
+  if (!t) return { status: 'unknown', amount: null, currency: null };
+  if (/^(free|grátis|gratis|gratuito|gratuita|entrada (livre|gratuita|libre)|livre)$/i.test(t)) return { status: 'free', amount: 0, currency: null };
+  const curs = new Set(CURRENCY.filter(([re]) => re.test(t)).map(([, c]) => c));
+  if (curs.size > 1) return { status: 'unknown', amount: null, currency: null, warning: 'price_mixed_currency' };
+  const currency = [...curs][0] ?? null;
+  const body = t.replace(/[€£$]|[a-z]{3}\b|r\$|us\$|euros?|from|desde|a partir de/gi, '').trim();
+  if (/^-/.test(body) || /\(-?\d/.test(body)) return { status: 'unknown', amount: null, currency, warning: 'price_negative' };
+  const nums = body.split(/\s*(?:[-–—]|to|a|até)\s*/i).filter(Boolean);
+  if (!nums.length || nums.length > 2) return { status: 'unknown', amount: null, currency, warning: 'price_malformed' };
+  const vals: number[] = [];
+  for (const n of nums) {
+    let x = n.replace(/\s/g, '');
+    if (!/^\d{1,3}([.,]\d{3})*([.,]\d{1,2})?$|^\d+([.,]\d{1,2})?$/.test(x)) return { status: 'unknown', amount: null, currency, warning: 'price_malformed' };
+    // "1.234" / "1,234" is ambiguous (thousands or decimals with 3 places) unless followed by 2-digit decimals.
+    if (/^\d{1,3}[.,]\d{3}$/.test(x)) return { status: 'unknown', amount: null, currency, warning: 'price_ambiguous' };
+    x = x.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.');
+    vals.push(Number(x));
+  }
+  const min = Math.min(...vals);
+  if (!Number.isFinite(min) || min < 0) return { status: 'unknown', amount: null, currency, warning: 'price_malformed' };
+  if (min === 0 && vals.length === 1) return { status: 'free', amount: 0, currency };
+  return { status: 'paid', amount: min > 0 ? min : Math.max(...vals), currency };
+}
+/** Explicit status of a parsed row (older parsers set only isFree/costMin). */
+export const rowPriceStatus = (r: Row): PriceStatus => r.priceStatus ?? (r.costMin != null && r.costMin > 0 ? 'paid' : r.isFree === true ? 'free' : 'unknown');
+
 /* ------------------------------ AgendaLX (Agenda Cultural de Lisboa, CC BY 4.0) ------------------------------ */
 /**
  * OP-EVO-2026-12-06-02 C. The Município de Lisboa publishes its cultural agenda as open data (dados.gov.pt, CC BY 4.0)
@@ -178,7 +342,8 @@ export function parseAgendaLx(items: unknown, fallbackTz: string, defaultCategor
     const iso = /^\d{4}-\d{2}-\d{2}$/;
     let dates = [...new Set((Array.isArray(e.occurences) ? e.occurences : []).filter((d: unknown) => typeof d === 'string' && iso.test(d) && d >= today && d <= until))].sort() as string[];
     if (!dates.length && iso.test(e.StartDate ?? '') && e.StartDate === e.LastDate && e.StartDate >= today) dates = [e.StartDate];
-    const base: Omit<Row, 'sourceRecordId' | 'startsAt'> = { title, endsAt: null, timezone: fallbackTz, venue, url, description: '', category, isFree, costMin: null, cancelled };
+    const base: Omit<Row, 'sourceRecordId' | 'startsAt'> = { title, endsAt: null, timezone: fallbackTz, venue, url, description: '', category, isFree, costMin: null, cancelled,
+      priceStatus: isFree === true ? 'free' : isFree === false ? 'paid' : 'unknown' };
     const time = agendaLxTime(e.string_times);
     if (!dates.length) continue; // nothing upcoming in the horizon
     if (!time) { out.push({ ...base, sourceRecordId: `agendalx:${e.id}`, startsAt: '', issues: ['time_not_stated'] }); continue; }
@@ -212,13 +377,15 @@ export async function fetchAgendaLx(baseUrl: string, fetcher: PageFetcher = safe
 /* ------------------------------ field mismatches (B2) ------------------------------ */
 const fold = (v: string | null | undefined) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 /** What a second source says differently about an event we already list. Unknown values (null) never count. */
-export function fieldMismatches(r: Row, ev: { starts_at: string | Date; venue_name: string | null; is_free: boolean | null; status: string }): Mismatch[] {
+export function fieldMismatches(r: Row, ev: { starts_at: string | Date; venue_name: string | null; is_free: boolean | null; status: string; price_status?: string | null }): Mismatch[] {
   const out: Mismatch[] = [];
   const ours = new Date(ev.starts_at).toISOString();
   if (r.startsAt && Math.abs(Date.parse(r.startsAt) - Date.parse(ours)) >= 60_000) out.push({ field: 'start', source: r.startsAt, ours });
   const a = fold(r.venue), b = fold(ev.venue_name);
   if (a && b && !a.includes(b) && !b.includes(a)) out.push({ field: 'venue', source: r.venue, ours: ev.venue_name });
-  if (r.isFree != null && ev.is_free != null && r.isFree !== ev.is_free) out.push({ field: 'price', source: r.isFree, ours: ev.is_free });
+  // Unknown on either side never counts as a disagreement; free vs paid does.
+  const rs = rowPriceStatus(r), es = ev.price_status ?? (ev.is_free == null ? 'unknown' : ev.is_free ? 'free' : 'paid');
+  if (rs !== 'unknown' && es !== 'unknown' && rs !== es) out.push({ field: 'price', source: rs === 'free', ours: es === 'free' });
   if (r.cancelled !== (ev.status === 'cancelled')) out.push({ field: 'cancelled', source: r.cancelled, ours: ev.status === 'cancelled' });
   return out;
 }
@@ -231,7 +398,7 @@ export function applyAllowedFields(r: Row, allowed: string[]): Row {
   if (!allowed.length) return r;
   const out = { ...r };
   for (const [f, k] of Object.entries(OPTIONAL_FIELDS)) if (!allowed.includes(f)) (out as any)[k] = k === 'description' ? '' : null;
-  if (!allowed.includes('price')) out.isFree = null;
+  if (!allowed.includes('price')) { out.isFree = null; out.costMin = null; out.priceStatus = 'unknown'; out.currency = null; }
   return out;
 }
 export function validateRow(r: Row, now = new Date()): string[] {
@@ -248,25 +415,55 @@ export function validateRow(r: Row, now = new Date()): string[] {
 
 /* ------------------------------ planning (preview) ------------------------------ */
 const CMP: [keyof Row, string][] = [['title', 'title'], ['startsAt', 'starts_at'], ['endsAt', 'ends_at'], ['venue', 'venue_name'], ['url', 'source_url'], ['description', 'description']];
+/** Price fields compared on update (§2 P1): a price-only correction is a change. Currency only matters for a known price. */
+function priceChanges(r: Row, e: any, cityCurrency: string | null): string[] {
+  const out: string[] = [];
+  const rs = rowPriceStatus(r);
+  if (rs !== (e.price_status ?? 'unknown')) out.push('price_status');
+  if (rs === 'paid' && (r.costMin == null ? null : Number(r.costMin)) !== (e.cost_min == null ? null : Number(e.cost_min))) out.push('price');
+  if (rs === 'paid' && (r.currency ?? cityCurrency) && (r.currency ?? cityCurrency) !== e.currency) out.push('currency');
+  return out;
+}
 export async function planRows(rows: Row[], sourceId: string, cityId: string): Promise<PlannedRow[]> {
   const seen = new Set<string>();
   const out: PlannedRow[] = [];
+  const city = await one<{ currency: string }>('SELECT currency FROM cities WHERE id = $1', [cityId]).catch(() => null);
+  // Validate each logical series as a whole: one blocking problem holds every date of that series for review.
+  const blocked = new Map<string, string[]>();
+  for (const r of rows) if (r.seriesKey && r.issues?.length) blocked.set(r.seriesKey, [...new Set([...(blocked.get(r.seriesKey) ?? []), ...r.issues])]);
+  if (rows.length > MAX_IMPORT_ROWS) out.push({ ...rows[MAX_IMPORT_ROWS], action: 'invalid', reasons: [`partial_input_row_limit_${MAX_IMPORT_ROWS}`] });
   for (const r of rows.slice(0, MAX_IMPORT_ROWS)) {
     const reasons = validateRow(r);
+    if (r.seriesKey && blocked.has(r.seriesKey) && !r.issues?.length) { out.push({ ...r, action: 'invalid', reasons: ['series_needs_review', ...blocked.get(r.seriesKey)!] }); continue; }
     if (seen.has(r.sourceRecordId)) { out.push({ ...r, action: 'invalid', reasons: ['duplicate_in_file'] }); continue; }
     seen.add(r.sourceRecordId);
     if (reasons.includes('past')) { out.push({ ...r, action: 'expired', reasons }); continue; }
     if (reasons.length) { out.push({ ...r, action: 'invalid', reasons }); continue; }
-    const existing = await one<any>(`SELECT id, title, starts_at, ends_at, venue_name, source_url, description, status FROM events WHERE graph_source_id = $1 AND source_id = $2`, [sourceId, r.sourceRecordId]);
+    const cols = `id, title, starts_at, ends_at, venue_name, source_url, description, status, price_status, cost_min, currency, source_id, source_sequence`;
+    let existing = await one<any>(`SELECT ${cols} FROM events WHERE graph_source_id = $1 AND source_id = $2`, [sourceId, r.sourceRecordId]);
+    // Legacy: before slot identities, a recurring UID was stored once under the bare UID. Adopt it only when it holds
+    // exactly this original slot; any other legacy row stays put and is flagged for review (never silently merged).
+    let rekey = false;
+    if (!existing && r.seriesKey && r.originalStart) {
+      const legacy = await one<any>(`SELECT ${cols} FROM events WHERE graph_source_id = $1 AND source_id = $2`, [sourceId, r.seriesKey]);
+      if (legacy && Date.parse(legacy.starts_at) === Date.parse(r.originalStart)) { existing = legacy; rekey = true; }
+      else if (legacy) r.warnings = [...(r.warnings ?? []), 'legacy_series_review'];
+    }
+    // An older revision (lower SEQUENCE) delivered after a newer one never overwrites it.
+    if (existing && r.sequence != null && existing.source_sequence != null && r.sequence < existing.source_sequence) {
+      out.push({ ...r, action: 'unchanged', reasons: ['older_revision'], matchId: existing.id }); continue;
+    }
     if (existing) {
       // A missing URL keeps the stored one (commit uses coalesce), so it is not a change.
       const changed = CMP.filter(([k, col]) => !(k === 'url' && !r.url) && norm(r[k]) !== norm(existing[col])).map(([k]) => String(k));
       if (r.cancelled !== (existing.status === 'cancelled')) changed.push('status');
+      changed.push(...priceChanges(r, existing, city?.currency ?? null));
+      if (rekey) changed.push('series_identity');
       out.push({ ...r, action: changed.length ? 'update' : 'unchanged', reasons: changed, matchId: existing.id });
       continue;
     }
     // Already merged into another source's event on an earlier import: confirm the link, never re-create.
-    const linked = await one<any>(`SELECT l.event_id, e.title, e.starts_at, e.venue_name, e.is_free, e.status FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.graph_source_id = $1 AND l.source_record_id = $2`, [sourceId, r.sourceRecordId]);
+    const linked = await one<any>(`SELECT l.event_id, e.title, e.starts_at, e.venue_name, e.is_free, e.price_status, e.status FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.graph_source_id = $1 AND l.source_record_id = $2`, [sourceId, r.sourceRecordId]);
     if (linked) {
       const mismatch = fieldMismatches(r, linked);
       out.push({ ...r, action: 'unchanged', reasons: ['linked', ...mismatch.map((m) => `mismatch_${m.field}`)], matchId: linked.event_id, matchTitle: linked.title, mismatch });
@@ -274,7 +471,7 @@ export async function planRows(rows: Row[], sourceId: string, cityId: string): P
     }
     if (r.cancelled) { out.push({ ...r, action: 'invalid', reasons: ['cancelled_new'] }); continue; }
     // Cross-source duplicate: same city, start within 30 minutes and a very similar title.
-    const dup = await one<any>(`SELECT e.id, e.title, e.starts_at, e.venue_name, e.is_free, e.status FROM events e WHERE ${EVENT_IN_CITY('$1')} AND e.is_demo = false AND e.status <> 'draft'
+    const dup = await one<any>(`SELECT e.id, e.title, e.starts_at, e.venue_name, e.is_free, e.price_status, e.status FROM events e WHERE ${EVENT_IN_CITY('$1')} AND e.is_demo = false AND e.status <> 'draft'
         AND abs(extract(epoch FROM e.starts_at - $2::timestamptz)) <= 1800 AND similarity(lower(e.title), lower($3)) >= 0.6
         AND (e.graph_source_id IS DISTINCT FROM $4::uuid) ORDER BY similarity(lower(e.title), lower($3)) DESC LIMIT 1`, [cityId, r.startsAt, r.title, sourceId]);
     if (dup) {
@@ -286,6 +483,11 @@ export async function planRows(rows: Row[], sourceId: string, cityId: string): P
   }
   return out;
 }
+/** What a reviewer approved: per row, its identity, decision, target and reasons. Re-planned at commit to detect stale previews. */
+export function planDigest(rows: PlannedRow[]) {
+  return createHash('sha256').update(JSON.stringify(rows.map((r) => [r.sourceRecordId, r.action, r.matchId ?? null, [...r.reasons].sort(), r.startsAt, rowPriceStatus(r), r.costMin ?? null, r.cancelled]))).digest('hex');
+}
+export const unplan = (rows: PlannedRow[]): Row[] => rows.map(({ action, reasons, matchId, matchTitle, mismatch, ...r }) => ({ ...r, warnings: (r.warnings ?? []).filter((w) => w !== 'legacy_series_review') }));
 const norm = (v: unknown) => (v == null || v === '' ? '' : v instanceof Date ? v.toISOString() : String(v).trim());
 export function summarize(rows: PlannedRow[]) {
   const s: Record<string, number> = { create: 0, update: 0, unchanged: 0, duplicate: 0, expired: 0, invalid: 0 };
@@ -296,27 +498,48 @@ export function summarize(rows: PlannedRow[]) {
 /* ------------------------------ commit + rollback ------------------------------ */
 export async function commitRows(cx: pg.PoolClient, batch: { id: string; rows: PlannedRow[] }, src: any, city: any) {
   const results: any[] = [];
+  const seriesIds = new Map<string, string>();
+  // Lock every series this batch touches (sorted, so competing editors, refreshes and retries cannot deadlock).
+  const keys = [...new Set(batch.rows.filter((r) => r.seriesKey && (r.action === 'create' || r.action === 'update')).map((r) => r.seriesKey!))].sort();
+  for (const k of keys) {
+    await cx.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 727002))', [`${src.id}|${k}`]);
+    const first = batch.rows.find((r) => r.seriesKey === k)!;
+    const s = await cx.query(`INSERT INTO event_series(graph_source_id, provider_key, title, timezone) VALUES ($1,$2,$3,$4)
+      ON CONFLICT (graph_source_id, provider_key) WHERE graph_source_id IS NOT NULL AND provider_key IS NOT NULL
+      DO UPDATE SET title = EXCLUDED.title, updated_at = now() RETURNING id`, [src.id, k, first.title.slice(0, 200), first.timezone]);
+    seriesIds.set(k, s.rows[0].id);
+  }
   for (const r of batch.rows) {
+    const price = rowPriceStatus(r);
     if (r.action === 'create') {
+      const seriesId = r.seriesKey ? seriesIds.get(r.seriesKey) ?? null : null;
       const e = (await cx.query(`INSERT INTO events(slug, title, description, summary, category, starts_at, ends_at, timezone, venue_name, city, country, city_id,
           status, visibility, is_free, cost_min, currency, source_url, source_kind, graph_source_id, source_id, source_attribution, data_license, trust_status,
-          last_verified_at, first_seen_at, import_batch_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'published','public',$13,$14,$15,$16,'import',$17,$18,$19,$20,'source_verified', now(), now(), $21)
-        RETURNING id`, [uniqueSlug(r.title), r.title, r.description, r.description.slice(0, 280), r.category, r.startsAt, r.endsAt, r.timezone, r.venue,
-        city.name, city.country, city.id, r.isFree ?? (r.costMin == null), r.costMin, city.currency, r.url ?? src.canonical_url, src.id, r.sourceRecordId,
-        src.attribution || src.owner, src.license, batch.id])).rows[0];
+          last_verified_at, first_seen_at, import_batch_id, price_status, series_id, original_start, all_day, source_sequence)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'published','public',$13,$14,$15,$16,'import',$17,$18,$19,$20,'source_verified', now(), now(), $21, $22, $23, $24, $25, $26)
+        ON CONFLICT DO NOTHING RETURNING id`, [uniqueSlug(r.title), r.title, r.description, r.description.slice(0, 280), r.category, r.startsAt, r.endsAt, r.timezone, r.venue,
+        city.name, city.country, city.id, price === 'free', price === 'paid' ? r.costMin : null, (price === 'paid' && r.currency) || city.currency, r.url ?? src.canonical_url, src.id, r.sourceRecordId,
+        src.attribution || src.owner, src.license, batch.id, price, seriesId, seriesId ? r.originalStart ?? r.startsAt : null, !!r.allDay, r.sequence ?? null])).rows[0];
+      // A concurrent replay already created this slot: nothing to add, and nothing to roll back for this batch.
+      if (!e) { results.push({ sourceRecordId: r.sourceRecordId, action: 'skipped_concurrent' }); continue; }
       results.push({ sourceRecordId: r.sourceRecordId, action: 'created', eventId: e.id });
     } else if (r.action === 'update') {
-      const prev = (await cx.query(`SELECT id, title, description, summary, starts_at, ends_at, venue_name, source_url, status, cancel_reason, rescheduled_from, last_verified_at
+      const prev = (await cx.query(`SELECT id, title, description, summary, starts_at, ends_at, venue_name, source_url, status, cancel_reason, rescheduled_from, last_verified_at,
+          price_status, is_free, cost_min, currency, source_id, series_id, original_start, all_day, source_sequence
         FROM events WHERE id = $1 FOR UPDATE`, [r.matchId])).rows[0];
       if (!prev) continue;
+      const seriesId = r.seriesKey ? seriesIds.get(r.seriesKey) ?? prev.series_id : prev.series_id;
       await cx.query(`UPDATE events SET title = $2, description = $3, summary = $4, starts_at = $5, ends_at = $6, venue_name = $7, source_url = coalesce($8, source_url),
           status = CASE WHEN $9 THEN 'cancelled' WHEN status = 'cancelled' THEN 'published' ELSE status END,
           cancel_reason = CASE WHEN $9 THEN 'Cancelled by source' ELSE NULL END,
           rescheduled_from = CASE WHEN starts_at <> $5::timestamptz THEN starts_at ELSE rescheduled_from END,
           last_verified_at = now(), import_batch_id = $10, updated_at = now(),
+          price_status = $11, cost_min = $12, currency = coalesce($13, currency), source_id = $14, series_id = $15,
+          original_start = CASE WHEN $15::uuid IS NULL THEN original_start ELSE coalesce($16::timestamptz, original_start, starts_at) END, all_day = $17,
+          source_sequence = coalesce($18, source_sequence),
           visibility = CASE WHEN stale_hidden_at IS NOT NULL THEN 'public' ELSE visibility END, stale_hidden_at = NULL WHERE id = $1`,
-        [prev.id, r.title, r.description, r.description.slice(0, 280), r.startsAt, r.endsAt, r.venue, r.url, r.cancelled, batch.id]);
+        [prev.id, r.title, r.description, r.description.slice(0, 280), r.startsAt, r.endsAt, r.venue, r.url, r.cancelled, batch.id,
+          price, price === 'paid' ? r.costMin : null, price === 'paid' ? r.currency ?? null : null, r.sourceRecordId, seriesId, r.originalStart ?? null, !!r.allDay, r.sequence ?? null]);
       results.push({ sourceRecordId: r.sourceRecordId, action: 'updated', eventId: prev.id, previous: prev });
     } else if (r.action === 'unchanged' && r.matchId) {
       // Freshness: confirmed by the source (or by a merged second source).
@@ -349,9 +572,15 @@ export async function rollbackResults(cx: pg.PoolClient, results: any[]) {
       else { await cx.query('DELETE FROM events WHERE id = $1', [r.eventId]); removed++; }
     } else if (r.action === 'updated' && r.previous) {
       const p = r.previous;
+      // Older batch results (before series/price fields) restore only what they recorded.
       await cx.query(`UPDATE events SET title = $2, description = $3, summary = $4, starts_at = $5, ends_at = $6, venue_name = $7, source_url = $8, status = $9,
-        cancel_reason = $10, rescheduled_from = $11, last_verified_at = $12, updated_at = now() WHERE id = $1`,
-        [p.id, p.title, p.description, p.summary, p.starts_at, p.ends_at, p.venue_name, p.source_url, p.status, p.cancel_reason, p.rescheduled_from, p.last_verified_at]);
+        cancel_reason = $10, rescheduled_from = $11, last_verified_at = $12, updated_at = now(),
+        price_status = coalesce($13, price_status), cost_min = CASE WHEN $13::text IS NULL THEN cost_min ELSE $14 END, currency = coalesce($15, currency),
+        source_id = coalesce($16, source_id), series_id = CASE WHEN $13::text IS NULL THEN series_id ELSE $17 END,
+        original_start = CASE WHEN $13::text IS NULL THEN original_start ELSE $18 END, all_day = coalesce($19, all_day),
+        source_sequence = CASE WHEN $13::text IS NULL THEN source_sequence ELSE $20 END WHERE id = $1`,
+        [p.id, p.title, p.description, p.summary, p.starts_at, p.ends_at, p.venue_name, p.source_url, p.status, p.cancel_reason, p.rescheduled_from, p.last_verified_at,
+          p.price_status ?? null, p.cost_min ?? null, p.currency ?? null, p.source_id ?? null, p.series_id ?? null, p.original_start ?? null, p.all_day ?? null, p.source_sequence ?? null]);
       restored++;
     }
   }
@@ -431,8 +660,14 @@ export async function scheduledRefresh(fetcher: Fetcher = safeGetText, limit = 1
       [src.id, JSON.stringify(summary)]);
     await audit(null, 'import.auto_refreshed', { kind: 'graph_source', id: src.id }, summary, 'system');
     // Tell human admins once per change in the waiting count (not on every refresh).
+    // Fingerprint the waiting changes so a different change with the same count still reaches review.
+    const fingerprint = createHash('sha256').update(JSON.stringify(planned.filter((r) => ['create', 'update', 'duplicate'].includes(r.action))
+      .map((r) => [r.sourceRecordId, r.action, r.startsAt, [...r.reasons].sort()]))).digest('hex').slice(0, 16);
     const before = src.last_refresh?.pending ? src.last_refresh.pending.create + src.last_refresh.pending.update + src.last_refresh.pending.duplicate : 0;
-    if (pending > 0 && pending !== before) {
+    const beforeFp = src.last_refresh?.fingerprint ?? null;
+    (summary as any).fingerprint = fingerprint;
+    await pool.query(`UPDATE graph_sources SET last_refresh = $2 WHERE id = $1`, [src.id, JSON.stringify(summary)]);
+    if (pending > 0 && (pending !== before || (beforeFp && beforeFp !== fingerprint))) {
       const admins = await q<{ id: string }>(`SELECT id FROM users WHERE 'admin' = ANY(roles) AND account_type IN ('real','internal') AND suspended_at IS NULL`);
       for (const a of admins) await notify(a.id, 'source.changes_pending', { sourceId: src.id, title: src.name, count: pending });
     }
