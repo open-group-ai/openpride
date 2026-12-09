@@ -310,3 +310,30 @@ test('city list never contains an online-only (no-city) row — older clients an
   assert.equal(r.statusCode, 200);
   assert.ok(r.json().cities.every((c: any) => typeof c.city === 'string' && c.city.length > 0));
 });
+
+test('migrations 0025–0028 replay twice without changing data; private event blocks the choice; account deletion removes it', { skip }, async () => {
+  const { readFileSync } = await import('node:fs');
+  const host = await mkUser(); const reader = await mkUser();
+  const ev = await mkEvent(host.id, `Replay ${tag} (QA synthetic)`, new Date(Date.now() + 9 * 86400_000).toISOString(), 'Sala Replay');
+  await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: [{ mode: 'in_person', registration: 'walk_in' }, { mode: 'online', registration: 'optional' }] });
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, reader, { mode: 'online' })).statusCode, 200);
+  const snap = async () => (await pool.query(`SELECT (SELECT json_agg(o ORDER BY mode) FROM (SELECT mode, registration, revision, source FROM event_attendance_options WHERE event_id = $1) o) AS opts,
+    (SELECT json_agg(c) FROM (SELECT mode, revision, seen FROM event_option_choices WHERE event_id = $1) c) AS choices`, [ev])).rows[0];
+  const before = await snap();
+  // Replay the additive migrations twice, as a re-run deploy or a restored snapshot would.
+  for (let i = 0; i < 2; i++) for (const f of ['0025_attendance_options.sql', '0026_online_only_geography.sql', '0027_eventbrite_imports.sql', '0028_option_withdrawals.sql']) {
+    await pool.query(readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8'));
+  }
+  assert.deepEqual(await snap(), before, 'replay is idempotent');
+
+  // A host makes the event private: nobody can choose for it any more and the public detail is gone.
+  await pool.query(`UPDATE events SET visibility = 'private' WHERE id = $1`, [ev]);
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, reader, { mode: 'in_person', revision: 1 })).statusCode, 404);
+  assert.equal((await call('GET', `/api/v1/events/${ev}`, null)).statusCode, 404);
+  await pool.query(`UPDATE events SET visibility = 'public' WHERE id = $1`, [ev]);
+
+  // Account deletion removes the member's private choice.
+  const del = await call('POST', '/api/v1/me/delete', reader, { confirm: 'DELETE' });
+  assert.equal(del.statusCode, 200, del.body);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM event_option_choices WHERE user_id = $1', [reader.id])).rows[0].n, 0);
+});
