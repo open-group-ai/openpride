@@ -105,3 +105,53 @@ Reviewed the five Markdown logs in the [OpenPride folder](https://drive.google.c
 ## Execution Handoff — Pending (2026-12-09, specification)
 
 Reviewed the seven pending/active specifications and their handoffs at develop `18c6add`, five current Drive QA logs, platform repositories and Remote Desktop Commander device availability. No implementation, device recording, Apple message, Notes edit, provider activation, or QA-log closure occurred in this planning pass. Begin with the active App Review task owner and the exact submission in §2. The physical candidate recording, verified rights and production disclosures, and Apple reply are the first required release outcomes. Continue the independent source and design evaluation while the physical route is being established.
+
+## Execution Handoff — Pending (2026-12-09, pass 1)
+
+**State:** PENDING. The accessible discovery work for web and API (§3) is delivered in production. The guideline 2.1 reply (§2) is blocked on a physical device and the owner's App Store Connect web session. Provider activation (§4), native clients and the partner work in §5 remain open. Related active task: [2026-12-07 App Review and private group planning](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md). Its owner keeps the App Review submission and must send the single Resolution Center reply.
+
+### Delivered (deployed and verified)
+- **§3 practical facts, compare and shortlist.** PR [#86](https://github.com/open-group-ai/openpride/pull/86), then the 320 px reflow fix [#87](https://github.com/open-group-ai/openpride/pull/87), released in [#88](https://github.com/open-group-ai/openpride/pull/88). Production `ee90c35`, migration `0023_practical_facts.sql`, kill switch `practical_facts`.
+  - Schema and API: structured facts for 6 fields with source, observed date, expiry and 180-day staleness. Endpoints cover organizer GET/PUT, moderator review and health, event detail `practical`, `GET /api/v1/events/compare` (at most 3, published only) and `POST /api/v1/discover/shortlist` (rules only, guest allowed, rate limited, needs not stored).
+  - Web: the Before you go panel, `/compare` with a session-only tray of ids, Concierge → Shortlist, the organizer editor and the admin Practical tab, in EN, PT-PT and ES.
+- **Evidence** (full list in the [release note](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-09-practical-facts-compare-shortlist.md)):
+  - `practical.db.test.ts` 4/4, CI green.
+  - The independent review found blockers; they are fixed, with a regression test.
+  - Dev synthetic API journey 18/18, accounts deleted.
+  - Browser matrix 54/54 (3 pages × 320/390/1440 × light/dark × EN/PT/ES). axe found no serious or critical violations.
+  - Production read-only smoke passes.
+- **Docs:** [FEATURES.md](https://github.com/open-group-ai/index-openpride/blob/develop/FEATURES.md) `f49ada0`; release note `f8fbe03`.
+- **Drive:** all five Drive logs were updated in place and read back byte-identical:
+  - Web: OP-EVO-2026-12-09-01 open (partial); OP-WEB-025 and OP-WEB-026 completed.
+  - iOS: OP-IOS-001 readback and the new OP-IOS-016.
+  - Android: OP-AND-F01.
+  - Chrome and Landing: re-read notes.
+- **§2 groundwork:**
+  - App Store Connect API readback: version 1.0.0 REJECTED, submission UNRESOLVED_ISSUES, build 202612060001 VALID, internal beta READY_FOR_BETA_TESTING.
+  - Created the internal TestFlight group "OpenPride review QA (internal)" (id `fed7a33d-d56d-48ac-9f25-fd71a56980b3`, no public link), assigned the build and added the account holder as a tester.
+
+### Scope decision
+The needs shortlist is deterministic. Concierge model inference is not used for it, because needs must never enter model prompts. The analytics events record no needs.
+
+### Outstanding (with root cause and exact next action)
+1. **P0 Apple 2.1.**
+   - Blocked because no physical iPhone or iPad is available: xctrace on mac128 lists only the Mac, CoreDevice timed out, and mac48 SSH timed out.
+   - Next action for the owner:
+     1. Install build 202612060001 from TestFlight (internal group above) on a physical device.
+     2. Record the walkthrough required by §2.
+     3. Remove the AgendaLX claim from the App Review Notes, unless AgendaLX is activated first (item 2).
+     4. Send exactly one Resolution Center reply through the ASC web UI, after checking that no reply is already there.
+     5. Then resubmit.
+2. **AgendaLX activation.**
+   - Blocked because the source terms need review by a human admin, and the production pilot gate is not met (0 published production events).
+   - Next action: the admin reviews the terms in City Launch Studio. Only after that can the connector be switched on and its use verified with real readback.
+3. **Native clients.**
+   - iOS OP-IOS-016 and Android OP-AND-F01: build Before you go from the `practical` field. Needs must stay on the device. Check with VoiceOver, TalkBack and large text.
+   - Chrome: no change needed. OP-CHR-001 (Web Store publisher) is still blocked.
+4. **Partners and distribution.** OpenParty #365, OpenMedia #720, the Chrome Web Store account and Android signing/publisher are unchanged and remain with their owners.
+5. **Real facts in production.** Organizers and venues need to enter facts. Moderators review them in Admin → Practical.
+6. **Small follow-up that predates this release:** the Accessibility row on event detail shows raw legacy tags such as `step_free_unconfirmed`.
+
+### Skipped checks
+- Signed-in moderator review on production: there is no production moderator test account, and destructive tests on production are not allowed.
+- Physical-device checks.
