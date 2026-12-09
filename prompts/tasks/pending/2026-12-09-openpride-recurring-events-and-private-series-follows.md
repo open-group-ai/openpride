@@ -168,3 +168,76 @@ Finish every implementation pass in one state. Re-read the five Drive files befo
 Reviewed the queue through PR #93, all five Drive logs, live and dev services, source contracts, native clients and provider dependencies. Reproduced the duplicate calendar identity in an isolated parser check. Identified unknown-price handling through source inspection. The two findings are new acceptance cases for this work. Implementation, release, real calendar connection, hardware QA and independent verification remain outstanding. Existing QA history retains its current status.
 
 Start by refreshing the queue and checking the ongoing Apple release with its existing owner. Claim this file once. Reproduce the Lisbon fixture and price cases against the current planner in an isolated database, then ship batch A. Continue the other batches while obtaining lawful pilot supply, release access and hardware evidence. Keep pending until the required journeys are demonstrated.
+
+## Execution Handoff — Pending (2026-12-09, pass 1)
+
+**State:** PENDING. Batch A (import correctness and price status), the series dates API, private series follows and their web surfaces are in production and independently verified. Native parity, series alert delivery, the Google Calendar adapter, a series-aware Concierge flow and the external items below remain.
+
+### Delivered in pass 1
+- **Claim:** [#95](https://github.com/open-group-ai/openpride/pull/95).
+- **Feature:** [#96](https://github.com/open-group-ai/openpride/pull/96), with migration `0024_series_price_follows.sql`.
+  - **Import:** bounded RFC 5545 recurrence (`apps/api/src/lib/icsRecurrence.ts`): RRULE (DAILY, WEEKLY, MONTHLY), INTERVAL, COUNT or UNTIL, BYDAY with ordinals, BYMONTHDAY, RDATE, EXDATE, RECURRENCE-ID overrides and sparse cancellations, SEQUENCE then DTSTAMP and LAST-MODIFIED, DST gaps and overlaps, all-day dates.
+    - Limits: 2000 components, 5000 iterations, 200 slots per series. Anything over a limit is held for review.
+    - Allow-listed properties only; PRIVATE and CONFIDENTIAL events are withheld.
+    - Slot identity is `UID#<original UTC start>`. A legacy bare-UID row is adopted only for its own slot.
+    - If any slot in a series needs review, the whole series is held.
+  - **Commits:**
+    - the digest is re-planned; a stale preview returns 409 `stale_preview` with a refreshed preview;
+    - per-series advisory locks, a unique `(series_id, original_start)` index, and `ON CONFLICT DO NOTHING` recorded as `skipped_concurrent`;
+    - rollback restores every new field.
+  - **Price:**
+    - `price_status` (free, paid or unknown), with a trigger that keeps `is_free` in step;
+    - backfill by provenance;
+    - the free and `maxCost` filters never match unknown;
+    - web shows "Check price".
+  - **Series:**
+    - opaque `event_series.public_id`;
+    - event detail `series`, with `nearest_eligible` on a cancelled date;
+    - `GET /api/v1/series/:publicId/dates` (keyset cursor).
+  - **Follows:** `PUT`, `PATCH`, `DELETE` and `GET /api/v1/me/series-follows`. They are private and `no-store`, have no counts, are included in the export and are removed on deletion. My Life → Saved shows a Following list.
+- **Fixes found during dev verification:**
+  - [#97](https://github.com/open-group-ai/openpride/pull/97): the nearest eligible date is now chosen by time, with the later date winning a tie, and has a regression assertion;
+  - [#98](https://github.com/open-group-ai/openpride/pull/98): the copy reads "nearest other date" in EN, PT-PT and ES.
+- **Release:** [#99](https://github.com/open-group-ai/openpride/pull/99). Production `c1b8d6e`, dev `9fa4d49`.
+- **Records:**
+  - [release note](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-09-recurring-series-price-status-follows.md) (docs-dev-openpride #2);
+  - index-openpride FEATURES `6593097`;
+  - all five Drive logs (Web, iOS, Android, Chrome, Landing) re-read, checked unchanged remotely, updated in place under the same file IDs and read back byte-identical. New items: OP-WEB-028 and OP-WEB-029 (completed), OP-IOS-017 and OP-AND-F02 (open).
+
+### Verification
+- **Local, isolated DB, serial:**
+  - `recurrence.db.test.ts`: 10/10;
+  - the affected set of 19 files: 69/0;
+  - `unit.test.ts`: 6/6;
+  - API `tsc` and the web build are clean;
+  - CI is green on #95–#99.
+- **Dev:** a synthetic weekly demo series (5 dates, one cancelled) and synthetic `@openpride.invalid` accounts; all were deleted afterwards and the dev slug returns 404.
+  - Series API journey: 26/26.
+  - `journey-dev.mjs`: 30/30.
+  - Headless Chromium: event detail in EN, PT-PT and ES at 320, 390 and 1440 px, light and dark, 54/54, with no raw keys, overflow or console errors. The signed-in journey (follow, Following, mute, unfollow, cancelled → nearest) passes 8/8.
+  - Backfill: 1 OpenParty import is `unknown`, 6 organizer events are `free` and 1 is `paid`; there are 0 mismatches.
+- **Production, read-only:**
+  - `readyz` reports `c1b8d6e54550`, with migration 0024 applied;
+  - the free and budget filters return 200;
+  - an unknown or malformed series returns 404;
+  - an anonymous follow list returns 401;
+  - pages return 200;
+  - `smoke-prod.mjs` passes 20/20.
+- **Browser constraint:** the spec limits browser work to the existing active tab of Miguel's Chrome window. Claude in Chrome exposed no access to that tab, only a new tab group, so no Chrome window was opened. The UI checks above ran in a local headless Chromium instead.
+
+### Why the remaining items stay PENDING
+- **Native parity:** OP-IOS-017 and OP-AND-F02 are native series dates, follows and "Check price". Neither was started in this pass. The API they need is live.
+- **Chrome extension:** needs no change for this pass. A series-aware capture receipt is not built.
+- **Series alerts:** follows store `alerts` and `muted`, but no worker sends updates yet. Delivery needs a dedupe and quiet-hours design that reuses the notification pipeline.
+- **Google Calendar adapter and Concierge series flow:** not built. ICS is the only recurrence source. Concierge exposes `price_status` only.
+- **Lisboa grouping:** AgendaLX grouping needs reuse rights resolved by the accountable administrator (a human decision). No recurrence is inferred from titles.
+- **OpenParty and OpenMedia contracts:** [OpenParty #365](https://github.com/open-group-ai/openparty/pull/365) and [OpenMedia #720](https://github.com/open-group-ai/openmedia/pull/720) remain with their owners.
+- **Store releases and hardware QA:** follow the existing owners (OP-IOS-001 and Android B01–B05).
+- **Pre-existing failure:** `test/captures.db.test.ts` also fails on unmodified develop (timezone null). It is unrelated, but worth a separate fix.
+
+### Exact next actions
+1. **iOS (OP-IOS-017):** add a series date sheet on iPhone and list/detail on iPad, a Follow toggle with VoiceOver announcement, a Following list, and "Check price" from `price_status`. Test against the dev API using the same synthetic-series approach (seed with `is_demo`, then delete).
+2. **Android (OP-AND-F02):** add an accessible bottom sheet with stable keys, a Follow toggle, a Following list and "Check price". Check TalkBack and font scale 2.0 on op35.
+3. **Series alerts:** build a worker job on revision changes to followed series. It must skip muted follows and `alerts = 'none'`, send one alert per slot revision, and be covered by a DB test.
+4. **Google Calendar adapter:** reuse `icsRecurrence` expansion and the same review, digest and lock path.
+5. Resolve the Lisboa rights and partner contracts with their owners before enabling grouping or partner actions.
