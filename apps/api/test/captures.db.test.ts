@@ -8,6 +8,7 @@ process.env.AI_GATEWAY_URL = '';
 
 let app: any; let pool: any; let routes: any;
 const users: string[] = [];
+let createdCity: string | null = null;
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 async function mkUser(roles = '{member}') {
   const id = (await pool.query(`INSERT INTO users(email, display_name, account_type, roles, email_verified_at) VALUES ($1,'Capture test (QA synthetic)','real',$2, now()) RETURNING id`,
@@ -31,6 +32,11 @@ before(async () => {
   if (!enabled) return;
   ({ pool } = await import('../src/db.ts'));
   await (await import('../src/migrate.ts')).migrate();
+  // The draft flow resolves "Lisboa" to its zone through the city graph: seed that verified city explicitly instead of
+  // depending on whatever a previous run or seed script left behind (removed again in after()).
+  createdCity = (await pool.query(`INSERT INTO cities(slug, name, aliases, country, timezone, locale, currency) VALUES ('lisboa','Lisboa','{Lisbon}','PT','Europe/Lisbon','pt-PT','EUR')
+    ON CONFLICT (slug) DO NOTHING RETURNING id`)).rows[0]?.id ?? null;
+  assert.equal((await pool.query(`SELECT timezone FROM cities WHERE slug = 'lisboa'`)).rows[0]?.timezone, 'Europe/Lisbon');
   app = await (await import('../src/server.ts')).buildServer();
   routes = await import('../src/routes/captures.ts');
   routes.setCaptureFetcher(fakeFetch);
@@ -40,6 +46,7 @@ after(async () => {
   routes?.setCaptureFetcher(null);
   await pool.query('DELETE FROM events WHERE created_by = ANY($1)', [users]);
   await pool.query('DELETE FROM users WHERE id = ANY($1)', [users]);
+  if (createdCity) await pool.query('DELETE FROM cities WHERE id = $1', [createdCity]);
   await app.close();
 });
 
@@ -61,6 +68,16 @@ test('normalizeCaptureUrl: tracking stripped, private and credential links refus
   assert.equal(reason('https://10.0.0.1/a'), 'private_url');
   assert.equal(reason('https://lisboa.pt:8443/a'), 'private_url');
   assert.equal(reason('not a url'), 'invalid_url');
+  // Meeting-link policy v1: room links, invitations and unprovable conference/shortener URLs get one stable reason.
+  assert.equal(reason('https://meet.google.com/aaa-bbbb-ccc'), 'meeting_link');
+  assert.equal(reason('https://zoom.us/j/00000000000'), 'meeting_link');
+  assert.equal(reason('https://acme-synthetic.zoom.us/j/00000000000'), 'meeting_link');
+  assert.equal(reason('https://teams.live.com/meet/0000000000000'), 'meeting_link');
+  assert.equal(reason('https://bit.ly/synthetic000'), 'meeting_link');
+  assert.equal(reason('https://www.google.com/url?q=https%3A%2F%2Fzoom.us%2Fj%2F00000000000'), 'meeting_link');
+  assert.equal(reason('Join Zoom https://zoom.us/j/00000000000 Passcode: 123456'), 'meeting_link');
+  assert.equal(reason('https://lisboa.pt/a#pwd=abc'), 'private_url');
+  assert.equal(reason('https://zoom.us/webinar/register/WN_synthetic000'), 'ok');
   assert.equal(reason('https://' + 'a'.repeat(2050) + '.pt'), 'invalid_url');
 });
 
@@ -312,4 +329,34 @@ test('Concierge save_link: link in chat → deterministic suggestion; exact conf
   const b = await mkUser();
   const s2: any = await startWorkflow('save_link', a.id, { url: page + '?again=1' }, { locale: 'en' });
   assert.equal((await confirmWorkflow(s2.run.id, b.id, undefined, s2.run.confirm_digest) as any).error, 'not_found');
+});
+
+test('meeting-link policy: refused before fetch/AI/storage; Concierge keeps nothing; legacy rows cannot reach a plan', { skip }, async () => {
+  const a = await mkUser();
+  let fetched = 0; routes.setCaptureFetcher(async () => { fetched++; return null; });
+  const before = Number((await pool.query('SELECT count(*) FROM captures WHERE owner_id = $1', [a.id])).rows[0].count);
+  for (const url of ['https://meet.google.com/aaa-bbbb-ccc', 'https://us06web.zoom.us/j/00000000000', 'Join Zoom https://zoom.us/j/00000000000 Passcode: 123456']) {
+    for (const [path, who] of [['/api/v1/captures/check', null], ['/api/v1/captures', a]] as const) {
+      const r = await call('POST', path, who, { url });
+      assert.equal(r.statusCode, 422, path); assert.deepEqual(r.json(), { error: 'meeting_link', hint: 'Use the public event page' });
+      assert.ok(!r.body.includes('zoom.us/j') && !r.body.includes('aaa-bbbb'));
+    }
+  }
+  assert.equal(fetched, 0);
+  assert.equal(Number((await pool.query('SELECT count(*) FROM captures WHERE owner_id = $1', [a.id])).rows[0].count), before);
+
+  const c = await call('POST', '/api/v1/concierge', a, { message: 'save this for Saturday https://zoom.us/j/00000000000?pwd=synthetic', locale: 'en' });
+  assert.equal(c.statusCode, 200); assert.equal(c.json().error, 'meeting_link'); assert.equal(c.json().runId, null); assert.equal(c.json().suggestedWorkflow, null);
+  assert.ok(!c.body.includes('zoom.us'));
+  assert.equal(Number((await pool.query(`SELECT count(*) FROM agent_runs WHERE user_id = $1 AND messages::text ILIKE '%zoom%'`, [a.id])).rows[0].count), 0);
+
+  // A row stored before the policy existed is re-validated at confirmation and never becomes a plan note.
+  const legacy = (await pool.query(`INSERT INTO captures(owner_id, contract_version, url, url_host, state, draft, missing, evidence, source_surface, expires_at)
+    VALUES ($1, 1, 'https://zoom.us/j/00000000000', 'zoom.us', 'draft', $2, '{}', '[]', 'web', now() + interval '1 day') RETURNING id`,
+    [a.id, JSON.stringify({ title: 'Legacy (QA synthetic)', notes: '' })])).rows[0].id;
+  const r = await call('POST', `/api/v1/captures/${legacy}/confirm`, a, { revision: 1, idempotencyKey: 'legacy0001', newPlanTitle: 'Legacy (QA synthetic)' });
+  assert.equal(r.statusCode, 422, r.body); assert.equal(r.json().error, 'meeting_link');
+  assert.equal(Number((await pool.query(`SELECT count(*) FROM plan_items pi JOIN plans p ON p.id = pi.plan_id WHERE p.owner_id = $1`, [a.id])).rows[0].count), 0);
+  await pool.query('DELETE FROM captures WHERE id = $1', [legacy]);
+  routes.setCaptureFetcher(fakeFetch);
 });

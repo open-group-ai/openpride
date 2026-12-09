@@ -2,6 +2,7 @@ import { isIP } from 'node:net';
 import { one, pool, type Q } from '../db.ts';
 import { isPublicAddress, safeGetText } from './safeFetch.ts';
 import { settleTimezone } from '../ai/agents.ts';
+import { classifyLink, findPrivateAccess } from '@openpride/shared';
 
 /**
  * Capture and continuation contract v1 (OP-EVO-2026-12-07-01 §2).
@@ -23,11 +24,25 @@ const PRIVATE_HOST = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|tes
 
 export type NormalizedUrl = { url: string; host: string; removed: string[] };
 
+const MEETING_REASONS = new Set(['meeting_link', 'meeting_passcode', 'nested_meeting_link', 'conference_host', 'shortener']);
+/** True when the input is (or contains) a private meeting room link, an invitation or an unprovable conference URL. */
+export function isMeetingMaterial(raw: string): boolean {
+  if (/\s/.test(raw)) return findPrivateAccess(raw) !== null;
+  const v = classifyLink(raw);
+  if (v.class === 'ambiguous') return true;
+  if (v.class === 'private_access') return MEETING_REASONS.has(v.reason ?? '');
+  return false;
+}
+
 /** Normalise a shared link or throw CaptureError with a stable reason code. */
 export function normalizeCaptureUrl(input: unknown): NormalizedUrl {
   if (typeof input !== 'string') throw new CaptureError('invalid_url');
   const raw = input.trim();
   if (!raw || raw.length > 2048) throw new CaptureError('invalid_url');
+  // Meeting-link policy v1 runs first, before any lookup, fetch, AI, log line or row: a room link or a pasted invitation
+  // is refused with a stable reason and the value is never echoed back.
+  if (isMeetingMaterial(raw)) throw new CaptureError('meeting_link');
+  if (classifyLink(raw).class === 'private_access') throw new CaptureError('private_url'); // userinfo, credentials in query or fragment
   let u: URL;
   try { u = new URL(raw); } catch { throw new CaptureError('invalid_url'); }
   if (u.protocol !== 'https:') throw new CaptureError('not_https');
@@ -82,12 +97,14 @@ export type Draft = {
   is_free: boolean | null; price: string | null; currency: string | null;
   availability: string | null; accessibility: string | null; cancelled: boolean;
   notes: string;
+  /** How the source says people can take part. A virtual location's URL is always discarded (it may open a room). */
+  attendance?: 'in_person' | 'online' | 'hybrid' | null;
 };
 export type Evidence = { field: string; source: 'jsonld' | 'og' | 'canonical' | 'member'; value: string };
 export const DRAFT_FIELDS = ['title', 'starts_at', 'venue', 'price', 'availability', 'accessibility'] as const;
 
 export const emptyDraft = (): Draft => ({ title: null, starts_at: null, ends_at: null, timezone: null, venue: null, address: null, city: null,
-  is_free: null, price: null, currency: null, availability: null, accessibility: null, cancelled: false, notes: '' });
+  is_free: null, price: null, currency: null, availability: null, accessibility: null, cancelled: false, notes: '', attendance: null });
 
 const clean = (v: unknown, max = 200): string | null => {
   if (typeof v !== 'string' && typeof v !== 'number') return null;
@@ -132,15 +149,27 @@ export function draftFromJsonLd(ev: any): { draft: Draft; evidence: Evidence[] }
   put('title', clean(ev.name));
   put('starts_at', isoOrNull(ev.startDate));
   put('ends_at', isoOrNull(ev.endDate));
-  const loc = Array.isArray(ev.location) ? ev.location[0] : ev.location;
-  if (typeof loc === 'string') put('venue', clean(loc));
-  else if (loc && typeof loc === 'object') {
-    if (typeOf(loc).includes('VirtualLocation')) put('venue', 'Online');
-    else put('venue', clean(loc.name));
-    const a = loc.address;
-    if (typeof a === 'string') put('address', clean(a));
+  // Mixed attendance parses identically whatever the order of `location`: the physical Place fills venue/address/city,
+  // a VirtualLocation only marks the online option (its URL is discarded and "Online" is never a venue or geocoded).
+  const locs = (Array.isArray(ev.location) ? ev.location : ev.location ? [ev.location] : []).slice(0, 10);
+  const isVirtual = (l: any) => !!l && typeof l === 'object' && typeOf(l).includes('VirtualLocation');
+  const isOnlineWord = (v: string | null) => !!v && /^(online|virtual|zoom|livestream|live ?stream|webinar|en l[ií]nea|em linha)$/i.test(v.trim());
+  const place = locs.find((l: any) => (typeof l === 'string' && !isOnlineWord(clean(l)) && !findPrivateAccess(l)) || (l && typeof l === 'object' && !isVirtual(l)));
+  const hasVirtual = locs.some((l: any) => isVirtual(l) || (typeof l === 'string' && isOnlineWord(clean(l))));
+  if (typeof place === 'string') put('venue', clean(place));
+  else if (place && typeof place === 'object') {
+    const name = clean(place.name);
+    if (name && !isOnlineWord(name) && !findPrivateAccess(name)) put('venue', name);
+    const a = place.address;
+    if (typeof a === 'string') { if (!findPrivateAccess(a)) put('address', clean(a)); }
     else if (a && typeof a === 'object') { put('address', clean([a.streetAddress, a.postalCode, a.addressLocality].filter(Boolean).join(', '))); put('city', clean(a.addressLocality, 80)); }
   }
+  const mode = String(clean(ev.eventAttendanceMode, 120) ?? '').replace(/^https?:\/\/schema\.org\//, '');
+  const hasPlace = !!place;
+  const attendance = /MixedEventAttendanceMode$/.test(mode) || (hasPlace && hasVirtual) ? 'hybrid'
+    : /OnlineEventAttendanceMode$/.test(mode) || (!hasPlace && hasVirtual) ? (hasPlace ? 'hybrid' : 'online')
+    : /OfflineEventAttendanceMode$/.test(mode) || hasPlace ? 'in_person' : null;
+  if (attendance) put('attendance', attendance as Draft['attendance']);
   if (ev.isAccessibleForFree === true || ev.isAccessibleForFree === 'true' || ev.isAccessibleForFree === 'True') put('is_free', true);
   const offers = Array.isArray(ev.offers) ? ev.offers : ev.offers ? [ev.offers] : [];
   const o = offers.find((x: any) => x && typeof x === 'object');
@@ -161,7 +190,7 @@ export function missingFields(d: Draft): string[] {
   const m: string[] = [];
   if (!d.title) m.push('title');
   if (!d.starts_at) m.push('starts_at');
-  if (!d.venue) m.push('venue');
+  if (!d.venue && d.attendance !== 'online') m.push('venue');
   if (d.is_free === null && !d.price) m.push('price');
   if (!d.availability) m.push('availability');
   if (!d.accessibility) m.push('accessibility');
@@ -173,13 +202,15 @@ export type Fetcher = typeof safeGetText;
 
 /** Read permitted structured data from the public page. Returns null when unsupported, slow or unreachable. */
 export async function readSource(url: string, fetcher: Fetcher = safeGetText): Promise<{ draft: Draft; evidence: Evidence[] } | null> {
-  const r = await fetcher(url, { timeoutMs: 6000, maxBytes: 600_000, maxRedirects: 3, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1' }).catch(() => null);
+  if (isMeetingMaterial(url)) return null;
+  const r = await fetcher(url, { timeoutMs: 6000, maxBytes: 600_000, maxRedirects: 3, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
+    httpsOnly: true, allowUrl: (u) => !isMeetingMaterial(u) && classifyLink(u).class !== 'private_access' }).catch(() => null);
   if (!r || r.status < 200 || r.status >= 300 || !/html/i.test(r.contentType)) return null;
   const ev = findJsonLdEvent(r.body);
   if (ev) {
     const out = draftFromJsonLd(ev);
     const uncertain: string[] = [];
-    await settleTimezone(out.draft, uncertain).catch(() => {});
+    await settleTimezone(out.draft, uncertain, { structured: true }).catch(() => {});
     return out;
   }
   const title = metaContent(r.body, 'og:title');

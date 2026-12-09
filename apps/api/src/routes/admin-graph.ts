@@ -8,7 +8,7 @@ import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
-import { applyAllowedFields, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
+import { applyAllowedFields, holdRows, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
 import { tx } from '../db.ts';
 import { EVENT_CATEGORIES } from '@openpride/shared';
@@ -264,7 +264,8 @@ export function adminGraphRoutes(app: FastifyInstance) {
       text = res.body;
     }
     if (agxItems == null && !text.trim()) return reply.code(400).send({ error: 'empty_input' });
-    const parsed = agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
+    const parsed0 = agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
+    const parsed = { ...parsed0, rows: holdRows(parsed0.rows) };
     if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
     const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);
     const summary = { ...summarize(planned), total: parsed.rows.length, truncated: parsed.rows.length > planned.length };

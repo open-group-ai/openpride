@@ -6,6 +6,10 @@ import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtDateTime } from '../lib/format';
 import { CopyButton, Field, SignInPrompt, Spinner } from '../components/ui';
+import { classifyLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
+
+/** Meeting-link policy v1, checked locally before any request: a room link or invitation never leaves the browser. */
+const isMeetingInput = (raw: string) => { const v = raw.trim(); if (/\s/.test(v)) return !!findPrivateAccess(v); const c = classifyLink(v); return c.class === 'ambiguous' || (c.class === 'private_access' && c.reason !== 'credential' && c.reason !== 'userinfo'); };
 
 /* Capture and continuation contract v1 (OP-EVO-2026-12-07-01 §2). The server is the source of truth. */
 type Draft = { title: string | null; starts_at: string | null; ends_at: string | null; timezone: string | null; venue: string | null; address: string | null; city: string | null;
@@ -40,7 +44,10 @@ export default function CapturePage() {
   const surface = sp.get('via') === 'share' ? 'share_target' : sp.get('via') === 'chrome' ? 'chrome' : 'web';
   const auto = useRef(false);
 
+  const urlInput = useRef<HTMLInputElement | null>(null);
+  const refuseMeeting = () => { setUrl(''); setCheck(null); setCap(null); setErr(t('errors.meeting_link')); requestAnimationFrame(() => urlInput.current?.focus()); };
   const submit = async (raw: string) => {
+    if (isMeetingInput(raw)) return refuseMeeting();
     setBusy(true); setErr(null); setCheck(null); setCap(null);
     try {
       const c = await post<Check>('/captures/check', { url: raw });
@@ -65,6 +72,7 @@ export default function CapturePage() {
       setSp(next, { replace: true });
     }
     if (existingId && user) get<{ capture: Capture }>(`/captures/${encodeURIComponent(existingId)}`).then((r) => setCap(r.capture)).catch((e) => setErr(errorText(e)));
+    else if (initial && isMeetingInput(initial)) refuseMeeting();
     else if (initial) post<Check>('/captures/check', { url: initial }).then(setCheck).catch((e) => setErr(errorText(e)));
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -82,7 +90,7 @@ export default function CapturePage() {
         <>
           <form className="card p-5 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (url.trim()) submit(url.trim()); }} noValidate>
             <Field label={t('capture.urlLabel')} hint={t('capture.urlHint')} error={err}>
-              {(p) => <input {...p} className="input" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />}
+              {(p) => <input {...p} ref={urlInput} className="input" type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} />}
             </Field>
             {check && !user && <PreviewUrl c={check} />}
             <button className="btn btn-primary self-start" disabled={busy || !url.trim()}>{busy ? <Spinner label={t('capture.checking')} /> : user ? t('capture.check') : t('capture.checkGuest')}</button>

@@ -39,13 +39,15 @@ function guardedLookup(hostname: string, options: any, cb: any) {
 }
 
 /** GET a public http(s) URL as text with SSRF protection, size/time limits and validated redirects. */
-export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number; accept?: string } = {}): Promise<{ status: number; contentType: string; body: string } | null> {
+export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number; accept?: string; httpsOnly?: boolean; allowUrl?: (url: string) => boolean } = {}): Promise<{ status: number; contentType: string; body: string } | null> {
   const { timeoutMs = 8000, maxBytes = 400_000, maxRedirects = 3 } = opts;
   let current = raw;
   for (let hop = 0; hop <= maxRedirects; hop++) {
     let u: URL;
     try { u = new URL(current); } catch { return null; }
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+    if (u.protocol !== 'https:' && (opts.httpsOnly || u.protocol !== 'http:')) return null;
+    // Policy hook (e.g. the meeting-link policy) re-checked on the first URL and on EVERY redirect target, before the request.
+    if (opts.allowUrl && !opts.allowUrl(u.toString())) return null;
     if (u.username || u.password) return null;
     if (isIP(u.hostname.replace(/^\[|\]$/g, '')) && !isPublicAddress(u.hostname.replace(/^\[|\]$/g, ''))) return null;
     const res = await new Promise<{ status: number; location?: string; contentType: string; body: string } | null>((resolve) => {
@@ -55,9 +57,10 @@ export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBy
       }, (r) => {
         const status = r.statusCode ?? 0;
         if (status >= 300 && status < 400 && r.headers.location) { r.resume(); return resolve({ status, location: r.headers.location, contentType: '', body: '' }); }
-        let size = 0; const chunks: Buffer[] = [];
-        r.on('data', (c: Buffer) => { size += c.length; if (size > maxBytes) { r.destroy(); return; } chunks.push(c); });
-        r.on('close', () => resolve({ status, contentType: String(r.headers['content-type'] ?? ''), body: Buffer.concat(chunks).toString('utf8') }));
+        let size = 0; let truncated = false; const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => { size += c.length; if (size > maxBytes) { truncated = true; r.destroy(); return; } chunks.push(c); });
+        // A partial body (over the size limit, aborted or timed out mid-stream) is rejected, never parsed.
+        r.on('close', () => resolve(truncated || !r.complete ? null : { status, contentType: String(r.headers['content-type'] ?? ''), body: Buffer.concat(chunks).toString('utf8') }));
         r.on('error', () => resolve(null));
       });
       req.on('timeout', () => req.destroy());
