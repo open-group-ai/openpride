@@ -278,3 +278,26 @@ test('two members on one plan choose different options; neither can read the oth
   }
   await pool.query('DELETE FROM plans WHERE id = $1', [plan]);
 });
+
+test('per-date options: a single date overrides; scope "future" applies to later editable dates, skips misfits and others\' dates', { skip }, async () => {
+  const host = await mkUser(); const other = await mkUser();
+  const series = (await pool.query(`INSERT INTO event_series(title) VALUES ('Weekly circle (QA synthetic)') RETURNING id`)).rows[0].id as string;
+  const d = (n: number) => new Date(Date.now() + n * 86400_000).toISOString();
+  const [s1, s2, s3, s4, s5] = [await mkEvent(host.id, `Circle 1 ${tag}`, d(3), 'Sala C'), await mkEvent(host.id, `Circle 2 ${tag}`, d(10), 'Sala C'),
+    await mkEvent(host.id, `Circle 3 ${tag}`, d(17), null), await mkEvent(other.id, `Circle 4 ${tag}`, d(24), 'Sala C'), await mkEvent(host.id, `Circle 0 ${tag}`, d(1), 'Sala C')];
+  await pool.query(`UPDATE events SET series_id = $1 WHERE id = ANY($2)`, [series, [s1, s2, s3, s4, s5]]);
+  await pool.query(`UPDATE events SET city = NULL, country = NULL WHERE id = $1`, [s3]);   // online-only date
+  await call('PUT', `/api/v1/organize/events/${s3}/attendance-options`, host, { options: [{ mode: 'online', registration: 'optional' }] });
+  const hybrid = [{ mode: 'in_person', registration: 'walk_in' }, { mode: 'online', registration: 'required', actionUrl: 'https://lisboa-pride-example.pt/circle' }];
+  const r = await call('PUT', `/api/v1/organize/events/${s1}/attendance-options`, host, { options: hybrid, scope: 'future' });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(r.json().applied, 2); assert.deepEqual(r.json().skipped.sort(), [s3, s4].sort(), 'online-only date and another host\'s date untouched');
+  const modes = async (id: string) => (await pool.query('SELECT mode FROM event_attendance_options WHERE event_id = $1 ORDER BY mode', [id])).rows.map((x: any) => x.mode);
+  assert.deepEqual(await modes(s2), ['in_person', 'online']);
+  assert.deepEqual(await modes(s3), ['online']); assert.deepEqual(await modes(s4), []); assert.deepEqual(await modes(s5), [], 'earlier dates unchanged');
+  // Per-date override: date 2 drops online; date 1 keeps both.
+  await call('PUT', `/api/v1/organize/events/${s2}/attendance-options`, host, { options: [hybrid[0]] });
+  assert.deepEqual(await modes(s2), ['in_person']); assert.deepEqual(await modes(s1), ['in_person', 'online']);
+  assert.deepEqual((await call('GET', `/api/v1/events/${s2}`, null)).json().event.withdrawn_options.map((w: any) => w.mode), ['online']);
+  await pool.query('DELETE FROM event_series WHERE id = $1', [series]);
+});

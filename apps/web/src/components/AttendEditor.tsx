@@ -14,11 +14,13 @@ const toLocalInput = (iso: string | null, tz: string) => {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
 };
 
-export function AttendEditor({ eventId, timezone }: { eventId: string; timezone: string }) {
+export function AttendEditor({ eventId, timezone, laterDates = 0 }: { eventId: string; timezone: string; laterDates?: number }) {
   const { t, errorText, toast } = useApp();
   const [rows, setRows] = useState<Record<'in_person' | 'online', Row> | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // Each date keeps its own options (a per-date override); applying to later dates is an explicit choice.
+  const [future, setFuture] = useState(false);
   useEffect(() => {
     get<{ event: { attendance_options?: AttendOption[] } }>(`/events/${eventId}`).then((d) => {
       const next = { in_person: blank('in_person'), online: blank('online') };
@@ -38,8 +40,8 @@ export function AttendEditor({ eventId, timezone }: { eventId: string; timezone:
         return { mode: m, registration: r.registration, actionUrl: r.actionUrl.trim() || null, status: r.status, priceStatus: r.priceStatus, language: r.language.trim() || null,
           cutoffAt: withCutoff ? localInputToIso(r.cutoff, timezone) : null, cutoffTz: withCutoff ? timezone : null };
       });
-      await put(`/organize/events/${eventId}/attendance-options`, { options });
-      toast(t('attend.saved'));
+      const res = await put<{ applied: number; skipped: string[] }>(`/organize/events/${eventId}/attendance-options`, { options, ...(future ? { scope: 'future' } : {}) });
+      toast(future ? t('attend.savedSeries', { n: res.applied, s: res.skipped.length } as any) : t('attend.saved'));
     } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   }
 
@@ -74,6 +76,7 @@ export function AttendEditor({ eventId, timezone }: { eventId: string; timezone:
         </fieldset>
       ); })}
       {err && <p className="text-danger text-[14px]" role="alert">{err}</p>}
+      {laterDates > 0 && <label className="check"><input type="checkbox" checked={future} onChange={(e) => setFuture(e.target.checked)} />{t('attend.applyFuture')}</label>}
       <button type="button" className="btn btn-primary self-start" disabled={busy} onClick={save}>{t('attend.save')}</button>
     </section>
   );

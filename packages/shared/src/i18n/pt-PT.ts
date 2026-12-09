@@ -733,6 +733,8 @@ export const pt = {
     "nearbyTitle": "Outras cidades com eventos"
   },
   "attend": {
+    "applyFuture": "Aplicar também às datas seguintes desta série (as datas incompatíveis ficam como estão)",
+    "savedSeries": "Guardado em {n} data(s). {s} data(s) sem alteração.",
     "onlineOnly": "Apenas online (sem local)",
     "onlineOnlyHint": "Não é mostrada cidade, mapa nem morada. Depois de guardar, indique como se inscrever em Formas de participar.",
     "placeOnline": "Online",
