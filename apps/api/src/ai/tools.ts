@@ -234,7 +234,7 @@ const draftShape = z.object({
   title: z.string().max(200).nullable(), starts_at: z.string().max(40).nullable(), ends_at: z.string().max(40).nullable(), timezone: z.string().max(64).nullable(),
   venue: z.string().max(200).nullable(), address: z.string().max(200).nullable(), city: z.string().max(200).nullable(), is_free: z.boolean().nullable(),
   price: z.string().max(200).nullable(), currency: z.string().max(10).nullable(), availability: z.string().max(200).nullable(), accessibility: z.string().max(200).nullable(),
-  cancelled: z.boolean(), notes: z.string().max(1000),
+  cancelled: z.boolean(), notes: z.string().max(1000), attendance: z.enum(['in_person', 'online', 'hybrid']).nullable().optional(),
 });
 const evidenceShape = z.array(z.object({ field: z.string().max(40), source: z.enum(['jsonld', 'og', 'canonical', 'member']), value: z.string().max(200) })).max(30);
 

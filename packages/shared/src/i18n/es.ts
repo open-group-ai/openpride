@@ -283,6 +283,7 @@ export const es: Messages = {
     "not_replannable": "Este tipo de solicitud no se puede replanificar.",
     "busy": "Seguimos trabajando en esta solicitud. Inténtalo en un momento.",
     "not_https": "Usa un enlace público que empiece por https://.",
+    "meeting_link": "Esto parece un enlace o invitación privada de reunión. OpenPride nunca lo guarda ni lo abre. Usa la página pública del evento.",
     "private_url": "Este enlace parece privado o contiene credenciales, así que no lo enviamos.",
     "invalid_url": "Eso no parece un enlace válido.",
     "unsupported_url": "Este tipo de enlace no es compatible. Usa el enlace público del evento.",

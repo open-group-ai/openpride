@@ -5,6 +5,7 @@ export * from './i18n/index.ts';
 export * from './dayPlan.ts';
 export * from './practical.ts';
 export * from './core.ts';
+export * from './linkPolicy.ts';
 
 export const EVENT_CATEGORIES = [
   'pride', 'party', 'culture', 'arts', 'sports', 'community', 'workshop',
