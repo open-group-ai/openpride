@@ -175,6 +175,7 @@ export function authRoutes(app: FastifyInstance) {
       saved: await q('SELECT kind, ref_id, created_at FROM saved_items WHERE user_id = $1', [id]),
       follows: await q('SELECT target_kind, target_id, created_at FROM follows WHERE user_id = $1', [id]),
       series_follows: await q('SELECT s.public_id AS series, s.title, f.alerts, f.muted_at, f.created_at FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1', [id]),
+      event_option_choices: await q('SELECT e.slug AS event, c.mode, c.created_at, c.updated_at FROM event_option_choices c JOIN events e ON e.id = c.event_id WHERE c.user_id = $1', [id]),
       rsvps: await q('SELECT event_id, status, created_at FROM rsvps WHERE user_id = $1', [id]),
       groups: await q('SELECT group_id, role, status, created_at FROM group_members WHERE user_id = $1', [id]),
       posts: await q('SELECT id, group_id, event_id, kind, body, created_at FROM posts WHERE author_id = $1 AND deleted_at IS NULL', [id]),
@@ -210,6 +211,7 @@ export function authRoutes(app: FastifyInstance) {
       await c.query('DELETE FROM calendar_feeds WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM push_subscriptions WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM series_follows WHERE user_id = $1', [u.id]);
+      await c.query('DELETE FROM event_option_choices WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM users WHERE id = $1', [u.id]);
     });
     reply.clearCookie('__Host-op_session', { path: '/' }); reply.clearCookie('op_session', { path: '/' });

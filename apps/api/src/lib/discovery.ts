@@ -1,5 +1,6 @@
 import { isProd } from '../config.ts';
 import { q } from '../db.ts';
+import { attendWhere, deriveFormat, optionsFor } from './attendance.ts';
 
 export type EventFilters = {
   q?: string; city?: string; category?: string; from?: string; to?: string; free?: boolean; maxCost?: number;
@@ -7,6 +8,10 @@ export type EventFilters = {
   /** Wall-clock start window in each event's own time zone (HH:MM). A window past midnight (22:00–02:00) wraps. */
   startAfter?: string; startBefore?: string;
   bbox?: [number, number, number, number]; limit?: number; offset?: number; ids?: string[];
+  /** Ways to attend (section 3): every option-level filter (price, language, accessibility) applies to the SAME option. */
+  attend?: 'online' | 'in_person' | 'hybrid';
+  /** Opt-in viewer-zone basis: `from`..`toExclusive` is a half-open UTC range; start-time windows use `viewerTz`. */
+  toExclusive?: string; viewerTz?: string;
 };
 
 /** Public columns only: never exposes address_private or attendee data. */
@@ -28,20 +33,24 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   if (f.category) w.push(`e.category = ${p(f.category)}`);
   if (f.from) w.push(`e.starts_at >= ${p(f.from)}::timestamptz`);
   if (f.to) w.push(`e.starts_at <= ${p(f.to)}::timestamptz`);
-  const local = `(e.starts_at AT TIME ZONE e.timezone)::time`;
+  if (f.toExclusive) w.push(`e.starts_at < ${p(f.toExclusive)}::timestamptz`);
+  const local = f.viewerTz && (f.startAfter || f.startBefore) ? `(e.starts_at AT TIME ZONE ${p(f.viewerTz)}::text)::time` : `(e.starts_at AT TIME ZONE e.timezone)::time`;
   if (f.startAfter && f.startBefore && f.startAfter > f.startBefore) w.push(`(${local} >= ${p(f.startAfter)}::time OR ${local} <= ${p(f.startBefore)}::time)`);
   else {
     if (f.startAfter) w.push(`${local} >= ${p(f.startAfter)}::time`);
     if (f.startBefore) w.push(`${local} <= ${p(f.startBefore)}::time`);
   }
   // §2 P1: only affirmative evidence is free; an unknown price never satisfies a free or budget filter.
-  if (f.free) w.push(`e.price_status = 'free'`);
-  if (f.maxCost != null) w.push(`(e.price_status = 'free' OR (e.price_status = 'paid' AND e.cost_min IS NOT NULL AND e.cost_min <= ${p(f.maxCost)}))`);
-  if (f.accessible) w.push(`array_length(e.accessibility, 1) > 0`);
+  if (f.attend) w.push(attendWhere(f.attend, f, p));
+  else {
+    if (f.free) w.push(`e.price_status = 'free'`);
+    if (f.maxCost != null) w.push(`(e.price_status = 'free' OR (e.price_status = 'paid' AND e.cost_min IS NOT NULL AND e.cost_min <= ${p(f.maxCost)}))`);
+    if (f.accessible) w.push(`array_length(e.accessibility, 1) > 0`);
+  }
   if (f.alcoholFree) w.push('e.alcohol_free = true');
   if (f.family) w.push('e.family_friendly = true');
   if (f.age) w.push(`e.age_suitability = ${p(f.age)}`);
-  if (f.language) w.push(`${p(f.language)} = ANY(e.languages)`);
+  if (f.language && !f.attend) w.push(`${p(f.language)} = ANY(e.languages)`);
   if (f.bbox) {
     const [minLng, minLat, maxLng, maxLat] = f.bbox;
     w.push(`e.lng BETWEEN ${p(minLng)} AND ${p(maxLng)} AND e.lat BETWEEN ${p(minLat)} AND ${p(maxLat)}`);
@@ -53,8 +62,11 @@ export async function searchEvents(f: EventFilters) {
   const params: unknown[] = [];
   const where = eventWhere(f, params);
   params.push(Math.min(f.limit ?? 24, 100), f.offset ?? 0);
-  return q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
-            WHERE ${where} ORDER BY e.starts_at ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  const rows = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+            WHERE ${where} ORDER BY e.starts_at ASC, e.id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  // Every listing carries its derived format and public option facts, so list, map, Compare and Concierge agree.
+  const opts = await optionsFor(rows.map((r: any) => r.id)).catch(() => new Map());
+  return rows.map((r: any) => { const o = opts.get(r.id) ?? []; return { ...r, format: deriveFormat(o, r.venue_name), attendance_options: o }; });
 }
 
 export async function searchResources(opts: { q?: string; category?: string; geography?: string; limit?: number }) {

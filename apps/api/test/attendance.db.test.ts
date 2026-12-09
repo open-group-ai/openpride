@@ -1,0 +1,136 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash, randomBytes } from 'node:crypto';
+// OP-EVO-2026-12-09-03 §3 (batch B): ways to attend, attend filter, viewer-zone window and the private choice.
+const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
+process.env.OPENPRIDE_ENV ??= 'test';
+process.env.AI_GATEWAY_URL = '';
+const skip = !enabled && 'no local test database';
+
+let app: any; let pool: any;
+const users: string[] = [];
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+async function mkUser(roles = '{member}') {
+  const id = (await pool.query(`INSERT INTO users(email, display_name, account_type, roles, email_verified_at) VALUES ($1,'Attendance test (QA synthetic)','real',$2, now()) RETURNING id`,
+    [`attend-${randomBytes(4).toString('hex')}@mail.pt`, roles])).rows[0].id;
+  users.push(id);
+  const raw = randomBytes(24).toString('base64url'); const csrf = randomBytes(12).toString('base64url');
+  await pool.query(`INSERT INTO sessions(id, user_id, csrf, expires_at) VALUES ($1,$2,$3, now() + interval '1 day')`, [sha(raw), id, csrf]);
+  return { id, headers: { cookie: `__Host-op_session=${raw}`, 'x-csrf-token': csrf } };
+}
+const call = (method: string, url: string, u: any, payload?: unknown) => app.inject({ method, url, headers: u?.headers, payload });
+const tag = randomBytes(3).toString('hex');
+async function mkEvent(owner: string, title: string, startsAt: string, venue: string | null, extra = '') {
+  return (await pool.query(`INSERT INTO events(slug, created_by, title, category, starts_at, ends_at, timezone, city, country, status, visibility, venue_name, source_kind, languages ${extra ? ', price_status' : ''})
+    VALUES ($1,$2,$3,'community',$4::timestamptz, $4::timestamptz + interval '2 hours','Europe/Lisbon','Lisboa','PT','published','public',$5,'organizer','{pt,en}' ${extra ? ', $6' : ''}) RETURNING id`,
+    extra ? [`attend-${tag}-${randomBytes(3).toString('hex')}`, owner, title, startsAt, venue, extra] : [`attend-${tag}-${randomBytes(3).toString('hex')}`, owner, title, startsAt, venue])).rows[0].id as string;
+}
+
+before(async () => {
+  if (!enabled) return;
+  ({ pool } = await import('../src/db.ts'));
+  await (await import('../src/migrate.ts')).migrate();
+  app = await (await import('../src/server.ts')).buildServer();
+});
+after(async () => {
+  if (!enabled) return;
+  await pool.query('DELETE FROM events WHERE created_by = ANY($1)', [users]);
+  await pool.query('DELETE FROM users WHERE id = ANY($1)', [users]);
+  await app.close();
+});
+
+test('viewerWindow: half-open local days across DST; invalid input refused', async () => {
+  const { viewerWindow, deriveFormat } = await import('../src/lib/attendance.ts');
+  assert.deepEqual(viewerWindow('Asia/Bangkok', '2027-03-29', ''), { from: '2027-03-28T17:00:00.000Z', toExclusive: '2027-03-29T17:00:00.000Z' });
+  // Lisbon's 23-hour day (DST starts 28 March 2027).
+  assert.deepEqual(viewerWindow('Europe/Lisbon', '2027-03-28', '2027-03-28'), { from: '2027-03-28T00:00:00.000Z', toExclusive: '2027-03-28T23:00:00.000Z' });
+  // 25-hour day (DST ends 31 October 2027).
+  assert.deepEqual(viewerWindow('Europe/Lisbon', '2027-10-31', null), { from: '2027-10-30T23:00:00.000Z', toExclusive: '2027-11-01T00:00:00.000Z' });
+  for (const bad of [['Mars/Base', '2027-03-29'], ['Asia/Bangkok', '2027-02-30'], ['Asia/Bangkok', '29-03-2027'], ['ICT', '2027-03-29']]) assert.equal(viewerWindow(bad[0], bad[1], null), null, bad.join(' '));
+  assert.equal(viewerWindow('Asia/Bangkok', '2027-03-29', '2027-03-28'), null);
+  assert.equal(viewerWindow('Asia/Bangkok', '2027-01-01', '2027-03-01'), null);
+  assert.equal(deriveFormat([], 'Library'), 'in_person'); assert.equal(deriveFormat([], null), 'unknown');
+  assert.equal(deriveFormat([{ mode: 'online', status: 'scheduled' }, { mode: 'in_person', status: 'scheduled' }], 'x'), 'hybrid');
+  assert.equal(deriveFormat([{ mode: 'online', status: 'cancelled' }, { mode: 'in_person', status: 'scheduled' }], 'x'), 'in_person');
+});
+
+test('Bangkok reader, Lisbon book club: options, attend filter, viewer-zone basis, private choice and exact change', { skip }, async () => {
+  const host = await mkUser(); const reader = await mkUser(); const other = await mkUser();
+  const club = await mkEvent(host.id, `Book club ${tag} (QA synthetic)`, '2027-03-28T19:30:00+01:00', 'Biblioteca Synthetic');
+  const legacy = await mkEvent(host.id, `Legacy talk ${tag} (QA synthetic)`, '2027-03-28T18:00:00+01:00', 'Sala Synthetic');
+  const online = await mkEvent(host.id, `Online only ${tag} (QA synthetic)`, '2027-03-29T09:00:00+01:00', null);
+
+  // Organizer maintains distinct ways to attend; a room link is refused without echo.
+  const bad = await call('PUT', `/api/v1/organize/events/${club}/attendance-options`, host, { options: [{ mode: 'online', registration: 'required', actionUrl: 'https://zoom.us/j/00000000000' }] });
+  assert.equal(bad.statusCode, 422); assert.equal(bad.json().error, 'meeting_link'); assert.ok(!bad.body.includes('zoom.us'));
+  assert.equal((await call('PUT', `/api/v1/organize/events/${club}/attendance-options`, host, { options: [{ mode: 'online', registration: 'walk_in' }] })).statusCode, 400);
+  assert.equal((await call('PUT', `/api/v1/organize/events/${club}/attendance-options`, other, { options: [] })).statusCode, 403);
+  const put = await call('PUT', `/api/v1/organize/events/${club}/attendance-options`, host, { options: [
+    { mode: 'in_person', registration: 'walk_in', priceStatus: 'free', language: 'pt' },
+    { mode: 'online', registration: 'required', actionUrl: 'https://lisboa-pride-example.pt/book-club/register', cutoffAt: '2027-03-27T19:30:00+00:00', cutoffTz: 'Europe/Lisbon', priceStatus: 'free', language: 'en' },
+  ] });
+  assert.equal(put.statusCode, 200, put.body);
+  assert.equal(put.json().options.length, 2);
+  await call('PUT', `/api/v1/organize/events/${online}/attendance-options`, host, { options: [{ mode: 'online', registration: 'optional', priceStatus: 'paid', costMin: 5, currency: 'eur', language: 'en' }] });
+
+  // Detail: derived format and public option facts.
+  const d = (await call('GET', `/api/v1/events/${club}`, null)).json().event;
+  assert.equal(d.format, 'hybrid');
+  assert.equal(d.attendance_options.find((o: any) => o.mode === 'online').registration, 'required');
+
+  // attend filter: every option-level filter applies to the SAME option.
+  const ids = async (qs: string) => (await call('GET', `/api/v1/events?q=${tag}&${qs}`, null)).json().events.map((e: any) => e.id).sort();
+  assert.deepEqual(await ids('attend=online'), [club, online].sort());
+  assert.deepEqual(await ids('attend=in_person'), [club, legacy].sort());
+  assert.deepEqual(await ids('attend=hybrid'), [club]);
+  assert.deepEqual(await ids('attend=online&free=true'), [club]);
+  assert.deepEqual(await ids('attend=online&language=pt'), []);           // the PT language belongs to the in-person option
+  assert.deepEqual(await ids('attend=in_person&language=pt'), [club, legacy].sort());
+  assert.deepEqual(await ids('attend=online&maxCost=5'), [club, online].sort());
+
+  // Viewer-zone basis: 19:30 Lisbon on 28 March is 01:30 on 29 March in Bangkok.
+  const bkk = await call('GET', `/api/v1/events?q=${tag}&attend=online&basis=viewer&tz=Asia/Bangkok&fromDate=2027-03-29`, null);
+  assert.equal(bkk.json().time_basis, 'viewer', bkk.body);
+  assert.deepEqual(bkk.json().events.map((e: any) => e.id).sort(), [club, online].sort());
+  const local = await call('GET', `/api/v1/events?q=${tag}&from=2027-03-29T00:00:00Z&to=2027-03-29T23:59:59Z`, null);
+  assert.equal(local.json().time_basis, 'event_local');
+  assert.deepEqual(local.json().events.map((e: any) => e.id), [online]);
+  const night = await call('GET', `/api/v1/events?q=${tag}&basis=viewer&tz=Asia/Bangkok&fromDate=2027-03-29&startAfter=01:00&startBefore=02:00`, null);
+  assert.deepEqual(night.json().events.map((e: any) => e.id), [club]);
+  assert.equal((await call('GET', `/api/v1/events?q=${tag}&basis=viewer&tz=Mars/Base&fromDate=2027-03-29`, null)).json().time_basis, 'event_local');
+  // Order: instant, then stable id.
+  const all = (await call('GET', `/api/v1/events?q=${tag}`, null)).json().events.map((e: any) => e.id);
+  assert.deepEqual(all, [legacy, club, online]);
+
+  // Private choice: owner-only, no-store, revision-checked.
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${club}`, null, { mode: 'online' })).statusCode, 401);
+  const c1 = await call('PUT', `/api/v1/me/event-options/${club}`, reader, { mode: 'online' });
+  assert.equal(c1.statusCode, 200, c1.body); assert.equal(c1.headers['cache-control'], 'private, no-store');
+  assert.equal(c1.json().choice.mode, 'online'); assert.deepEqual(c1.json().choice.changes, []);
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${club}`, reader, { mode: 'in_person' })).statusCode, 409);   // no revision → stale
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${club}`, reader, { mode: 'in_person', revision: 9 })).statusCode, 409);
+  assert.equal((await call('GET', `/api/v1/me/event-options/${club}`, other)).json().choice, null);
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${legacy}`, reader, { mode: 'online' })).json().error, 'option_unavailable');
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${legacy}`, reader, { mode: 'in_person' })).statusCode, 200);
+  // Nothing about the choice is visible publicly.
+  const pub = (await call('GET', `/api/v1/events/${club}`, host)).body;
+  assert.ok(!pub.includes(reader.id));
+
+  // Host cancels the online option: the reader sees exactly what changed.
+  await call('PUT', `/api/v1/organize/events/${club}/attendance-options`, host, { options: [
+    { mode: 'in_person', registration: 'walk_in', priceStatus: 'free', language: 'pt' },
+    { mode: 'online', registration: 'required', actionUrl: 'https://lisboa-pride-example.pt/book-club/register', cutoffAt: '2027-03-27T19:30:00+00:00', cutoffTz: 'Europe/Lisbon', status: 'cancelled', priceStatus: 'free', language: 'en' },
+  ] });
+  const after = (await call('GET', `/api/v1/me/event-options/${club}`, reader)).json().choice;
+  assert.deepEqual(after.changes, [{ field: 'status', from: 'scheduled', to: 'cancelled' }]);
+  assert.equal((await call('GET', `/api/v1/events/${club}`, null)).json().event.format, 'in_person');
+  assert.deepEqual(await ids('attend=online'), [online]);
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${club}`, reader, { mode: 'online', revision: after.revision })).json().error, 'option_cancelled');
+
+  // Export and deletion include the choice.
+  const exp = (await call('GET', '/api/v1/me/export', reader)).json();
+  assert.equal(exp.event_option_choices.length, 2);
+  const del = await call('DELETE', `/api/v1/me/event-options/${club}?revision=${after.revision}`, reader);
+  assert.equal(del.statusCode, 200); assert.equal(del.json().choice, null);
+  assert.equal((await call('GET', `/api/v1/me/event-options/${club}`, reader)).json().choice, null);
+});
