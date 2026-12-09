@@ -16,6 +16,7 @@ async function provenanceFor(kind: 'event' | 'organization' | 'resource', table:
 }
 import { icsForEvents } from '../lib/ics.ts';
 import { decodeCursor, nearestEligible, seriesByPublicId, seriesDates, seriesSummary } from '../lib/series.ts';
+import { deriveFormat, optionsFor, viewerWindow } from '../lib/attendance.ts';
 
 const bool = (v: unknown) => v === 'true' || v === '1';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -30,7 +31,19 @@ export function filtersFrom(qs: any): EventFilters {
     startAfter: HHMM.test(qs.startAfter ?? '') ? qs.startAfter : undefined, startBefore: HHMM.test(qs.startBefore ?? '') ? qs.startBefore : undefined,
     language: qs.language || undefined, bbox: bbox && bbox.length === 4 && bbox.every(Number.isFinite) ? (bbox as any) : undefined,
     limit: qs.limit ? Number(qs.limit) : undefined, offset: qs.offset ? Number(qs.offset) : undefined,
+    attend: ['online', 'in_person', 'hybrid'].includes(qs.attend) ? qs.attend : undefined,
+    ...viewerBasis(qs),
   };
+}
+/**
+ * Opt-in viewer-zone time basis (`basis=viewer&tz=Asia/Bangkok&fromDate=2027-03-29[&toDate=...]`). Old clients keep the
+ * event-local default. Invalid input falls back to the default basis instead of guessing; the zone is never logged.
+ */
+function viewerBasis(qs: any): Partial<EventFilters> {
+  if (qs.basis !== 'viewer') return {};
+  const w = viewerWindow(qs.tz, qs.fromDate, qs.toDate);
+  if (!w) return {};
+  return { from: w.from, toExclusive: w.toExclusive, to: undefined, viewerTz: qs.tz };
 }
 
 /** Viewer-aware profile projection honouring each field's visibility setting. */
@@ -48,7 +61,7 @@ export function projectProfile(u: any, viewer: { id: string } | null, isSelf: bo
 export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/events', async (req) => {
     const f = filtersFrom(req.query);
-    return { events: await searchEvents(f) };
+    return { events: await searchEvents(f), time_basis: f.viewerTz ? 'viewer' : 'event_local' };
   });
 
   app.get('/api/v1/events/:ref', async (req, reply) => {
@@ -76,8 +89,10 @@ export function publicRoutes(app: FastifyInstance) {
     const seriesId = e.series_public_id && e.visibility === 'public' ? (await one<{ series_id: string }>('SELECT series_id FROM events WHERE id = $1', [e.id]))!.series_id : null;
     const series = seriesId ? await seriesSummary(seriesId, e.id) : null;
     const followingSeries = !!(viewer && series && await one(`SELECT 1 FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1 AND s.public_id = $2`, [viewer.id, series.public_id]));
+    const options = (await optionsFor([e.id])).get(e.id) ?? [];
     return {
       event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id),
+        format: deriveFormat(options, e.venue_name), attendance_options: options,
         practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },
       series: series ? { ...series, ...(e.status === 'cancelled' ? { nearest_eligible: await nearestEligible(seriesId!, e.id, e.starts_at) } : {}) } : null,
       viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved, followingSeries },

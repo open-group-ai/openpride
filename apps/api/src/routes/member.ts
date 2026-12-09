@@ -13,6 +13,7 @@ import { triageReport } from '../ai/agents.ts';
 import { trackServer } from '../lib/analytics.ts';
 import { decodeCursor, encodeCursor, seriesByPublicId } from '../lib/series.ts';
 import { isProd } from '../config.ts';
+import { changesSince, optionsFor, seenOf, ATTEND_MODES } from '../lib/attendance.ts';
 
 /** RSVP state machine with capacity + waitlist. Deterministic, transactional, idempotent. */
 export async function rsvp(userId: string, eventId: string, want: 'going' | 'cancelled') {
@@ -145,6 +146,61 @@ export function memberRoutes(app: FastifyInstance) {
     await pool.query(`DELETE FROM series_follows f USING event_series s WHERE s.id = f.series_id AND f.user_id = $1 AND s.public_id = $2`, [u.id, (req.params as any).publicId]);
     reply.header('cache-control', 'no-store');
     return { following: false };
+  });
+  /**
+   * Private choice of how a member plans to attend (section 3). Owner-only, never shown to hosts or other members, never
+   * counted, cached or logged. Revision-checked: a stale write gets 409 with the current choice.
+   */
+  const choiceView = async (userId: string, eventId: string) => {
+    const c = await one<{ mode: string; seen: any; revision: number; updated_at: string }>('SELECT mode, seen, revision, updated_at FROM event_option_choices WHERE user_id = $1 AND event_id = $2', [userId, eventId]);
+    if (!c) return null;
+    const opt = ((await optionsFor([eventId])).get(eventId) ?? []).find((o) => o.mode === c.mode) ?? null;
+    return { mode: c.mode, revision: c.revision, updated_at: c.updated_at, option: opt, changes: changesSince(c.seen ?? {}, opt) };
+  };
+  const visibleEvent = (id: string) => one<{ id: string; venue_name: string | null }>(`SELECT id, venue_name FROM events WHERE id = $1 AND status IN ('published','cancelled') AND visibility <> 'private' ${isProd ? 'AND is_demo = false' : ''}`, [id]);
+  app.get('/api/v1/me/event-options/:eventId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    reply.header('cache-control', 'private, no-store');
+    const id = (req.params as any).eventId; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    return { choice: await choiceView(u.id, id) };
+  });
+  app.put('/api/v1/me/event-options/:eventId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    reply.header('cache-control', 'private, no-store');
+    const id = (req.params as any).eventId; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ mode: z.enum(ATTEND_MODES), revision: z.number().int().min(1).optional(), acknowledge: z.boolean().optional() }).strict().safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`event-option:${u.id}`, 120, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const ev = await visibleEvent(id); if (!ev) return reply.code(404).send({ error: 'not_found' });
+    const opts = (await optionsFor([id])).get(id) ?? [];
+    const opt = opts.find((o) => o.mode === p.data.mode) ?? null;
+    // Only an option the host offers (or the in-person default of a legacy event with a venue) can be chosen.
+    const legacyInPerson = !opts.length && p.data.mode === 'in_person' && !!ev.venue_name;
+    if (!opt && !legacyInPerson) return reply.code(422).send({ error: 'option_unavailable' });
+    if (opt?.status === 'cancelled') return reply.code(422).send({ error: 'option_cancelled' });
+    const seen = JSON.stringify(seenOf(opt));
+    const r = await tx(async (c) => {
+      const cur = (await c.query('SELECT revision FROM event_option_choices WHERE user_id = $1 AND event_id = $2 FOR UPDATE', [u.id, id])).rows[0];
+      if (cur && p.data.revision !== cur.revision) return 'conflict' as const;
+      if (!cur && p.data.revision != null) return 'conflict' as const;
+      if (cur) await c.query('UPDATE event_option_choices SET mode = $3, seen = $4, revision = revision + 1, updated_at = now() WHERE user_id = $1 AND event_id = $2', [u.id, id, p.data.mode, seen]);
+      else await c.query('INSERT INTO event_option_choices(user_id, event_id, mode, seen) VALUES ($1,$2,$3,$4)', [u.id, id, p.data.mode, seen]);
+      return 'ok' as const;
+    });
+    if (r === 'conflict') return reply.code(409).send({ error: 'stale', choice: await choiceView(u.id, id) });
+    return { choice: await choiceView(u.id, id) };
+  });
+  app.delete('/api/v1/me/event-options/:eventId', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    reply.header('cache-control', 'private, no-store');
+    const id = (req.params as any).eventId; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const rev = (req.query as any)?.revision;
+    if (rev != null) {
+      const cur = await one<{ revision: number }>('SELECT revision FROM event_option_choices WHERE user_id = $1 AND event_id = $2', [u.id, id]);
+      if (cur && cur.revision !== Number(rev)) return reply.code(409).send({ error: 'stale', choice: await choiceView(u.id, id) });
+    }
+    await pool.query('DELETE FROM event_option_choices WHERE user_id = $1 AND event_id = $2', [u.id, id]);
+    return { choice: null };
   });
   app.get('/api/v1/me/series-follows', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
