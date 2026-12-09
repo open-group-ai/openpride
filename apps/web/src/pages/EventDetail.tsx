@@ -149,7 +149,8 @@ export default function EventDetail() {
     try { await navigator.clipboard.writeText(url); toast(t('common.linkCopied')); } catch { toast(t('common.copyFailed'), 'error'); }
   }
 
-  const accessLabels = e.accessibility.map((a) => (ACCESS_IDS.includes(a) ? t(`organize.access.${a}`) : a));
+  // Only known tags have a translated label; unknown machine tags (e.g. from imports or old seeds) are hidden, never shown raw.
+  const accessLabels = e.accessibility.filter((a) => ACCESS_IDS.includes(a)).map((a) => t(`organize.access.${a}`));
 
   return (
     <div className="container-op pb-6">

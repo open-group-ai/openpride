@@ -29,11 +29,12 @@ export function placeKind(kind: string, t: (k: string) => string) {
 /** Evidence-backed accessibility attributes only (each carries what was checked and when). */
 export function AccessList({ attrs, compact }: { attrs: Record<string, AccessAttr> | null | undefined; compact?: boolean }) {
   const { t, locale } = useApp();
-  const items = Object.entries(attrs ?? {}).filter(([, a]) => a && a.value);
+  // Unknown attribute keys have no translated label: hide them rather than show raw machine keys.
+  const items = Object.entries(attrs ?? {}).filter(([k, a]) => a && a.value && t(`organize.access.${k}`) !== `organize.access.${k}`);
   if (!items.length) return compact ? null : <p className="text-sub text-[14px]">{t('places.noAccessEvidence')}</p>;
   if (compact) return (
     <span className="flex flex-wrap gap-1.5">
-      {items.map(([k, a]) => <span key={k} className="badge badge-ok" title={a.evidence}><Accessibility size={12} aria-hidden />{t(`organize.access.${k}`) === `organize.access.${k}` ? k : t(`organize.access.${k}`)}</span>)}
+      {items.map(([k, a]) => <span key={k} className="badge badge-ok" title={a.evidence}><Accessibility size={12} aria-hidden />{t(`organize.access.${k}`)}</span>)}
     </span>
   );
   return (
@@ -41,7 +42,7 @@ export function AccessList({ attrs, compact }: { attrs: Record<string, AccessAtt
       {items.map(([k, a]) => (
         <li key={k} className="flex gap-2 text-[15px]">
           <Accessibility size={18} className="text-ok shrink-0 mt-0.5" aria-hidden />
-          <span><span className="font-semibold">{t(`organize.access.${k}`) === `organize.access.${k}` ? k : t(`organize.access.${k}`)}</span>
+          <span><span className="font-semibold">{t(`organize.access.${k}`)}</span>
             <span className="block text-sub text-[13px]">{t('places.evidence', { evidence: a.evidence })}{a.checkedAt ? ` · ${fmtDate(a.checkedAt, locale)}` : ''}</span></span>
         </li>
       ))}
