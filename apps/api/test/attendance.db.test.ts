@@ -234,3 +234,47 @@ test('withdrawal history: withdrawn ≠ never supplied, member sees "withdrawn",
   const ch2 = (await call('GET', `/api/v1/me/event-options/${ev}`, reader)).json().choice;
   assert.equal(ch2.withdrawn, false); assert.deepEqual(ch2.changes, [], 'same facts as last seen');
 });
+
+test('"Also look online": explicit widening of a city search, remote results labelled, default search unchanged', { skip }, async () => {
+  const host = await mkUser();
+  const when = new Date(Date.now() + 7 * 86400_000).toISOString();
+  const local = await mkEvent(host.id, `Widen local ${tag} (QA synthetic)`, when, 'Sala Lisboa');
+  const porto = await mkEvent(host.id, `Widen porto hybrid ${tag} (QA synthetic)`, when, 'Sala Porto');
+  const portoOnly = await mkEvent(host.id, `Widen porto venue ${tag} (QA synthetic)`, when, 'Sala Porto 2');
+  await pool.query(`UPDATE events SET city = 'Porto' WHERE id = ANY($1)`, [[porto, portoOnly]]);
+  await call('PUT', `/api/v1/organize/events/${porto}/attendance-options`, host, { options: [{ mode: 'in_person', registration: 'walk_in' }, { mode: 'online', registration: 'optional' }] });
+  const base = (await call('GET', `/api/v1/events?q=Widen&city=Lisboa`, null)).json().events.filter((e: any) => e.title.includes(tag));
+  assert.deepEqual(base.map((e: any) => e.id), [local], 'no widening by default');
+  assert.ok(base.every((e: any) => !('remote' in e)));
+  const wide = (await call('GET', `/api/v1/events?q=Widen&city=Lisboa&alsoOnline=true`, null)).json().events.filter((e: any) => e.title.includes(tag));
+  assert.deepEqual(wide.map((e: any) => [e.id, e.remote]).sort(), [[local, false], [porto, true]].sort(), 'in-person-only Porto event never added');
+});
+
+test('two members on one plan choose different options; neither can read the other\'s choice; concurrent writes yield one', { skip }, async () => {
+  const host = await mkUser(); const a = await mkUser(); const b = await mkUser();
+  const ev = await mkEvent(host.id, `Plan pair ${tag} (QA synthetic)`, new Date(Date.now() + 8 * 86400_000).toISOString(), 'Sala Par');
+  await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: [{ mode: 'in_person', registration: 'walk_in' }, { mode: 'online', registration: 'optional' }] });
+  const plan = (await pool.query(`INSERT INTO plans(owner_id, title) VALUES ($1,'Pair plan (QA synthetic)') RETURNING id`, [a.id])).rows[0].id as string;
+  await pool.query(`INSERT INTO plan_members(plan_id, user_id, status) VALUES ($1,$2,'accepted')`, [plan, b.id]);
+  await pool.query(`INSERT INTO plan_items(plan_id, kind, ref_id, added_by) VALUES ($1,'event',$2,$3)`, [plan, ev, a.id]);
+
+  // Concurrent first writes by the same member: exactly one wins, the other is told it is stale.
+  const race = await Promise.all([call('PUT', `/api/v1/me/event-options/${ev}`, a, { mode: 'in_person' }), call('PUT', `/api/v1/me/event-options/${ev}`, a, { mode: 'online' })]);
+  assert.deepEqual(race.map((r) => r.statusCode).sort(), [200, 409]);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM event_option_choices WHERE user_id = $1 AND event_id = $2', [a.id, ev])).rows[0].n, 1);
+  const aMode = (await call('GET', `/api/v1/me/event-options/${ev}`, a)).json().choice.mode;
+  const bMode = aMode === 'online' ? 'in_person' : 'online';
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, b, { mode: bMode })).statusCode, 200);
+  assert.equal((await call('GET', `/api/v1/me/event-options/${ev}`, b)).json().choice.mode, bMode, 'different options on one plan');
+
+  // Nothing shared exposes either choice: plan view, calendar export, public detail, the other member's data export.
+  for (const [viewer, url] of [[a, `/api/v1/plans/${plan}`], [b, `/api/v1/plans/${plan}`], [b, `/api/v1/plans/${plan}/calendar.ics`], [null, `/api/v1/events/${ev}`], [b, `/api/v1/me/export`]] as const) {
+    const body = (await call('GET', url, viewer)).body;
+    assert.ok(!/event_option_choices|"choice"/.test(body) || url.endsWith('/me/export'), url);
+    if (url.endsWith('/me/export')) {
+      const mine = JSON.parse(body).event_option_choices ?? JSON.parse(body).data?.event_option_choices;
+      assert.ok(Array.isArray(mine)); assert.ok(mine.every((c: any) => c.mode === bMode), 'export holds only the requester\'s own choice');
+    }
+  }
+  await pool.query('DELETE FROM plans WHERE id = $1', [plan]);
+});

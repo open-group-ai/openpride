@@ -52,8 +52,9 @@ export function EventCard({ e, compact, note }: { e: EventItem; compact?: boolea
           <time dateTime={e.starts_at}>{fmtDateTime(e.starts_at, locale, e.timezone)}</time>
         </p>
         <p className="text-sub text-[14px] flex items-center gap-1 min-w-0">
-          {e.city ? <MapPin size={14} aria-hidden className="shrink-0" /> : <Globe2 size={14} aria-hidden className="shrink-0" />}
-          <span className="truncate">{e.city ? [e.venue_name, e.city].filter(Boolean).join(' · ') : t('attend.placeOnline')}</span>
+          {/* A remote result ("Also look online") never shows the host's venue as a place to go. */}
+          {e.city && !e.remote ? <MapPin size={14} aria-hidden className="shrink-0" /> : <Globe2 size={14} aria-hidden className="shrink-0" />}
+          <span className="truncate">{e.city && !e.remote ? [e.venue_name, e.city].filter(Boolean).join(' · ') : t('attend.placeOnline')}</span>
         </p>
         {!compact && e.summary && <p className="text-[14px] line-clamp-2 mt-1">{e.summary}</p>}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[13px] text-sub">

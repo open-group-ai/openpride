@@ -707,6 +707,10 @@ export const pt = {
     "timezone": "Fuso horário das datas",
     "timezoneHint": "Escolha à mão; nunca pedimos a sua localização.",
     "maxCostHint": "Eventos sem preço indicado também aparecem, marcados como “preço não indicado”.",
+    "alsoOnline": "Procurar também online",
+    "alsoOnlineChip": "Também online",
+    "remoteTitle": "Online, organizado noutro lugar",
+    "remoteHint": "Estes decorrem online. A cidade da organização não é um sítio para onde precise de ir.",
     "guestHint": "Não precisa de conta para ver eventos. Só pedimos conta para guardar um plano privado, seguir ou colaborar.",
     "why": {
       "lead": "Porque aparecem:",

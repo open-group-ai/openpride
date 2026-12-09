@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarSearch, Link2, MapPin, SlidersHorizontal, X } from 'lucide-react';
+import { CalendarSearch, Globe2, Link2, MapPin, SlidersHorizontal, X } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 import { get, qs } from '../lib/api';
 import { browserTz, fmtDate, localInputToIso, TIMEZONES } from '../lib/format';
@@ -50,6 +50,8 @@ export default function Discover() {
     // Ways to attend (§3). For online events, start-time windows are read in the viewer's zone (never sent elsewhere).
     attend: ATTEND.includes(sp.get('attend') as any) ? sp.get('attend') : null,
     ...(sp.get('attend') === 'online' ? { basis: 'viewer', tz } : {}),
+    // "Also look online" (§3): an explicit widening of a city search; Back returns to the previous search.
+    alsoOnline: sp.get('city') && sp.get('alsoOnline') === 'true' ? 'true' : null,
   };
   const key = qs(params);
 
@@ -89,6 +91,7 @@ export default function Discover() {
   const chips: { k: string; label: string }[] = [
     sp.get('q') && { k: 'q', label: `“${sp.get('q')}”` },
     sp.get('city') && { k: 'city', label: sp.get('city')! },
+    sp.get('city') && sp.get('alsoOnline') === 'true' && { k: 'alsoOnline', label: t('discover.alsoOnlineChip') },
     sp.get('category') && { k: 'category', label: t(`categories.${sp.get('category')}`) },
     ATTEND.includes(sp.get('attend') as any) && { k: 'attend', label: t(`attend.format.${sp.get('attend')}`) },
     from && { k: 'from', label: `${t('discover.from')} ${day(from)}` },
@@ -99,7 +102,11 @@ export default function Discover() {
     ...BOOL_KEYS.map((k) => sp.get(k) === 'true' && { k, label: t(`discover.opt.${k}`) }),
     sp.get('tz') && { k: 'tz', label: tz },
   ].filter(Boolean) as { k: string; label: string }[];
-  const removeChip = (k: string) => { if (k === 'q') setQText(''); set(k, null); };
+  const removeChip = (k: string) => {
+    if (k === 'q') setQText('');
+    if (k === 'city') { const nx = new URLSearchParams(sp); nx.delete('city'); nx.delete('alsoOnline'); setSp(nx, { replace: true }); return; }
+    set(k, null);
+  };
   // Real alternatives when a chosen city has nothing: other cities with listed events, same country first.
   const cityQ = sp.get('city')?.trim().toLowerCase();
   const cityList = cities.data?.cities ?? [];
@@ -116,6 +123,11 @@ export default function Discover() {
     sp.get('maxCost') && t('discover.why.budget', { n: sp.get('maxCost')! }),
     sp.get('accessible') === 'true' && t('discover.why.accessible'),
   ].filter(Boolean) as string[];
+
+  // Offered only on a city search that is not already online-only; pushes a new history entry so Back restores the search.
+  const alsoOnlineOffer = sp.get('city') && sp.get('attend') !== 'online' && sp.get('alsoOnline') !== 'true' ? (
+    <div className="mt-5"><button type="button" className="btn btn-outline btn-sm" data-testid="also-online" onClick={() => { const nx = new URLSearchParams(sp); nx.set('alsoOnline', 'true'); setSp(nx); }}>
+      <Globe2 size={16} aria-hidden />{t('discover.alsoOnline')}</button></div>) : null;
 
   return (
     <div className="container-op">
@@ -216,7 +228,18 @@ export default function Discover() {
               {why.length > 0 && <p className="text-[14px] mb-3" data-testid="why">{t('discover.why.lead')} {why.join(' · ')}. <span className="text-sub">{t('discover.why.unknowns')}</span></p>}
               {why.length === 0 && <p className="hint mb-3">{t('discover.guestHint')}</p>}
               <p className="text-[14px] mb-3"><Link to={`/concierge?tab=shortlist${sp.get('city') ? `&city=${encodeURIComponent(sp.get('city')!)}` : ''}`} className="link">{t('practical.shortlistTitle')}</Link></p>
-              <EventGrid events={events} />
+              {(() => {
+                const local = events.filter((e) => !e.remote); const remote = events.filter((e) => e.remote);
+                return <>
+                  {local.length > 0 && <EventGrid events={local} />}
+                  {remote.length > 0 && <section className="mt-6" aria-labelledby="disc-remote-h" data-testid="remote-results">
+                    <h2 id="disc-remote-h" className="font-bold text-[15px] mb-1 flex items-center gap-1.5"><Globe2 size={16} aria-hidden />{t('discover.remoteTitle')}</h2>
+                    <p className="hint mb-3">{t('discover.remoteHint')}</p>
+                    <EventGrid events={remote} />
+                  </section>}
+                </>;
+              })()}
+              {alsoOnlineOffer}
               {more && <div className="mt-5 text-center"><button type="button" className="btn btn-outline" onClick={loadMore}>{t('common.showMore')}</button></div>}
             </>
           ) : (
@@ -228,6 +251,7 @@ export default function Discover() {
                 <Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>
               </div>} />
           )}
+          {!loading && events && events.length === 0 && alsoOnlineOffer}
           {!loading && events && events.length === 0 && nearby.length > 0 && (
             <div className="mt-5" data-testid="nearby-cities">
               <p className="font-bold text-[15px] mb-2">{t('discover.nearbyTitle')}</p>
