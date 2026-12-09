@@ -10,7 +10,7 @@ import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
 import { AiUnavailable, type GatewayImage } from '../ai/gateway.ts';
 import { IntakeError, prepareFile, type PreparedFile } from '../lib/intake.ts';
 import { draftSocial, extractEventDraft } from '../ai/agents.ts';
-import { OPTION_COLS, optionInputSchema } from '../lib/attendance.ts';
+import { NEXT_REVISION_SQL, OPTION_COLS, ensureOnlineOption, optionInputSchema, withdrawOptions } from '../lib/attendance.ts';
 
 export const ORG_EDIT = ['owner', 'admin', 'editor'];
 
@@ -30,7 +30,7 @@ export async function canEditEvent(eventId: string, u: SessionUser) {
 }
 
 function eventValues(d: EventInput) {
-  return [d.title, d.summary, d.description, d.category, d.startsAt, d.endsAt ?? null, d.timezone, d.venueName ?? null, d.city, d.country.toUpperCase(),
+  return [d.title, d.summary, d.description, d.category, d.startsAt, d.endsAt ?? null, d.timezone, d.venueName ?? null, d.city ?? null, d.country?.toUpperCase() ?? null,
     d.lat ?? null, d.lng ?? null, d.addressPrivate ?? null, d.visibility, d.accessibility, d.ageSuitability, d.isFree, d.costMin ?? null, d.costMax ?? null,
     d.currency.toUpperCase(), d.alcoholFree, d.familyFriendly, d.languages, d.capacity ?? null, d.ticketUrl ?? null, d.sourceUrl ?? null, d.imageUrl ?? null, d.imageAlt ?? null];
 }
@@ -245,6 +245,7 @@ export function organizeRoutes(app: FastifyInstance) {
     const vals = eventValues(d);
     const ph = vals.map((_, i) => `$${i + 4}`).join(',');
     const e = await one(`INSERT INTO events(slug, org_id, created_by, ${EVENT_COLS.join(',')}) VALUES ($1,$2,$3,${ph}) RETURNING id, slug, status`, [uniqueSlug(d.title), d.orgId ?? null, u.id, ...vals]);
+    if (!d.city) await ensureOnlineOption(e.id);
     await audit(u.id, 'event.created', { kind: 'event', id: e.id });
     return e;
   });
@@ -258,7 +259,9 @@ export function organizeRoutes(app: FastifyInstance) {
     const before = await one<{ starts_at: Date; status: string; capacity: number | null }>('SELECT starts_at, status, capacity FROM events WHERE id = $1', [id]);
     const vals = eventValues(d);
     const sets = EVENT_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ');
-    await pool.query(`UPDATE events SET ${sets}, updated_at = now(), last_verified_at = now() WHERE id = $1`, [id, ...vals]);
+    // Becoming online-only drops the physical links in the same statement (events_online_no_place).
+    await pool.query(`UPDATE events SET ${sets}${d.city ? '' : ', city_id = NULL, place_id = NULL'}, updated_at = now(), last_verified_at = now() WHERE id = $1`, [id, ...vals]);
+    if (!d.city) await ensureOnlineOption(id);
     const moved = before && before.status === 'published' && new Date(before.starts_at).getTime() !== new Date(d.startsAt).getTime();
     if (moved) {
       await pool.query('UPDATE events SET rescheduled_from = $2 WHERE id = $1', [id, before!.starts_at]);
@@ -275,33 +278,52 @@ export function organizeRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const id = (req.params as any).id; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const chk = await canEditEvent(id, u); if (!chk) return reply.code(404).send({ error: 'not_found' }); if (!chk.ok) return reply.code(403).send({ error: 'forbidden' });
-    const p = z.object({ options: z.array(optionInputSchema).max(2) }).strict().safeParse(req.body);
+    const p = z.object({ options: z.array(optionInputSchema).max(2), scope: z.enum(['this', 'future']).optional() }).strict().safeParse(req.body);
     if (!p.success) {
       const meeting = p.error.issues.some((i) => i.message === 'meeting_link');
       return reply.code(meeting ? 422 : 400).send(meeting ? { error: 'meeting_link', hint: 'Use the public event page' } : { error: 'invalid', issues: p.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })) });
     }
     if (new Set(p.data.options.map((o) => o.mode)).size !== p.data.options.length) return reply.code(400).send({ error: 'duplicate_mode' });
-    const rows = await tx(async (c) => {
-      const keep = p.data.options.map((o) => o.mode);
-      await c.query('DELETE FROM event_attendance_options WHERE event_id = $1 AND NOT (mode = ANY($2::text[]))', [id, keep]);
-      for (const o of p.data.options) {
-        await c.query(`INSERT INTO event_attendance_options(event_id, mode, registration, action_url, cutoff_at, cutoff_tz, status, price_status, cost_min, currency, language, accessibility, access_note, source, checked_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'organizer', now())
-          ON CONFLICT (event_id, mode) DO UPDATE SET registration = EXCLUDED.registration, action_url = EXCLUDED.action_url, cutoff_at = EXCLUDED.cutoff_at,
-            cutoff_tz = EXCLUDED.cutoff_tz, status = EXCLUDED.status, price_status = EXCLUDED.price_status, cost_min = EXCLUDED.cost_min, currency = EXCLUDED.currency,
-            language = EXCLUDED.language, accessibility = EXCLUDED.accessibility, access_note = EXCLUDED.access_note, source = 'organizer', checked_at = now(),
-            revision = event_attendance_options.revision + CASE WHEN (event_attendance_options.registration, event_attendance_options.action_url, event_attendance_options.cutoff_at,
-              event_attendance_options.status, event_attendance_options.price_status, event_attendance_options.cost_min, event_attendance_options.currency, event_attendance_options.language,
-              event_attendance_options.accessibility, event_attendance_options.access_note) IS DISTINCT FROM (EXCLUDED.registration, EXCLUDED.action_url, EXCLUDED.cutoff_at, EXCLUDED.status,
-              EXCLUDED.price_status, EXCLUDED.cost_min, EXCLUDED.currency, EXCLUDED.language, EXCLUDED.accessibility, EXCLUDED.access_note) THEN 1 ELSE 0 END,
-            updated_at = now()`,
-          [id, o.mode, o.registration, o.actionUrl ?? null, o.cutoffAt ?? null, o.cutoffTz ?? null, o.status, o.priceStatus, o.costMin ?? null, o.currency?.toUpperCase() ?? null,
-            o.language ?? null, o.accessibility, o.accessNote ?? null]);
+    // An online-only occurrence has no place: it cannot offer an in-person option and must keep its online one.
+    const fits = (city: string | null) => !(!city && p.data.options.some((o) => o.mode === 'in_person')) && !(!city && !p.data.options.some((o) => o.mode === 'online'));
+    const geo = await one<{ city: string | null; series_id: string | null; starts_at: string }>('SELECT city, series_id, starts_at FROM events WHERE id = $1', [id]);
+    if (!geo?.city && p.data.options.some((o) => o.mode === 'in_person')) return reply.code(400).send({ error: 'needs_place' });
+    if (!geo?.city && !p.data.options.some((o) => o.mode === 'online')) return reply.code(400).send({ error: 'online_only_needs_option' });
+    // Options live on each occurrence, so a single date can always differ (a per-date override). `scope: 'future'`
+    // applies the same options to this and every later, not-cancelled date of the series the editor may change;
+    // dates whose place does not fit (online-only vs in person) are skipped and reported, never forced.
+    const targets: string[] = [id]; const skipped: string[] = [];
+    if (p.data.scope === 'future' && geo?.series_id) {
+      for (const s of await q<{ id: string; city: string | null }>(`SELECT id, city FROM events WHERE series_id = $1 AND id <> $2 AND starts_at > $3 AND status <> 'cancelled' ORDER BY starts_at LIMIT 200`, [geo.series_id, id, geo.starts_at])) {
+        const ok = (await canEditEvent(s.id, u))?.ok;
+        if (ok && fits(s.city)) targets.push(s.id); else skipped.push(s.id);
       }
-      await audit(u.id, 'event.attendance_options', { kind: 'event', id }, { modes: keep }, 'user', c as any);
+    }
+    const rows = await tx(async (c) => {
+      const withdrawnBy: Record<string, string[]> = {};
+      for (const evId of targets) {
+        const keep = p.data.options.map((o) => o.mode);
+        const withdrawn = await withdrawOptions(evId, keep, c as any);
+        for (const o of p.data.options) {
+          await c.query(`INSERT INTO event_attendance_options(event_id, mode, registration, action_url, cutoff_at, cutoff_tz, status, price_status, cost_min, currency, language, accessibility, access_note, source, checked_at, revision)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'organizer', now(), ${NEXT_REVISION_SQL('$1::uuid', '$2::text')})
+            ON CONFLICT (event_id, mode) DO UPDATE SET registration = EXCLUDED.registration, action_url = EXCLUDED.action_url, cutoff_at = EXCLUDED.cutoff_at,
+              cutoff_tz = EXCLUDED.cutoff_tz, status = EXCLUDED.status, price_status = EXCLUDED.price_status, cost_min = EXCLUDED.cost_min, currency = EXCLUDED.currency,
+              language = EXCLUDED.language, accessibility = EXCLUDED.accessibility, access_note = EXCLUDED.access_note, source = 'organizer', checked_at = now(),
+              revision = event_attendance_options.revision + CASE WHEN (event_attendance_options.registration, event_attendance_options.action_url, event_attendance_options.cutoff_at,
+                event_attendance_options.status, event_attendance_options.price_status, event_attendance_options.cost_min, event_attendance_options.currency, event_attendance_options.language,
+                event_attendance_options.accessibility, event_attendance_options.access_note) IS DISTINCT FROM (EXCLUDED.registration, EXCLUDED.action_url, EXCLUDED.cutoff_at, EXCLUDED.status,
+                EXCLUDED.price_status, EXCLUDED.cost_min, EXCLUDED.currency, EXCLUDED.language, EXCLUDED.accessibility, EXCLUDED.access_note) THEN 1 ELSE 0 END,
+              updated_at = now()`,
+            [evId, o.mode, o.registration, o.actionUrl ?? null, o.cutoffAt ?? null, o.cutoffTz ?? null, o.status, o.priceStatus, o.costMin ?? null, o.currency?.toUpperCase() ?? null,
+              o.language ?? null, o.accessibility, o.accessNote ?? null]);
+        }
+        withdrawnBy[evId] = withdrawn;
+      }
+      await audit(u.id, 'event.attendance_options', { kind: 'event', id }, { modes: p.data.options.map((o) => o.mode), withdrawn: withdrawnBy[id], applied: targets.length, skipped: skipped.length }, 'user', c as any);
       return (await c.query(`SELECT ${OPTION_COLS} FROM event_attendance_options WHERE event_id = $1 ORDER BY mode`, [id])).rows;
     });
-    return { options: rows };
+    return { options: rows, applied: targets.length, skipped };
   });
 
   app.post('/api/v1/organize/events/:id/publish', async (req, reply) => {

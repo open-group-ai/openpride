@@ -260,7 +260,7 @@ function Calendar() {
                       <li key={e.id} className={`card p-4 flex flex-wrap items-center gap-3 justify-between ${past(e) ? 'opacity-70' : ''}`}>
                         <div className="min-w-0">
                           <Link to={`/events/${e.slug}`} className="font-semibold hover:underline">{e.title}</Link>
-                          <p className="text-sub text-[14px]">{fmtDateTime(e.starts_at, locale, e.timezone)} · {e.city}</p>
+                          <p className="text-sub text-[14px]">{fmtDateTime(e.starts_at, locale, e.timezone)} · {e.city ?? t('attend.placeOnline')}</p>
                         </div>
                         <div className="flex gap-1.5 flex-wrap">
                           {past(e) && <span className="badge">{t('me.calendar.past')}</span>}

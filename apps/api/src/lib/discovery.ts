@@ -12,6 +12,11 @@ export type EventFilters = {
   attend?: 'online' | 'in_person' | 'hybrid';
   /** Opt-in viewer-zone basis: `from`..`toExclusive` is a half-open UTC range; start-time windows use `viewerTz`. */
   toExclusive?: string; viewerTz?: string;
+  /** Include online-only occurrences (no city). Off for clients that assume a venue; see geoOptional(). */
+  geoOptional?: boolean;
+  /** Explicit "Also look online" widening: a city search also returns events elsewhere that offer an online option,
+   * labelled `remote` (never given a place, pin or travel reason from host geography). */
+  alsoOnline?: boolean;
 };
 
 /** Public columns only: never exposes address_private or attendee data. */
@@ -27,9 +32,12 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   const w = [`e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
   if (isProd) w.push('e.is_demo = false');
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  if (!f.geoOptional) w.push('e.city IS NOT NULL');
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
   if (f.q) w.push(`(op_fold(e.title) LIKE op_fold(${p(`%${f.q}%`)}) OR op_fold(e.summary) LIKE op_fold($${params.length}) OR op_fold(e.city) LIKE op_fold($${params.length}))`);
-  if (f.city) w.push(`lower(e.city) = lower(${p(f.city)})`);
+  if (f.city) w.push(f.alsoOnline
+    ? `(lower(e.city) = lower(${p(f.city)}) OR EXISTS (SELECT 1 FROM event_attendance_options ao WHERE ao.event_id = e.id AND ao.mode = 'online' AND ao.status <> 'cancelled'))`
+    : `lower(e.city) = lower(${p(f.city)})`);
   if (f.category) w.push(`e.category = ${p(f.category)}`);
   if (f.from) w.push(`e.starts_at >= ${p(f.from)}::timestamptz`);
   if (f.to) w.push(`e.starts_at <= ${p(f.to)}::timestamptz`);
@@ -66,7 +74,8 @@ export async function searchEvents(f: EventFilters) {
             WHERE ${where} ORDER BY e.starts_at ASC, e.id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   // Every listing carries its derived format and public option facts, so list, map, Compare and Concierge agree.
   const opts = await optionsFor(rows.map((r: any) => r.id)).catch(() => new Map());
-  return rows.map((r: any) => { const o = opts.get(r.id) ?? []; return { ...r, format: deriveFormat(o, r.venue_name), attendance_options: o }; });
+  const here = f.alsoOnline && f.city ? f.city.toLowerCase() : null;
+  return rows.map((r: any) => { const o = opts.get(r.id) ?? []; return { ...r, format: deriveFormat(o, r.venue_name), attendance_options: o, ...(here ? { remote: (r.city ?? '').toLowerCase() !== here } : {}) }; });
 }
 
 export async function searchResources(opts: { q?: string; category?: string; geography?: string; limit?: number }) {

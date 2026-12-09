@@ -224,6 +224,10 @@ export const es: Messages = {
     "nothing_to_confirm": "No hay acciones por confirmar en esta solicitud.",
     "already_confirmed": "Estas acciones ya se han confirmado.",
     "ai_unavailable": "El asistente de IA no está disponible ahora. Rellena el formulario manualmente.",
+    "provider_not_configured": "Este proveedor aún no está conectado en este entorno.",
+    "organization_unknown": "El enlace de la fuente no identifica una organización de Eventbrite.",
+    "provider_auth": "El proveedor rechazó el acceso. La conexión queda en pausa hasta que la organización vuelva a autorizar.",
+    "provider_rate_limited": "El proveedor pidió esperar. Inténtalo de nuevo en un momento.",
     "fetch_failed": "No se ha podido leer ese enlace.",
     "fetch_blocked": "Ese enlace no se puede leer.",
     "not_org_editor": "No puedes publicar en nombre de esta organización.",
@@ -705,6 +709,10 @@ export const es: Messages = {
     "timezone": "Zona horaria de las fechas",
     "timezoneHint": "Elígela tú; nunca pedimos tu ubicación.",
     "maxCostHint": "Los eventos sin precio indicado también aparecen, marcados como «precio no indicado».",
+    "alsoOnline": "Buscar también en línea",
+    "alsoOnlineChip": "También en línea",
+    "remoteTitle": "En línea, organizado en otro lugar",
+    "remoteHint": "Estos se celebran en línea. La ciudad de la organización no es un lugar al que tengas que ir.",
     "guestHint": "No necesitas cuenta para ver eventos. Solo la pedimos para guardar un plan privado, seguir o colaborar.",
     "why": {
       "lead": "Por qué aparecen:",
@@ -727,6 +735,11 @@ export const es: Messages = {
     "nearbyTitle": "Otras ciudades con eventos"
   },
   "attend": {
+    "applyFuture": "Aplicar también a las fechas posteriores de esta serie (las fechas incompatibles se quedan como están)",
+    "savedSeries": "Guardado en {n} fecha(s). {s} fecha(s) sin cambios.",
+    "onlineOnly": "Solo en línea (sin lugar)",
+    "onlineOnlyHint": "No se muestra ciudad, mapa ni dirección. Después de guardar, indica cómo inscribirse en Formas de participar.",
+    "placeOnline": "En línea",
     "editHint": "Describe cada forma de participar. Enlaza solo la página pública de inscripción; los enlaces de reunión quedan contigo y con quienes participan.",
     "urlHint": "Página pública de inscripción (nunca un enlace para entrar a Zoom/Meet/Teams).",
     "cutoffHint": "Zona horaria del evento: {tz}",
@@ -757,6 +770,11 @@ export const es: Messages = {
       "full": "Completo",
       "closed": "Inscripciones cerradas",
       "removed": "Ya no disponible",
+      "withdrawn": "Retirada por la organización"
+    },
+    "withdrawnNote": {
+      "online": "Opción en línea retirada por la organización",
+      "in_person": "Opción presencial retirada por la organización"
     },
     "field": {
       "status": "Estado",
@@ -2220,7 +2238,9 @@ export const es: Messages = {
         },
         "mergeHint": "Los repetidos de otra fuente no se crean de nuevo: se enlazan al evento existente y se guarda su origen.",
         "rowsLabel": "Registros de la vista previa",
-        "agendalx": "Agenda Cultural de Lisboa (JSON)"
+        "agendalx": "Agenda Cultural de Lisboa (JSON)",
+        "eventbrite": "Organización de Eventbrite (solo lectura)",
+        "eventbriteHint": "Lee los anuncios públicos de la organización mediante la API autorizada de Eventbrite. Los eventos no listados, privados o solo con invitación nunca se preparan."
       },
       "s": {
         "name": "Nombre",

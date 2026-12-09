@@ -68,7 +68,7 @@ export function conciergeRoutes(app: FastifyInstance) {
           `I can save this link to a plan. Open “Save a link to a plan” to see what I found and confirm.`][L],
         intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: uid ? [] : ['sign_in'],
         steps: [{ label: 'link_detected', ok: true }] }
-      : await runConcierge(p.data.message, { locale, city, userId: uid });
+      : await runConcierge(p.data.message, { locale, city, userId: uid, tz: p.data.tz });
     let runId: string | null = null;
     if (uid) {
       const prior = p.data.runId && isUuid(p.data.runId) ? await one<{ messages: any[] }>('SELECT messages FROM agent_runs WHERE id = $1 AND user_id = $2', [p.data.runId, uid]) : null;

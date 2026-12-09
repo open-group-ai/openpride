@@ -222,6 +222,10 @@ export const pt = {
     "nothing_to_confirm": "Não há ações por confirmar neste pedido.",
     "already_confirmed": "Estas ações já foram confirmadas.",
     "ai_unavailable": "O assistente de IA não está disponível agora. Preenche o formulário manualmente.",
+    "provider_not_configured": "Este fornecedor ainda não está ligado neste ambiente.",
+    "organization_unknown": "A ligação da fonte não identifica uma organização Eventbrite.",
+    "provider_auth": "O fornecedor recusou o acesso. A ligação fica em pausa até a organização voltar a autorizar.",
+    "provider_rate_limited": "O fornecedor pediu para aguardar. Tente novamente daqui a pouco.",
     "fetch_failed": "Não foi possível ler essa ligação.",
     "fetch_blocked": "Essa ligação não pode ser lida.",
     "not_org_editor": "Não podes publicar em nome desta organização.",
@@ -703,6 +707,10 @@ export const pt = {
     "timezone": "Fuso horário das datas",
     "timezoneHint": "Escolha à mão; nunca pedimos a sua localização.",
     "maxCostHint": "Eventos sem preço indicado também aparecem, marcados como “preço não indicado”.",
+    "alsoOnline": "Procurar também online",
+    "alsoOnlineChip": "Também online",
+    "remoteTitle": "Online, organizado noutro lugar",
+    "remoteHint": "Estes decorrem online. A cidade da organização não é um sítio para onde precise de ir.",
     "guestHint": "Não precisa de conta para ver eventos. Só pedimos conta para guardar um plano privado, seguir ou colaborar.",
     "why": {
       "lead": "Porque aparecem:",
@@ -725,6 +733,11 @@ export const pt = {
     "nearbyTitle": "Outras cidades com eventos"
   },
   "attend": {
+    "applyFuture": "Aplicar também às datas seguintes desta série (as datas incompatíveis ficam como estão)",
+    "savedSeries": "Guardado em {n} data(s). {s} data(s) sem alteração.",
+    "onlineOnly": "Apenas online (sem local)",
+    "onlineOnlyHint": "Não é mostrada cidade, mapa nem morada. Depois de guardar, indique como se inscrever em Formas de participar.",
+    "placeOnline": "Online",
     "editHint": "Descreve cada forma de participar. Liga só a página pública de inscrição; os links de reunião ficam contigo e com quem participa.",
     "urlHint": "Página pública de inscrição (nunca um link para entrar no Zoom/Meet/Teams).",
     "cutoffHint": "Fuso horário do evento: {tz}",
@@ -755,6 +768,11 @@ export const pt = {
       "full": "Esgotado",
       "closed": "Inscrições fechadas",
       "removed": "Já não disponível",
+      "withdrawn": "Retirada pela organização"
+    },
+    "withdrawnNote": {
+      "online": "Opção online retirada pela organização",
+      "in_person": "Opção presencial retirada pela organização"
     },
     "field": {
       "status": "Estado",
@@ -2218,7 +2236,9 @@ export const pt = {
         },
         "mergeHint": "Eventos repetidos de outra fonte não são criados de novo: ficam ligados ao evento existente, com a origem guardada.",
         "rowsLabel": "Registos da pré-visualização",
-        "agendalx": "Agenda Cultural de Lisboa (JSON)"
+        "agendalx": "Agenda Cultural de Lisboa (JSON)",
+        "eventbrite": "Organização Eventbrite (só leitura)",
+        "eventbriteHint": "Lê as listagens públicas da organização através da API Eventbrite autorizada. Eventos não listados, privados ou só por convite nunca são preparados."
       },
       "s": {
         "name": "Nome",

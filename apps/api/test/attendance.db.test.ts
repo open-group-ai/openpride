@@ -134,3 +134,179 @@ test('Bangkok reader, Lisbon book club: options, attend filter, viewer-zone basi
   assert.equal(del.statusCode, 200); assert.equal(del.json().choice, null);
   assert.equal((await call('GET', `/api/v1/me/event-options/${club}`, reader)).json().choice, null);
 });
+
+test('online-only occurrence: no place, withheld from venue-assuming clients, online option kept', { skip }, async () => {
+  const host = await mkUser();
+  const geo = { 'x-op-geo': 'optional' };
+  const body = { title: `Online circle ${tag} (QA synthetic)`, category: 'community', startsAt: '2027-04-02T19:00:00+01:00', timezone: 'Europe/Lisbon' };
+  // Half a place or a venue without a city is refused (no placeholder geography).
+  assert.equal((await call('POST', '/api/v1/organize/events', host, { ...body, city: 'Lisboa' })).statusCode, 400);
+  assert.equal((await call('POST', '/api/v1/organize/events', host, { ...body, venueName: 'Somewhere' })).statusCode, 400);
+  const created = await call('POST', '/api/v1/organize/events', host, body);
+  assert.equal(created.statusCode, 200, created.body);
+  const id = created.json().id;
+  const row = (await pool.query('SELECT city, country, venue_name FROM events WHERE id = $1', [id])).rows[0];
+  assert.deepEqual(row, { city: null, country: null, venue_name: null });
+  // The online option exists from creation; an in-person option or removing the online one is refused.
+  assert.deepEqual((await pool.query('SELECT mode, registration FROM event_attendance_options WHERE event_id = $1', [id])).rows, [{ mode: 'online', registration: 'unknown' }]);
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host, { options: [{ mode: 'in_person', registration: 'walk_in' }] })).json().error, 'needs_place');
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host, { options: [] })).json().error, 'online_only_needs_option');
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host,
+    { options: [{ mode: 'online', registration: 'required', actionUrl: 'https://circle.example.org/register', priceStatus: 'free' }] })).statusCode, 200);
+  await pool.query(`UPDATE events SET status = 'published' WHERE id = $1`, [id]);
+  // Old clients (no x-op-geo) never receive the row; new clients do, with format online.
+  const ids = (r: any) => r.json().events.map((e: any) => e.id);
+  assert.ok(!ids(await app.inject({ method: 'GET', url: `/api/v1/events?q=${tag}` })).includes(id));
+  assert.equal((await app.inject({ method: 'GET', url: `/api/v1/events/${id}` })).statusCode, 404);
+  const listed = (await app.inject({ method: 'GET', url: `/api/v1/events?q=${tag}&attend=online`, headers: geo })).json().events.find((e: any) => e.id === id);
+  assert.equal(listed?.format, 'online'); assert.equal(listed?.city, null); assert.equal(listed?.lat, null);
+  assert.equal((await app.inject({ method: 'GET', url: `/api/v1/events/${id}`, headers: geo })).json().event.format, 'online');
+  // Calendar export works without a place and never carries a conference field.
+  const ics = (await app.inject({ method: 'GET', url: `/api/v1/events/${id}/calendar.ics` })).body;
+  assert.match(ics, /LOCATION:Online/); assert.doesNotMatch(ics, /CONFERENCE|X-GOOGLE-CONFERENCE/);
+  // Switching back to a physical place re-requires city and country; becoming online-only again clears city_id.
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}`, host, { ...body, city: 'Lisboa', country: 'PT', venueName: 'Sala' })).statusCode, 200);
+  await pool.query(`UPDATE events SET city_id = (SELECT id FROM cities LIMIT 1) WHERE id = $1`, [id]);
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}`, host, body)).statusCode, 200);
+  assert.deepEqual((await pool.query('SELECT city, city_id FROM events WHERE id = $1', [id])).rows[0], { city: null, city_id: null });
+});
+
+test('attendHints: mode, evening hour and time basis are read deterministically', async () => {
+  const { attendHints } = await import('../src/ai/agents.ts');
+  assert.deepEqual(attendHints('Find a free online book club after seven my time'), { attend: 'online', startAfter: '19:00', viewerBasis: true });
+  assert.deepEqual(attendHints('clube de leitura online depois das 20h30'), { attend: 'online', startAfter: '20:30', viewerBasis: false });
+  assert.deepEqual(attendHints('evento híbrido después de las 9 am'), { attend: 'hybrid', startAfter: '09:00', viewerBasis: false });
+  assert.deepEqual(attendHints('drag brunch in Lisboa'), { attend: null, startAfter: null, viewerBasis: false });
+  assert.equal(attendHints('after 25').startAfter, null);
+});
+
+test('Concierge: "free online book club after seven my time" from Bangkok, honest relaxation, zone never echoed', { skip }, async () => {
+  const host = await mkUser();
+  const id = (await call('POST', '/api/v1/organize/events', host, { title: `Online book club ${tag} (QA synthetic)`, category: 'community',
+    startsAt: new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 5, 14)).toISOString(), timezone: 'Europe/Lisbon' })).json().id; // 21:00 in Bangkok, 14:00–15:00 in Lisbon
+  await call('PUT', `/api/v1/organize/events/${id}/attendance-options`, host, { options: [{ mode: 'online', registration: 'required', actionUrl: 'https://club.example.org/join-list', priceStatus: 'free' }] });
+  await pool.query(`UPDATE events SET status = 'published', price_status = 'free' WHERE id = $1`, [id]);
+  const ask = (message: string, tz?: string) => app.inject({ method: 'POST', url: '/api/v1/concierge', headers: { 'x-forwarded-for': `10.9.${randomBytes(1)[0]}.${randomBytes(1)[0]}` },
+    payload: { message, locale: 'en', ...(tz ? { tz } : {}) } });
+  const r = (await ask(`Find a free online book club ${tag} after seven my time`, 'Asia/Bangkok')).json();
+  assert.equal(r.resolved.time_basis, 'viewer'); assert.equal(r.resolved.attend, 'online'); assert.equal(r.resolved.start_after, '19:00');
+  assert.ok(r.events.some((e: any) => e.id === id), JSON.stringify(r.events.map((e: any) => e.title)));
+  assert.match(r.reply, /starting after 19:00 your time/);
+  assert.ok(!JSON.stringify(r).includes('Asia/Bangkok'));
+  assert.ok(!r.missing.includes('city'));
+  // In Lisbon the same session starts at 15:00, so "after seven" finds nothing; one relaxation is previewed.
+  const l = (await ask(`Find a free online book club ${tag} after seven my time`, 'Europe/Lisbon')).json();
+  assert.ok(!l.events.some((e: any) => e.id === id));
+  assert.equal(l.relaxation?.kind, 'any_time'); assert.ok(l.relaxation.count >= 1);
+  // "My time" without a zone asks for it instead of guessing.
+  assert.ok((await ask(`online book club ${tag} after seven my time`)).json().missing.includes('timezone'));
+});
+
+test('withdrawal history: withdrawn ≠ never supplied, member sees "withdrawn", re-added option continues its revision', { skip }, async () => {
+  const host = await mkUser(); const reader = await mkUser();
+  const ev = await mkEvent(host.id, `Hybrid talk ${tag} (QA synthetic)`, new Date(Date.now() + 6 * 86400_000).toISOString(), 'Sala QA');
+  const both = [
+    { mode: 'in_person', registration: 'walk_in', priceStatus: 'free' },
+    { mode: 'online', registration: 'required', actionUrl: 'https://lisboa-pride-example.pt/talk/register', priceStatus: 'free' },
+  ];
+  assert.equal((await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: both })).statusCode, 200);
+  assert.deepEqual((await call('GET', `/api/v1/events/${ev}`, null)).json().event.withdrawn_options, [], 'never withdrawn → empty');
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, reader, { mode: 'online' })).statusCode, 200);
+  // Bump the online revision once so the history keeps a revision > 1.
+  await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: [both[0], { ...both[1], registration: 'optional' }] });
+
+  // Host withdraws the online option.
+  assert.equal((await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: [both[0]] })).statusCode, 200);
+  const d = (await call('GET', `/api/v1/events/${ev}`, null)).json().event;
+  assert.equal(d.format, 'in_person');
+  assert.deepEqual(d.withdrawn_options.map((w: any) => w.mode), ['online']);
+  const hist = (await pool.query('SELECT mode, prior, prior_revision, source FROM event_option_withdrawals WHERE event_id = $1', [ev])).rows;
+  assert.equal(hist.length, 1); assert.equal(hist[0].prior_revision, 2); assert.equal(hist[0].source, 'organizer');
+  assert.equal(hist[0].prior.registration, 'optional'); assert.ok(!('access_note' in hist[0].prior) && !JSON.stringify(hist[0]).includes(reader.id), 'public facts only, no member data');
+  const ch = (await call('GET', `/api/v1/me/event-options/${ev}`, reader)).json().choice;
+  assert.equal(ch.withdrawn, true); assert.deepEqual(ch.changes, [{ field: 'status', from: 'scheduled', to: 'withdrawn' }]);
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, reader, { mode: 'online', revision: ch.revision })).json().error, 'option_unavailable');
+
+  // Re-added: no longer listed as withdrawn, and its revision continues (3), so the member's stale view is detected.
+  const re = (await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: both })).json().options;
+  assert.equal(re.find((o: any) => o.mode === 'online').revision, 3);
+  assert.deepEqual((await call('GET', `/api/v1/events/${ev}`, null)).json().event.withdrawn_options, []);
+  const ch2 = (await call('GET', `/api/v1/me/event-options/${ev}`, reader)).json().choice;
+  assert.equal(ch2.withdrawn, false); assert.deepEqual(ch2.changes, [], 'same facts as last seen');
+});
+
+test('"Also look online": explicit widening of a city search, remote results labelled, default search unchanged', { skip }, async () => {
+  const host = await mkUser();
+  const when = new Date(Date.now() + 7 * 86400_000).toISOString();
+  const local = await mkEvent(host.id, `Widen local ${tag} (QA synthetic)`, when, 'Sala Lisboa');
+  const porto = await mkEvent(host.id, `Widen porto hybrid ${tag} (QA synthetic)`, when, 'Sala Porto');
+  const portoOnly = await mkEvent(host.id, `Widen porto venue ${tag} (QA synthetic)`, when, 'Sala Porto 2');
+  await pool.query(`UPDATE events SET city = 'Porto' WHERE id = ANY($1)`, [[porto, portoOnly]]);
+  await call('PUT', `/api/v1/organize/events/${porto}/attendance-options`, host, { options: [{ mode: 'in_person', registration: 'walk_in' }, { mode: 'online', registration: 'optional' }] });
+  const base = (await call('GET', `/api/v1/events?q=Widen&city=Lisboa`, null)).json().events.filter((e: any) => e.title.includes(tag));
+  assert.deepEqual(base.map((e: any) => e.id), [local], 'no widening by default');
+  assert.ok(base.every((e: any) => !('remote' in e)));
+  const wide = (await call('GET', `/api/v1/events?q=Widen&city=Lisboa&alsoOnline=true`, null)).json().events.filter((e: any) => e.title.includes(tag));
+  assert.deepEqual(wide.map((e: any) => [e.id, e.remote]).sort(), [[local, false], [porto, true]].sort(), 'in-person-only Porto event never added');
+});
+
+test('two members on one plan choose different options; neither can read the other\'s choice; concurrent writes yield one', { skip }, async () => {
+  const host = await mkUser(); const a = await mkUser(); const b = await mkUser();
+  const ev = await mkEvent(host.id, `Plan pair ${tag} (QA synthetic)`, new Date(Date.now() + 8 * 86400_000).toISOString(), 'Sala Par');
+  await call('PUT', `/api/v1/organize/events/${ev}/attendance-options`, host, { options: [{ mode: 'in_person', registration: 'walk_in' }, { mode: 'online', registration: 'optional' }] });
+  const plan = (await pool.query(`INSERT INTO plans(owner_id, title) VALUES ($1,'Pair plan (QA synthetic)') RETURNING id`, [a.id])).rows[0].id as string;
+  await pool.query(`INSERT INTO plan_members(plan_id, user_id, status) VALUES ($1,$2,'accepted')`, [plan, b.id]);
+  await pool.query(`INSERT INTO plan_items(plan_id, kind, ref_id, added_by) VALUES ($1,'event',$2,$3)`, [plan, ev, a.id]);
+
+  // Concurrent first writes by the same member: exactly one wins, the other is told it is stale.
+  const race = await Promise.all([call('PUT', `/api/v1/me/event-options/${ev}`, a, { mode: 'in_person' }), call('PUT', `/api/v1/me/event-options/${ev}`, a, { mode: 'online' })]);
+  assert.deepEqual(race.map((r) => r.statusCode).sort(), [200, 409]);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM event_option_choices WHERE user_id = $1 AND event_id = $2', [a.id, ev])).rows[0].n, 1);
+  const aMode = (await call('GET', `/api/v1/me/event-options/${ev}`, a)).json().choice.mode;
+  const bMode = aMode === 'online' ? 'in_person' : 'online';
+  assert.equal((await call('PUT', `/api/v1/me/event-options/${ev}`, b, { mode: bMode })).statusCode, 200);
+  assert.equal((await call('GET', `/api/v1/me/event-options/${ev}`, b)).json().choice.mode, bMode, 'different options on one plan');
+
+  // Nothing shared exposes either choice: plan view, calendar export, public detail, the other member's data export.
+  for (const [viewer, url] of [[a, `/api/v1/plans/${plan}`], [b, `/api/v1/plans/${plan}`], [b, `/api/v1/plans/${plan}/calendar.ics`], [null, `/api/v1/events/${ev}`], [b, `/api/v1/me/export`]] as const) {
+    const body = (await call('GET', url, viewer)).body;
+    assert.ok(!/event_option_choices|"choice"/.test(body) || url.endsWith('/me/export'), url);
+    if (url.endsWith('/me/export')) {
+      const mine = JSON.parse(body).event_option_choices ?? JSON.parse(body).data?.event_option_choices;
+      assert.ok(Array.isArray(mine)); assert.ok(mine.every((c: any) => c.mode === bMode), 'export holds only the requester\'s own choice');
+    }
+  }
+  await pool.query('DELETE FROM plans WHERE id = $1', [plan]);
+});
+
+test('per-date options: a single date overrides; scope "future" applies to later editable dates, skips misfits and others\' dates', { skip }, async () => {
+  const host = await mkUser(); const other = await mkUser();
+  const series = (await pool.query(`INSERT INTO event_series(title) VALUES ('Weekly circle (QA synthetic)') RETURNING id`)).rows[0].id as string;
+  const d = (n: number) => new Date(Date.now() + n * 86400_000).toISOString();
+  const [s1, s2, s3, s4, s5] = [await mkEvent(host.id, `Circle 1 ${tag}`, d(3), 'Sala C'), await mkEvent(host.id, `Circle 2 ${tag}`, d(10), 'Sala C'),
+    await mkEvent(host.id, `Circle 3 ${tag}`, d(17), null), await mkEvent(other.id, `Circle 4 ${tag}`, d(24), 'Sala C'), await mkEvent(host.id, `Circle 0 ${tag}`, d(1), 'Sala C')];
+  await pool.query(`UPDATE events SET series_id = $1 WHERE id = ANY($2)`, [series, [s1, s2, s3, s4, s5]]);
+  await pool.query(`UPDATE events SET city = NULL, country = NULL WHERE id = $1`, [s3]);   // online-only date
+  await call('PUT', `/api/v1/organize/events/${s3}/attendance-options`, host, { options: [{ mode: 'online', registration: 'optional' }] });
+  const hybrid = [{ mode: 'in_person', registration: 'walk_in' }, { mode: 'online', registration: 'required', actionUrl: 'https://lisboa-pride-example.pt/circle' }];
+  const r = await call('PUT', `/api/v1/organize/events/${s1}/attendance-options`, host, { options: hybrid, scope: 'future' });
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(r.json().applied, 2); assert.deepEqual(r.json().skipped.sort(), [s3, s4].sort(), 'online-only date and another host\'s date untouched');
+  const modes = async (id: string) => (await pool.query('SELECT mode FROM event_attendance_options WHERE event_id = $1 ORDER BY mode', [id])).rows.map((x: any) => x.mode);
+  assert.deepEqual(await modes(s2), ['in_person', 'online']);
+  assert.deepEqual(await modes(s3), ['online']); assert.deepEqual(await modes(s4), []); assert.deepEqual(await modes(s5), [], 'earlier dates unchanged');
+  // Per-date override: date 2 drops online; date 1 keeps both.
+  await call('PUT', `/api/v1/organize/events/${s2}/attendance-options`, host, { options: [hybrid[0]] });
+  assert.deepEqual(await modes(s2), ['in_person']); assert.deepEqual(await modes(s1), ['in_person', 'online']);
+  assert.deepEqual((await call('GET', `/api/v1/events/${s2}`, null)).json().event.withdrawn_options.map((w: any) => w.mode), ['online']);
+  await pool.query('DELETE FROM event_series WHERE id = $1', [series]);
+});
+
+test('city list never contains an online-only (no-city) row — older clients and Discover read city names', { skip }, async () => {
+  const host = await mkUser();
+  const ev = await mkEvent(host.id, `No-city ${tag} (QA synthetic)`, new Date(Date.now() + 4 * 86400_000).toISOString(), null);
+  await pool.query(`UPDATE events SET city = NULL, country = NULL WHERE id = $1`, [ev]);
+  const r = await call('GET', '/api/v1/cities', null);
+  assert.equal(r.statusCode, 200);
+  assert.ok(r.json().cities.every((c: any) => typeof c.city === 'string' && c.city.length > 0));
+});

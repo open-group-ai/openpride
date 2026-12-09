@@ -21,7 +21,7 @@ export type AttendanceOption = {
 export const OPTION_COLS = `mode, registration, action_url, cutoff_at, cutoff_tz, status, price_status, cost_min::float AS cost_min, currency, language,
   accessibility, access_note, source, checked_at, revision, updated_at`;
 
-const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+export const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 
 /** Organizer input for one option. Only meaningful combinations are accepted; values are checked by the link policy. */
 export const optionInputSchema = z.object({
@@ -52,6 +52,45 @@ export function deriveFormat(options: Pick<AttendanceOption, 'mode' | 'status'>[
   const active = options.filter((o) => o.status !== 'cancelled');
   const set = new Set((active.length ? active : options).map((o) => o.mode));
   return set.has('in_person') && set.has('online') ? 'hybrid' : set.has('online') ? 'online' : 'in_person';
+}
+
+/** An online-only occurrence always carries its online option; facts stay unknown until the host states them. */
+export async function ensureOnlineOption(eventId: string, c: Q = pool) {
+  await c.query(`INSERT INTO event_attendance_options(event_id, mode, source) VALUES ($1, 'online', 'organizer') ON CONFLICT (event_id, mode) DO NOTHING`, [eventId]);
+  await withdrawOptions(eventId, ['online'], c);
+}
+
+/**
+ * Remove every option of an event whose mode is not in `keep`, recording each in the withdrawal history (public facts
+ * only). Returns the withdrawn modes.
+ */
+export async function withdrawOptions(eventId: string, keep: AttendMode[], c: Q = pool): Promise<string[]> {
+  const r = await c.query(`WITH gone AS (DELETE FROM event_attendance_options WHERE event_id = $1 AND NOT (mode = ANY($2::text[])) RETURNING *)
+    INSERT INTO event_option_withdrawals(event_id, mode, prior, prior_revision, source)
+    SELECT event_id, mode, jsonb_build_object(${SEEN_FIELDS.map((k) => `'${k}', ${k}`).join(', ')}), revision, source FROM gone RETURNING mode`, [eventId, keep]);
+  return r.rows.map((x: any) => x.mode);
+}
+
+/** SQL for the revision a (re-)added option starts at: one past its last withdrawn revision, else 1. */
+export const NEXT_REVISION_SQL = (ev: string, mode: string) => `coalesce((SELECT max(prior_revision) + 1 FROM event_option_withdrawals w WHERE w.event_id = ${ev} AND w.mode = ${mode}), 1)`;
+
+/** Latest withdrawal per mode that is not currently offered again ("withdrawn", as distinct from "not supplied"). */
+export async function withdrawnFor(eventIds: string[], c: Q = pool): Promise<Map<string, { mode: AttendMode; withdrawn_at: string }[]>> {
+  const out = new Map<string, { mode: AttendMode; withdrawn_at: string }[]>();
+  if (!eventIds.length) return out;
+  for (const r of await q<{ event_id: string; mode: AttendMode; withdrawn_at: string }>(`SELECT DISTINCT ON (w.event_id, w.mode) w.event_id, w.mode, w.withdrawn_at
+      FROM event_option_withdrawals w WHERE w.event_id = ANY($1::uuid[])
+        AND NOT EXISTS (SELECT 1 FROM event_attendance_options o WHERE o.event_id = w.event_id AND o.mode = w.mode)
+      ORDER BY w.event_id, w.mode, w.withdrawn_at DESC`, [eventIds], c)) {
+    const l = out.get(r.event_id) ?? []; l.push({ mode: r.mode, withdrawn_at: r.withdrawn_at }); out.set(r.event_id, l);
+  }
+  return out;
+}
+
+/** Clients that understand events without a physical place send `x-op-geo: optional`. Older clients assume a venue city,
+ * so online-only rows (city IS NULL) are withheld from them until they upgrade (§3 Geography). */
+export function geoOptional(headers: Record<string, unknown> | undefined) {
+  return headers?.['x-op-geo'] === 'optional';
 }
 
 export async function optionsFor(eventIds: string[], c: Q = pool): Promise<Map<string, AttendanceOption[]>> {

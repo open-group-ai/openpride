@@ -25,7 +25,8 @@ export type RequestOpts = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export async function api<T = any>(path: string, opts: RequestOpts = {}): Promise<T> {
   const method = opts.method ?? 'GET';
-  const headers: Record<string, string> = { accept: 'application/json', ...opts.headers };
+  // x-op-geo: this client renders online-only occurrences (no city), so the API may include them.
+  const headers: Record<string, string> = { accept: 'application/json', 'x-op-geo': 'optional', ...opts.headers };
   let body: string | undefined;
   if (method !== 'GET') {
     headers['content-type'] = 'application/json';

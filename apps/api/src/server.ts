@@ -7,6 +7,7 @@ import rateLimit from '@fastify/rate-limit';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config, isProd } from './config.ts';
+import { deriveFormat, optionsFor } from './lib/attendance.ts';
 import { one, pool, q } from './db.ts';
 import { registerAuth } from './auth.ts';
 import { authRoutes } from './routes/auth.ts';
@@ -44,13 +45,19 @@ async function metaFor(path: string): Promise<{ title: string; description: stri
   const [, kind, ref] = m;
   const demo = isProd ? 'AND is_demo = false' : '';
   if (kind === 'events') {
-    const e = await one(`SELECT title, summary, image_url, starts_at, ends_at, venue_name, city, country, status FROM events WHERE slug = $1 AND status <> 'draft' AND visibility = 'public' ${demo}`, [ref]);
+    const e = await one(`SELECT id, title, summary, image_url, starts_at, ends_at, venue_name, city, country, status FROM events WHERE slug = $1 AND status <> 'draft' AND visibility = 'public' ${demo}`, [ref]);
     if (!e) return null;
-    return { title: `${e.title} · OpenPride`, description: e.summary || `${e.city}`, image: e.image_url, jsonLd: {
+    const url = `${config.publicUrl}/events/${ref}`;
+    const format = deriveFormat((await optionsFor([e.id])).get(e.id) ?? [], e.venue_name);
+    // The virtual location is always OpenPride's public page, never a join link (§2 meeting-link policy).
+    const place = e.city ? { '@type': 'Place', name: e.venue_name ?? e.city, address: { '@type': 'PostalAddress', addressLocality: e.city, addressCountry: e.country } } : null;
+    const virtual = { '@type': 'VirtualLocation', url };
+    const location = format === 'hybrid' && place ? [place, virtual] : format === 'online' || !place ? virtual : place;
+    const mode = format === 'hybrid' ? 'Mixed' : format === 'online' || !place ? 'Online' : 'Offline';
+    return { title: `${e.title} · OpenPride`, description: e.summary || (e.city ?? 'Online'), image: e.image_url, jsonLd: {
       '@context': 'https://schema.org', '@type': 'Event', name: e.title, startDate: e.starts_at, endDate: e.ends_at ?? undefined,
       eventStatus: e.status === 'cancelled' ? 'https://schema.org/EventCancelled' : 'https://schema.org/EventScheduled',
-      location: { '@type': 'Place', name: e.venue_name ?? e.city, address: { '@type': 'PostalAddress', addressLocality: e.city, addressCountry: e.country } },
-      url: `${config.publicUrl}/events/${ref}` } };
+      eventAttendanceMode: `https://schema.org/${mode}EventAttendanceMode`, location, url } };
   }
   if (kind === 'news' && /^[0-9a-f-]{36}$/i.test(ref)) {
     const n = await one(`SELECT i.title, coalesce(i.summary, i.excerpt) AS d, s.name FROM news_items i JOIN news_sources s ON s.id = i.source_id WHERE i.id = $1 AND i.status = 'published'`, [ref]);

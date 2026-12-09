@@ -184,3 +184,54 @@ Update the [feature index](https://github.com/open-group-ai/index-openpride/blob
 **Open for implementation.** No app code, source activation, store action, production deployment or Drive issue closure occurred in this specification pass. The parser probes did not run the full database path. Live provider authorization, organizer rights, actual inventory, physical QA and the existing Apple reply still require independent evidence. The store state above comes from handoffs. No requirement is marked delivered by this document.
 
 **Resume with** the latest handoffs and current logs. Claim this task, reproduce the capture failure against a fresh migrated database, add the synthetic URL and time fixtures and ship batch A first. In parallel with access checks, establish the option contract, run batches B–E and reconcile each release with the original QA entries.
+
+## Execution Handoff — Pending · 9 December 2026 · Pass 1 (batches A and B)
+
+### Complete (released and independently verified)
+- **Batch A, link and time integrity:** #104, released in #105 (prod `3b6bd58`).
+  - Meeting-link policy v1 lives in `packages/shared/src/linkPolicy.ts`, with synthetic vectors in `linkPolicy.vectors.json`. Classification is lexical only and never fetches.
+  - Room links are refused in capture check, capture PATCH and confirm, and Concierge, which refuses before any AI call or storage. Each returns 422 `meeting_link`.
+  - Source imports hold room links as `private_access_held`.
+  - safeFetch is https-only, checks every redirect hop, and drops partial bodies.
+  - Instants from structured sources are preserved. Ambiguous zones are flagged as uncertain.
+  - The capture fixture now seeds its own city and passes both with and without a seeded city.
+- **Batch B, options and private choice (core):** #106, released in #107 (prod `4fdf25e`, migration `0025_attendance_options.sql`).
+  - Event options, with an organizer editor.
+  - Derived `format`.
+  - The `attend` filter applies to the same option.
+  - Opt-in viewer-zone basis.
+  - Private per-member choice: `private, no-store`, revision 409, exact change list, export and deletion.
+  - Web panel, editor and Discover select in EN, PT-PT and ES.
+- **Evidence:** [release note](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-09-online-hybrid-attendance.md).
+  - Focused tests: 4 + 11 + 8 + 2 pass, and 29/29 affected DB suites. CI green on #104–#107.
+  - Dev journey 14/14, with synthetic records cleaned to 0/0.
+  - Production read-only checks pass.
+  - FEATURES.md updated in index-openpride (`d111d19`), and the five Drive logs updated and read back (web OP-WEB-030/031, ios OP-IOS-018, android, chrome, landing).
+
+### Partial
+- **Batch B leftovers:**
+  - online-only events still need a city and country (make them nullable);
+  - no per-date option overrides;
+  - no plan-level choice for two members on one plan, and no concurrent-confirm single receipt. Choices are per member per event today;
+  - no legacy snapshot migrated twice (migration 0025 is additive and idempotent, but no snapshot was replayed);
+  - source rollback and visibility-change interactions with options are not tested.
+- **Batch D:** only the headless 390 px event page was checked. The full matrix (320/768/1440 px, dark mode, three locales, assistive technology, native and Chrome) is not done.
+  - Browser rule: the spec allows only the owner's existing active Chrome tab. To avoid opening tabs or windows, headless Playwright was used instead.
+
+### Outstanding
+- **Batch C:** provider connector (Eventbrite or another). It needs authorized provider access and terms, and none is configured. Concierge awareness of options is also not built.
+- **Native and extension parity:** port link policy v1 and its vectors, the Ways to attend panel and the private choice to iOS (OP-IOS-018), Android and Chrome MV3.
+- **Batch E:** live proof. Production inventory is empty, and `attend=online` honestly returns `[]`. The consented pilot (4 of 5 participants) and the Web Vitals and search p95 measurements have not been run.
+
+### Notes
+- An unknown `attend` value is ignored, the same as other lenient filters.
+- The global `no-store` hook now respects Cache-Control set by a route, so the series-dates cache header now applies.
+
+### Resume with
+1. Nullable city/country and per-date overrides (an additive migration).
+2. Plan-level receipts and concurrency tests.
+3. Concierge option awareness.
+4. Native and Chrome ports using the shared vectors.
+5. Provider connector once access is authorized.
+6. Five-surface QA matrix.
+7. Live pilot.

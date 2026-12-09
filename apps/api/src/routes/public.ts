@@ -16,7 +16,7 @@ async function provenanceFor(kind: 'event' | 'organization' | 'resource', table:
 }
 import { icsForEvents } from '../lib/ics.ts';
 import { decodeCursor, nearestEligible, seriesByPublicId, seriesDates, seriesSummary } from '../lib/series.ts';
-import { deriveFormat, optionsFor, viewerWindow } from '../lib/attendance.ts';
+import { deriveFormat, geoOptional, optionsFor, viewerWindow, withdrawnFor } from '../lib/attendance.ts';
 
 const bool = (v: unknown) => v === 'true' || v === '1';
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -32,6 +32,7 @@ export function filtersFrom(qs: any): EventFilters {
     language: qs.language || undefined, bbox: bbox && bbox.length === 4 && bbox.every(Number.isFinite) ? (bbox as any) : undefined,
     limit: qs.limit ? Number(qs.limit) : undefined, offset: qs.offset ? Number(qs.offset) : undefined,
     attend: ['online', 'in_person', 'hybrid'].includes(qs.attend) ? qs.attend : undefined,
+    alsoOnline: qs.alsoOnline === 'true' || undefined,
     ...viewerBasis(qs),
   };
 }
@@ -62,7 +63,7 @@ export function projectProfile(u: any, viewer: { id: string } | null, isSelf: bo
 
 export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/events', async (req) => {
-    const f = filtersFrom(req.query);
+    const f = { ...filtersFrom(req.query), geoOptional: geoOptional(req.headers) };
     return { events: await searchEvents(f), time_basis: f.viewerTz ? 'viewer' : 'event_local' };
   });
 
@@ -70,7 +71,7 @@ export function publicRoutes(app: FastifyInstance) {
     const { ref } = req.params as { ref: string };
     const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private, e.volunteer_shift_cap, (e.stale_hidden_at IS NOT NULL) AS stale_unlisted FROM events e LEFT JOIN organizations o ON o.id = e.org_id
                          WHERE ${isUuid(ref) ? 'e.id = $1' : 'e.slug = $1'} AND ${demoFilter('e')}`, [ref]);
-    if (!e) return reply.code(404).send({ error: 'not_found' });
+    if (!e || (!e.city && !geoOptional(req.headers))) return reply.code(404).send({ error: 'not_found' });
     const viewer = req.user;
     const isOrganizer = !!viewer && (e.created_by === viewer.id || !!(e.org_id && await one(`SELECT 1 FROM org_members WHERE org_id = $1 AND user_id = $2`, [e.org_id, viewer.id])));
     const myRsvp = viewer ? await one<{ status: string }>(`SELECT status FROM rsvps WHERE event_id = $1 AND user_id = $2`, [e.id, viewer.id]) : null;
@@ -94,7 +95,7 @@ export function publicRoutes(app: FastifyInstance) {
     const options = (await optionsFor([e.id])).get(e.id) ?? [];
     return {
       event: { ...pub, address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id),
-        format: deriveFormat(options, e.venue_name), attendance_options: options,
+        format: deriveFormat(options, e.venue_name), attendance_options: options, withdrawn_options: (await withdrawnFor([e.id])).get(e.id) ?? [],
         practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },
       series: series ? { ...series, ...(e.status === 'cancelled' ? { nearest_eligible: await nearestEligible(seriesId!, e.id, e.starts_at) } : {}) } : null,
       viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved, followingSeries },
@@ -117,7 +118,7 @@ export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/events/:id/calendar.ics', async (req, reply) => {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return reply.code(404).send();
-    const rows = await searchEvents({ ids: [id], limit: 1 });
+    const rows = await searchEvents({ ids: [id], limit: 1, geoOptional: true });
     if (!rows.length) return reply.code(404).send();
     reply.header('content-type', 'text/calendar; charset=utf-8').header('content-disposition', `attachment; filename="${rows[0].slug}.ics"`);
     return icsForEvents(rows);
@@ -208,7 +209,7 @@ export function publicRoutes(app: FastifyInstance) {
     if (s.length < 2) return { events: [], organizations: [], groups: [], news: [], resources: [] };
     const like = `%${s}%`;
     const [events, organizations, groups, news, resources] = await Promise.all([
-      searchEvents({ q: s, limit: 8 }),
+      searchEvents({ q: s, limit: 8, geoOptional: geoOptional(req.headers) }),
       q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE name ILIKE $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL LIMIT 8`, [like]),
       q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
       searchNews({ q: s, limit: 8 }),

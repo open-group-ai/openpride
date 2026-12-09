@@ -10,6 +10,8 @@ import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
 import { applyAllowedFields, holdRows, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
+import { config } from '../config.ts';
+import { EventbriteError, fetchEventbriteOrg, parseEventbrite } from '../lib/eventbrite.ts';
 import { tx } from '../db.ts';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 
@@ -227,7 +229,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   /* Source imports: preview → human commit → rollback */
   const importSchema = z.object({
-    inputKind: z.enum(['ics', 'csv', 'agendalx']),
+    inputKind: z.enum(['ics', 'csv', 'agendalx', 'eventbrite']),
     text: z.string().max(900_000).optional(),
     fetch: z.boolean().optional(),
     defaultCategory: z.enum(EVENT_CATEGORIES).default('community'),
@@ -244,7 +246,23 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (src.allowed_fields.length && !(src.allowed_fields.includes('title') && src.allowed_fields.includes('start'))) return reply.code(422).send({ error: 'fields_not_allowed' });
     let text = p.data.text ?? '';
     let agxItems: unknown = null;
-    if (p.data.inputKind === 'agendalx') {
+    let ebRows: ReturnType<typeof parseEventbrite> | null = null;
+    if (p.data.inputKind === 'eventbrite') {
+      // Read-only organization listing; never pasted (provider data comes only from the authorized API).
+      if (!config.eventbrite.token) return reply.code(422).send({ error: 'provider_not_configured' });
+      const orgId = String(src.canonical_url ?? '').match(/(?:\/o\/[^/?#]*-|\/organizations\/)(\d{6,20})(?:[/?#]|$)/)?.[1];
+      if (!orgId) return reply.code(422).send({ error: 'organization_unknown' });
+      try {
+        const r = await fetchEventbriteOrg(orgId, config.eventbrite.token);
+        ebRows = parseEventbrite(r.items, p.data.defaultCategory);
+        if (!r.complete) ebRows.rows.forEach((x) => x.warnings = [...(x.warnings ?? []), 'listing_incomplete_no_withdrawal']);
+      } catch (err) {
+        const e = err instanceof EventbriteError ? err : new EventbriteError('unavailable');
+        await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, e.kind === 'auth' ? 'eventbrite_auth_paused' : `eventbrite_${e.kind}`]);
+        if (e.kind === 'rate_limited') return reply.code(429).header('retry-after', String(e.retryAfterSec ?? 60)).send({ error: 'provider_rate_limited' });
+        return reply.code(e.kind === 'auth' ? 409 : 502).send({ error: e.kind === 'auth' ? 'provider_auth' : 'fetch_failed' });
+      }
+    } else if (p.data.inputKind === 'agendalx') {
       if (p.data.fetch) {
         const r = await fetchAgendaLx(src.canonical_url);
         if (!r.ok) {
@@ -263,8 +281,8 @@ export function adminGraphRoutes(app: FastifyInstance) {
       }
       text = res.body;
     }
-    if (agxItems == null && !text.trim()) return reply.code(400).send({ error: 'empty_input' });
-    const parsed0 = agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
+    if (agxItems == null && !ebRows && !text.trim()) return reply.code(400).send({ error: 'empty_input' });
+    const parsed0 = ebRows ? { rows: ebRows.rows, mapping: {} } : agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
     const parsed = { ...parsed0, rows: holdRows(parsed0.rows) };
     if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
     const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);

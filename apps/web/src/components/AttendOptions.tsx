@@ -16,7 +16,7 @@ type Choice = { mode: 'in_person' | 'online'; revision: number; changes: { field
 /** The viewer's own zone, read locally for display only: never sent, stored or put in a link. */
 const viewerZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
 
-export function AttendOptions({ eventId, startsAt, eventTz, format, options }: { eventId: string; startsAt: string; eventTz: string; format: string; options: AttendOption[] }) {
+export function AttendOptions({ eventId, startsAt, eventTz, format, options, withdrawn = [] }: { eventId: string; startsAt: string; eventTz: string; format: string; options: AttendOption[]; withdrawn?: { mode: 'in_person' | 'online' }[] }) {
   const { t, locale, user, errorText } = useApp();
   const [choice, setChoice] = useState<Choice>(null);
   const [busy, setBusy] = useState(false);
@@ -26,7 +26,7 @@ export function AttendOptions({ eventId, startsAt, eventTz, format, options }: {
     if (!user || !options.length) return;
     get<{ choice: Choice }>(`/me/event-options/${eventId}`).then((r) => setChoice(r.choice)).catch(() => {});
   }, [user, eventId, options.length]);
-  if (format === 'unknown' || (!options.length && format === 'in_person')) return null;
+  if ((format === 'unknown' && !withdrawn.length) || (!options.length && !withdrawn.length && format === 'in_person')) return null;
 
   async function choose(mode: 'in_person' | 'online' | null) {
     setBusy(true); setErr(null);
@@ -52,6 +52,7 @@ export function AttendOptions({ eventId, startsAt, eventTz, format, options }: {
         <p className="font-semibold">{t('attend.changed')}</p>
         <ul className="list-disc pl-5">{choice.changes.map((c) => <li key={c.field}>{t(`attend.field.${c.field}`)}: {fmtChange(c.from, locale, t)} → {fmtChange(c.to, locale, t)}</li>)}</ul>
       </div>}
+      {withdrawn.map((w) => <p key={w.mode} className="notice text-[14px] flex items-center gap-1.5" role="status">{w.mode === 'online' ? <Globe2 size={15} aria-hidden /> : <MapPin size={15} aria-hidden />}{t(`attend.withdrawnNote.${w.mode}`)}</p>)}
       <ul className="flex flex-col gap-3">
         {options.map((o) => (
           <li key={o.mode} className="flex flex-col gap-1 text-[14px]">
@@ -85,7 +86,7 @@ export function AttendOptions({ eventId, startsAt, eventTz, format, options }: {
 function fmtChange(v: unknown, locale: string, t: (k: string) => string): string {
   if (v == null) return t('attend.none');
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return fmtDateTime(v, locale, viewerZone());
-  if (typeof v === 'string' && ['scheduled', 'cancelled', 'full', 'closed', 'removed'].includes(v)) return t(`attend.status.${v}`);
+  if (typeof v === 'string' && ['scheduled', 'cancelled', 'full', 'closed', 'removed', 'withdrawn'].includes(v)) return t(`attend.status.${v}`);
   if (typeof v === 'string' && ['required', 'optional', 'walk_in', 'unknown'].includes(v)) return t(`attend.reg.${v}`);
   return String(v);
 }

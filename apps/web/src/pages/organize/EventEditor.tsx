@@ -17,14 +17,14 @@ const DRAFT_STATUSES = ['draft', 'pending_approval', 'approved', 'exported'] as 
 
 type Form = {
   title: string; summary: string; description: string; category: string; start: string; end: string; timezone: string; venueName: string;
-  city: string; country: string; addressPrivate: string; visibility: string; accessibility: string[]; ageSuitability: string; isFree: boolean;
+  onlineOnly: boolean; city: string; country: string; addressPrivate: string; visibility: string; accessibility: string[]; ageSuitability: string; isFree: boolean;
   costMin: string; costMax: string; currency: string; alcoholFree: boolean; familyFriendly: boolean; languages: string; capacity: string;
   ticketUrl: string; sourceUrl: string; orgId: string; imageUrl: string; imageAlt: string;
 };
 type FKey = keyof Form;
 
 const emptyForm = (): Form => ({
-  title: '', summary: '', description: '', category: 'community', start: '', end: '', timezone: browserTz(), venueName: '', city: '', country: 'PT',
+  title: '', summary: '', description: '', category: 'community', start: '', end: '', timezone: browserTz(), venueName: '', onlineOnly: false, city: '', country: 'PT',
   addressPrivate: '', visibility: 'public', accessibility: [], ageSuitability: 'all', isFree: true, costMin: '', costMax: '', currency: 'EUR',
   alcoholFree: false, familyFriendly: false, languages: '', capacity: '', ticketUrl: '', sourceUrl: '', orgId: '', imageUrl: '', imageAlt: '',
 });
@@ -52,7 +52,7 @@ function formFromEvent(e: any): Form {
   const tz = e.timezone || browserTz();
   return {
     title: e.title ?? '', summary: e.summary ?? '', description: e.description ?? '', category: e.category ?? 'community',
-    start: isoToLocalInput(e.starts_at, tz), end: isoToLocalInput(e.ends_at, tz), timezone: tz, venueName: e.venue_name ?? '', city: e.city ?? '',
+    start: isoToLocalInput(e.starts_at, tz), end: isoToLocalInput(e.ends_at, tz), timezone: tz, venueName: e.venue_name ?? '', onlineOnly: !!e.id && !e.city, city: e.city ?? '',
     country: e.country ?? '', addressPrivate: e.address_private ?? '', visibility: e.visibility ?? 'public', accessibility: e.accessibility ?? [],
     ageSuitability: e.age_suitability ?? 'all', isFree: !!e.is_free, costMin: e.cost_min != null ? String(e.cost_min) : '', costMax: e.cost_max != null ? String(e.cost_max) : '',
     currency: e.currency ?? 'EUR', alcoholFree: !!e.alcohol_free, familyFriendly: !!e.family_friendly, languages: (e.languages ?? []).join(', '),
@@ -65,7 +65,9 @@ function toBody(f: Form) {
   return {
     title: f.title.trim(), summary: f.summary.trim(), description: f.description.trim(), category: f.category,
     startsAt: localInputToIso(f.start, f.timezone) ?? '', endsAt: f.end ? localInputToIso(f.end, f.timezone) : null, timezone: f.timezone,
-    venueName: nul(f.venueName), city: f.city.trim(), country: f.country.trim().toUpperCase(), addressPrivate: nul(f.addressPrivate),
+    // Online only: no place at all — no venue, city, country or private address (never a placeholder).
+    ...(f.onlineOnly ? { venueName: null, city: null, country: null, addressPrivate: null, lat: null, lng: null }
+      : { venueName: nul(f.venueName), city: f.city.trim(), country: f.country.trim().toUpperCase(), addressPrivate: nul(f.addressPrivate) }),
     visibility: f.visibility, accessibility: f.accessibility, ageSuitability: f.ageSuitability, isFree: f.isFree,
     costMin: f.isFree ? null : num(f.costMin), costMax: f.isFree ? null : num(f.costMax), currency: (f.currency.trim() || 'EUR').toUpperCase(),
     alcoholFree: f.alcoholFree, familyFriendly: f.familyFriendly, languages: f.languages.split(',').map((s) => s.trim()).filter(Boolean),
@@ -352,12 +354,16 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
 
         <fieldset className="card p-5 grid gap-4">
           <legend className="font-bold text-[18px] px-1">{t('organize.event.sectionWhere')}</legend>
+          <label className="check"><input type="checkbox" checked={f.onlineOnly} onChange={(e) => set('onlineOnly', e.target.checked)} aria-describedby="online-only-hint" />{t('attend.onlineOnly')}</label>
+          <p id="online-only-hint" className="text-sub text-[14px] -mt-2">{t('attend.onlineOnlyHint')}</p>
+          {!f.onlineOnly && <>
           {text('venueName', t('organize.event.venue'), { max: 140 })}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_140px]">
             {text('city', t('common.city'), { required: true, max: 80 })}
             {text('country', t('common.country'), { required: true, max: 2, hint: t('organize.countryHint'), className: 'uppercase' })}
           </div>
           {text('addressPrivate', t('organize.event.addressPrivate'), { max: 240, hint: t('organize.event.addressPrivateHint') })}
+          </>}
         </fieldset>
 
         <fieldset className="card p-5 grid gap-4">
@@ -736,7 +742,7 @@ function ManageEvent({ id }: { id: string }) {
       <p className="hint mb-8">{t('organize.stats.measured')}</p>
       <h2 className="text-[22px] font-bold mb-4">{t('organize.event.details')}</h2>
       <EventForm key={`${e.id}-${e.updated_at}`} initial={initial} eventId={e.id} onSaved={reload} />
-      {e.source_kind === 'organizer' && <AttendEditor eventId={e.id} timezone={e.timezone} />}
+      {e.source_kind === 'organizer' && <AttendEditor eventId={e.id} timezone={e.timezone} laterDates={(data.series ?? []).filter((x) => x.starts_at > e.starts_at && x.status !== 'cancelled').length} />}
       {e.source_kind === 'organizer' && <PracticalEditor eventId={e.id} legacyTags={e.accessibility ?? []} onSaved={reload} />}
       {e.status !== 'cancelled' && e.source_kind === 'organizer' && <Repeat data={data} reload={reload} />}
       <Roles data={data} reload={reload} />

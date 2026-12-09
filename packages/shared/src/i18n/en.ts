@@ -224,6 +224,10 @@ export const en: Messages = {
     "nothing_to_confirm": "There are no actions to confirm in this request.",
     "already_confirmed": "These actions have already been confirmed.",
     "ai_unavailable": "The AI assistant isn't available right now. Please fill in the form manually.",
+    "provider_not_configured": "This provider isn't connected on this environment yet.",
+    "organization_unknown": "The source link doesn't identify an Eventbrite organization.",
+    "provider_auth": "The provider refused access. The connection is paused until an organizer re-authorizes.",
+    "provider_rate_limited": "The provider asked us to wait. Try again shortly.",
     "fetch_failed": "We couldn't read that link.",
     "fetch_blocked": "That link can't be read.",
     "not_org_editor": "You can't publish on behalf of this organisation.",
@@ -705,6 +709,10 @@ export const en: Messages = {
     "timezone": "Time zone for dates",
     "timezoneHint": "Choose it yourself; we never ask for your location.",
     "maxCostHint": "Events without a stated price are included and marked “price not stated”.",
+    "alsoOnline": "Also look online",
+    "alsoOnlineChip": "Also online",
+    "remoteTitle": "Online, hosted elsewhere",
+    "remoteHint": "These take place online. The host's city is not a place you need to travel to.",
     "guestHint": "You do not need an account to see events. We only ask for one to save a private plan, follow or collaborate.",
     "why": {
       "lead": "Why these appear:",
@@ -727,6 +735,11 @@ export const en: Messages = {
     "nearbyTitle": "Other cities with events"
   },
   "attend": {
+    "applyFuture": "Also apply to later dates of this series (dates that don't fit are left as they are)",
+    "savedSeries": "Saved on {n} date(s). {s} date(s) left unchanged.",
+    "onlineOnly": "Online only (no venue)",
+    "onlineOnlyHint": "No city, map or address is shown. Add how to register under Ways to attend after saving.",
+    "placeOnline": "Online",
     "editHint": "Describe each way to attend. Link only the public registration page; meeting links stay with you and your attendees.",
     "urlHint": "Public registration page (never a Zoom/Meet/Teams join link).",
     "cutoffHint": "Event time zone: {tz}",
@@ -757,6 +770,11 @@ export const en: Messages = {
       "full": "Full",
       "closed": "Registration closed",
       "removed": "No longer offered",
+      "withdrawn": "Withdrawn by the host"
+    },
+    "withdrawnNote": {
+      "online": "Online option withdrawn by the host",
+      "in_person": "In-person option withdrawn by the host"
     },
     "field": {
       "status": "Status",
@@ -2220,7 +2238,9 @@ export const en: Messages = {
         },
         "mergeHint": "Repeats from another source are not created again: they are linked to the existing event and their source is kept.",
         "rowsLabel": "Preview records",
-        "agendalx": "Agenda Cultural de Lisboa (JSON)"
+        "agendalx": "Agenda Cultural de Lisboa (JSON)",
+        "eventbrite": "Eventbrite organization (read-only)",
+        "eventbriteHint": "Reads the organization's public listings through the authorized Eventbrite API. Unlisted, private or invite-only events are never staged."
       },
       "s": {
         "name": "Name",

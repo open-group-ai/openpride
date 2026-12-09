@@ -13,7 +13,7 @@ import { triageReport } from '../ai/agents.ts';
 import { trackServer } from '../lib/analytics.ts';
 import { decodeCursor, encodeCursor, seriesByPublicId } from '../lib/series.ts';
 import { isProd } from '../config.ts';
-import { changesSince, optionsFor, seenOf, ATTEND_MODES } from '../lib/attendance.ts';
+import { changesSince, optionsFor, seenOf, withdrawnFor, ATTEND_MODES } from '../lib/attendance.ts';
 
 /** RSVP state machine with capacity + waitlist. Deterministic, transactional, idempotent. */
 export async function rsvp(userId: string, eventId: string, want: 'going' | 'cancelled') {
@@ -155,7 +155,10 @@ export function memberRoutes(app: FastifyInstance) {
     const c = await one<{ mode: string; seen: any; revision: number; updated_at: string }>('SELECT mode, seen, revision, updated_at FROM event_option_choices WHERE user_id = $1 AND event_id = $2', [userId, eventId]);
     if (!c) return null;
     const opt = ((await optionsFor([eventId])).get(eventId) ?? []).find((o) => o.mode === c.mode) ?? null;
-    return { mode: c.mode, revision: c.revision, updated_at: c.updated_at, option: opt, changes: changesSince(c.seen ?? {}, opt) };
+    // A withdrawn option reads as "withdrawn", distinct from one that was never supplied.
+    const withdrawn = !opt && ((await withdrawnFor([eventId])).get(eventId) ?? []).some((w) => w.mode === c.mode);
+    const changes = changesSince(c.seen ?? {}, opt).map((d) => (withdrawn && d.field === 'status' && d.to === 'removed' ? { ...d, to: 'withdrawn' } : d));
+    return { mode: c.mode, revision: c.revision, updated_at: c.updated_at, option: opt, withdrawn, changes };
   };
   const visibleEvent = (id: string) => one<{ id: string; venue_name: string | null }>(`SELECT id, venue_name FROM events WHERE id = $1 AND status IN ('published','cancelled') AND visibility <> 'private' ${isProd ? 'AND is_demo = false' : ''}`, [id]);
   app.get('/api/v1/me/event-options/:eventId', async (req, reply) => {
