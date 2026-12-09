@@ -785,7 +785,7 @@ export const pt = {
       "language": "Língua",
     },
     "choose": {
-      "in_person": "Penso ir presencialmente",
+      "in_person": "Penso ir em pessoa",
       "online": "Penso participar online",
     },
     "free": "Gratuito",
