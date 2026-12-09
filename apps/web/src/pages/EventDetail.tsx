@@ -15,6 +15,8 @@ import { Async, ErrorState, Loading, SignInPrompt } from '../components/ui';
 import { track } from '../lib/analytics';
 import { googleCalendarUrl } from '../lib/calendarLinks';
 import { MapLinks } from './cities/shared';
+import { BeforeYouGo } from '../components/BeforeYouGo';
+import { CompareToggle } from './Compare';
 
 type Detail = { event: Ev; viewer: { rsvp: string | null; isOrganizer: boolean; saved: boolean }; waitlist: number; volunteerRoles: VolunteerRole[] };
 
@@ -172,6 +174,8 @@ export default function EventDetail() {
               {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ') || t('common.none')}</dd></div>
           </dl>
 
+          {e.practical && <BeforeYouGo p={e.practical} />}
+
           <VolunteerRoles roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
           {e.visibility !== 'private' && <Discussion eventId={e.id} published={e.status === 'published'} />}
         </article>
@@ -199,6 +203,7 @@ export default function EventDetail() {
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
               <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
+              {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}
               <AddToPassport refKind="event" refId={e.id} title={e.title} />
               <ReportButton kind="event" id={e.id} />
             </div>

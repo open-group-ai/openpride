@@ -8,6 +8,7 @@ import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { TIMEZONES, browserTz, fmtDateTime, isoToLocalInput, localInputToIso } from '../../lib/format';
 import { CopyButton, Dialog, ErrorState, Field, Loading, PageHeader, RequireAuth, Section } from '../../components/ui';
 import { StatusBadge } from './shared';
+import { PracticalEditor } from './PracticalEditor';
 
 const ACCESSIBILITY = ACCESSIBILITY_NEEDS;
 const PLATFORMS = ['instagram', 'bluesky', 'linkedin', 'facebook', 'threads', 'tiktok'] as const;
@@ -44,6 +45,7 @@ const ERR_FIELDS = ['title', 'summary', 'description', 'category', 'start', 'end
 
 const nul = (s: string) => (s.trim() ? s.trim() : null);
 const num = (s: string) => (s.trim() === '' ? null : Number(s));
+
 
 function formFromEvent(e: any): Form {
   const tz = e.timezone || browserTz();
@@ -733,6 +735,7 @@ function ManageEvent({ id }: { id: string }) {
       <p className="hint mb-8">{t('organize.stats.measured')}</p>
       <h2 className="text-[22px] font-bold mb-4">{t('organize.event.details')}</h2>
       <EventForm key={`${e.id}-${e.updated_at}`} initial={initial} eventId={e.id} onSaved={reload} />
+      {e.source_kind === 'organizer' && <PracticalEditor eventId={e.id} legacyTags={e.accessibility ?? []} />}
       {e.status !== 'cancelled' && e.source_kind === 'organizer' && <Repeat data={data} reload={reload} />}
       <Roles data={data} reload={reload} />
       <Attendees data={data} />

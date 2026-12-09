@@ -1,0 +1,138 @@
+import type { FastifyInstance } from 'fastify';
+import { PRACTICAL_COMPARE_MAX, PRACTICAL_SHORTLIST_MAX, practicalFactsInputSchema, practicalReviewSchema, rankByNeeds, shortlistInputSchema } from '@openpride/shared';
+import { one, q, tx } from '../db.ts';
+import { requireRole, requireUser } from '../auth.ts';
+import { audit } from '../lib/audit.ts';
+import { searchEvents } from '../lib/discovery.ts';
+import { isUuid, rateLimit } from '../lib/security.ts';
+import { practicalEnabled, practicalFor, practicalHealth } from '../lib/practical.ts';
+import { canEditEvent } from './organize.ts';
+
+/* OP-EVO-2026-12-09-01 §3: compare up to three published options, rules-based shortlist, organizer attestations, admin health. */
+
+const DAY = 86400_000;
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+
+export function practicalRoutes(app: FastifyInstance) {
+  /** Guests can compare up to three currently published public events. Ids only; no preferences are sent. */
+  app.get('/api/v1/events/compare', async (req, reply) => {
+    if (!(await practicalEnabled())) return reply.code(404).send({ error: 'feature_disabled' });
+    const raw = String((req.query as any).ids ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+    const ids = [...new Set(raw)];
+    if (!ids.length || ids.length > PRACTICAL_COMPARE_MAX || !ids.every(isUuid)) return reply.code(400).send({ error: 'invalid_ids', max: PRACTICAL_COMPARE_MAX });
+    const rows = (await searchEvents({ ids, limit: PRACTICAL_COMPARE_MAX })).filter((e: any) => e.status === 'published');
+    const practical = await practicalFor(rows as any);
+    // Keep the requested order; ids that are no longer published are reported, not silently dropped.
+    const events = ids.map((id) => rows.find((r: any) => r.id === id)).filter(Boolean).map((e: any) => ({ ...e, practical: practical.get(e.id) }));
+    return { events, unavailable: ids.filter((id) => !rows.some((r: any) => r.id === id)) };
+  });
+
+  /**
+   * Rules-based shortlist. Needs arrive only in this POST body and are used only for this response:
+   * they are not stored, logged, counted or sent to a model. Guests are welcome.
+   */
+  app.post('/api/v1/discover/shortlist', async (req, reply) => {
+    if (!(await practicalEnabled())) return reply.code(404).send({ error: 'feature_disabled' });
+    const bucket = req.user ? `shortlist:u:${req.user.id}` : `shortlist:ip:${req.ip}`;
+    if (!(await rateLimit(bucket, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const p = shortlistInputSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const { needs, city, exclude } = p.data;
+    const now = new Date();
+    const from = p.data.from ?? ymd(now);
+    const to = p.data.to ?? ymd(new Date(now.getTime() + 30 * DAY));
+    if (to < from) return reply.code(400).send({ error: 'invalid', issues: ['to'] });
+    const rows = (await searchEvents({ city, from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z`, limit: 100 }))
+      .filter((e: any) => e.status === 'published' && !exclude.includes(e.id) && new Date(e.starts_at) > now);
+    const practical = await practicalFor(rows as any, now);
+    const ranked = rankByNeeds(rows.map((e: any) => ({ ...e, practical: practical.get(e.id)! })), needs);
+    const considered = rows.length;
+    return {
+      source: 'rules' as const,
+      criteria: { needs, city: city ?? null, from, to },
+      considered,
+      excluded: considered - ranked.length,
+      matches: ranked.slice(0, PRACTICAL_SHORTLIST_MAX),
+    };
+  });
+
+  /** Organizer view of every stored fact for an event they can edit (includes withdrawn/disputed history). */
+  app.get('/api/v1/organize/events/:id/practical', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    const facts = await q(`SELECT id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state, revision, updated_at
+      FROM event_practical_facts WHERE event_id = $1 ORDER BY field, provider`, [id]);
+    return { facts };
+  });
+
+  /** Organizer attestation for this specific event. value null withdraws the organizer's fact for that field. */
+  app.put('/api/v1/organize/events/:id/practical', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
+    if (!(await rateLimit(`practical-edit:${u.id}`, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const p = practicalFactsInputSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const ev = await one<{ ends_at: Date | null; starts_at: Date; org_name: string | null; display_name: string | null }>(`SELECT e.starts_at, e.ends_at, o.name AS org_name, us.display_name
+      FROM events e LEFT JOIN organizations o ON o.id = e.org_id LEFT JOIN users us ON us.id = $2 WHERE e.id = $1`, [id, u.id]);
+    if (!ev) return reply.code(404).send({ error: 'not_found' });
+    // Event-specific facts lapse a day after the event; a later edition needs a fresh statement.
+    const expires = new Date(new Date(ev.ends_at ?? ev.starts_at).getTime() + DAY);
+    const label = ev.org_name ?? 'Organizer';
+    const changed: string[] = [];
+    await tx(async (c) => {
+      for (const f of p.data.facts) {
+        if (f.value === null) {
+          const r = await c.query(`UPDATE event_practical_facts SET review_state = 'withdrawn', revision = revision + 1, updated_by = $3, updated_at = now()
+            WHERE event_id = $1 AND field = $2 AND provider = 'organizer' AND review_state <> 'withdrawn'`, [id, f.field, u.id]);
+          if (r.rowCount) changed.push(f.field);
+          // Withdrawing also clears the matching legacy tag so it cannot resurface as a stale claim.
+          await c.query(`UPDATE events SET accessibility = array_remove(accessibility, $2), updated_at = now() WHERE id = $1`, [id, f.field]);
+          continue;
+        }
+        await c.query(`INSERT INTO event_practical_facts(event_id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state, updated_by)
+          VALUES ($1,$2,$3,$4,'organizer',$5,$6, now(), $7, 'approved', $8)
+          ON CONFLICT (event_id, field, provider) DO UPDATE SET value = $3, note = $4, source_label = $5, source_url = $6, observed_at = now(), expires_at = $7,
+            review_state = 'approved', revision = event_practical_facts.revision + 1, updated_by = $8, updated_at = now()`,
+          [id, f.field, f.value, f.note, label, f.sourceUrl ?? null, expires, u.id]);
+        // Keep the existing tag list (used by filters and older clients) in step with the field-level fact.
+        await c.query(f.value === 'yes'
+          ? `UPDATE events SET accessibility = CASE WHEN $2 = ANY(accessibility) THEN accessibility ELSE array_append(accessibility, $2) END, updated_at = now() WHERE id = $1`
+          : `UPDATE events SET accessibility = array_remove(accessibility, $2), updated_at = now() WHERE id = $1`, [id, f.field]);
+        changed.push(f.field);
+      }
+      await audit(u.id, 'event.practical_updated', { kind: 'event', id }, { fields: changed }, 'user', c);
+    });
+    const summary = (await practicalFor([{ ...(await one(`SELECT e.id, e.accessibility, e.last_verified_at, e.source_url, e.ticket_url, o.slug AS org_slug, o.name AS org_name
+      FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = $1`, [id]))! }])).get(id);
+    return { ok: true, changed, practical: summary };
+  });
+
+  /** Aggregate counts only (missing, stale, disputed …) for the admin dashboard. */
+  app.get('/api/v1/admin/practical-health', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    return { ...(await practicalHealth()), enabled: await practicalEnabled() };
+  });
+
+  app.get('/api/v1/admin/practical-facts', async (req, reply) => {
+    if (!requireRole(req, reply, 'moderator')) return;
+    const state = String((req.query as any).state ?? 'disputed');
+    if (!['pending', 'disputed', 'approved', 'withdrawn'].includes(state)) return reply.code(400).send({ error: 'invalid' });
+    return { facts: await q(`SELECT f.id, f.event_id, e.title AS event_title, e.slug AS event_slug, f.field, f.value, f.provider, f.source_label, f.source_url, f.observed_at, f.expires_at, f.review_state, f.revision
+      FROM event_practical_facts f JOIN events e ON e.id = f.event_id WHERE f.review_state = $1 ORDER BY f.updated_at DESC LIMIT 100`, [state]) };
+  });
+
+  /** Moderators can dispute, re-approve or withdraw a fact; every transition is audited. */
+  app.patch('/api/v1/admin/practical-facts/:id', async (req, reply) => {
+    const a = requireRole(req, reply, 'moderator'); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = practicalReviewSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const r = await one<{ event_id: string; review_state: string }>(`UPDATE event_practical_facts SET review_state = $2, revision = revision + 1, updated_by = $3, updated_at = now()
+      WHERE id = $1 RETURNING event_id, review_state`, [id, p.data.reviewState, a.id]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    await audit(a.id, 'event.practical_reviewed', { kind: 'event', id: r.event_id }, { factId: id, reviewState: p.data.reviewState, reason: p.data.reason }, 'admin');
+    return { ok: true, reviewState: r.review_state };
+  });
+}

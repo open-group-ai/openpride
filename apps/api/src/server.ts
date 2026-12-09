@@ -28,6 +28,7 @@ import { analyticsRoutes } from './routes/analytics.ts';
 import { captureRoutes } from './routes/captures.ts';
 import { planDecisionRoutes } from './routes/planDecisions.ts';
 import { planRecoveryRoutes } from './routes/planRecovery.ts';
+import { practicalRoutes } from './routes/practical.ts';
 
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -121,7 +122,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   app.get('/api/v1/revision', async () => ({ revision: config.revision, builtAt: config.builtAt, env: config.env }));
 
   authRoutes(app); publicRoutes(app); memberRoutes(app); communityRoutes(app); organizeRoutes(app); conciergeRoutes(app); adminRoutes(app);
-  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app); activationRoutes(app); partnerRoutes(app); captureRoutes(app); planDecisionRoutes(app); planRecoveryRoutes(app);
+  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app); activationRoutes(app); partnerRoutes(app); captureRoutes(app); planDecisionRoutes(app); planRecoveryRoutes(app); practicalRoutes(app);
 
   /* Universal links (iOS) */
   app.get('/.well-known/apple-app-site-association', async (_req, reply) => {

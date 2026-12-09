@@ -8,6 +8,7 @@ import { CapabilitiesPanel, CitiesAdminPanel, CorrectionsPanel, PlacesAdminPanel
 import { AnalyticsPanel } from './analyticsPanel';
 import { PilotMetricsPanel } from './pilotMetricsPanel';
 import { LaunchPanel } from './launchPanel';
+import { PracticalPanel } from './practicalPanel';
 
 const TABS = [
   { id: 'overview', roles: ['moderator', 'editor'], C: OverviewPanel },
@@ -21,6 +22,7 @@ const TABS = [
   { id: 'places', roles: ['moderator'], C: PlacesAdminPanel },
   { id: 'cities', roles: ['moderator'], C: CitiesAdminPanel },
   { id: 'launch', roles: ['moderator'], C: LaunchPanel },
+  { id: 'practical', roles: ['moderator'], C: PracticalPanel },
   { id: 'integrations', roles: [], C: IntegrationsPanel },
   { id: 'capabilities', roles: [], C: CapabilitiesPanel },
   { id: 'analytics', roles: [], C: AnalyticsPanel },
