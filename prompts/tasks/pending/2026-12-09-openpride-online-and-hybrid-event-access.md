@@ -286,3 +286,86 @@ Update the [feature index](https://github.com/open-group-ai/index-openpride/blob
 4. Plan-level receipts and concurrency tests.
 5. Eventbrite token once authorized.
 6. Live pilot.
+
+## Execution Handoff — Pending · 9 December 2026 · Pass 3 (importer, Discover, native parity)
+
+### Complete (released or merged, and independently verified)
+- **Prod `634e60a`** (#119, release #120):
+  - **Importer withdrawal:** when a provider explicitly stops offering online (Eventbrite `online_event: false`), only the imported online option is withdrawn, with history. Organizer options are untouched. An online-only event that gains a venue gets the source city back, and rollback restores both.
+  - **Discover:** a compact format control sits right after the dates.
+  - **Prod check:** the format control is live, and keyboard selection sets `attend=online`.
+- **#121, tests:**
+  - migrations 0025–0028 replayed twice leave data unchanged;
+  - a private event refuses a choice;
+  - account deletion removes the choice.
+  - Two members on one plan, privacy across plan/ics/export, and the concurrent single receipt were already covered in pass 2.
+- **Dev `6425c60`:** journey 16/16; UI matrix 18/18, now including the format control (placement, keyboard, reset, axe, overflow); synthetic data cleaned to 0/0/0.
+- **Native parity:**
+  - iOS #9 (link policy, 118/118) and #10 (Ways to attend and private choice, 137/137): built and unit-tested on mac128 (Xcode 27.2, iPhone 18 Pro simulator) and merged to develop.
+  - Android #5 (link policy) and #6 (panel and choice, 25 focused tests): unit CI green, merged to develop.
+  - Chrome #3 (link policy): merged.
+  - Both native apps send `x-op-geo: optional`.
+- **Old-client audit:** event `city` is optional in the iOS and Android models, and the city list excludes null (#116). Older builds decode online-only saved items and plans safely.
+- **Docs and logs:** release addendum (docs-dev-openpride #5), FEATURES.md (index-openpride #2), product guide (docs-openpride #1). All five Drive logs updated and read back: web OP-WEB-033, ios OP-IOS-018 (implemented, awaiting release), android, chrome and landing pass-3 sections.
+
+### Outstanding (external)
+- **Eventbrite live proof** needs an organisation-authorized token and terms. None exists among the service account's 2,120 vault items, so the connector stays `not_configured`.
+- **Batch E live proof** needs real reviewed inventory and a consented pilot (4 of 5 participants). Prod inventory is empty, and Web Vitals and search p95 need real traffic.
+- **Native release:** the iOS and Android changes are on develop only. Release goes through the store pipelines owned by the 2026-12-06 evolution task: App Store Connect review and the Play track.
+- **Hands-on device checks:** VoiceOver/TalkBack and Dynamic Type on the new native panels, against a live hybrid event, were not done. Only unit tests ran.
+
+### Resume with
+1. Get an authorized Eventbrite token, then run preview/refresh/cancel/disconnect live.
+2. Include the native develop builds in the next store releases, and check them on a device.
+3. Run the live pilot once there is reviewed online inventory.
+
+## Execution Handoff — Pending · 9 December 2026 · Pass 4 (measurements and native accessibility)
+
+### Complete (verified)
+- **Lab measurements on prod** (`634e60a`, headless Chromium, median of 5 loads; mobile throttled to 4× CPU, 1.6 Mbps and 150 ms):
+  - Home on mobile: LCP 2120 ms, CLS 0.028.
+  - Discover with `attend=online`: mobile LCP 2408 ms, CLS 0.002; desktop LCP 1080 ms, CLS 0.003.
+  - Search API (`q` + `attend=online`, 40 requests, 0 errors): p50 306 ms, p95 315 ms.
+  - Prod has no events, so these are lab numbers for empty pages, not field data.
+- **Android accessibility** (openpride-android #7, merged `9cb155c`): emulator op35, API 35, against a dev hybrid event and signed in with a synthetic account.
+  - Accessibility Test Framework 4.1.1: 0 errors and 0 warnings on the panel and on the full event screen, at font scale 1.0 and 2.0.
+  - The choice rows act as radio buttons and are 48 dp tall. Nothing is clipped at 2.0.
+  - Instrumented tests were added. CI runs only the unit, lint and assemble job, which passed.
+- **iOS accessibility** (openpride-ios #11, merged `eec8725`): XCUITest with `performAccessibilityAudit` on an iPhone 18 Pro simulator (Xcode 27.2), against dev, at default size and AX XXXL, signed out and signed in.
+  - No failures. The contrast reports measured 18.3–21:1 when re-checked away from the translucent bars.
+  - The only exclusion is clipping of the system navigation-bar title.
+  - One defect was fixed: the choice list's accessibility identifier was copied onto its children.
+- **Dev cleanup:** the synthetic event data (0/0/0) and the 6 synthetic `@test.openpride.run` accounts created by the native audits are deleted.
+
+### Outstanding (external or human)
+- **Eventbrite live proof:** needs an organisation-authorized token. None is in the vault.
+- **Batch E:** a consented live pilot with real reviewed online inventory, and field Web Vitals and search p95 from real traffic.
+- **Native store releases** (App Store review, Play track), owned by the 2026-12-06 evolution task.
+- **Manual checks by a person:**
+  - VoiceOver and TalkBack on a device; on iOS, check that the decorative row icons are skipped.
+  - Native dark-mode contrast.
+  - The withdrawn and changed-option states on native, with live data.
+- **Minor:** at AX XXXL, the pt-PT "presencialmente" breaks mid-word without a hyphen. At Android font scale 2.0, the top-bar title is cut to one line and the "Save a link" tab label wraps. Both are outside the new panel.
+
+## Execution Handoff — Pending · 9 December 2026 · Pass 5 (native dark mode and option states)
+
+### Complete (verified)
+- **Android** (openpride-android #8, merged `47b829b`): emulator op35, API 35, against dev with a synthetic account.
+  - Dark mode, the withdrawn notice and the changed-option notice are covered by instrumented tests.
+  - Contrast was measured from screenshots: lowest 6.6:1. Accessibility Test Framework results in pass 4 did not include contrast; this pass covers it.
+  - Fixed the pass-4 minor issues: the top-bar title now wraps to 2 lines, and from font scale 1.5 the bottom bar shows icons only.
+- **iOS** (openpride-ios #12, merged `d560f1d`): XCUITest with `performAccessibilityAudit`, iPhone 18 Pro simulator (Xcode 27.2), against dev. Each check runs light and dark, at default size and AX XXXL.
+  - Dark mode, signed out and signed in: pass. Contrast re-measured at 5.9–21:1.
+  - Withdrawn (`lisbon-hybrid` seed): pass. The notice is readable text and no online row is shown. A narrow audit exclusion (`TAB-BAR-OCCLUDED`) covers the "Vou" button when it sits under the tab bar at AX XXXL.
+  - Changed option (Porto seed, `change_porto.sql` then `reset_porto.sql` under a lock): pass in all 4 variants. The notice reads the before → after values.
+  - The hyphenation issue is fixed through copy: pt-PT `attend.choose.in_person` is now "Penso ir em pessoa". It wraps on word boundaries at AX XXXL. The en and es strings are unchanged and the keys stay aligned.
+- **Dev cleanup:** Porto is reset. The synthetic event data is deleted (0/0/0), and the 8 synthetic `@test.openpride.run` accounts left by the native runs are deleted (0 remain).
+
+### Outstanding (external or human)
+- **Eventbrite live proof:** needs an organisation-authorized token. None is in the vault.
+- **Batch E:** a consented live pilot with real reviewed inventory, plus field Web Vitals and search p95 from real traffic.
+- **Native store releases** (App Store review, Play track), owned by the 2026-12-06 evolution task.
+- **VoiceOver and TalkBack** on a physical device by a person, including whether the decorative row icons are skipped on iOS.
+- **Copy parity (minor):** web (`packages/shared/src/i18n/pt-PT.ts`) and Android (`values-pt/strings.xml`) still say "Penso ir presencialmente". Align them with iOS "Penso ir em pessoa" in the next web or Android change.
+- **Missing screenshot (minor):** the iOS dark AX XXXL changed-option screenshot captures the top of the page. The assertion and the audit passed for that variant.
+- **Shared Mac:** any other xcodebuild job on mac128 kills the UI-test runner. Wait until no other xcodebuild is running before starting a test run.
