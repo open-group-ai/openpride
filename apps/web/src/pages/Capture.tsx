@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarPlus, CheckCircle2, Link2, ShieldCheck, Smartpho
 import { ApiError, del, get, patch, post } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtDateTime } from '../lib/format';
+import { fmtDateTime, localInputToIso } from '../lib/format';
 import { CopyButton, Field, SignInPrompt, Spinner } from '../components/ui';
 import { classifyLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
 
@@ -163,8 +163,29 @@ function Recent() {
 
 const MISSING_ORDER = ['title', 'starts_at', 'timezone', 'venue', 'price', 'availability', 'accessibility'];
 
+
+/**
+ * §3.4 A member who organizes the event can start a public draft from their private capture. Only the structured draft and
+ * the source link are handed over (never notes); the organizer form then runs its normal review: every field editable,
+ * unknown or price facts marked to check, a duplicate review before the draft is saved, and a separate explicit publish.
+ */
+export function organizerHandoff(cap: Capture) {
+  const d = cap.draft;
+  const cost = d.price && /^\d+(?:[.,]\d{1,2})?$/.test(d.price.trim()) ? Number(d.price.trim().replace(',', '.')) : null;
+  // A start the member typed is wall-clock time in the event's zone (no offset): make it an instant before handing it over.
+  const instant = (v: string | null) => (!v ? null : /(Z|[+-]\d{2}:?\d{2})$/.test(v) ? v : d.timezone ? localInputToIso(v.slice(0, 16), d.timezone) : null);
+  const workflowDraft: Record<string, unknown> = {
+    title: d.title, starts_at: instant(d.starts_at), ends_at: instant(d.ends_at), timezone: d.timezone, venue_name: d.venue, city: d.city,
+    is_free: d.is_free, cost_min: d.is_free ? null : cost, currency: d.currency, source_url: cap.url,
+  };
+  for (const k of Object.keys(workflowDraft)) if (workflowDraft[k] === null || workflowDraft[k] === undefined || workflowDraft[k] === '') delete workflowDraft[k];
+  const uncertain = ['starts_at', 'timezone', 'venue_name', 'city', 'is_free', 'cost_min'].filter((k) => k in workflowDraft && !cap.evidence.some((e) => e.source === 'jsonld' && (e.field === k || (k === 'venue_name' && e.field === 'venue'))));
+  return { workflowDraft, uncertain, from: 'capture' as const };
+}
+
 export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChange: (c: Capture) => void; onDiscard: () => void }) {
   const { t, locale, errorText, toast } = useApp();
+  const nav = useNavigate();
   const editable = cap.state === 'draft' || cap.state === 'manual';
   const [form, setForm] = useState({ title: cap.draft.title ?? '', starts_at: (cap.draft.starts_at ?? '').slice(0, 16), timezone: cap.draft.timezone ?? '', venue: cap.draft.venue ?? '', notes: cap.draft.notes ?? '' });
   const [err, setErr] = useState<string | null>(null);
@@ -253,6 +274,14 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
             <button type="button" className="btn btn-primary self-start" disabled={busy || dirty || (editable && !cap.draft.title)} onClick={confirm}>{busy ? t('common.sending') : t('capture.confirm')}</button>
             {dirty && <p className="hint">{t('capture.saveFirst')}</p>}
           </div>
+          {editable && cap.draft.title && !cap.draft.cancelled && (
+            <div className="card p-5 flex flex-col gap-2" data-testid="capture-organize">
+              <h2 className="text-[17px] font-bold">{t('capture.organize.title')}</h2>
+              <p className="hint">{t('capture.organize.body')}</p>
+              <button type="button" className="btn btn-outline self-start" disabled={dirty}
+                onClick={() => nav('/organize/events/new', { state: organizerHandoff(cap) })}>{t('capture.organize.cta')}</button>
+            </div>
+          )}
         </>
       )}
       {err && <p className="err" role="alert">{err}</p>}
