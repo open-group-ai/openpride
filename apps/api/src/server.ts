@@ -31,6 +31,7 @@ import { planDecisionRoutes } from './routes/planDecisions.ts';
 import { requestScope } from './lib/security.ts';
 import { planRecoveryRoutes } from './routes/planRecovery.ts';
 import { practicalRoutes } from './routes/practical.ts';
+import { savedSearchRoutes } from './routes/savedSearches.ts';
 
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -139,7 +140,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   app.get('/api/v1/revision', async () => ({ revision: config.revision, builtAt: config.builtAt, env: config.env }));
 
   authRoutes(app); publicRoutes(app); memberRoutes(app); communityRoutes(app); organizeRoutes(app); conciergeRoutes(app); adminRoutes(app);
-  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app); activationRoutes(app); partnerRoutes(app); captureRoutes(app); planDecisionRoutes(app); planRecoveryRoutes(app); practicalRoutes(app);
+  cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app); activationRoutes(app); partnerRoutes(app); captureRoutes(app); planDecisionRoutes(app); planRecoveryRoutes(app); practicalRoutes(app); savedSearchRoutes(app);
   // Development only: UI tests assert fixture prerequisites before launching (read-only, no personal data).
   if (!isProd) app.get('/api/v1/dev/fixtures', async () => (await import('./lib/devFixtures.ts')).checkDevFixtures());
 

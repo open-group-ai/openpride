@@ -17,6 +17,7 @@ export const JOB_SCHEDULE: Record<string, number> = {
   plan_changes: 10 * 60_000,
   metric_baselines: 6 * 60 * 60_000,
   cleanup: 6 * 60 * 60_000,
+  saved_searches: 15 * 60_000,
   // Development only: keep rolling fixtures current (never scheduled, or reported as overdue, in production).
   ...(isProd ? {} : { dev_fixtures: 6 * 60 * 60_000 }),
 };
