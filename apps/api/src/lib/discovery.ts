@@ -10,6 +10,8 @@ export type EventFilters = {
   bbox?: [number, number, number, number]; limit?: number; offset?: number; ids?: string[];
   /** Ways to attend (section 3): every option-level filter (price, language, accessibility) applies to the SAME option. */
   attend?: 'online' | 'in_person' | 'hybrid';
+  /** Nested listing on an organization page: same visibility, demo and geography rules as discovery. */
+  orgId?: string;
   /** Opt-in viewer-zone basis: `from`..`toExclusive` is a half-open UTC range; start-time windows use `viewerTz`. */
   toExclusive?: string; viewerTz?: string;
   /** Include online-only occurrences (no city). Off for clients that assume a venue; see geoOptional(). */
@@ -34,6 +36,7 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
   if (!f.geoOptional) w.push('e.city IS NOT NULL');
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
+  if (f.orgId) w.push(`e.org_id = ${p(f.orgId)}::uuid`);
   if (f.q) w.push(`(op_fold(e.title) LIKE op_fold(${p(`%${f.q}%`)}) OR op_fold(e.summary) LIKE op_fold($${params.length}) OR op_fold(e.city) LIKE op_fold($${params.length}))`);
   if (f.city) w.push(f.alsoOnline
     ? `(lower(e.city) = lower(${p(f.city)}) OR EXISTS (SELECT 1 FROM event_attendance_options ao WHERE ao.event_id = e.id AND ao.mode = 'online' AND ao.status <> 'cancelled'))`
