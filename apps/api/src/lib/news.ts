@@ -112,7 +112,9 @@ export async function reviewNews(opts: { limit?: number; dryRun?: boolean; class
       continue;
     }
     let summary: string | null = it.status === 'published' ? it.summary : null; let flags: any = {};
-    if (!summary) {
+    // Already-published items are re-screened and deduplicated without the classifier (they keep serving if it is down);
+    // only new or changed ('pending') items need a classifier pass before first publication.
+    if (!summary && it.status !== 'published') {
       if (gatewayDown) { out.deferred++; note('pending', 'classifier_unavailable'); continue; }
       try { const s = await classify(it.title, it.excerpt, it.language); summary = s.summary; flags = s; }
       catch { gatewayDown = true; out.deferred++; note('pending', 'classifier_unavailable'); continue; }
