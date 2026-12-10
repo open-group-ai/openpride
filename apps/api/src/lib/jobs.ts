@@ -1,3 +1,4 @@
+import { isProd } from '../config.ts';
 import { pool, q } from '../db.ts';
 
 /** Worker schedule (ms). Shared by the worker and the admin health view so both agree on what "overdue" means. */
@@ -16,6 +17,8 @@ export const JOB_SCHEDULE: Record<string, number> = {
   plan_changes: 10 * 60_000,
   metric_baselines: 6 * 60 * 60_000,
   cleanup: 6 * 60 * 60_000,
+  // Development only: keep rolling fixtures current (never scheduled, or reported as overdue, in production).
+  ...(isProd ? {} : { dev_fixtures: 6 * 60 * 60_000 }),
 };
 
 /** Errors are stored as short operator-facing text; anything that looks like an address or token is masked. */
