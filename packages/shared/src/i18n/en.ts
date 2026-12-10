@@ -1903,6 +1903,7 @@ export const en: Messages = {
       "practical": "Practical details",
       "capabilities": "Capabilities",
       "metrics": "Pilot metrics",
+      "ops": "Operations",
       "unserved": "Unserved cities",
       "jobs": "Jobs"
     },
@@ -2412,6 +2413,61 @@ export const en: Messages = {
         "degraded": "Degraded",
         "unavailable": "Unavailable",
         "not_configured": "Not configured"
+      }
+    },
+    "ops": {
+      "intro": "Everything that needs an operator, in one place: source health, source rights, held items, corrections, duplicates, job failures and import rollback. This page only reads; act in the linked tab.",
+      "allClear": "Nothing needs attention.",
+      "attention": "{n} {n|area needs|areas need} attention.",
+      "countLabel": "{n} {n|item|items}",
+      "oldest": "Oldest: {when}",
+      "outboxDead": "{n} {n|delivery|deliveries} failed permanently in the outbox.",
+      "newsDupes": "{n} held news {n|item is a duplicate|items are duplicates}.",
+      "lookback": "Import batches from the last {n} days. Committed batches can still be rolled back.",
+      "events": "{n} {n|event|events}",
+      "s": {
+        "sourceHealth": "Source health",
+        "rights": "Source rights",
+        "held": "Held items",
+        "corrections": "Corrections",
+        "duplicates": "Duplicates",
+        "jobs": "Job failures",
+        "rollback": "Import rollback"
+      },
+      "health": {
+        "degraded": "degraded",
+        "failing": "failing",
+        "disabled": "switched off",
+        "ok": "ok",
+        "unknown": "unknown"
+      },
+      "rights": {
+        "unreviewed": "terms not reviewed",
+        "expired": "terms review expired",
+        "due_soon": "terms review due"
+      },
+      "entity": {
+        "city": "City",
+        "place": "Place",
+        "event": "Event",
+        "organization": "Organization",
+        "resource": "Resource"
+      },
+      "job": {
+        "failing": "failing",
+        "overdue": "overdue",
+        "ok": "ok",
+        "never": "never ran"
+      },
+      "batch": {
+        "committed": "committed",
+        "rolled_back": "rolled back"
+      },
+      "open": {
+        "launch": "Open launch studio",
+        "news": "Open news review",
+        "corrections": "Open corrections",
+        "jobs": "Open jobs"
       }
     },
     "unserved": {

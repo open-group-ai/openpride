@@ -10,6 +10,7 @@ import { PilotMetricsPanel } from './pilotMetricsPanel';
 import { LaunchPanel } from './launchPanel';
 import { PracticalPanel } from './practicalPanel';
 import { UnservedPanel } from './unservedPanel';
+import { OpsPanel } from './opsPanel';
 
 const TABS = [
   { id: 'overview', roles: ['moderator', 'editor'], C: OverviewPanel },
@@ -28,6 +29,7 @@ const TABS = [
   { id: 'capabilities', roles: [], C: CapabilitiesPanel },
   { id: 'analytics', roles: [], C: AnalyticsPanel },
   { id: 'metrics', roles: [], C: PilotMetricsPanel },
+  { id: 'ops', roles: [], C: OpsPanel },
   { id: 'unserved', roles: [], C: UnservedPanel },
   { id: 'flags', roles: [], C: FlagsPanel },
   { id: 'ai', roles: [], C: AiPanel },

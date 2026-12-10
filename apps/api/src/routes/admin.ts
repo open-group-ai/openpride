@@ -1,5 +1,6 @@
 import { jobHealth, requestJobRun, retryDeadOutbox } from '../lib/jobs.ts';
 import { unservedCities } from '../lib/unservedCities.ts';
+import { opsOverview } from '../lib/opsOverview.ts';
 import type { FastifyInstance } from 'fastify';
 import { applyHide, REPORT_DUE, targetOwner } from '../lib/moderation.ts';
 import { z } from 'zod';
@@ -349,6 +350,12 @@ export function adminRoutes(app: FastifyInstance) {
       FROM audit_events a LEFT JOIN users u ON u.id = a.actor_id WHERE ($1::text IS NULL OR a.action LIKE $1 || '%') ORDER BY a.id DESC LIMIT $2 OFFSET $3`, [qs.action || null, limit, offset]) };
   });
   /* §3.4 Unserved cities: coarse opt-in demand from saved searches (k-suppressed, bucketed, never who) against 30-day supply. Admin only. */
+  /* §3.4 Combined operations view: read-only summary of every queue that needs an operator. */
+  app.get('/api/v1/admin/ops', async (req, reply) => {
+    if (!requireRole(req, reply, 'admin')) return;
+    reply.header('cache-control', 'no-store');
+    return opsOverview();
+  });
   app.get('/api/v1/admin/unserved-cities', async (req, reply) => {
     if (!requireRole(req, reply, 'admin')) return;
     reply.header('cache-control', 'no-store');
