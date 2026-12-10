@@ -736,7 +736,24 @@ export const pt = {
     "shareLink": "Partilhar",
     "linkCopied": "Ligação copiada",
     "linkFailed": "Não foi possível copiar",
-    "nearbyTitle": "Outras cidades com eventos"
+    "nearbyTitle": "Outras cidades com eventos",
+    "recoveryReason": "Nada de próximo corresponde às {n} condições escolhidas.",
+    "recoveryPrimary": "Uma alteração que ajudaria:",
+    "recoveryOther": "Ou altere outra coisa:",
+    "recovery": {
+      "dates": "Qualquer data futura (+{n})",
+      "online": "Incluir sessões online (+{n})",
+      "time": "Qualquer hora do dia (+{n})",
+      "category": "Qualquer categoria (+{n})",
+      "keyword": "Sem as palavras de pesquisa (+{n})",
+      "attend": "Qualquer forma de participar (+{n})"
+    },
+    "recoveryKept": "A cidade, o preço e as escolhas de segurança e acessibilidade mantêm-se.",
+    "recoveryResources": "Ver {n} recursos locais revistos",
+    "recoveryNone": "Nenhuma alteração isolada encontraria um evento. Conhece uma fonte pública ou um organizador? Sugira-o e segue para revisão.",
+    "recoverySuggest": "Sugerir uma fonte",
+    "recoveryApplied": "Alterou uma condição: {label}.",
+    "recoveryUndo": "Anular"
   },
   "attend": {
     "applyFuture": "Aplicar também às datas seguintes desta série (as datas incompatíveis ficam como estão)",

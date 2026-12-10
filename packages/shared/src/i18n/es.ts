@@ -738,7 +738,24 @@ export const es: Messages = {
     "shareLink": "Compartir",
     "linkCopied": "Enlace copiado",
     "linkFailed": "No se pudo copiar",
-    "nearbyTitle": "Otras ciudades con eventos"
+    "nearbyTitle": "Otras ciudades con eventos",
+    "recoveryReason": "Nada próximo cumple las {n} condiciones elegidas.",
+    "recoveryPrimary": "Un cambio que ayudaría:",
+    "recoveryOther": "O cambia otra cosa:",
+    "recovery": {
+      "dates": "Cualquier fecha próxima (+{n})",
+      "online": "Añadir sesiones online (+{n})",
+      "time": "Cualquier hora del día (+{n})",
+      "category": "Cualquier categoría (+{n})",
+      "keyword": "Sin las palabras de búsqueda (+{n})",
+      "attend": "Cualquier forma de asistir (+{n})"
+    },
+    "recoveryKept": "Tu ciudad, precio y opciones de seguridad y accesibilidad se mantienen.",
+    "recoveryResources": "Ver {n} recursos locales revisados",
+    "recoveryNone": "Ningún cambio aislado encontraría un evento. ¿Conoces una fuente pública o un organizador? Sugiérelo y pasará a revisión.",
+    "recoverySuggest": "Sugerir una fuente",
+    "recoveryApplied": "Cambiaste una condición: {label}.",
+    "recoveryUndo": "Deshacer"
   },
   "attend": {
     "applyFuture": "Aplicar también a las fechas posteriores de esta serie (las fechas incompatibles se quedan como están)",

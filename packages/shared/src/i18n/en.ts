@@ -738,7 +738,24 @@ export const en: Messages = {
     "shareLink": "Share",
     "linkCopied": "Link copied",
     "linkFailed": "Could not copy",
-    "nearbyTitle": "Other cities with events"
+    "nearbyTitle": "Other cities with events",
+    "recoveryReason": "Nothing upcoming matches all {n} of your conditions.",
+    "recoveryPrimary": "One change that would help:",
+    "recoveryOther": "Or change something else:",
+    "recovery": {
+      "dates": "Any upcoming date (+{n})",
+      "online": "Add online sessions (+{n})",
+      "time": "Any time of day (+{n})",
+      "category": "Any category (+{n})",
+      "keyword": "Without the search words (+{n})",
+      "attend": "Any way to attend (+{n})"
+    },
+    "recoveryKept": "Your city, price, safety and accessibility choices stay as they are.",
+    "recoveryResources": "See {n} reviewed local resources",
+    "recoveryNone": "No single change would find an event. Know a public source or organiser? Suggest it and it goes to organiser review.",
+    "recoverySuggest": "Suggest a source",
+    "recoveryApplied": "Changed one condition: {label}.",
+    "recoveryUndo": "Undo"
   },
   "attend": {
     "applyFuture": "Also apply to later dates of this series (dates that don't fit are left as they are)",

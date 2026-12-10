@@ -77,6 +77,27 @@ export default function Discover() {
     } catch (e) { setError(e); }
   }
 
+  // §3.1 Empty-search recovery: preview what one opt-in change would find. Nothing changes until the visitor chooses,
+  // only that one condition changes, and Undo restores the previous search exactly.
+  type Recovery = { total: number; options: { kind: string; count: number; patch: Record<string, string | null> }[]; kept: string[]; resources: { count: number; city: string } | null };
+  const [recovery, setRecovery] = useState<Recovery | null>(null);
+  const [undo, setUndo] = useState<{ search: string; applied: string; label: string } | null>(null);
+  const empty = !loading && !error && !!events && events.length === 0;
+  useEffect(() => {
+    if (!empty) { setRecovery(null); return; }
+    const ac = new AbortController();
+    get<Recovery>(`/events/recovery${key}`, ac.signal).then(setRecovery).catch(() => setRecovery(null));
+    return () => ac.abort();
+  }, [empty, key]);
+  const applyRecovery = (o: Recovery['options'][number]) => {
+    const prev = sp.toString(); const nx = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(o.patch)) { if (v === null) nx.delete(k); else nx.set(k, v); }
+    if (o.patch.q === null) setQText('');
+    setUndo({ search: prev, applied: nx.toString(), label: t(`discover.recovery.${o.kind}`, { n: o.count }) });
+    setSp(nx);
+  };
+  const undoRecovery = () => { if (!undo) return; const prev = new URLSearchParams(undo.search); setQText(prev.get('q') ?? ''); setSp(prev); setUndo(null); };
+
   const clearAll = () => { setQText(''); setSp(new URLSearchParams(), { replace: true }); };
   const [shared, setShared] = useState<'copied' | 'failed' | null>(null);
   async function share() {
@@ -261,7 +282,26 @@ export default function Discover() {
                 <Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>
               </div>} />
           )}
-          {!loading && events && events.length === 0 && alsoOnlineOffer}
+          {undo && sp.toString() === undo.applied && <p role="status" className="text-[14px] mt-3 mb-1" data-testid="recovery-applied">{t('discover.recoveryApplied', { label: undo.label })}{' '}
+            <button type="button" className="link" onClick={undoRecovery}>{t('discover.recoveryUndo')}</button></p>}
+          {empty && recovery && (
+            <div className="mt-5 card p-4" data-testid="recovery">
+              {chips.length > 0 && <p className="text-[14px] mb-2">{t('discover.recoveryReason', { n: chips.length })}</p>}
+              {recovery.options.length > 0 ? <>
+                <p className="font-bold text-[15px] mb-2">{t('discover.recoveryPrimary')}</p>
+                <button type="button" className="btn btn-primary btn-sm" data-testid="recovery-primary" onClick={() => applyRecovery(recovery.options[0])}>
+                  {recovery.options[0].kind === 'online' && <Globe2 size={16} aria-hidden />}{t(`discover.recovery.${recovery.options[0].kind}`, { n: recovery.options[0].count })}</button>
+                {recovery.options.length > 1 && <>
+                  <p className="text-[14px] text-sub mt-3 mb-2">{t('discover.recoveryOther')}</p>
+                  <ul className="flex flex-wrap gap-2">{recovery.options.slice(1).map((o) => (
+                    <li key={o.kind}><button type="button" className="btn btn-outline btn-sm" data-testid={`recovery-${o.kind}`} onClick={() => applyRecovery(o)}>{t(`discover.recovery.${o.kind}`, { n: o.count })}</button></li>))}
+                  </ul></>}
+              </> : <p className="text-[14px]">{t('discover.recoveryNone')} <Link to="/capture" className="link">{t('discover.recoverySuggest')}</Link></p>}
+              {recovery.kept.length > 0 && <p className="hint mt-3">{t('discover.recoveryKept')}</p>}
+              {recovery.resources && <p className="text-[14px] mt-3"><Link to={`/cities/${encodeURIComponent(recovery.resources.city)}`} className="link">{t('discover.recoveryResources', { n: recovery.resources.count })}</Link></p>}
+            </div>
+          )}
+          {empty && !recovery && alsoOnlineOffer}
           {!loading && events && events.length === 0 && nearby.length > 0 && (
             <div className="mt-5" data-testid="nearby-cities">
               <p className="font-bold text-[15px] mb-2">{t('discover.nearbyTitle')}</p>

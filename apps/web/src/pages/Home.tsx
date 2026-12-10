@@ -223,7 +223,7 @@ function MemberHome() {
             {d.saved.length > 0 && <Section title={t('home.saved')}><EventGrid events={d.saved} compact /></Section>}
             <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
               {!d.city && <p className="notice mb-3 text-[14px]">{t('home.setCity')} <Link to="/welcome?next=%2F" className="link">{t('home.personaliseCta')}</Link></p>}
-              <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />}</Async>
+              <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <><Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />{d.city && <CityRecovery city={d.city} />}</>}</Async>
             </Section>
             {d.followedOrgEvents.length > 0 && <Section title={t('home.fromFollowed')}><EventGrid events={d.followedOrgEvents} compact /></Section>}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mt-10">
@@ -290,4 +290,18 @@ export default function Home() {
   const { user, ready } = useApp();
   if (!ready) return likelyMember() ? <div className="container-op py-10"><div className="skeleton h-64" /></div> : <Landing />;
   return user ? <MemberHome /> : <Landing />;
+}
+
+/** §3.1 on Home: when the member's city has nothing, preview the opt-in ways out (online sessions, reviewed resources). */
+function CityRecovery({ city }: { city: string }) {
+  const { t } = useApp();
+  const r = useQuery<{ options: { kind: string; count: number }[]; resources: { count: number; city: string } | null }>(`/events/recovery?city=${encodeURIComponent(city)}`);
+  const online = r.data?.options.find((o) => o.kind === 'online');
+  if (!online && !r.data?.resources) return null;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2" data-testid="home-recovery">
+      {online && <Link className="btn btn-outline btn-sm" to={`/discover?city=${encodeURIComponent(city)}&alsoOnline=true`}>{t('discover.recovery.online', { n: online.count })}</Link>}
+      {r.data?.resources && <Link className="btn btn-outline btn-sm" to={`/cities/${encodeURIComponent(r.data.resources.city)}`}>{t('discover.recoveryResources', { n: r.data.resources.count })}</Link>}
+    </div>
+  );
 }
