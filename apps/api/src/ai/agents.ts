@@ -10,18 +10,21 @@ import { one, q } from '../db.ts';
 /* Pride Concierge                                                     */
 /* ------------------------------------------------------------------ */
 
-const intentSchema = z.object({
+// The prompt asks for null when unknown, so every optional field accepts null; prod/dev ai_usage showed
+// concierge.intent failing with schema_mismatch:free_only/family/alcohol_free/categories/keywords, which forced Basic mode.
+const nbool = z.boolean().nullish().transform((v) => v ?? undefined).optional();
+export const intentSchema = z.object({
   intent: z.enum(['plan', 'discover_events', 'find_resources', 'news', 'create_event', 'other']),
   city: z.string().max(80).nullable().optional(),
   date_from: z.string().max(40).nullable().optional(),
   date_to: z.string().max(40).nullable().optional(),
-  categories: z.array(z.string()).max(6).optional(),
+  categories: z.array(z.string()).nullish().transform((c) => c?.filter((x) => (EVENT_CATEGORIES as readonly string[]).includes(x)).slice(0, 6) ?? undefined).optional(),
   budget_max: z.number().nullable().optional(),
   group_size: z.number().int().nullable().optional(),
-  free_only: z.boolean().optional(),
-  family: z.boolean().optional(),
-  alcohol_free: z.boolean().optional(),
-  keywords: z.string().max(80).nullable().optional(),
+  free_only: nbool,
+  family: nbool,
+  alcohol_free: nbool,
+  keywords: z.union([z.string(), z.array(z.string())]).nullish().transform((k) => (Array.isArray(k) ? k.join(' ') : k)?.slice(0, 80) || null).optional(),
   resource_category: z.string().nullable().optional(),
 });
 export type Intent = z.infer<typeof intentSchema>;

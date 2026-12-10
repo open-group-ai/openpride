@@ -27,3 +27,12 @@ test('price and alcohol constraints are parsed independently in EN, PT-PT and ES
   }
   assert.equal(parseIntentFallback('Paid concerts in Porto under 20').budget_max, 20);
 });
+
+test('intent schema accepts nulls the prompt asks for (prod schema_mismatch:free_only,categories,keywords)', async () => {
+  const { intentSchema } = await import('../src/ai/agents.ts');
+  const r = intentSchema.safeParse({ intent: 'discover_events', city: 'Porto', date_from: null, date_to: null, categories: null, budget_max: null, group_size: null,
+    free_only: null, family: true, alcohol_free: null, keywords: ['family', 'sober'], resource_category: null });
+  assert.ok(r.success);
+  assert.equal(r.data!.free_only, undefined); assert.equal(r.data!.keywords, 'family sober'); assert.equal(r.data!.categories, undefined);
+  assert.deepEqual(intentSchema.parse({ intent: 'plan', categories: ['party', 'not-a-category'] }).categories?.includes('not-a-category'), false);
+});
