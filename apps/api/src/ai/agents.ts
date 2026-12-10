@@ -1,6 +1,7 @@
 import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
-import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, type ProposedAction } from '@openpride/shared';
+import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, classifyLink, isPublicLink, type ProposedAction } from '@openpride/shared';
+import { IntakeError } from '../lib/intake.ts';
 import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
 import { validTz } from '../lib/attendance.ts';
@@ -271,6 +272,7 @@ const draftSchema = z.object({
 
 export async function extractEventDraft(input: { text?: string; url?: string; images?: GatewayImage[] }, userId?: string | null) {
   let source = input.text ?? '';
+  if (input.url) assertFetchableLink(input.url); // before any model call or outbound request
   if (input.url) source += `\n${await fetchPublicText(input.url)}`;
   const d = await inferJson('event.extract', draftSchema,
     `Extract a single event from the provided material for an LGBTQ+ community events platform. ${UNTRUSTED_NOTE}
@@ -336,8 +338,17 @@ export async function settleTimezone(d: { timezone?: string | null; starts_at?: 
 }
 
 /** Fetch only public http(s) pages (SSRF-guarded at DNS/connect time) and return plain text. */
+/** Link policy gate for anything we fetch or hand to the model: refused links make no request and produce no draft. */
+export function assertFetchableLink(raw: string) {
+  const v = classifyLink(raw);
+  if (v.class === 'private_access') throw new IntakeError('meeting_link');
+  if (!/^https:\/\//i.test(raw) || !isPublicLink(raw)) throw new IntakeError('url_not_public');
+}
+
 export async function fetchPublicText(raw: string): Promise<string> {
-  const r = await safeGetText(raw);
+  assertFetchableLink(raw);
+  // The same policy is re-checked on every redirect target before it is requested.
+  const r = await safeGetText(raw, { httpsOnly: true, allowUrl: (u) => /^https:\/\//i.test(u) && isPublicLink(u) });
   if (!r || r.status < 200 || r.status >= 300 || !r.contentType.includes('text')) return '';
   return htmlToText(r.body).slice(0, 10000);
 }

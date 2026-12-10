@@ -6,7 +6,7 @@
  * a private room (a Meet/Zoom/Teams join link, an invitation, a passcode). Classification is purely lexical: no
  * request is ever made to the meeting host, and ambiguous conference URLs are refused rather than guessed.
  */
-export const LINK_POLICY_VERSION = 1;
+export const LINK_POLICY_VERSION = 2;
 
 export type LinkClass =
   /** An ordinary public page (organizer site, listing, ticketing page). */
@@ -22,7 +22,9 @@ export type LinkClass =
 export type LinkVerdict = { class: LinkClass; reason: LinkReason | null };
 export type LinkReason =
   | 'meeting_link' | 'meeting_passcode' | 'credential' | 'userinfo' | 'alternate_port' | 'shortener' | 'conference_host'
-  | 'nested_meeting_link' | 'not_https' | 'invalid_url';
+  | 'nested_meeting_link' | 'not_https' | 'invalid_url'
+  /** v2: IP literal, loopback/private/link-local/reserved name, single-label host, or an OpenPride non-production host. */
+  | 'non_public_host';
 
 /** Stable user-facing hint returned with every refusal. */
 export const MEETING_LINK_HINT = 'Use the public event page';
@@ -77,6 +79,23 @@ function decodeDeep(s: string): string {
   return cur;
 }
 
+/** Special-use and internal names (RFC 6761/6762/8375/7686 and common internal suffixes) never host a public event page. */
+const RESERVED_SUFFIXES = ['localhost', 'local', 'internal', 'intranet', 'lan', 'home', 'corp', 'home.arpa', 'test', 'invalid', 'example', 'onion', 'arpa'];
+/** OpenPride's own non-production hosts: a staging link must never be stored, handed off or shown as a public page. */
+const NON_PRODUCTION_HOSTS = ['dev.openpride.run', 'staging.openpride.run', 'qa.openpride.run'];
+
+/** v2: true for hosts that cannot be a public web destination. WHATWG URL parsing has already normalised IPv4 spellings
+ * (2130706433, 0x7f000001, 127.1 → 127.0.0.1), so any IP literal is caught here; event pages are never served from bare IPs. */
+export function isNonPublicHost(hostname: string): boolean {
+  const h = hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
+  if (!h) return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(':')) return true; // IPv4 / IPv6 literal
+  if (!h.includes('.')) return true; // single-label (intranet) host
+  if (RESERVED_SUFFIXES.some((s) => onHost(h, s))) return true;
+  if (NON_PRODUCTION_HOSTS.some((s) => onHost(h, s))) return true;
+  return false;
+}
+
 /** Classify one URL string. Lexical only: nothing is fetched. */
 export function classifyLink(input: unknown, depth = 0): LinkVerdict {
   if (typeof input !== 'string') return { class: 'invalid', reason: 'invalid_url' };
@@ -119,6 +138,7 @@ export function classifyLink(input: unknown, depth = 0): LinkVerdict {
     // A provider's marketing root is harmless but never an event page; anything else on a conference host is unproven.
     return { class: 'ambiguous', reason: 'conference_host' };
   }
+  if (isNonPublicHost(host)) return { class: 'invalid', reason: 'non_public_host' };
   if (scheme !== 'https:') return { class: 'invalid', reason: 'not_https' };
   return { class: 'public_listing', reason: null };
 }

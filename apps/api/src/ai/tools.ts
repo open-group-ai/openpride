@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, type CapabilityStatus } from '@openpride/shared';
+import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, publicUrl, type CapabilityStatus } from '@openpride/shared';
 import { config, isProd } from '../config.ts';
 import { one, q, type Q } from '../db.ts';
 import { searchEvents, searchResources } from '../lib/discovery.ts';
@@ -174,7 +174,7 @@ const draftOut = z.object({
 const extractDraft = defineTool({
   name: 'events.extract_draft', description: 'Extract an event draft from supplied text or a public link. Uses inference when available, a deterministic parser otherwise.', provider: 'inference', scope: 'organizer:draft',
   capability: { app: 'inference', capability: 'extraction' }, write: false, requiresConfirmation: false, timeoutMs: 20000, maxAttempts: 1,
-  input: z.object({ text: z.string().max(12000).optional(), url: z.string().url().max(500).optional() }),
+  input: z.object({ text: z.string().max(12000).optional(), url: publicUrl(500).optional() }),
   output: z.object({ draft: draftOut, uncertain: z.array(z.string()), missing: z.array(z.string()), ai: z.boolean() }),
   run: async (ctx, i) => {
     try {

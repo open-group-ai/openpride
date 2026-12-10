@@ -46,11 +46,18 @@ export async function notifyAttendees(eventId: string, kind: string, payload: Re
   return rows.length;
 }
 
+/** Link-policy refusals get their own explained error (with the field) instead of a generic 400. */
+function invalidReply(reply: any, issues: readonly { message: string; path: readonly PropertyKey[] }[]) {
+  const link = issues.find((i) => i.message === 'meeting_link' || i.message === 'url_not_public');
+  if (link) return reply.code(422).send({ error: link.message, field: link.path.map(String).join('.'), hint: 'Use the public event page' });
+  return reply.code(400).send({ error: 'invalid', issues: issues.map((i) => i.path.map(String).join('.')) });
+}
+
 export function organizeRoutes(app: FastifyInstance) {
   /* Organizations */
   app.post('/api/v1/orgs', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    const p = orgInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const p = orgInputSchema.safeParse(req.body); if (!p.success) return invalidReply(reply, p.error.issues);
     if (!(await rateLimit(`org:${u.id}`, 3, 86400))) return reply.code(429).send({ error: 'rate_limited' });
     const d = p.data;
     const o = await tx(async (c) => {
@@ -67,7 +74,7 @@ export function organizeRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     if (!['owner', 'admin'].includes((await orgRole(id, u.id)) ?? '')) return reply.code(403).send({ error: 'forbidden' });
-    const p = orgInputSchema.partial().safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const p = orgInputSchema.partial().safeParse(req.body); if (!p.success) return invalidReply(reply, p.error.issues);
     // Only fields actually sent are updated (partial() would otherwise re-apply defaults); empty strings clear optional text.
     const body = (req.body ?? {}) as Record<string, unknown>;
     const d = p.data as Record<string, any>;
@@ -237,7 +244,7 @@ export function organizeRoutes(app: FastifyInstance) {
   });
   app.post('/api/v1/organize/events', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    const p = eventInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const p = eventInputSchema.safeParse(req.body); if (!p.success) return invalidReply(reply, p.error.issues);
     if (!(await rateLimit(`event:${u.id}`, 20, 86400))) return reply.code(429).send({ error: 'rate_limited' });
     const d = p.data;
     if (d.orgId && !ORG_EDIT.includes((await orgRole(d.orgId, u.id)) ?? '')) return reply.code(403).send({ error: 'not_org_editor' });
@@ -253,7 +260,7 @@ export function organizeRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
-    const p = eventInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const p = eventInputSchema.safeParse(req.body); if (!p.success) return invalidReply(reply, p.error.issues);
     const d = p.data;
     if (d.endsAt && new Date(d.endsAt) <= new Date(d.startsAt)) return reply.code(400).send({ error: 'ends_before_start' });
     const before = await one<{ starts_at: Date; status: string; capacity: number | null }>('SELECT starts_at, status, capacity FROM events WHERE id = $1', [id]);

@@ -1,5 +1,14 @@
 import { z } from 'zod';
 import { LOCALES } from './core.ts';
+import { classifyLink } from './linkPolicy.ts';
+
+/** A stored or handed-off link: public HTTPS listing/registration only (shared link policy v2). Meeting rooms, credentials and
+ * invitations fail as `meeting_link`; local/private/reserved/staging hosts, plain http and shorteners fail as `url_not_public`. */
+export const publicUrl = (max = 500) => z.string().trim().url().max(max).superRefine((u, ctx) => {
+  const v = classifyLink(u);
+  if (v.class === 'private_access') ctx.addIssue({ code: 'custom', message: 'meeting_link' });
+  else if (!/^https:\/\//i.test(u) || (v.class !== 'public_listing' && v.class !== 'public_registration')) ctx.addIssue({ code: 'custom', message: 'url_not_public' });
+});
 
 export * from './i18n/index.ts';
 export * from './dayPlan.ts';
@@ -96,8 +105,8 @@ export const eventInputSchema = z.object({
   familyFriendly: z.boolean().default(false),
   languages: z.array(z.string().max(20)).max(8).default([]),
   capacity: z.number().int().min(1).max(1_000_000).nullable().optional(),
-  ticketUrl: z.string().url().max(500).nullable().optional(),
-  sourceUrl: z.string().url().max(500).nullable().optional(),
+  ticketUrl: publicUrl(500).nullable().optional(),
+  sourceUrl: publicUrl(500).nullable().optional(),
   orgId: z.string().uuid().nullable().optional(),
   imageUrl: z.string().url().max(500).nullable().optional(),
   imageAlt: z.string().max(240).nullable().optional(),
@@ -111,7 +120,7 @@ export const orgInputSchema = z.object({
   name: z.string().trim().min(2).max(120),
   kind: z.enum(ORG_KINDS),
   description: z.string().trim().max(2000).default(''),
-  website: z.string().url().max(300).nullable().optional(),
+  website: publicUrl(300).nullable().optional(),
   city: z.string().trim().max(80).nullable().optional(),
   country: z.string().trim().length(2).nullable().optional(),
   contactPublic: z.string().trim().max(200).nullable().optional(),
@@ -216,7 +225,7 @@ export const placeInputSchema = z.object({
   address: z.string().trim().max(240).nullable().optional(),
   lat: z.number().min(-90).max(90).nullable().optional(),
   lng: z.number().min(-180).max(180).nullable().optional(),
-  website: z.string().url().max(300).nullable().optional(),
+  website: publicUrl(300).nullable().optional(),
   languages: z.array(z.string().max(20)).max(8).default([]),
   accessibility: z.record(z.string().max(40), accessibilityAttrSchema).default({}),
   queerOwned: z.boolean().default(false),
@@ -431,7 +440,7 @@ export const workflowInputSchemas = {
   }),
   explore_city: z.object({ city: z.string().trim().min(2).max(80).optional(), accessibleOnly: z.boolean().optional(), freeOnly: z.boolean().optional(), ...replanFields }),
   organize_event: z.object({
-    text: z.string().trim().max(12000).optional(), url: z.string().url().max(500).optional(), orgId: z.string().uuid().nullable().optional(),
+    text: z.string().trim().max(12000).optional(), url: publicUrl(500).optional(), orgId: z.string().uuid().nullable().optional(),
   }).refine((v) => !!(v.text || v.url), { message: 'text or url required' }),
   find_resource: z.object({
     category: z.enum(RESOURCE_CATEGORIES).optional(), q: z.string().trim().max(80).optional(),

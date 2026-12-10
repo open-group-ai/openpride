@@ -291,6 +291,7 @@ export const en: Messages = {
     "busy": "We’re still working on this request. Try again shortly.",
     "not_https": "Use a public link that starts with https://.",
     "meeting_link": "This looks like a private meeting link or invitation. OpenPride never saves or opens those. Use the public event page.",
+    "url_not_public": "That link isn't a public web page (it points to a local, private, test or staging address, isn't HTTPS, or hides its destination). Use the public event page.",
     "private_url": "This link looks private or contains credentials, so we will not send it.",
     "invalid_url": "That does not look like a valid link.",
     "unsupported_url": "This kind of link is not supported. Use the event’s public link.",
