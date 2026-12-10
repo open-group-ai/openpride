@@ -138,3 +138,11 @@ test('transient classifier errors retry; the pass continues past isolated failur
   for (let i = 0; i < 4; i++) await news.reviewNews({ limit: 50, classify: flaky });
   assert.deepEqual([(await status(r1)).status, (await status(r1)).hold_reason], ['review', 'classifier_failed:http_422']);
 });
+
+test('gateway adult_content_refused holds the item without counting as an outage', { skip }, async () => {
+  const a = await item(sourceA, 'ac1', `Refused item ${tag}`, `https://them.test/ac1-${tag}`, '2026-12-06T01:00:00Z');
+  const b = await item(sourceA, 'ac2', `Fine item ${tag}`, `https://them.test/ac2-${tag}`, '2026-12-06T02:00:00Z');
+  await news.reviewNews({ limit: 50, classify: async (t: string) => { if (t.startsWith('Refused')) throw new Error('http_422:adult_content_refused'); return ok(t, ''); } });
+  assert.deepEqual([(await status(a)).status, (await status(a)).hold_reason], ['review', 'classifier:adult_content_refused']);
+  assert.equal((await status(b)).status, 'published');
+});
