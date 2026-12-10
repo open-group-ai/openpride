@@ -565,3 +565,23 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 ### Blocked (unchanged)
 1. **Production deploy of #152–#171.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 19. Execution Handoff — Pending · 2026-12-10 (pass 12, 23:40–23:59 UTC)
+
+### Completed (openpride #173; on dev as `ba65420b3ec1`; production pending the migration deploy path)
+- **§3.5 stale-proposal invalidation.** When a Concierge plan is proposed, it now records the revision and status of every event it references.
+  - At confirmation the server re-checks those events. If any event changed, was cancelled, was removed or hidden, or moved to another status, the confirmation is refused with 409 `proposal_stale`.
+  - In that case the run is cancelled with no side effects, its pending steps are skipped and the refusal is audited as `workflow.stale`.
+  - Replanning takes fresh data, and the replanned run confirms normally.
+  - The web app shows a message in en, pt-PT and es saying nothing was saved and inviting a new plan.
+- **Checks:**
+  - `workflow-stale-proposal.db.test.ts` covers changed, cancelled and hidden events, the confirm after a replan, and the event-reference walk.
+  - Suite 196/196; web and API typecheck pass; CI and CodeQL green. Dev is healthy.
+
+### Not yet in this slice
+- A combined admin operations view (source health, rights expiry, held items, corrections, job failures, rollback).
+- The rest of §3.5 (a richer plan preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#173.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
