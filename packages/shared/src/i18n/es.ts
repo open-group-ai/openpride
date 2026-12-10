@@ -291,6 +291,7 @@ export const es: Messages = {
     "busy": "Seguimos trabajando en esta solicitud. Inténtalo en un momento.",
     "not_https": "Usa un enlace público que empiece por https://.",
     "meeting_link": "Esto parece un enlace o invitación privada de reunión. OpenPride nunca lo guarda ni lo abre. Usa la página pública del evento.",
+    "url_not_public": "Ese enlace no es una página web pública (apunta a una dirección local, privada, de prueba o de staging, no usa HTTPS u oculta su destino). Usa la página pública del evento.",
     "private_url": "Este enlace parece privado o contiene credenciales, así que no lo enviamos.",
     "invalid_url": "Eso no parece un enlace válido.",
     "unsupported_url": "Este tipo de enlace no es compatible. Usa el enlace público del evento.",
