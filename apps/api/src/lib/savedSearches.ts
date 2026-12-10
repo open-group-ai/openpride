@@ -66,7 +66,7 @@ export async function deliverSavedSearches(now = new Date()) {
     const rows = await q<{ id: string; revision: number; title: string; series_followed: boolean }>(`SELECT e.id, e.revision, e.title,
         EXISTS (SELECT 1 FROM series_follows f WHERE f.user_id = $${params.length - 2} AND f.series_id = e.series_id) AS series_followed
       FROM events e LEFT JOIN organizations o ON o.id = e.org_id
-      WHERE ${where} AND e.created_at >= $${params.length - 1}::timestamptz
+      WHERE ${where} AND COALESCE(e.published_at, e.created_at) >= $${params.length - 1}::timestamptz
         AND NOT EXISTS (SELECT 1 FROM saved_search_deliveries d WHERE d.search_id = $${params.length} AND d.event_id = e.id AND d.event_revision >= e.revision)
       ORDER BY e.starts_at LIMIT 50`, params);
     if (!rows.length) continue;
