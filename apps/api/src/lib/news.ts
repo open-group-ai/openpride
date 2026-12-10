@@ -117,7 +117,16 @@ export async function reviewNews(opts: { limit?: number; dryRun?: boolean; class
     if (!summary && it.status !== 'published') {
       if (gatewayDown) { out.deferred++; note('pending', 'classifier_unavailable'); continue; }
       try { const s = await classify(it.title, it.excerpt, it.language); summary = s.summary; flags = s; }
-      catch { gatewayDown = true; out.deferred++; note('pending', 'classifier_unavailable'); continue; }
+      catch (e: any) {
+        const msg = String(e?.message ?? '');
+        // Outage, rate limit or missing config: stop calling, keep the rest pending. Anything item-specific (e.g. the gateway's
+        // content-rating 422 under content_rating=general, or an unusable answer) goes to the editor queue instead of retrying forever.
+        if (!msg || /^(http_(429|5\d\d)|timeout|network|not_configured|disabled|user_budget)$/.test(msg)) { gatewayDown = true; out.deferred++; note('pending', 'classifier_unavailable'); continue; }
+        const reason = `classifier_rejected:${msg.slice(0, 60)}`;
+        out.held++; note('hold', reason);
+        if (!opts.dryRun) await hold(it, reason, opts.runId);
+        continue;
+      }
     }
     if (flags.explicit || flags.ambiguous) {
       const reason = flags.explicit ? 'classifier:explicit' : 'classifier:ambiguous';
