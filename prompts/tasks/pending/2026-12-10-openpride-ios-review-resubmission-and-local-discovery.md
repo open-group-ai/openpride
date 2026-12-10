@@ -511,3 +511,35 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 ### Blocked (unchanged)
 1. **Production deploy of #152–#167.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 17. Execution Handoff — Pending · 2026-12-10 (pass 10, 20:30–22:30 UTC)
+
+### Completed (on dev as `c99399f1768a`; production pending the migration deploy path)
+- **§3.4, the organizer side (#169):**
+  - **Extraction is now a proposal.** Details extracted from text, a link or a poster appear as a change preview against the current form: "Now" next to "From the source", per field.
+    - A value the organizer already typed is flagged "Differs from yours" and left unticked, so it stays as typed unless the organizer explicitly ticks it.
+    - Uncertain fields are marked "Check this".
+    - Only the selected changes are applied. Nothing is saved or published by applying.
+  - **Duplicate check endpoint, `POST /api/v1/organize/duplicates`:**
+    - Candidates are public published or cancelled events, plus drafts the caller can edit, starting within 36 hours of the proposed start.
+    - A candidate either shares the source or ticket link (ranked first) or has the same title after accent and case folding, or one title contains the other.
+    - Other people's drafts are never revealed. The request schema is strict, rate-limited and `no-store`.
+  - **Duplicate review before saving.** Saving a new draft first lists likely duplicates, linking to the public event or to the organizer's own draft. Saving then needs an explicit "It is a different event — save the draft". Publication remains a separate, explicit step.
+  - Copy is in en, pt-PT and es.
+- **CodeQL follow-up (#170, closes alert 74):** trailing-slash stripping on user input no longer uses a regex.
+- **Tests:**
+  - New `organize-duplicates.db.test.ts`. Suite 194/194.
+  - Scripted browser check: a local build at 390×844 with a stubbed extraction.
+    - The conflict was kept by default and taken only when ticked.
+    - The duplicate review appeared for the existing event, and confirming created the draft.
+    - No console errors.
+  - On dev, the endpoint answers 401 when signed out.
+
+### Not yet in this slice
+- A member's "Suggest a source" capture still goes to their private plan and staff review. It does not yet become an organizer draft; that needs an organizer to claim the capture.
+- A combined admin operations view (source health, rights expiry, held items, corrections, job failures, rollback). These exist as separate admin tabs today.
+- §3.5 (Concierge plan, preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#170.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
