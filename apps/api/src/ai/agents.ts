@@ -331,12 +331,14 @@ export const summarySchema = z.object({
   summary: z.string().min(1).max(600),
   topics: z.array(z.string()).nullish().transform((t) => t?.slice(0, 4) ?? undefined),
   sensitive: z.boolean().nullish().transform((v) => v ?? undefined),
+  explicit: z.boolean().nullish().transform((v) => v ?? undefined),
+  ambiguous: z.boolean().nullish().transform((v) => v ?? undefined),
   kind: z.unknown().optional().transform((k) => { const v = typeof k === 'string' ? k.trim().toLowerCase() : ''; return (NEWS_KINDS as readonly string[]).includes(v) ? (v as (typeof NEWS_KINDS)[number]) : undefined; }),
 });
 export async function summarizeNews(title: string, excerpt: string, language: string) {
   return inferJson('news.summarize', summarySchema,
     `You write short original news summaries for an LGBTQ+ newsroom. ${UNTRUSTED_NOTE}
-Write 1–2 neutral sentences in ${language === 'en' ? 'English' : language} using ONLY facts in the title and excerpt; do not add facts, quotes, numbers or names not present. topics: subset of rights,culture,sports,community,health,politics,world. sensitive=true when about violence, legal threats, health crises or individuals at risk (needs editor review). kind: one of reporting|opinion|official|community (opinion only when it is clearly commentary).`,
+Write 1–2 neutral sentences in ${language === 'en' ? 'English' : language} using ONLY facts in the title and excerpt; do not add facts, quotes, numbers or names not present. topics: subset of rights,culture,sports,community,health,politics,world. sensitive=true when about violence, legal threats, health crises or individuals at risk (shown with care). explicit=true only for sexually explicit or pornographic material or sexualised framing of people (nudity, "sexy photos", adult-platform promotion). ambiguous=true when you cannot tell whether it is explicit. LGBTQ+ identity, relationships, rights, culture, sexual health and HIV reporting are NOT explicit. kind: one of reporting|opinion|official|community (opinion only when it is clearly commentary).`,
     wrapUntrusted(`Title: ${title}\nExcerpt: ${excerpt}`), { maxTokens: 180 });
 }
 

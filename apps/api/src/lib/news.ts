@@ -2,6 +2,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { createHash } from 'node:crypto';
 import { pool, q } from '../db.ts';
 import { summarizeNews } from '../ai/agents.ts';
+import { canonicalUrl, findLead, screenNews } from './newsPolicy.ts';
 
 const parser = new XMLParser({ ignoreAttributes: false, attributeNamePrefix: '@', textNodeName: '#text', processEntities: true });
 const UA = 'OpenPrideBot/1.0 (+https://openpride.run/about/news-policy)';
@@ -45,18 +46,22 @@ export async function ingestSource(src: { id: string; feed_url: string; language
     const items = parseFeed(await res.text()).filter((i) => i.publishedAt.getTime() > Date.now() - 45 * 86400_000).slice(0, 40);
     for (const it of items) {
       const hash = createHash('sha256').update(`${it.title}\n${it.excerpt}`).digest('hex');
+      // New and changed items enter 'pending': nothing reaches a public surface until reviewNews() decides to publish.
+      // A changed headline/excerpt re-enters review (a retraction is never undone by the source).
       const r = await pool.query(
-        `INSERT INTO news_items(source_id, guid, url, title, published_at, language, region, topics, kind, excerpt, cluster_key, content_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        `INSERT INTO news_items(source_id, guid, url, title, published_at, language, region, topics, kind, excerpt, cluster_key, content_hash, canonical_url, status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'pending')
          ON CONFLICT (source_id, guid) DO UPDATE SET title = EXCLUDED.title, excerpt = EXCLUDED.excerpt, content_hash = EXCLUDED.content_hash,
-           summary = NULL, updated_at = now()
+           url = EXCLUDED.url, canonical_url = EXCLUDED.canonical_url, cluster_key = EXCLUDED.cluster_key,
+           summary = NULL, status = CASE WHEN news_items.status = 'retracted' THEN 'retracted' ELSE 'pending' END, updated_at = now()
          WHERE news_items.content_hash <> EXCLUDED.content_hash
-         RETURNING id, (xmax = 0) AS inserted`,
-        [src.id, it.guid, it.url, it.title, it.publishedAt, src.language, src.geography, src.topics, src.default_kind, it.excerpt, clusterKey(it.title), hash]);
+         RETURNING id, (xmax = 0) AS inserted, status`,
+        [src.id, it.guid, it.url, it.title, it.publishedAt, src.language, src.geography, src.topics, src.default_kind, it.excerpt, clusterKey(it.title), hash, canonicalUrl(it.url)]);
       if (r.rows[0]?.inserted) inserted++;
       else if (r.rows[0]) {
         updated++;
         await pool.query(`INSERT INTO news_corrections(item_id, note, kind) VALUES ($1, 'Source updated the headline or description.', 'source_update')`, [r.rows[0].id]);
+        if (r.rows[0].status === 'pending') await recordDecision(r.rows[0].id, 'pending', 'source_changed', null);
       }
     }
     await pool.query('UPDATE news_sources SET last_fetched_at = now(), last_error = NULL WHERE id = $1', [src.id]);
@@ -69,20 +74,88 @@ export async function ingestSource(src: { id: string; feed_url: string; language
 export async function ingestAll() {
   const sources = await q(`SELECT id, feed_url, language, geography, topics, default_kind FROM news_sources WHERE review_status = 'approved' AND type = 'rss'`);
   const results = await Promise.all(sources.map((s) => ingestSource(s)));
-  await summarizePending(20);
+  await reviewNews({ limit: 40 });
   return results.reduce((a, r) => ({ inserted: a.inserted + r.inserted, updated: a.updated + r.updated }), { inserted: 0, updated: 0 });
 }
 
-/** AI summaries for newest unsummarised items; sensitive items go to the editorial review queue. */
-export async function summarizePending(limit: number) {
-  const items = await q(`SELECT id, title, excerpt, language FROM news_items WHERE summary IS NULL AND status = 'published' ORDER BY published_at DESC LIMIT $1`, [limit]);
-  for (const it of items) {
-    try {
-      const s = await summarizeNews(it.title, it.excerpt, it.language);
-      await pool.query(
-        `UPDATE news_items SET summary = $2, summary_model = 'in-apps-inference', topics = CASE WHEN $3::text[] IS NOT NULL AND array_length($3::text[],1) > 0 THEN $3 ELSE topics END,
-           sensitive = $4, kind = coalesce($5, kind), status = CASE WHEN $4 THEN 'review' ELSE status END, updated_at = now() WHERE id = $1`,
-        [it.id, s.summary, s.topics ?? null, !!s.sensitive, s.kind ?? null]);
-    } catch { break; } // gateway unavailable: keep source excerpt; retry next run
-  }
+export async function recordDecision(itemId: string, decision: string, reason: string, prior: string | null, actor = 'system', runId: string | null = null) {
+  await pool.query('INSERT INTO news_decisions(item_id, decision, reason, actor, prior_status, run_id) VALUES ($1,$2,$3,$4,$5,$6)',
+    [itemId, decision, reason.slice(0, 200), actor, prior, runId]);
 }
+
+type Classifier = typeof summarizeNews;
+export type ReviewOutcome = { published: number; held: number; duplicates: number; deferred: number; examined: number };
+
+/**
+ * Pre-publication editorial pass, separate from summarisation.
+ * 1. Deterministic screen (explicit / sexualised framing) → hold for an editor; no model call needed.
+ * 2. Classifier summary + flags; explicit or ambiguous → hold. Classifier failure → item stays 'pending' (off public surfaces)
+ *    and the pass continues with the next item; already-approved items keep being served.
+ * 3. Generated summary re-screened, then syndicated copies are linked to one lead (duplicate_of) before publishing.
+ * dryRun computes the same decisions without writing.
+ */
+export async function reviewNews(opts: { limit?: number; dryRun?: boolean; classify?: Classifier; runId?: string; statuses?: string[]; unreviewedOnly?: boolean } = {}): Promise<ReviewOutcome & { decisions: { id: string; title: string; decision: string; reason: string }[] }> {
+  const classify = opts.classify ?? summarizeNews;
+  const statuses = opts.statuses ?? ['pending'];
+  // Oldest first so the earliest-published copy of a syndicated story becomes the lead.
+  const items = await q(`SELECT id, url, title, excerpt, language, published_at, status, summary FROM news_items WHERE status = ANY($1::text[])
+                          ${opts.unreviewedOnly ? 'AND reviewed_at IS NULL' : ''} ORDER BY published_at ASC, id LIMIT $2`, [statuses, Math.min(opts.limit ?? 40, 500)]);
+  const dryDuplicates = new Set<string>();
+  const out = { published: 0, held: 0, duplicates: 0, deferred: 0, examined: items.length, decisions: [] as { id: string; title: string; decision: string; reason: string }[] };
+  let gatewayDown = false;
+  for (const it of items) {
+    const note = (decision: string, reason: string) => out.decisions.push({ id: it.id, title: it.title, decision, reason });
+    const pre = screenNews({ title: it.title, excerpt: it.excerpt, url: it.url });
+    if (pre.decision === 'hold') {
+      out.held++; note('hold', pre.reason!);
+      if (!opts.dryRun) await hold(it, pre.reason!, opts.runId);
+      continue;
+    }
+    let summary: string | null = it.status === 'published' ? it.summary : null; let flags: any = {};
+    // Already-published items are re-screened and deduplicated without the classifier (they keep serving if it is down);
+    // only new or changed ('pending') items need a classifier pass before first publication.
+    if (!summary && it.status !== 'published') {
+      if (gatewayDown) { out.deferred++; note('pending', 'classifier_unavailable'); continue; }
+      try { const s = await classify(it.title, it.excerpt, it.language); summary = s.summary; flags = s; }
+      catch { gatewayDown = true; out.deferred++; note('pending', 'classifier_unavailable'); continue; }
+    }
+    if (flags.explicit || flags.ambiguous) {
+      const reason = flags.explicit ? 'classifier:explicit' : 'classifier:ambiguous';
+      out.held++; note('hold', reason);
+      if (!opts.dryRun) await hold(it, reason, opts.runId, summary);
+      continue;
+    }
+    const post = screenNews({ title: it.title, summary });
+    if (post.decision === 'hold') {
+      out.held++; note('hold', `summary_${post.reason}`);
+      if (!opts.dryRun) await hold(it, `summary_${post.reason}`, opts.runId, summary);
+      continue;
+    }
+    const leads = await q(`SELECT id, url, title, excerpt, published_at FROM news_items
+      WHERE status = 'published' AND duplicate_of IS NULL AND id <> $1 AND published_at BETWEEN $2::timestamptz - interval '72 hours' AND $2::timestamptz + interval '72 hours'`,
+      [it.id, it.published_at]);
+    const lead = findLead(it, leads.filter((l: any) => !dryDuplicates.has(l.id)));
+    if (lead && opts.dryRun) dryDuplicates.add(it.id);
+    if (lead) { out.duplicates++; note('duplicate', `lead:${lead.id}`); } else { out.published++; note('publish', 'screen_and_classifier_pass'); }
+    if (opts.dryRun) continue;
+    await pool.query(
+      `UPDATE news_items SET status = 'published', duplicate_of = $2, hold_reason = NULL, reviewed_at = now(), updated_at = now(),
+         summary = COALESCE($3, summary), summary_model = CASE WHEN $3::text IS NULL THEN summary_model ELSE 'in-apps-inference' END,
+         topics = CASE WHEN $4::text[] IS NOT NULL AND array_length($4::text[],1) > 0 THEN $4 ELSE topics END,
+         sensitive = COALESCE($5, sensitive), kind = COALESCE($6, kind)
+       WHERE id = $1 AND status = $7`,
+      [it.id, lead?.id ?? null, flags.summary ?? null, flags.topics ?? null, flags.sensitive ?? null, flags.kind ?? null, it.status]);
+    await recordDecision(it.id, lead ? 'duplicate' : 'publish', lead ? `lead:${lead.id}` : 'screen_and_classifier_pass', it.status, 'system', opts.runId ?? null);
+  }
+  return out;
+}
+
+async function hold(it: { id: string; status: string }, reason: string, runId?: string, summary?: string | null) {
+  await pool.query(`UPDATE news_items SET status = 'review', hold_reason = $2, reviewed_at = now(), updated_at = now(), summary = COALESCE($3, summary) WHERE id = $1 AND status = $4`,
+    [it.id, reason.slice(0, 200), summary ?? null, it.status]);
+  // Copies linked to a held lead stay hidden with it: they carry the same story, and restoring the lead restores them.
+  await recordDecision(it.id, 'hold', reason, it.status, 'system', runId ?? null);
+}
+
+/** @deprecated kept for callers; editorial review now owns summarisation. */
+export const summarizePending = (limit: number) => reviewNews({ limit });

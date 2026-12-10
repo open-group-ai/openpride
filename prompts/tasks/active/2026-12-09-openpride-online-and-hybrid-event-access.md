@@ -366,6 +366,9 @@ Update the [feature index](https://github.com/open-group-ai/index-openpride/blob
 - **Batch E:** a consented live pilot with real reviewed inventory, plus field Web Vitals and search p95 from real traffic.
 - **Native store releases** (App Store review, Play track), owned by the 2026-12-06 evolution task.
 - **VoiceOver and TalkBack** on a physical device by a person, including whether the decorative row icons are skipped on iOS.
-- **Copy parity (minor):** web (`packages/shared/src/i18n/pt-PT.ts`) and Android (`values-pt/strings.xml`) still say "Penso ir presencialmente". Align them with iOS "Penso ir em pessoa" in the next web or Android change.
+- **Copy parity: resolved.** Web (#125, deployed to dev `e301e7b` and prod `a193d49`, served bundles checked) and Android (openpride-android#9, including the `scripts/strings.py` source) now say "Penso ir em pessoa", matching iOS.
 - **Missing screenshot (minor):** the iOS dark AX XXXL changed-option screenshot captures the top of the page. The assertion and the audit passed for that variant.
 - **Shared Mac:** any other xcodebuild job on mac128 kills the UI-test runner. Wait until no other xcodebuild is running before starting a test run.
+
+## Status · 9 December 2026 · Moved to active
+Moved to `prompts/tasks/active/` as the goal instructs. All the implementation work an agent can do is done, verified and deployed (passes 1–5). What remains waits on outside inputs, listed under Pass 5 → Outstanding: an Eventbrite token approved by the organisation, a consented live pilot, the store releases (2026-12-06 task), and VoiceOver and TalkBack checks by a person. Move the task to `completed/` once those are done.
