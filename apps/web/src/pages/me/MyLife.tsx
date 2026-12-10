@@ -8,6 +8,7 @@ import { fmtDate, fmtDateTime, fmtRelative } from '../../lib/format';
 import type { EventItem, Notification, SeriesFollow } from '../../lib/types';
 import { Async, Empty, Field, PageHeader, RequireAuth, Section, Tabs } from '../../components/ui';
 import { EventCard, EventGrid } from '../../components/EventCard';
+import { SavedSearches } from '../../components/SavedSearch';
 import { PlansTab } from './Plans';
 import { PassportTab } from './Passport';
 import { notificationText } from '../../lib/notifications';
@@ -165,6 +166,7 @@ function Saved() {
   );
   return (
     <>
+    <SavedSearches />
     <FollowingSeries />
     <Async q={q}>
       {(d) => {
@@ -287,6 +289,7 @@ function notificationLink(n: Notification): string | null {
   const p = n.payload ?? {};
   if (p.eventId) return `/events/${p.eventId}`;
   if (p.planId) return `/me/plans/${p.planId}`;
+  if (n.kind === 'saved_search.match') return '/me/saved';
   if (n.kind === 'moderation.overdue') return '/admin/moderation';
   if (n.kind.startsWith('moderation') || n.kind.startsWith('appeal')) return '/me/moderation';
   if (p.orgId) return '/organize';

@@ -11,6 +11,7 @@ import { EventGrid } from '../components/EventCard';
 import { Empty, ErrorState, Loading, PageHeader } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
 import { track } from '../lib/analytics';
+import { WatchSearch } from '../components/SavedSearch';
 
 const PAGE = 24;
 const BOOL_KEYS = ['free', 'family', 'alcoholFree', 'accessible'] as const;
@@ -302,6 +303,7 @@ export default function Discover() {
             </div>
           )}
           {empty && !recovery && alsoOnlineOffer}
+          {!loading && events && <WatchSearch key={key} sp={sp} />}
           {!loading && events && events.length === 0 && nearby.length > 0 && (
             <div className="mt-5" data-testid="nearby-cities">
               <p className="font-bold text-[15px] mb-2">{t('discover.nearbyTitle')}</p>
