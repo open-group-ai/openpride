@@ -66,7 +66,11 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
         ...(opts.images?.length ? { images: opts.images.slice(0, 8) } : {}),
       }),
     }).finally(() => clearTimeout(t));
-    if (!res.ok) { err = `http_${res.status}`; throw new AiUnavailable(err); }
+    if (!res.ok) {
+      // Keep the gateway's machine code (e.g. 422 adult_content_refused under content_rating=general); never the body text.
+      const code = res.status < 500 ? String(((await res.json().catch(() => null)) as any)?.code ?? '').replace(/[^a-z0-9_]/gi, '').slice(0, 40) : '';
+      err = code ? `http_${res.status}:${code}` : `http_${res.status}`; throw new AiUnavailable(err);
+    }
     const j: any = await res.json();
     model = j.actual_model ?? model; provider = j.provider ?? provider; fallback = !!j.fallback;
     tin = j.usage?.input_tokens ?? 0; tout = j.usage?.output_tokens ?? 0;
