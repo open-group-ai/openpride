@@ -585,3 +585,27 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 ### Blocked (unchanged)
 1. **Production deploy of #152–#173.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 20. Execution Handoff — Pending · 2026-12-10 (pass 13, 23:59 UTC)
+
+### Completed (openpride #175; on dev as `680504a8055b`; production pending the migration deploy path)
+- **§3.4 combined admin operations view.** A new admin-only "Operations" tab is backed by `GET /api/v1/admin/ops`. The endpoint only reads and is never cached. The tab gathers, in one place:
+  - Source health: degraded, failing or switched-off sources.
+  - Source rights: terms not reviewed, review older than 365 days, or review due within 30 days.
+  - Held news items, grouped by hold reason.
+  - Open corrections and duplicates, including held news duplicates.
+  - Job failures and permanently failed outbox deliveries.
+  - Import batches from the last 30 days that can still be rolled back.
+- Each section links to the tab that acts on it. Demo sources are excluded and reporter identities are never returned. Copy is in en, pt-PT and es.
+- **Checks:**
+  - `admin-ops.db.test.ts` (delta-based): moderators get 403; checks the rights states and the rollback window; demo sources are excluded and reporter ids do not appear.
+  - Suite 197/197; API and web typecheck pass; CI and CodeQL green.
+  - Local Playwright run in pt-PT at 390 px and 1280 px: no horizontal overflow, no console errors, and the section links route to the right tab.
+  - Dev is healthy, and `/api/v1/admin/ops` returns 401 without a session.
+
+### Not yet in this slice
+- The rest of §3.5 (a richer plan preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#175.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
