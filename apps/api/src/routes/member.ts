@@ -54,6 +54,25 @@ export async function memberCalendarEvents(userId: string) {
     AND e.starts_at > now() - interval '30 days' ORDER BY e.starts_at`, [userId]);
 }
 
+/** "Activity in your groups": posts only from groups where the member is ACTIVE (not pending/invited/banned/left), never from
+ * moderation-hidden groups or demo groups in production, and never from authors in either direction of a block. */
+export async function memberGroupActivity(userId: string, limit = 6) {
+  return q(`SELECT p.id, p.body, p.kind, p.created_at, g.name AS group_name, g.slug AS group_slug, a.display_name AS author FROM posts p
+     JOIN group_members m ON m.group_id = p.group_id AND m.user_id = $1 AND m.status = 'active' JOIN groups g ON g.id = p.group_id JOIN users a ON a.id = p.author_id
+     WHERE p.deleted_at IS NULL AND p.hidden_at IS NULL AND g.hidden_at IS NULL ${isProd ? 'AND g.is_demo = false' : ''}
+       AND p.author_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id = $1) AND p.author_id NOT IN (SELECT user_id FROM blocks WHERE blocked_id = $1)
+     ORDER BY p.created_at DESC LIMIT $2`, [userId, limit]);
+}
+
+/** Public groups to suggest to a member with no groups (labelled as suggestions in the UI). Excludes any group the member has a
+ * membership row in (pending, invited, banned) so a ban or a pending request is never re-advertised. */
+export async function suggestedPublicGroups(userId: string, city: string | null, limit = 4) {
+  return q(`SELECT g.id, g.slug, g.name, g.city, g.topic, (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id AND x.status = 'active') AS members
+     FROM groups g WHERE g.visibility = 'public' AND g.hidden_at IS NULL ${isProd ? 'AND g.is_demo = false' : ''}
+       AND NOT EXISTS (SELECT 1 FROM group_members m WHERE m.group_id = g.id AND m.user_id = $1)
+     ORDER BY (lower(coalesce(g.city, '')) = lower(coalesce($2, ''))) DESC, members DESC, g.name LIMIT $3`, [userId, city, limit]);
+}
+
 export function memberRoutes(app: FastifyInstance) {
   app.get('/api/v1/me/home', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
@@ -66,14 +85,14 @@ export function memberRoutes(app: FastifyInstance) {
       q(`SELECT id, title, starts_on, array_length(event_ids, 1) AS items FROM plans WHERE owner_id = $1 OR id IN (SELECT plan_id FROM plan_members WHERE user_id = $1 AND status <> 'declined') ORDER BY coalesce(starts_on, created_at::date) DESC LIMIT 5`, [u.id]),
       q(`SELECT ${PUBLIC_EVENT_COLS} FROM follows f JOIN events e ON e.org_id = f.target_id LEFT JOIN organizations o ON o.id = e.org_id
          WHERE f.user_id = $1 AND f.target_kind = 'organization' AND e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() ORDER BY e.starts_at LIMIT 8`, [u.id]),
-      q(`SELECT p.id, p.body, p.kind, p.created_at, g.name AS group_name, g.slug AS group_slug, a.display_name AS author FROM posts p
-         JOIN group_members m ON m.group_id = p.group_id AND m.user_id = $1 AND m.status = 'active' JOIN groups g ON g.id = p.group_id JOIN users a ON a.id = p.author_id
-         WHERE p.deleted_at IS NULL AND p.hidden_at IS NULL AND p.author_id NOT IN (SELECT blocked_id FROM blocks WHERE user_id = $1)
-         ORDER BY p.created_at DESC LIMIT 6`, [u.id]),
+      memberGroupActivity(u.id),
       q('SELECT id, kind, payload, read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 5', [u.id]),
       forYou(u.id, 14, 8),
     ]);
-    return { city: me?.city ?? null, going, saved, plans, followedOrgEvents, groupsActivity, notifications, forYou: recommended };
+    // Members with no active groups get clearly labelled public suggestions instead of an activity list (never other groups' posts).
+    const hasGroups = !!(await one('SELECT 1 FROM group_members m JOIN groups g ON g.id = m.group_id WHERE m.user_id = $1 AND m.status = \'active\' AND g.hidden_at IS NULL LIMIT 1', [u.id]));
+    const suggestedGroups = hasGroups ? [] : await suggestedPublicGroups(u.id, me?.city ?? null);
+    return { city: me?.city ?? null, going, saved, plans, followedOrgEvents, groupsActivity, hasGroups, suggestedGroups, notifications, forYou: recommended };
   });
 
   app.get('/api/v1/me/saved', async (req, reply) => {

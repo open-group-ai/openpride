@@ -80,6 +80,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const errorText = useCallback((e: unknown) => {
     const code = e instanceof ApiError ? e.code : 'generic';
+    const after = e instanceof ApiError && e.status === 429 ? Number(e.body.retryAfter) : NaN;
+    if (Number.isFinite(after) && after > 0) {
+      const mins = Math.ceil(after / 60);
+      return after < 90 ? translate(locale, 'errors.rate_limited_seconds', { n: Math.ceil(after) }) : translate(locale, 'errors.rate_limited_minutes', { n: mins });
+    }
     const msg = translate(locale, `errors.${code}`);
     return msg === `errors.${code}` ? translate(locale, 'errors.generic') : msg;
   }, [locale, catalogs]); // eslint-disable-line react-hooks/exhaustive-deps
