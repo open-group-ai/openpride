@@ -490,3 +490,24 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 1. **Production deploy of #152, #153, #156, #158, #160, #162 and #164.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. Public dev at https://dev.openpride.run is now responding (health OK at `523e9aa589e8`), so the 502 is resolved.
 3. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 16. Execution Handoff — Pending · 2026-12-10 (pass 9, 17:40–20:30 UTC)
+
+### Completed (on dev as `83f9627072bd`; migration `0032_event_published_at.sql` applied and backfilled; production pending the migration deploy path)
+- **§3.2/§3.6 publication cursor (#166):**
+  - New `events.published_at` column, set by a trigger the first time an event becomes published and backfilled from `created_at`.
+  - Saved-search delivery now uses it as its cursor. A draft created before a search was saved and published afterwards now produces exactly one private update, including with concurrent runs and a retry. An event published before the search does not.
+- **§3.4 unserved-city queue (#167):**
+  - Admin-only `GET /api/v1/admin/unserved-cities` (`no-store`) and an **Unserved cities** admin tab (en, pt-PT, es).
+  - Demand counts distinct real, non-suspended members with analytics consent and an active city-scoped saved search. Counts are bucketed down to multiples of k=5, and cities below k are omitted entirely.
+  - Each city is compared with its public, non-stale 30-day supply against the launch gate; cities that pass are hidden. It links to the launch studio. Identities are never returned.
+- **Attendance race fix (#167):** two concurrent first option choices by one member now answer 409 `stale` instead of a 500 from the unique violation. This was the root cause of the flaky `attendance.db.test.ts` (2 failures in 5 runs before, 0 in 8 after).
+- **Tests:** saved-searches 5/5 (new publication-cursor test) and new `unserved-cities.db.test.ts`. Suite 193/193; CI green.
+
+### Not yet in this slice
+- §3.4 still needs the organizer side: a source or poster suggestion shown next to the editable draft with conflict and duplicate flags. The admin queue also does not yet show source health, rights expiry, held items, corrections, job failures or rollback in one view; these exist as separate admin tabs.
+- §3.5 (Concierge plan, preview and receipt), §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#167.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
