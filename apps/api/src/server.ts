@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config, isProd } from './config.ts';
 import { deriveFormat, optionsFor } from './lib/attendance.ts';
-import { one, pool, q } from './db.ts';
+import { isTransientConnect, one, pool, q } from './db.ts';
 import { registerAuth } from './auth.ts';
 import { authRoutes } from './routes/auth.ts';
 import { publicRoutes } from './routes/public.ts';
@@ -115,6 +115,11 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   app.setErrorHandler((err: any, req, reply) => {
+    // Database refused new connections even after retries: a temporary capacity problem, not a bug in this request.
+    if (isTransientConnect(err)) {
+      req.log.error({ err: { message: err.message, code: err.code } }, 'db_unavailable');
+      return reply.code(503).header('Retry-After', '5').send({ error: 'service_busy' });
+    }
     const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
     if (status >= 500) req.log.error({ err: { message: err.message, code: err.code } }, 'request_failed');
     reply.code(status).send({ error: status >= 500 ? 'server_error' : (err.code ?? 'bad_request') });
