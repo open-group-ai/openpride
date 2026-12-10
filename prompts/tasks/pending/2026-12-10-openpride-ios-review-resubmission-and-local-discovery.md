@@ -315,3 +315,38 @@ Read [group instructions](https://github.com/open-group-ai/prompts/blob/main/AGE
 ### Still outstanding
 - §2: the URL-policy corpus, deterministic dev fixtures (including the rolling Porto, online, hybrid and series events in QA-20261210-OP-WEB-005), nested organization visibility, and native report/block/deletion checks.
 - §3–§5.
+
+## 11. Execution Handoff — Pending · 2026-12-10 (pass 4, 14:05–14:25 UTC)
+
+Status: **PENDING**. Link policy v2 shipped to dev. Production and the iOS work are still blocked as described in §10.
+
+### Completed (openpride #156; on dev as `f078df7e8391`; production pending the migration deploy path)
+- **Shared link policy v2** (`packages/shared/src/linkPolicy.ts`, `LINK_POLICY_VERSION = 2`):
+  - New reason `non_public_host`, which rejects:
+    - IPv4 and IPv6 literals, including the integer, hex and short forms that WHATWG normalises
+    - single-label hosts
+    - reserved or internal suffixes: localhost, local, internal, intranet, lan, home, corp, home.arpa, test, invalid, example, onion, arpa
+    - the non-production hosts dev, staging and qa `.openpride.run`
+  - `linkPolicy.vectors.json` has 29 new vectors and is the corpus that the Swift, Kotlin and MV3 clients must port.
+- **Enforcement before storage:**
+  - The new `publicUrl()` zod helper is applied to event `ticketUrl` and `sourceUrl`, the organization `website` fields, the `organize_event` workflow URL and the `events.extract_draft` tool input.
+  - Organize routes return an explained 422 `{error: meeting_link | url_not_public, field, hint}`.
+  - i18n `errors.url_not_public` added in en, pt-PT and es.
+- **Enforcement before fetch and model:**
+  - `extractEventDraft` and `fetchPublicText` refuse before any outbound request or model call.
+  - Every redirect is re-checked; fetches are https-only and must stay public.
+- **Test:** `apps/api/test/link-policy-enforcement.db.test.ts`. Eight refused URLs make no outbound request and produce no draft; the organization website and event ticket URL return 422 and nothing is stored. Local suite 177/178 (the remaining failure is the known extract-tz failure, which passes in CI); CI green.
+- **Dev verification:** health is `f078df7e8391`, checked locally on `ogp` because public dev is still 502 (§10 Blocked 2).
+
+### Blocked (unchanged from §10)
+1. **Production deploy of #152, #153 and #156.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`, or for SSH access to it. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001:** the physical devices must be unlocked, connected and trusted, and TestFlight accepted.
+
+### Still outstanding
+- §2:
+  - deterministic dev fixtures: the rolling Porto, online, hybrid, series and cancellation events (QA-20261210-OP-WEB-005)
+  - nested organization visibility
+  - native report, block and deletion checks
+  - porting vectors v2 to the iOS, Android and extension repositories
+- §3–§5.
