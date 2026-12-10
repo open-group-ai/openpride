@@ -204,6 +204,8 @@ export const pt = {
     "csrf": "A sessão expirou. Recarrega a página e tenta novamente.",
     "bad_origin": "Pedido bloqueado por segurança. Recarrega a página.",
     "rate_limited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
+    "rate_limited_seconds": "Demasiados pedidos. Tenta novamente daqui a {n} segundos.",
+    "rate_limited_minutes": "Demasiados pedidos. Tenta novamente daqui a cerca de {n} minutos.",
     "suspended": "Esta conta está suspensa. Consulta as tuas decisões de moderação ou contacta-nos.",
     "invalid_credentials": "Email ou palavra-passe incorretos.",
     "email_in_use": "Já existe uma conta com este email. Inicia sessão.",
