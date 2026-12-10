@@ -1677,6 +1677,7 @@ export const en: Messages = {
       "run": "Fill in draft",
       "working": "Reading…",
       "applied": "Draft filled in. Review the highlighted fields.",
+      "fromCapture": "Your saved link was loaded into the form. Nothing has been saved or published — check the marked fields, then save the draft.",
       "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published — review it and save when ready.",
       "reviewTitle": "Review required",
       "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published.",
@@ -3451,6 +3452,11 @@ export const en: Messages = {
     }
   },
   "capture": {
+    "organize": {
+      "title": "Do you organize this event?",
+      "body": "Start a public draft from this link. Only the event details and the link are used — never your notes. You review every field, see possible duplicates, and publish only when you choose.",
+      "cta": "Start an organizer draft"
+    },
     "eyebrow": "Save from a link",
     "title": "Save an event you found",
     "lead": "Paste or share a public event link. We check the source, then you can save it to a private plan.",

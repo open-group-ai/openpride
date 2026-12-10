@@ -40,7 +40,7 @@ const API_TO_FORM: Record<string, FKey> = {
 /** AI draft (snake_case) → form key. */
 const DRAFT_TO_FORM: Record<string, FKey> = {
   title: 'title', summary: 'summary', category: 'category', starts_at: 'start', ends_at: 'end', timezone: 'timezone', venue_name: 'venueName', city: 'city',
-  country: 'country', is_free: 'isFree', cost_min: 'costMin', currency: 'currency', ticket_url: 'ticketUrl', accessibility: 'accessibility', age_suitability: 'ageSuitability',
+  country: 'country', is_free: 'isFree', cost_min: 'costMin', currency: 'currency', ticket_url: 'ticketUrl', accessibility: 'accessibility', age_suitability: 'ageSuitability', source_url: 'sourceUrl',
 };
 const ERR_FIELDS = ['title', 'summary', 'description', 'category', 'start', 'end', 'timezone', 'city', 'country', 'costMin', 'costMax', 'currency', 'capacity', 'ticketUrl', 'sourceUrl', 'imageUrl', 'imageAlt', 'languages', 'venueName', 'addressPrivate'];
 
@@ -227,7 +227,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
   const handoff = useRef(false);
   useEffect(() => {
     if (eventId || handoff.current) return;
-    const st = location.state as { workflowDraft?: unknown; uncertain?: unknown } | null;
+    const st = location.state as { workflowDraft?: unknown; uncertain?: unknown; from?: unknown } | null;
     const raw = st?.workflowDraft;
     if (!raw || typeof raw !== 'object') return;
     handoff.current = true;
@@ -238,7 +238,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
       else if (k === 'accessibility' && Array.isArray(v)) d[k] = v.filter((x) => typeof x === 'string');
     }
     const unc = Array.isArray(st?.uncertain) ? (st!.uncertain as unknown[]).filter((x): x is string => typeof x === 'string') : [];
-    applyDraft(d, unc, t('organize.extract.fromWorkflow'));
+    applyDraft(d, unc, t(st?.from === 'capture' ? 'organize.extract.fromCapture' : 'organize.extract.fromWorkflow'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
 

@@ -1677,6 +1677,7 @@ export const es: Messages = {
       "run": "Rellenar borrador",
       "working": "Leyendo…",
       "applied": "Borrador rellenado. Revisa los campos marcados.",
+      "fromCapture": "Tu enlace guardado se cargó en el formulario. No se ha guardado ni publicado nada: revisa los campos marcados y guarda el borrador.",
       "fromWorkflow": "Borrador del Concierge cargado en el formulario. No se ha guardado ni publicado nada: revísalo y guárdalo cuando quieras.",
       "reviewTitle": "Revisión obligatoria",
       "reviewBody": "La IA no está segura de {n} {n|campo|campos}, marcados en amarillo. Confírmalos antes de guardar. No se ha publicado nada.",
@@ -3451,6 +3452,11 @@ export const es: Messages = {
     }
   },
   "capture": {
+    "organize": {
+      "title": "¿Organizas este evento?",
+      "body": "Crea un borrador público a partir de este enlace. Solo se usan los datos del evento y el enlace, nunca tus notas. Revisas cada campo, ves posibles duplicados y publicas solo cuando decidas.",
+      "cta": "Crear borrador de organizador"
+    },
     "eyebrow": "Guardar desde un enlace",
     "title": "Guarda un evento que encontraste",
     "lead": "Pega o comparte el enlace público de un evento. Comprobamos la fuente y puedes guardarlo en un plan privado.",

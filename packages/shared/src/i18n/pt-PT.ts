@@ -1675,6 +1675,7 @@ export const pt = {
       "run": "Preencher rascunho",
       "working": "A ler…",
       "applied": "Rascunho preenchido. Revê os campos assinalados.",
+      "fromCapture": "A sua ligação guardada foi carregada no formulário. Nada foi guardado nem publicado — verifique os campos assinalados e guarde o rascunho.",
       "fromWorkflow": "Rascunho do Concierge carregado no formulário. Nada foi guardado nem publicado — revê e guarda quando quiseres.",
       "reviewTitle": "Revisão obrigatória",
       "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado.",
@@ -3449,6 +3450,11 @@ export const pt = {
     }
   },
   "capture": {
+    "organize": {
+      "title": "Organiza este evento?",
+      "body": "Crie um rascunho público a partir desta ligação. Só são usados os detalhes do evento e a ligação — nunca as suas notas. Revê cada campo, vê possíveis duplicados e só publica quando decidir.",
+      "cta": "Criar rascunho de organizador"
+    },
     "eyebrow": "Guardar a partir de um link",
     "title": "Guardar um evento que encontraste",
     "lead": "Cola ou partilha o link público de um evento. Verificamos a fonte e podes guardá-lo num plano privado.",
