@@ -350,3 +350,42 @@ Status: **PENDING**. Link policy v2 shipped to dev. Production and the iOS work 
   - native report, block and deletion checks
   - porting vectors v2 to the iOS, Android and extension repositories
 - §3–§5.
+
+## 12. Execution Handoff — Pending · 2026-12-10 (pass 5, 14:25–14:50 UTC)
+
+Status: **PENDING**. Deterministic dev fixtures shipped to dev. Production and the iOS work are still blocked as described in §10 and §11.
+
+### Completed (openpride #158; on dev as `ded4b377813f`; production pending the migration deploy path)
+- **Fixtures** (`apps/api/src/lib/devFixtures.ts`). Every row is `is_demo`, keyed by a stable slug or email, and upserted in place. The set:
+  - Lisbon: a walk-in event (free) and a workshop (€12)
+  - Porto: a meetup (€5)
+  - an online-only talk (no city or venue)
+  - a three-occurrence hybrid series (`event_series` key `dev-fixture:hybrid-circle`; in person €3 plus a free online option)
+  - a cancelled event (its option is cancelled too)
+  - two fixture authors, each with a visible post in the public group `fx-lisboa-community`
+- **Behaviour:**
+  - Dates are recomputed from today in Lisbon at fixed local hours on every run.
+  - An advisory lock serialises concurrent runs.
+  - Nothing is deleted, so member choices, RSVPs and per-run QA records survive.
+  - Fixtures are refused in production.
+- **Keeping them current:** the worker job `dev_fixtures` runs outside production only, at worker start (so on every deploy) and every 6 hours. It is not in the production schedule or health view.
+- **Prerequisite check:** `GET /api/v1/dev/fixtures` exists outside production only. It returns `{ready, missing[], events[{slug,id,startsAt}], group}`. UI tests (web, iOS `AttendOptionsUITests`) should assert `ready` before launching.
+- **Tests:** `apps/api/test/dev-fixtures.db.test.ts` covers coverage, concurrent idempotence, rolling dates, kept member choices and the endpoint. The test removes its fixtures afterwards because the test database is shared. Local suite 181/181; CI green.
+- **Dev verification (on `ogp`, 127.0.0.1:29911):**
+  - The endpoint reports `ready: true`.
+  - All Lisbon, Porto, hybrid and cancelled fixtures are listed, with both posts visible.
+  - `fx-online-talk` appears for clients sending `x-op-geo: optional` with format `online`; the hybrid series has format `hybrid`.
+  - Older clients without that header do not see the online-only event, by design (0026).
+
+### Blocked (unchanged)
+1. **Production deploy of #152, #153, #156 and #158.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001 and the iOS private-choice rerun (QA-20261210-OP-IOS-001):** these need the physical devices or Mac48 simulator access. The fixture prerequisite is now in place.
+
+### Still outstanding
+- §2:
+  - nested organization visibility
+  - native report, block and deletion checks
+  - porting link-policy vectors v2 to the iOS, Android and extension repositories
+  - pointing the iOS UI tests at `/api/v1/dev/fixtures` (iOS repository)
+- §3–§5.
