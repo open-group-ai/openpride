@@ -122,6 +122,12 @@ export async function reviewNews(opts: { limit?: number; dryRun?: boolean; class
         // Gateway errors (including the intermittent 422 seen in prod) are transient: the item stays pending and retries.
         // After MAX_ATTEMPTS failures it goes to the editor queue; after MAX_CONSECUTIVE failures in a pass we stop calling.
         const msg = String(e?.message ?? 'error').slice(0, 60);
+        // The gateway refusing the item itself for a general audience is a content verdict, not an outage: hold for editors.
+        if (/adult_content_refused/.test(msg)) {
+          out.held++; note('hold', 'classifier:adult_content_refused');
+          if (!opts.dryRun) await hold(it, 'classifier:adult_content_refused', opts.runId);
+          continue;
+        }
         failures++;
         if (opts.dryRun) { out.deferred++; note('pending', `classifier_error:${msg}`); }
         else {
