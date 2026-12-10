@@ -108,19 +108,22 @@ test('backfill re-reviews legacy published items: dry run writes nothing, apply 
     await pool.query(`UPDATE news_items SET summary = 'Legacy summary', reviewed_at = NULL WHERE id = $1`, [id]); return id;
   };
   await pool.query(`UPDATE news_items SET reviewed_at = now() WHERE reviewed_at IS NULL`); // scope this test to its own legacy rows
+  const nosum = await item(sourceA, 'b0', `Legacy item without summary ${tag}`, `https://them.test/b0-${tag}-legacy`, '2026-12-08T10:00:00Z', 'published');
+  await pool.query('UPDATE news_items SET reviewed_at = NULL WHERE id = $1', [nosum]);
   const x = await leg(sourceC, 'b1', `Ranking 17 sexy pics ${tag}`, `https://out.test/b-${tag}-sexy-pics`);
   const a = await leg(sourceA, 'b2', `9 celebrities ${tag} you might not know are pansexual`, `https://them.test/celebrity/pansexual-${tag}-celebrities`);
   const b = await leg(sourceC, 'b3', `9 celebrities ${tag} you might not know are pansexual`, `https://out.test/celebs/pansexual-${tag}-celebrities`);
   const never = async () => { throw new Error('must not call classifier'); };
   const dry = await news.reviewNews({ statuses: ['published'], unreviewedOnly: true, dryRun: true, classify: never, limit: 50 });
-  assert.deepEqual([dry.examined, dry.held, dry.duplicates, dry.published], [3, 1, 1, 1]);
+  assert.deepEqual([dry.examined, dry.held, dry.duplicates, dry.published, dry.deferred], [4, 1, 1, 2, 0]);
   assert.equal((await status(x)).status, 'published', 'dry run leaves exposure unchanged');
   const run1 = await news.reviewNews({ statuses: ['published'], unreviewedOnly: true, classify: never, limit: 2, runId: 'bf-test' });
   const run2 = await news.reviewNews({ statuses: ['published'], unreviewedOnly: true, classify: never, limit: 50, runId: 'bf-test' });
-  assert.equal(run1.examined + run2.examined, 3, 'restartable batches cover each item once');
+  assert.equal(run1.examined + run2.examined, 4, 'restartable batches cover each item once');
+  assert.equal((await status(nosum)).status, 'published');
   assert.equal((await news.reviewNews({ statuses: ['published'], unreviewedOnly: true, classify: never, limit: 50 })).examined, 0);
   assert.equal((await status(x)).status, 'review');
   assert.equal([(await status(a)).duplicate_of, (await status(b)).duplicate_of].filter(Boolean).length, 1);
   const runs = (await pool.query(`SELECT count(*)::int AS n FROM news_decisions WHERE run_id = 'bf-test'`)).rows[0].n;
-  assert.equal(runs, 3);
+  assert.equal(runs, 4);
 });
