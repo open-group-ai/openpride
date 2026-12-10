@@ -256,6 +256,42 @@ export function organizeRoutes(app: FastifyInstance) {
     await audit(u.id, 'event.created', { kind: 'event', id: e.id });
     return e;
   });
+  /**
+   * §3.4 Duplicate review before an organizer creates a draft from a suggested source or poster. Candidates are public
+   * published events, plus drafts the caller can already edit, starting within 36 hours of the proposed start and either
+   * sharing the same source or ticket link or having the same accent- and case-folded title (or one containing the other).
+   * Other people's drafts are never revealed. Read-only; the organizer decides.
+   */
+  app.post('/api/v1/organize/duplicates', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    reply.header('cache-control', 'private, no-store');
+    const p = z.object({
+      title: z.string().trim().min(3).max(200), startsAt: z.string().datetime({ offset: true }),
+      sourceUrl: z.string().url().max(500).nullish(), ticketUrl: z.string().url().max(500).nullish(), excludeId: z.string().uuid().nullish(),
+    }).strict().safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!(await rateLimit(`dupes:${u.id}`, 120, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const links = [p.data.sourceUrl, p.data.ticketUrl].filter((x): x is string => !!x).map((x) => x.replace(/\/+$/, '').toLowerCase());
+    const rows = await q<{ id: string; slug: string; title: string; starts_at: string; city: string | null; status: string; mine: boolean; same_link: boolean }>(`
+      SELECT e.id, e.slug, e.title, e.starts_at, e.city, e.status,
+             (e.created_by = $1 OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = $1 AND m.role = ANY($6::text[]))) AS mine,
+             (lower(rtrim(coalesce(e.source_url, ''), '/')) = ANY($5::text[]) OR lower(rtrim(coalesce(e.ticket_url, ''), '/')) = ANY($5::text[])) AS same_link
+      FROM events e
+      WHERE e.starts_at BETWEEN $3::timestamptz - interval '36 hours' AND $3::timestamptz + interval '36 hours'
+        AND ($4::uuid IS NULL OR e.id <> $4::uuid)
+        AND (
+          (e.status IN ('published', 'cancelled') AND e.visibility = 'public')
+          OR (e.status = 'draft' AND (e.created_by = $1 OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = $1 AND m.role = ANY($6::text[]))))
+        )
+        AND (
+          lower(rtrim(coalesce(e.source_url, ''), '/')) = ANY($5::text[]) OR lower(rtrim(coalesce(e.ticket_url, ''), '/')) = ANY($5::text[])
+          OR op_fold(e.title) = op_fold($2) OR strpos(op_fold(e.title), op_fold($2)) > 0 OR strpos(op_fold($2), op_fold(e.title)) > 0
+        )
+      ORDER BY same_link DESC, abs(extract(epoch FROM e.starts_at - $3::timestamptz)) LIMIT 5`,
+      [u.id, p.data.title, p.data.startsAt, p.data.excludeId ?? null, links, ORG_EDIT]);
+    return { candidates: rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, startsAt: r.starts_at, city: r.city, status: r.status, mine: r.mine, sameLink: r.same_link })) };
+  });
+
   app.put('/api/v1/organize/events/:id', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
