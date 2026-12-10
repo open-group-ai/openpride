@@ -543,3 +543,25 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 ### Blocked (unchanged)
 1. **Production deploy of #152–#170.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 18. Execution Handoff — Pending · 2026-12-10 (pass 11, 22:45–23:40 UTC)
+
+### Completed (openpride #171; on dev as `240f173e5f48`; production pending the migration deploy path)
+- **§3.4 suggested source → organizer draft.** A member's saved link (a capture) now has a card, "Do you organize this event?", which opens the existing organizer form prefilled.
+  - Only the structured details and the source link are handed over. The member's private notes never are.
+  - A start time the member typed without an offset is read in the event's zone, so it does not shift with the browser's zone.
+  - Facts without structured page evidence (start, zone, venue, city, price) are marked "check this".
+  - The organizer then goes through the normal review: every field is editable, the pass 10 duplicate review runs before the draft is saved, and publication is a separate, explicit step.
+  - The card is hidden for cancelled sources and for links that already match a listed event.
+  - Copy is in en, pt-PT and es.
+- **Checks:**
+  - Local Playwright run with the browser in Europe/Lisbon and the event in America/New_York: the start stayed 20:00 in the event's zone, the source link was carried over, five fields were marked to check, notes did not appear and there were no console errors.
+  - Suite 194/194; CI and CodeQL green. The dev bundle contains the new card.
+
+### Not yet in this slice
+- A combined admin operations view (source health, rights expiry, held items, corrections, job failures, rollback). These are separate admin tabs today.
+- §3.5 (Concierge plan, preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#171.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
