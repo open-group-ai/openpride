@@ -279,3 +279,39 @@ Read [group instructions](https://github.com/open-group-ai/prompts/blob/main/AGE
 
 ### Next actions
 §3.1 empty-search recovery on Home and Discover, then the URL-policy corpus, then the fixtures.
+
+## 10. Execution Handoff — Pending · 2026-12-10 (pass 3, 13:35–14:05 UTC)
+
+**Outcome.** Two more fixes are merged to `main` (#152, #153; release PR #154) and verified on dev at `aa0f496643e2`. Neither is live in production yet: OpenPride production moved to `prod-n-r` (51.79.96.92) at about 13:52 UTC under [the production migration task](https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/active/2026-12-10-non-adult-production-migration-by-app-name.md), and this account has no SSH access to that host. Production serves `230e491d5e17` (everything up to pass 2). OP-IOS-001 is still blocked on the physical devices.
+
+### Completed (merged to main; on dev; production pending the migration deploy path)
+- **Concierge layout (rest of QA-20261209-OP-WEB-002) and QA-20261210-OP-WEB-005.**
+  - The confirmation card has a single visible legend; it previously had a hidden legend plus a visible `p`, so the heading was read twice.
+  - The auto-scroll target has a bottom scroll margin, so the newest card's Confirm, "No thanks" and checkboxes clear the sticky composer and the mobile tab bar.
+  - `html { scroll-padding-top }` keeps focused or scrolled-to items, such as the mode tabs, below the sticky header.
+  - `/plans` redirects to `/me/plans` and `/passport` to `/me/passport`, keeping the query string.
+  - **Evidence:** a scripted geometry check with a mocked API (nothing is sent) measured the old dev build at: composer covers 2 controls, the heading appears twice, the header covers the tabs, and no redirects. On dev `6435c7b77b75` and later, at 390×844 and 1280×800: 0 covered, 1 heading, tabs clear, both redirects work.
+- **Dev Lisbon 500 traced (10 Dec, 10:30–10:37 UTC).**
+  - `GET /api/v1/cities/lisboa` (`req-8x`) failed with Postgres `53300` ("remaining connection slots are reserved"). The shared cluster (`max_connections` 400; about 309 in use at 13:40 UTC; about 70 apps) was out of slots. OpenPride itself holds about 3.
+  - The same error hit dev 4 times and prod once between 8 and 10 December. It was not a city-availability problem; an unavailable city returns an honest 404.
+  - **Fix:**
+    - A refused connection open is retried with backoff (50/200/600 ms). The statement never ran, so this is safe for reads and writes.
+    - If refusals persist, the API returns `503 {error: service_busy}` with `Retry-After: 5` instead of a 500.
+    - Idle connections are released after 10 s.
+    - The web client retries reads once and shows a localized message.
+  - Tests: `db-resilience.db.test.ts` (3) and a 503 case in `rate-limit-csrf.db.test.ts`.
+  - **Infrastructure follow-up for the cluster owner:** the shared Postgres is close to capacity. Raise `max_connections` or add a pooler such as PgBouncer.
+
+### Production deploy incident (no impact)
+- At 13:53 UTC, `deploy.sh prod` (still pointed at `ogp`, 51.77.85.58) ran about one minute after the cutover.
+- On the old host it staged a release directory and ran `migrate.js`. There were no pending migrations, so nothing changed. It did not switch `current` or start anything: the old units were already stopped and disabled.
+- The staged directory `20261210135310-a958f96d3433` was removed afterwards. Production on the new host was untouched.
+
+### Blocked
+1. **Production deploy of #152 and #153.** This waits for the migration task to re-point OpenPride's normal deploy path (`deploy/deploy.sh` `HOST`) to `prod-n-r`, or for SSH access to `prod-n-r`. Do not deploy to `ogp` again.
+2. **Public dev returns 502.** The migration proxy on `ogp` forwards `dev.openpride.run` to 51.79.96.92. The dev API is healthy locally on `ogp` (127.0.0.1:29911, `aa0f496643e2`). The migration owner should route dev back to the local upstream, or decide where dev lives.
+3. **OP-IOS-001:** the physical devices, as in §8.
+
+### Still outstanding
+- §2: the URL-policy corpus, deterministic dev fixtures (including the rolling Porto, online, hybrid and series events in QA-20261210-OP-WEB-005), nested organization visibility, and native report/block/deletion checks.
+- §3–§5.
