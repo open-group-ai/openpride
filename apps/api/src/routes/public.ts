@@ -181,14 +181,22 @@ export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/news/:id', async (req, reply) => {
     const { id } = req.params as { id: string };
     if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
-    const n = await one(`SELECT n.id, n.url, n.title, n.published_at, n.language, n.region, n.topics, n.kind, n.excerpt, n.summary, n.summary_translations, n.status, n.updated_at, n.cluster_key,
+    const n = await one(`SELECT n.id, n.url, n.title, n.published_at, n.language, n.region, n.topics, n.kind, n.excerpt, n.summary, n.summary_translations, n.status, n.updated_at, n.cluster_key, n.duplicate_of,
       s.name AS source_name, s.homepage AS source_homepage, s.owner AS source_owner, s.access_method FROM news_items n JOIN news_sources s ON s.id = n.source_id
       WHERE n.id = $1 AND n.status IN ('published','retracted') AND s.review_status = 'approved'`, [id]);
     if (!n) return reply.code(404).send({ error: 'not_found' });
     const corrections = await q('SELECT note, kind, created_at FROM news_corrections WHERE item_id = $1 ORDER BY created_at', [id]);
+    // Alternative sources: the same syndicated story elsewhere (lead and its copies). Only published items from approved sources.
+    const lead = n.duplicate_of ?? n.id;
+    const alternatives = await q(`SELECT n2.id, n2.title, n2.url, s.name AS source_name, n2.published_at FROM news_items n2 JOIN news_sources s ON s.id = n2.source_id
+      WHERE (n2.id = $1 OR n2.duplicate_of = $1) AND n2.id <> $2 AND n2.status = 'published' AND s.review_status = 'approved' ORDER BY n2.published_at, n2.id LIMIT 10`, [lead, id]);
     const related = n.cluster_key ? await q(`SELECT n2.id, n2.title, s.name AS source_name, n2.published_at FROM news_items n2 JOIN news_sources s ON s.id = n2.source_id
-      WHERE n2.cluster_key = $1 AND n2.id <> $2 AND n2.status = 'published' LIMIT 5`, [n.cluster_key, id]) : [];
-    return { news: n, corrections, related };
+      WHERE n2.cluster_key = $1 AND n2.id <> $2 AND n2.id <> $3 AND n2.status = 'published' AND n2.duplicate_of IS NULL AND s.review_status = 'approved' LIMIT 5`, [n.cluster_key, id, lead]) : [];
+    const { duplicate_of, ...pub } = n;
+    // Older web/iOS/Android clients render `related` as "the same story from other sources": include the alternatives there too.
+    const seen = new Set<string>();
+    const merged = [...alternatives.map(({ url, ...r }: any) => r), ...related].filter((r: any) => !seen.has(r.id) && seen.add(r.id)).slice(0, 10);
+    return { news: { ...pub, lead_id: duplicate_of ?? null }, corrections, related: merged, alternatives };
   });
   app.get('/api/v1/news-sources', async () => ({
     sources: await q(`SELECT id, name, owner, homepage, type, geography, language, topics, default_kind, reliability_notes, access_method, last_fetched_at,

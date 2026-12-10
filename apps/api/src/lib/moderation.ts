@@ -70,7 +70,13 @@ export async function applyHide(kind: string, id: string, hide: boolean, restore
     return { visibility: prev?.visibility ?? 'public' };
   }
   if (kind === 'organization') { await pool.query(`UPDATE organizations SET hidden_at = ${hide ? 'now()' : 'NULL'} WHERE id::text = $1`, [id]); return {}; }
-  if (kind === 'news') { await pool.query(`UPDATE news_items SET status = ${hide ? `'review'` : `'published'`} WHERE id::text = $1`, [id]); return {}; }
+  if (kind === 'news') {
+    const r = await pool.query(`UPDATE news_items n SET status = ${hide ? `'review'` : `'published'`}, hold_reason = ${hide ? `'moderation'` : 'NULL'}, reviewed_at = now()
+      FROM (SELECT id, status AS prior FROM news_items WHERE id::text = $1 FOR UPDATE) p WHERE n.id = p.id RETURNING n.id, p.prior`, [id]);
+    if (r.rows[0]) await pool.query('INSERT INTO news_decisions(item_id, decision, reason, actor, prior_status) VALUES ($1,$2,$3,$4,$5)',
+      [r.rows[0].id, hide ? 'hold' : 'restore', 'moderation', 'moderation', r.rows[0].prior]);
+    return {};
+  }
   if (kind === 'user') { await pool.query(`UPDATE users SET suspended_at = ${hide ? 'now()' : 'NULL'} WHERE id::text = $1`, [id]); return {}; }
   return false;
 }

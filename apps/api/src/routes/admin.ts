@@ -7,7 +7,7 @@ import { requireRole } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
 import { isUuid } from '../lib/security.ts';
 import { checkIntegrations, listIntegrations, syncOpenPartyEvents } from '../lib/integrations.ts';
-import { ingestSource } from '../lib/news.ts';
+import { ingestSource, recordDecision } from '../lib/news.ts';
 import { config } from '../config.ts';
 import { resetInferenceFlagCache } from '../ai/gateway.ts';
 import { readSource, missingFields, type Draft } from '../lib/capture.ts';
@@ -265,8 +265,9 @@ export function adminRoutes(app: FastifyInstance) {
   app.get('/api/v1/admin/news/items', async (req, reply) => {
     if (!requireRole(req, reply, 'editor')) return;
     const status = ((req.query as any).status ?? 'review') as string;
-    return { items: await q(`SELECT i.id, i.title, i.url, i.published_at, i.status, i.sensitive, i.summary, i.excerpt, i.kind, i.topics, s.name AS source_name
-      FROM news_items i JOIN news_sources s ON s.id = i.source_id WHERE i.status = $1 ORDER BY i.published_at DESC LIMIT 100`, [['published', 'review', 'retracted'].includes(status) ? status : 'review']) };
+    return { items: await q(`SELECT i.id, i.title, i.url, i.published_at, i.status, i.sensitive, i.summary, i.excerpt, i.kind, i.topics, i.hold_reason, i.duplicate_of, i.reviewed_at, s.name AS source_name,
+        (SELECT json_agg(json_build_object('decision', d.decision, 'reason', d.reason, 'actor', d.actor, 'at', d.created_at) ORDER BY d.created_at DESC) FROM news_decisions d WHERE d.item_id = i.id) AS history
+      FROM news_items i JOIN news_sources s ON s.id = i.source_id WHERE i.status = $1 ORDER BY i.published_at DESC LIMIT 100`, [['pending', 'published', 'review', 'retracted'].includes(status) ? status : 'review']) };
   });
   app.patch('/api/v1/admin/news/items/:id', async (req, reply) => {
     const a = requireRole(req, reply, 'editor'); if (!a) return;
@@ -274,12 +275,18 @@ export function adminRoutes(app: FastifyInstance) {
     const p = z.object({ status: z.enum(['published', 'review', 'retracted']).optional(), summary: z.string().max(600).nullable().optional(),
       kind: z.enum(['reporting', 'opinion', 'official', 'community']).optional(), correction: z.string().trim().min(3).max(1000).optional() }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    await pool.query(`UPDATE news_items SET status = COALESCE($2, status), summary = CASE WHEN $3::boolean THEN $4 ELSE summary END,
+    const prior = await one<{ status: string }>('SELECT status FROM news_items WHERE id = $1', [id]);
+    if (!prior) return reply.code(404).send({ error: 'not_found' });
+    await pool.query(`UPDATE news_items SET status = COALESCE($2, status), hold_reason = CASE WHEN $2 = 'published' THEN NULL ELSE hold_reason END, reviewed_at = now(), summary = CASE WHEN $3::boolean THEN $4 ELSE summary END,
       summary_model = CASE WHEN $3::boolean THEN 'editor' ELSE summary_model END, kind = COALESCE($5, kind), updated_at = now() WHERE id = $1`,
       [id, p.data.status ?? null, p.data.summary !== undefined, p.data.summary ?? null, p.data.kind ?? null]);
     if (p.data.correction || p.data.status === 'retracted') {
       await pool.query('INSERT INTO news_corrections(item_id, note, kind, by_user) VALUES ($1,$2,$3,$4)',
         [id, p.data.correction ?? 'Removed by editors.', p.data.status === 'retracted' ? 'retraction' : 'correction', a.id]);
+    }
+    if (p.data.status && p.data.status !== prior.status) {
+      const decision = p.data.status === 'published' ? (prior.status === 'review' ? 'restore' : 'publish') : p.data.status === 'retracted' ? 'retract' : 'hold';
+      await recordDecision(id, decision, 'editor', prior.status, `user:${a.id}`);
     }
     await audit(a.id, 'news.item_edited', { kind: 'news', id }, { status: p.data.status }, 'admin');
     return { ok: true };

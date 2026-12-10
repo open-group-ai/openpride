@@ -91,7 +91,8 @@ export async function searchResources(opts: { q?: string; category?: string; geo
 
 export async function searchNews(opts: { q?: string; topic?: string; region?: string; kind?: string; limit?: number; offset?: number }) {
   const params: unknown[] = [];
-  const w = [`n.status IN ('published','retracted')`, `s.review_status = 'approved'`];
+  // One card per story: syndicated copies (duplicate_of) stay reachable from the lead's detail as alternative sources.
+  const w = [`n.status IN ('published','retracted')`, `s.review_status = 'approved'`, `n.duplicate_of IS NULL`];
   if (opts.q) { params.push(`%${opts.q}%`); w.push(`op_fold(n.title) LIKE op_fold($${params.length})`); }
   if (opts.topic) { params.push(opts.topic); w.push(`$${params.length} = ANY(n.topics)`); }
   if (opts.region) { params.push(opts.region); w.push(`n.region = $${params.length}`); }
@@ -99,7 +100,8 @@ export async function searchNews(opts: { q?: string; topic?: string; region?: st
   params.push(Math.min(opts.limit ?? 30, 100), opts.offset ?? 0);
   return q(`SELECT n.id, n.url, n.title, n.published_at, n.language, n.region, n.topics, n.kind, n.excerpt, n.summary, n.summary_translations,
                    n.status, n.updated_at, s.name AS source_name, s.homepage AS source_homepage,
-                   (SELECT count(*)::int FROM news_corrections c WHERE c.item_id = n.id) AS corrections
+                   (SELECT count(*)::int FROM news_corrections c WHERE c.item_id = n.id) AS corrections,
+                   (SELECT count(*)::int FROM news_items d JOIN news_sources ds ON ds.id = d.source_id WHERE d.duplicate_of = n.id AND d.status = 'published' AND ds.review_status = 'approved') AS alternative_sources
               FROM news_items n JOIN news_sources s ON s.id = n.source_id
              WHERE ${w.join(' AND ')} ORDER BY n.published_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
 }
