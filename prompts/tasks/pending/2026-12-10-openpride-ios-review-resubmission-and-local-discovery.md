@@ -526,7 +526,7 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
     - Other people's drafts are never revealed. The request schema is strict, rate-limited and `no-store`.
   - **Duplicate review before saving.** Saving a new draft first lists likely duplicates, linking to the public event or to the organizer's own draft. Saving then needs an explicit "It is a different event — save the draft". Publication remains a separate, explicit step.
   - Copy is in en, pt-PT and es.
-- **CodeQL follow-up (this PR):** trailing-slash stripping on user input no longer uses a regex.
+- **CodeQL follow-up (#170, closes alert 74):** trailing-slash stripping on user input no longer uses a regex.
 - **Tests:**
   - New `organize-duplicates.db.test.ts`. Suite 194/194.
   - Scripted browser check: a local build at 390×844 with a stubbed extraction.
