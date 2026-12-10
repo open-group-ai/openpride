@@ -84,6 +84,7 @@ export async function recordDecision(itemId: string, decision: string, reason: s
 }
 
 type Classifier = typeof summarizeNews;
+const MAX_ATTEMPTS = 5; const MAX_CONSECUTIVE = 3;
 export type ReviewOutcome = { published: number; held: number; duplicates: number; deferred: number; examined: number };
 
 /**
@@ -102,7 +103,7 @@ export async function reviewNews(opts: { limit?: number; dryRun?: boolean; class
                           ${opts.unreviewedOnly ? 'AND reviewed_at IS NULL' : ''} ORDER BY published_at ASC, id LIMIT $2`, [statuses, Math.min(opts.limit ?? 40, 500)]);
   const dryDuplicates = new Set<string>();
   const out = { published: 0, held: 0, duplicates: 0, deferred: 0, examined: items.length, decisions: [] as { id: string; title: string; decision: string; reason: string }[] };
-  let gatewayDown = false;
+  let gatewayDown = false; let failures = 0;
   for (const it of items) {
     const note = (decision: string, reason: string) => out.decisions.push({ id: it.id, title: it.title, decision, reason });
     const pre = screenNews({ title: it.title, excerpt: it.excerpt, url: it.url });
@@ -118,15 +119,20 @@ export async function reviewNews(opts: { limit?: number; dryRun?: boolean; class
       if (gatewayDown) { out.deferred++; note('pending', 'classifier_unavailable'); continue; }
       try { const s = await classify(it.title, it.excerpt, it.language); summary = s.summary; flags = s; }
       catch (e: any) {
-        const msg = String(e?.message ?? '');
-        // Outage, rate limit or missing config: stop calling, keep the rest pending. Anything item-specific (e.g. the gateway's
-        // content-rating 422 under content_rating=general, or an unusable answer) goes to the editor queue instead of retrying forever.
-        if (!msg || /^(http_(429|5\d\d)|timeout|network|not_configured|disabled|user_budget)$/.test(msg)) { gatewayDown = true; out.deferred++; note('pending', 'classifier_unavailable'); continue; }
-        const reason = `classifier_rejected:${msg.slice(0, 60)}`;
-        out.held++; note('hold', reason);
-        if (!opts.dryRun) await hold(it, reason, opts.runId);
+        // Gateway errors (including the intermittent 422 seen in prod) are transient: the item stays pending and retries.
+        // After MAX_ATTEMPTS failures it goes to the editor queue; after MAX_CONSECUTIVE failures in a pass we stop calling.
+        const msg = String(e?.message ?? 'error').slice(0, 60);
+        failures++;
+        if (opts.dryRun) { out.deferred++; note('pending', `classifier_error:${msg}`); }
+        else {
+          const r = await pool.query(`UPDATE news_items SET review_attempts = review_attempts + 1 WHERE id = $1 AND status = $2 RETURNING review_attempts`, [it.id, it.status]);
+          if ((r.rows[0]?.review_attempts ?? 0) >= MAX_ATTEMPTS) { out.held++; note('hold', `classifier_failed:${msg}`); await hold(it, `classifier_failed:${msg}`, opts.runId); }
+          else { out.deferred++; note('pending', `classifier_error:${msg}`); }
+        }
+        if (failures >= MAX_CONSECUTIVE || /^(not_configured|disabled|user_budget)$/.test(msg)) gatewayDown = true;
         continue;
       }
+      failures = 0;
     }
     if (flags.explicit || flags.ambiguous) {
       const reason = flags.explicit ? 'classifier:explicit' : 'classifier:ambiguous';
