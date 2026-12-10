@@ -3096,7 +3096,8 @@ export const en: Messages = {
       "notCancellable": "This run can no longer be cancelled.",
       "exhausted": "No attempts left. Start a new run.",
       "expired": "This offer has expired. Replan to get a fresh version.",
-      "mismatch": "The offer changed since you saw it. Nothing was saved; replan to review the current version."
+      "mismatch": "The offer changed since you saw it. Nothing was saved; replan to review the current version.",
+      "stale": "One or more events changed or were cancelled since this plan was made. Nothing was saved; start a new plan to use the latest details."
     },
     "state": {
       "planning": "Planning",
