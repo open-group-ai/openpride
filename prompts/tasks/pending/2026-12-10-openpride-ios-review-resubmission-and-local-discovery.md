@@ -389,3 +389,33 @@ Status: **PENDING**. Deterministic dev fixtures shipped to dev. Production and t
   - porting link-policy vectors v2 to the iOS, Android and extension repositories
   - pointing the iOS UI tests at `/api/v1/dev/fixtures` (iOS repository)
 - §3–§5.
+
+## 13. Execution Handoff — Pending · 2026-12-10 (pass 6, 14:50–15:05 UTC)
+
+Status: **PENDING**. Nested organization visibility fixed and on dev. Production and the iOS work are still blocked as described in §10–§12.
+
+### Completed (openpride #160; on dev as `dbcb77423e0c`; production pending the migration deploy path)
+- **Confirmed disclosures, now fixed:**
+  - The organization page listed moderation-hidden groups.
+  - The organization page listed online-only events to clients that cannot show them, which bypassed the 0026 compatibility rule.
+  - Global search group results included moderation-hidden groups.
+  - The server-rendered group share preview exposed a hidden group's name and description.
+- **Fix:**
+  - Organization page events now use the shared discovery filter through the new `EventFilters.orgId`: public visibility, published or cancelled, never demo in production, and online-only events only with `x-op-geo: optional`.
+  - Organization page groups exclude hidden groups, and demo groups in production.
+  - Search and the share preview exclude hidden groups.
+- **Test:** `apps/api/test/org-nested-visibility.db.test.ts` (3 tests) uses public, private, unlisted, draft and online-only events plus public, private and hidden groups, and checks that restoration works. On the old code it fails 2 of 3. Local suite 184/184; CI green.
+- **Membership states** (nonmember, pending, invited, removed, blocked, moderator, hidden and restored) were already covered by `group-membership.db.test.ts` (§9).
+- **Dev verification:** the `fx-collective` organization page lists its seven in-person and hybrid fixtures. `fx-online-talk` appears only with `x-op-geo: optional`.
+
+### Blocked (unchanged)
+1. **Production deploy of #152, #153, #156, #158 and #160.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001 and the iOS private-choice rerun:** these need the physical devices.
+
+### Still outstanding
+- §2:
+  - native report, block and deletion checks (iOS and Android repositories)
+  - porting link-policy vectors v2 to the iOS, Android and extension repositories
+  - pointing the iOS UI tests at `/api/v1/dev/fixtures`
+- §3–§5.
