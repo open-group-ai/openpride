@@ -419,3 +419,38 @@ Status: **PENDING**. Nested organization visibility fixed and on dev. Production
   - porting link-policy vectors v2 to the iOS, Android and extension repositories
   - pointing the iOS UI tests at `/api/v1/dev/fixtures`
 - §3–§5.
+
+## 14. Execution Handoff — Pending · 2026-12-10 (pass 7, 15:05–15:35 UTC)
+
+Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev. Production and the iOS work are still blocked as described in §10–§13.
+
+### Completed (openpride #162; on dev as `214d8802652a`; production pending the migration deploy path)
+- **API `GET /api/v1/events/recovery`** takes the same query as `/events` and is read-only.
+  - Returns `{total, options[{kind, count, patch}], kept[], resources}`.
+  - Each option changes exactly one condition: any upcoming date, add online sessions, any time of day, any category, without the search words, or any way to attend. `count` is the number of extra results that change would add.
+  - City, price (free or maxCost), accessibility, alcohol-free, family, age and language are never relaxed; they are listed in `kept`. Cancelled occurrences never count.
+  - For a known city it also returns the count of reviewed local resources.
+- **Discover (empty result):**
+  - The selected conditions stay visible as chips, with a compact reason.
+  - One primary action shows its preview count, followed by the other single changes and a note that the kept criteria stay as they are.
+  - It links to the city's reviewed resources.
+  - When no single change helps, it offers "Suggest a source" (`/capture`, which goes to review).
+  - Applying an option changes only that condition; Undo restores the previous search exactly.
+  - Online results stay in their own "remote" section.
+- **Home:** for a signed-in member whose city has nothing, it previews "Add online sessions (+n)" and the resources link.
+- **i18n:** en, pt-PT and es.
+- **Tests:** `apps/api/test/search-recovery.db.test.ts` (3 tests): one condition per option, price, safety and accessibility never relaxed, and cancelled occurrences excluded. Local suite 187/187; CI green.
+- **Dev API check:**
+  - Porto, sports, max €4 → no options, `kept: [city, maxCost]`, plus the resources link.
+  - Lisbon, culture, two-day window → any date +2, any category +1.
+- **Scripted browser check:** a local build on the test database with fixtures, 390×844. The primary action, apply (only `from` and `to` removed, one result shown) and Undo (the original URL restored exactly) all pass. A tunnel to `ogp` is not permitted, and public dev returns 502.
+
+### Not yet in this slice (§3.1 and onward)
+- The private availability alert needs §3.2 saved searches (an additive saved-search record, delivery key and jobs), which are not started.
+- Stale and uncertain facts are already marked on event cards. The recovery preview does not yet break counts down by freshness.
+- §3.3–§3.6, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152, #153, #156, #158, #160 and #162.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
