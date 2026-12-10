@@ -40,6 +40,9 @@ export const router = createBrowserRouter([
       { path: 'places/:slug', ...page(() => import('./pages/cities/PlaceDetail')) },
       { path: 'passport/shared/:token', ...page(() => import('./pages/PassportShared')) },
       { path: 'plan-invites/:token', ...page(() => import('./pages/PlanJoin')) },
+      // Intuitive short URLs (QA-20261210-OP-WEB-005): keep the query string, replace history so Back is not a loop.
+      { path: 'plans', loader: ({ request }) => redirect(`/me/plans${new URL(request.url).search}`) },
+      { path: 'passport', loader: ({ request }) => redirect(`/me/passport${new URL(request.url).search}`) },
       { path: 'plans/join/:token', loader: ({ params }) => redirect(`/plan-invites/${encodeURIComponent(params.token ?? '')}`) },
       { path: 'organizations', ...page(() => import('./pages/Organizations')) },
       { path: 'organizations/:slug', ...page(() => import('./pages/OrganizationDetail')) },

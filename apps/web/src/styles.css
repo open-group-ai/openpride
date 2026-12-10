@@ -76,7 +76,8 @@
 }
 
 @layer base {
-html { -webkit-text-size-adjust: 100%; }
+/* Anchors, focus and scrollIntoView land below the sticky site header (64px + pride bar) instead of under it. */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 88px; }
 body {
   margin: 0;
   background: var(--bg);
