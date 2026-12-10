@@ -128,10 +128,13 @@ test('backfill re-reviews legacy published items: dry run writes nothing, apply 
   assert.equal(runs, 4);
 });
 
-test('item-specific classifier rejection (422) holds that item and keeps reviewing the rest', { skip }, async () => {
-  const r1 = await item(sourceA, 'r1', `Rejected by gateway ${tag}`, `https://them.test/r1-${tag}`, '2026-12-07T01:00:00Z');
+test('transient classifier errors retry; the pass continues past isolated failures; repeated failure goes to editors', { skip }, async () => {
+  const r1 = await item(sourceA, 'r1', `Flaky gateway story ${tag}`, `https://them.test/r1-${tag}`, '2026-12-07T01:00:00Z');
   const r2 = await item(sourceA, 'r2', `Ordinary council report ${tag}`, `https://them.test/r2-${tag}`, '2026-12-07T02:00:00Z');
-  await news.reviewNews({ limit: 50, classify: async (t: string) => { if (t.startsWith('Rejected')) throw new Error('http_422'); return ok(t, ''); } });
-  assert.deepEqual([(await status(r1)).status, (await status(r1)).hold_reason], ['review', 'classifier_rejected:http_422']);
-  assert.equal((await status(r2)).status, 'published');
+  const flaky = async (t: string) => { if (t.startsWith('Flaky')) throw new Error('http_422'); return ok(t, ''); };
+  await news.reviewNews({ limit: 50, classify: flaky });
+  assert.equal((await status(r1)).status, 'pending', 'one failure keeps it pending');
+  assert.equal((await status(r2)).status, 'published', 'later items are still reviewed');
+  for (let i = 0; i < 4; i++) await news.reviewNews({ limit: 50, classify: flaky });
+  assert.deepEqual([(await status(r1)).status, (await status(r1)).hold_reason], ['review', 'classifier_failed:http_422']);
 });
