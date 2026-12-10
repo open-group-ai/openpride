@@ -1877,6 +1877,7 @@ export const pt = {
       "practical": "Detalhes práticos",
       "capabilities": "Capacidades",
       "metrics": "Métricas do piloto",
+      "unserved": "Cidades por servir",
       "jobs": "Tarefas"
     },
     "overview": {
@@ -2386,6 +2387,18 @@ export const pt = {
         "unavailable": "Indisponível",
         "not_configured": "Não configurado"
       }
+    },
+    "unserved": {
+      "intro": "Cidades sobre as quais os membros pediram alertas e que ainda não cumprem o critério de lançamento. As contagens vêm apenas de membros reais com consentimento e uma pesquisa guardada por cidade, são arredondadas para baixo em grupos de {k}, e cidades com menos de {k} membros não são mostradas. Nunca é identificado quem pesquisou.",
+      "city": "Cidade",
+      "members": "Membros atentos",
+      "supply": "Próximos (30 dias)",
+      "categories": "Categorias",
+      "gap": "Eventos em falta",
+      "status": "Página da cidade",
+      "noHub": "Ainda sem página",
+      "empty": "Nenhuma cidade tem, de momento, procura consentida suficiente para mostrar.",
+      "open": "Abrir estúdio de lançamento"
     },
     "metrics": {
       "intro": "Totais agregados de contas reais (contas sintéticas e de teste excluídas). As visualizações vêm apenas da análise consentida. Sem identidades, pesquisas nem localização.",

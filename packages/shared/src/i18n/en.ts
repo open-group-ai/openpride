@@ -1879,6 +1879,7 @@ export const en: Messages = {
       "practical": "Practical details",
       "capabilities": "Capabilities",
       "metrics": "Pilot metrics",
+      "unserved": "Unserved cities",
       "jobs": "Jobs"
     },
     "overview": {
@@ -2388,6 +2389,18 @@ export const en: Messages = {
         "unavailable": "Unavailable",
         "not_configured": "Not configured"
       }
+    },
+    "unserved": {
+      "intro": "Cities members asked to be alerted about that do not yet meet the launch gate. Counts come only from consented, real members with a saved city search, are rounded down to groups of {k}, and cities with fewer than {k} members are not shown. Nobody who searched is ever identified.",
+      "city": "City",
+      "members": "Members watching",
+      "supply": "Upcoming (30 days)",
+      "categories": "Categories",
+      "gap": "Events to the gate",
+      "status": "City hub",
+      "noHub": "No hub yet",
+      "empty": "No city currently has enough consented demand to show.",
+      "open": "Open launch studio"
     },
     "metrics": {
       "intro": "Aggregate totals from real accounts (synthetic and test accounts excluded). Views come from consented analytics only. No identities, queries or location.",

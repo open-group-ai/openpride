@@ -1,4 +1,5 @@
 import { jobHealth, requestJobRun, retryDeadOutbox } from '../lib/jobs.ts';
+import { unservedCities } from '../lib/unservedCities.ts';
 import type { FastifyInstance } from 'fastify';
 import { applyHide, REPORT_DUE, targetOwner } from '../lib/moderation.ts';
 import { z } from 'zod';
@@ -346,6 +347,12 @@ export function adminRoutes(app: FastifyInstance) {
     const qs = req.query as any; const { limit, offset } = page(qs);
     return { events: await q(`SELECT a.id, a.actor_id, u.display_name AS actor_name, a.actor_kind, a.action, a.target_kind, a.target_id, a.meta, a.created_at
       FROM audit_events a LEFT JOIN users u ON u.id = a.actor_id WHERE ($1::text IS NULL OR a.action LIKE $1 || '%') ORDER BY a.id DESC LIMIT $2 OFFSET $3`, [qs.action || null, limit, offset]) };
+  });
+  /* §3.4 Unserved cities: coarse opt-in demand from saved searches (k-suppressed, bucketed, never who) against 30-day supply. Admin only. */
+  app.get('/api/v1/admin/unserved-cities', async (req, reply) => {
+    if (!requireRole(req, reply, 'admin')) return;
+    reply.header('cache-control', 'no-store');
+    return unservedCities();
   });
   /* Worker job health and failed-job controls. Jobs only run in the worker: "run now" records a request it picks up within seconds. */
   app.get('/api/v1/admin/jobs', async (req, reply) => {
