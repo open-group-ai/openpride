@@ -69,7 +69,7 @@ async function metaFor(path: string): Promise<{ title: string; description: stri
     return o ? { title: `${o.name} · OpenPride`, description: o.description.slice(0, 200) } : null;
   }
   if (kind === 'groups') {
-    const g = await one(`SELECT name, description FROM groups WHERE slug = $1 AND visibility = 'public' ${demo}`, [ref]);
+    const g = await one(`SELECT name, description FROM groups WHERE slug = $1 AND visibility = 'public' AND hidden_at IS NULL ${demo}`, [ref]);
     return g ? { title: `${g.name} · OpenPride`, description: g.description.slice(0, 200) } : null;
   }
   return null;

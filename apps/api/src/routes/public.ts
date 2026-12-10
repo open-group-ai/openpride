@@ -142,9 +142,11 @@ export function publicRoutes(app: FastifyInstance) {
     const o = await one(`SELECT id, slug, name, kind, description, website, city, country, contact_public, logo_url, queer_owned, verification, is_demo, created_at
                          FROM organizations o WHERE slug = $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL`, [slug]);
     if (!o) return reply.code(404).send({ error: 'not_found' });
-    const events = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
-      WHERE e.org_id = $1 AND e.status IN ('published','cancelled') AND e.visibility = 'public' AND e.starts_at > now() - interval '1 day' ORDER BY e.starts_at LIMIT 20`, [o.id]);
-    const groups = await q(`SELECT id, slug, name, description, visibility FROM groups WHERE org_id = $1 AND visibility = 'public'`, [o.id]);
+    // Nested listings follow the same rules as the top-level ones: public only, never moderation-hidden, never demo in
+    // production, and online-only events only for clients that declare optional geography.
+    const events = await searchEvents({ orgId: o.id, geoOptional: geoOptional(req.headers), limit: 20 });
+    const groups = await q(`SELECT g.id, g.slug, g.name, g.description, g.visibility FROM groups g
+      WHERE g.org_id = $1 AND g.visibility = 'public' AND g.hidden_at IS NULL AND ${demoFilter('g')} ORDER BY g.name`, [o.id]);
     const viewer = req.user;
     const role = viewer ? (await one<{ role: string }>('SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2', [o.id, viewer.id]))?.role ?? null : null;
     const following = viewer ? !!(await one(`SELECT 1 FROM follows WHERE user_id = $1 AND target_kind = 'organization' AND target_id = $2`, [viewer.id, o.id])) : false;
@@ -219,7 +221,7 @@ export function publicRoutes(app: FastifyInstance) {
     const [events, organizations, groups, news, resources] = await Promise.all([
       searchEvents({ q: s, limit: 8, geoOptional: geoOptional(req.headers) }),
       q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE name ILIKE $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL LIMIT 8`, [like]),
-      q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
+      q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND g.hidden_at IS NULL AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
       searchNews({ q: s, limit: 8 }),
       searchResources({ q: s, limit: 8 }),
     ]);
