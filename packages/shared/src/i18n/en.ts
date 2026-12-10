@@ -208,6 +208,7 @@ export const en: Messages = {
     "rate_limited": "Too many requests. Wait a moment and try again.",
     "rate_limited_seconds": "Too many requests. Try again in {n} seconds.",
     "rate_limited_minutes": "Too many requests. Try again in about {n} minutes.",
+    "service_busy": "OpenPride is busy right now. Try again in a few seconds — nothing was lost.",
     "suspended": "This account is suspended. Check your moderation decisions or contact us.",
     "invalid_credentials": "Incorrect email or password.",
     "email_in_use": "An account with this email already exists. Please sign in.",

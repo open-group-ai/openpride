@@ -84,3 +84,12 @@ test('429: reads retry once after a short Retry-After; writes and long waits sur
   assert.equal(mod.retryAfterSeconds('soon'), null);
   assert.equal(mod.retryAfterSeconds('999999'), 3600);
 });
+
+test('503 service_busy: reads retry once after Retry-After; writes surface it without retrying', async () => {
+  const { mod, calls } = await client({ 'GET /api/v1/cities/lisboa': [{ status: 503, body: { error: 'service_busy' }, headers: { 'retry-after': '0' } }, { status: 200, body: { city: 'Lisboa' } }] });
+  assert.deepEqual(await mod.get('/cities/lisboa'), { city: 'Lisboa' });
+  assert.equal(calls.length, 2);
+  const w = await client({ 'POST /api/v1/x': [{ status: 503, body: { error: 'service_busy' }, headers: { 'retry-after': '5' } }] });
+  await assert.rejects(w.mod.post('/x', {}), (e: any) => e.status === 503 && e.code === 'service_busy' && e.body.retryAfter === 5);
+  assert.equal(w.calls.length, 1);
+});

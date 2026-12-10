@@ -68,9 +68,9 @@ function Actions({ m, active, onReceipt, onCancelled }: { m: Extract<Msg, { role
   const confirmable = acts.map((a, i) => ({ a, i })).filter(({ a }) => a.type !== 'create_event_draft');
   return (
     <fieldset className="card p-4 flex flex-col gap-1" disabled={!active || busy}>
-      <legend className="sr-only">{t('concierge.proposedTitle')}</legend>
-      <p className="font-bold">{t('concierge.proposedTitle')}</p>
-      <p className="hint mb-1">{active ? t('concierge.proposedHint') : t('concierge.superseded')}</p>
+      {/* One heading: the legend itself is the visible title (float + full width lets it lay out like a block inside the card). */}
+      <legend className="font-bold float-left w-full p-0">{t('concierge.proposedTitle')}</legend>
+      <p className="hint mb-1 clear-both">{active ? t('concierge.proposedHint') : t('concierge.superseded')}</p>
       {confirmable.map(({ a, i }) => (
         <label key={i} className="check">
           <input type="checkbox" checked={sel.includes(i)} onChange={(e) => setSel(e.target.checked ? [...sel, i] : sel.filter((x) => x !== i))} />
@@ -286,7 +286,7 @@ export default function Concierge() {
 
       <div className="notice text-[14px] flex gap-2"><Info size={16} className="shrink-0 mt-0.5" aria-hidden /><span>{t('concierge.promise')}</span></div>
 
-      <div className="mt-5"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }, { id: 'shortlist', label: t('practical.shortlistTitle') }]} /></div>
+      <div className="mt-5 scroll-mt-24"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }, { id: 'shortlist', label: t('practical.shortlistTitle') }]} /></div>
       {tab === 'shortlist' ? (
         <div className="mt-5 mb-8"><ShortlistPanel initialCity={sp.get('city') ?? undefined} /></div>
       ) : tab === 'workflows' ? (
@@ -308,7 +308,8 @@ export default function Concierge() {
           <div key={m.id} className="max-w-full"><AssistantMessage m={m} active={m.id === lastAssistant && !!m.runId} onChip={send} update={update(m.id)} onWorkflow={openWorkflow} /></div>
         ))}
         {busy && <Spinner label={t('concierge.thinking')} />}
-        <div ref={endRef} />
+        {/* Auto-scroll target keeps the newest card clear of the sticky composer (and the mobile tab bar under it). */}
+        <div ref={endRef} className="scroll-mb-[200px] min-[900px]:scroll-mb-[120px]" />
       </section>
 
       <form className="sticky bottom-[96px] min-[900px]:bottom-4 mt-6 card card-shadow p-2 flex items-end gap-2 bg-card" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
