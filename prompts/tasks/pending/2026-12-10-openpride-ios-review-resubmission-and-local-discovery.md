@@ -196,3 +196,48 @@ Read [group instructions](https://github.com/open-group-ai/prompts/blob/main/AGE
 
 - **COMPLETED** requires all in-scope requirements implemented, appropriately released and independently verified. Add a Completion Summary with delivered changes, architecture and integrations, bugs, focused tests, deployment proof, store receipts, commits, PRs and explicit omissions. Reconcile linked tasks and Drive, move active → completed, commit, push and verify the GitHub path and content.
 - **PENDING** applies whenever anything remains. Append a dated Execution Handoff — Pending detailing complete, partial and outstanding work, root causes, attempts, errors, redacted evidence, access and infrastructure dependencies, skipped or failed tests, decisions, precise next steps and URLs. Keep unresolved Drive entries open. Move active → pending, commit, push and read back GitHub. Preserve and report any failed synchronization. Never leave unfinished work in active or mark a submission as approval.
+
+## 8. Execution Handoff — Pending · 2026-12-10 (pass 1, 11:59–13:20 UTC)
+
+**Outcome.** The P0 public-content fix in §2 and two P1 search fixes are live in production and verified. The Apple case (OP-IOS-001) is still blocked: no physical device is usable, so the recording cannot be made. This file goes back to pending/.
+
+### Completed, deployed and verified (production `db3b7f26f247`, migrations 0029–0030)
+- **News pre-publication gate (§2 P0, QA-20261209-OP-WEB-001).**
+  - New and changed items enter `pending`. They pass a deterministic screen (explicit and sexualised framing, never identity words), then the classifier (explicit/ambiguous flags), then a re-screen of the generated summary. They are published only after all three.
+  - Every decision is recorded and reversible (`news_decisions`), including editor and moderation holds and restores.
+  - Syndicated copies collapse to one lead. A copy counts as syndicated only on strong evidence: the same canonical URL, the same slug, or a near-identical headline within 72 h and 2 minutes or with excerpt similarity. Alternatives are returned in `alternatives` and in the legacy `related` field, so older clients still see them.
+  - Enforcement covers feed, search, city pages, Concierge, saved items and detail.
+  - Backfill `newsBackfill.js` (dry run, then apply, restartable): prod 396 examined, 39 held, 29 copies collapsed.
+  - Read-back: top 100 on prod has 0 duplicate titles and 0 flagged headlines.
+- **The gateway's refusal is now a hold signal.** The inference gateway (`content_rating=general`) returns `422 adult_content_refused` for adult items. The client keeps that code, and the item is held. Other errors retry up to 5 times; a pass stops after 3 consecutive failures.
+  - Regression found and fixed in this pass: the first classifier prompt listed adult terms, and the gateway refused every call. The prompt was reworded and a regression test added. Migration 0030 requeued the legitimate items that had been held while it was broken.
+  - After the fix, prod `news.summarize` returned 9 ok and 13 new items were published.
+- **Concierge constraints (§2 P1, QA-20261209-OP-WEB-002, parsing and Basic mode only).**
+  - "Alcohol-free" and "free admission" are parsed independently in code for EN, PT-PT and ES. The model can no longer add or drop a price, alcohol or family constraint.
+  - Root cause of the permanent Basic mode: the intent schema rejected the nulls that the prompt asks for (`schema_mismatch:free_only…` in `ai_usage`).
+  - Prod returns `ai:true` with Porto, free=false, alcohol_free=true and family=true. There are 0 results because prod has 0 events.
+  - On dev, all three languages return the 1 matching event.
+- Evidence: openpride PRs #130–#137 and the later fix/release PRs (develop→main), and [release note](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-10-news-editorial-gate-concierge-constraints.md) (docs-dev PR 9).
+- Tests: `news-policy.test.ts`, `news-gate.db.test.ts` (7), `news-summary.test.ts`, `concierge-constraints.test.ts`, plus the affected workflows, plan-recovery-concierge, discovery-window, moderation-shifts and ai-budget suites. All green locally and in the self-hosted `affected` CI.
+
+### Blocked or outstanding
+1. **OP-IOS-001 Apple resubmission (P0), externally blocked on hardware.**
+   - At 12:30 UTC, `xcrun devicectl` on Mac48 (reached over SSH as `mac48`) listed "MC's iPhone" (iPhone 15 Pro Max, iOS 27.2) and the iPad (10th generation, iPadOS 18.3.2) as `unavailable`. `xctrace` listed both under Devices Offline.
+   - Remote Desktop Commander does not list Mac48 or Mac128.
+   - **Exact step needed from a person:** unlock both devices, connect them to Mac48 by USB or on the same network, accept "Trust This Computer", and accept the TestFlight invite for "OpenPride review QA (internal)".
+   - After that, continue §1 steps 4–7: install build 202612060001, make the launch-to-use recording, write the seven answers into Notes and the single reply, then resubmit.
+   - The App Store Connect thread was not re-read in this pass. Read it before any reply.
+   - The public-content blocker that the recording depended on (explicit and duplicate news) is now fixed in production.
+2. Still outstanding in §2:
+   - restrict "Activity in your groups" to joined groups, with membership tests
+   - a shared URL-policy corpus across clients
+   - the intermittent 403 and CSRF problem, and localising 429 responses
+   - the 10:30–10:37 UTC dev Lisbon 500
+   - deterministic dev fixtures
+   - Concierge UI occlusion and the duplicate heading (rest of QA-20261209-OP-WEB-002)
+3. Legacy news holds: five pre-gate items are in `review` with no `hold_reason`, held by the old "sensitive → review" rule. An editor should decide each in Admin → News (status=review).
+4. §3 empty-search recovery, private saved search, organizer gap filling, Concierge beyond chat, and §4–§5 provider, population and platform items: not started in this pass.
+
+### Next actions
+- Physical devices: recheck `ssh mac48 'xcrun devicectl list devices'`. If either device is available, run §1 steps 4–7 in order.
+- Next code slice: the joined-groups restriction and its membership tests (§2), then §3.1, the empty-search recovery on Home and Discover.
