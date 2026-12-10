@@ -454,3 +454,39 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 1. **Production deploy of #152, #153, #156, #158, #160 and #162.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. **Public dev returns 502** through the migration proxy.
 3. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 15. Execution Handoff — Pending · 2026-12-10 (pass 8, 15:35–16:55 UTC)
+
+### Completed (openpride #164; on dev as `523e9aa589e8`, migration `0031_saved_searches.sql` applied; production pending the migration deploy path)
+- **Data:** `saved_searches` has a strict scope: city (not required for online), a 7/14/30/60-day window, category, way to attend, and free or a max cost but not both. It also stores locale, timezone, in-app or no alerts, pause, expiry and a revision.
+  - `saved_search_deliveries` is keyed `search:event:revision`.
+  - Search words, accessibility and other personal filters are never stored; they stay in the device URL.
+- **API `/api/v1/me/saved-searches`:**
+  - GET, POST (201), PATCH (pause/resume, alerts, `expiresInDays`, scope; a scope change bumps the revision) and DELETE.
+  - Owner-only, with strict zod validation.
+  - Errors: `saved_search_limit` (10), `city_required` and `free_or_budget`.
+- **Worker job `saved_searches`, every 15 minutes:**
+  - It considers only published, non-stale events from hosts the member has not blocked or muted, created after the search.
+  - It re-checks each search under a row lock and inserts deliveries with `ON CONFLICT DO NOTHING`, so concurrent runs and retries never double-notify.
+  - A changed event is re-delivered at a new revision. Series the member already follows are recorded as `skipped/series_follow`.
+  - It sends one `saved_search.match` in-app notice per search per run, and purges searches 30 days after expiry.
+  - It is running on dev.
+- **Privacy:** saved searches are included in the account export and deleted with the account.
+- **Web:**
+  - Discover has "Alert me" (guests get a sign-in link). It shows the exact scope, look-ahead, expiry, a "not saved" note and an in-app notification preview before saving.
+  - My life → Saved lists each search with status, expiry and the current match count, plus pause/resume, extend 90 days, open in Discover and delete.
+  - Copy is in en, pt-PT and es.
+- **Tests:**
+  - `apps/api/test/saved-searches.db.test.ts` (4 tests). Local suite 191/191; CI green.
+  - Scripted browser check: a local build at 390×844 runs Discover → Alert me → save (201) → Saved → pause → delete with no console errors. The POST body contained no search words or accessibility filter.
+  - Dev: `/api/v1/me/saved-searches` returns 401 when signed out; `/discover` returns 200.
+
+### Caveats / not yet in this slice
+- Delivery covers events **created** after the search was saved. A draft created earlier and published later is not matched yet; it needs a `published_at` cursor.
+- Delivery is in-app only. Email and push still follow the member's separate notification settings, and no saved-search digest exists yet.
+- §3.3–§3.6, §4 and §5.
+
+### Blocked (updated)
+1. **Production deploy of #152, #153, #156, #158, #160, #162 and #164.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. Public dev at https://dev.openpride.run is now responding (health OK at `523e9aa589e8`), so the 502 is resolved.
+3. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
