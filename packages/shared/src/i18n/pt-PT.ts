@@ -3094,7 +3094,8 @@ export const pt = {
       "notCancellable": "Esta execução já não pode ser cancelada.",
       "exhausted": "Já não há tentativas disponíveis. Começa uma nova execução.",
       "expired": "Esta proposta expirou. Volte a planear para ver uma versão atualizada.",
-      "mismatch": "A proposta mudou desde que a viu. Nada foi guardado; volte a planear para rever a versão atual."
+      "mismatch": "A proposta mudou desde que a viu. Nada foi guardado; volte a planear para rever a versão atual.",
+      "stale": "Um ou mais eventos mudaram ou foram cancelados desde que este plano foi feito. Nada foi guardado; crie um novo plano com os dados atuais."
     },
     "state": {
       "planning": "A preparar",

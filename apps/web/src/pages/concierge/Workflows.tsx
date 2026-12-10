@@ -382,7 +382,7 @@ function Proposals({ run, onDone }: { run: WorkflowRun; onDone: (r: WorkflowRun,
     try { const r = await post<{ run: WorkflowRun; returnedOnce?: Record<string, any> }>(`/concierge/runs/${run.id}/confirm`, { steps: sel, digest: run.confirm_digest ?? undefined }); onDone(r.run, r.returnedOnce); }
     catch (e) {
       const code = e instanceof ApiError ? e.code : '';
-      setErr(code === 'confirmation_expired' ? t('workflows.err.expired') : code === 'confirmation_mismatch' ? t('workflows.err.mismatch') : errorText(e));
+      setErr(code === 'confirmation_expired' ? t('workflows.err.expired') : code === 'confirmation_mismatch' ? t('workflows.err.mismatch') : code === 'proposal_stale' ? t('workflows.err.stale') : errorText(e));
     } finally { setBusy(null); }
   }
   async function cancel() {

@@ -3096,7 +3096,8 @@ export const es: Messages = {
       "notCancellable": "Esta ejecución ya no se puede cancelar.",
       "exhausted": "No quedan intentos. Empieza una nueva ejecución.",
       "expired": "Esta propuesta ha caducado. Vuelve a planificar para ver una versión actualizada.",
-      "mismatch": "La propuesta cambió desde que la viste. No se guardó nada; vuelve a planificar para revisar la versión actual."
+      "mismatch": "La propuesta cambió desde que la viste. No se guardó nada; vuelve a planificar para revisar la versión actual.",
+      "stale": "Uno o más eventos cambiaron o se cancelaron desde que se hizo este plan. No se guardó nada; crea un nuevo plan con los datos actuales."
     },
     "state": {
       "planning": "Preparando",
