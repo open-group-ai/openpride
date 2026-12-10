@@ -51,13 +51,15 @@ export function communityRoutes(app: FastifyInstance) {
 
   app.get('/api/v1/groups/:slug', async (req, reply) => {
     const { slug } = req.params as any;
-    const g = await one(`SELECT g.id, g.slug, g.name, g.description, g.visibility, g.city, g.topic, g.org_id, g.is_demo, g.created_at,
+    const g = await one(`SELECT g.id, g.slug, g.name, g.description, g.visibility, g.city, g.topic, g.org_id, g.is_demo, g.created_at, (g.hidden_at IS NOT NULL) AS hidden,
         (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id AND x.status = 'active') AS members
       FROM groups g WHERE g.slug = $1 ${isProd ? 'AND g.is_demo = false' : ''}`, [slug]);
     if (!g) return reply.code(404).send({ error: 'not_found' });
     const m = await membership(g.id, req.user?.id);
     // Invite-only groups are invisible to non-members (404, no existence leak). Private groups show only name/description.
     if (g.visibility === 'invite' && !m) return reply.code(404).send({ error: 'not_found' });
+    // A moderation-hidden group is visible only to its own moderators/owners (for appeal and restoration), otherwise 404.
+    if (g.hidden && !isMod(m)) return reply.code(404).send({ error: 'not_found' });
     const canRead = g.visibility === 'public' || isActive(m);
     const posts = canRead ? await loadPosts('p.group_id = $1', [g.id], req.user?.id ?? null) : [];
     const pending = isMod(m) ? await q(`SELECT m.user_id, u.display_name, m.status, m.created_at FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = $1 AND m.status = 'pending'`, [g.id]) : [];
@@ -130,7 +132,7 @@ export function communityRoutes(app: FastifyInstance) {
   /* Posts */
   app.get('/api/v1/feed', async (req) => {
     // Public community feed: posts in public groups only.
-    const posts = await loadPosts(`p.group_id IN (SELECT id FROM groups WHERE visibility = 'public' ${isProd ? 'AND is_demo = false' : ''})`, [], req.user?.id ?? null);
+    const posts = await loadPosts(`p.group_id IN (SELECT id FROM groups WHERE visibility = 'public' AND hidden_at IS NULL ${isProd ? 'AND is_demo = false' : ''})`, [], req.user?.id ?? null);
     const groups = await q(`SELECT id, slug, name FROM groups WHERE id = ANY($1::uuid[])`, [[...new Set(posts.map((p) => p.group_id))]]);
     return { posts: posts.map((p) => ({ ...p, group: groups.find((g) => g.id === p.group_id) ?? null })) };
   });

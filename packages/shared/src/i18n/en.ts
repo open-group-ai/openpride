@@ -652,6 +652,8 @@ export const en: Messages = {
     "managePlans": "Manage plans",
     "groupActivity": "Activity in your groups",
     "noGroupActivity": "Nothing new in your groups.",
+    "suggestedGroups": "Suggested public groups",
+    "suggestedGroupsHint": "You haven't joined a group yet, so there is no group activity. These are public groups you could explore — not posts from your groups.",
     "noNotifications": "No notifications.",
     "forYou": "For you",
     "forYouHint": "Based on what you chose to follow.",

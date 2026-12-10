@@ -650,6 +650,8 @@ export const pt = {
     "managePlans": "Gerir planos",
     "groupActivity": "Atividade nos teus grupos",
     "noGroupActivity": "Sem novidades nos teus grupos.",
+    "suggestedGroups": "Grupos públicos sugeridos",
+    "suggestedGroupsHint": "Ainda não aderiste a nenhum grupo, por isso não há atividade de grupos. Estes são grupos públicos que podes explorar — não são publicações dos teus grupos.",
     "noNotifications": "Sem notificações.",
     "forYou": "Para si",
     "forYouHint": "Com base no que escolheu seguir.",
