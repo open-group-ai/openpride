@@ -652,6 +652,8 @@ export const es: Messages = {
     "managePlans": "Gestionar planes",
     "groupActivity": "Actividad en tus grupos",
     "noGroupActivity": "Sin novedades en tus grupos.",
+    "suggestedGroups": "Grupos públicos sugeridos",
+    "suggestedGroupsHint": "Aún no te has unido a ningún grupo, así que no hay actividad de grupos. Estos son grupos públicos que puedes explorar, no publicaciones de tus grupos.",
     "noNotifications": "Sin notificaciones.",
     "forYou": "Para ti",
     "forYouHint": "Según lo que elegiste seguir.",

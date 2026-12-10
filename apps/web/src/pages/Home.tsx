@@ -163,6 +163,7 @@ function Landing() {
 type HomeData = {
   city: string | null; going: EventItem[]; saved: EventItem[]; plans: { id: string; title: string; starts_on: string | null; items: number | null }[];
   followedOrgEvents: EventItem[]; groupsActivity: { id: string; body: string; kind: string; created_at: string; group_name: string; group_slug: string; author: string }[];
+  hasGroups?: boolean; suggestedGroups?: { id: string; slug: string; name: string; city: string | null; members: number }[];
   notifications: Notification[];
   forYou: (EventItem & { why: ('org' | 'city' | 'category' | 'accessible')[] })[];
 };
@@ -248,6 +249,17 @@ function MemberHome() {
                       </li>
                     ))}
                   </ul>
+                ) : d.hasGroups === false && d.suggestedGroups?.length ? (
+                  <div>
+                    <p className="text-[13px] font-semibold uppercase tracking-wide text-sub">{t('home.suggestedGroups')}</p>
+                    <p className="text-sub text-[14px] mb-2">{t('home.suggestedGroupsHint')}</p>
+                    <ul className="flex flex-col divide-y divide-line">
+                      {d.suggestedGroups.map((g) => (
+                        <li key={g.id} className="py-2"><Link to={`/groups/${g.slug}`} className="font-semibold text-[14px] hover:underline">{g.name}</Link>
+                          {g.city ? <p className="text-sub text-[12px]">{g.city}</p> : null}</li>
+                      ))}
+                    </ul>
+                  </div>
                 ) : <p className="text-sub text-[15px]">{t('home.noGroupActivity')}</p>}
                 <Link to="/community" className="btn btn-sm btn-outline mt-3">{t('nav.community')}</Link>
               </section>

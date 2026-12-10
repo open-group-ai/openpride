@@ -153,12 +153,12 @@ export function publicRoutes(app: FastifyInstance) {
 
   // Groups: private and invite-only groups never appear in public listings, search or sitemaps.
   app.get('/api/v1/groups', async (req) => {
-    const qs = req.query as any; const params: unknown[] = []; const w = [`g.visibility = 'public'`, demoFilter('g')];
+    const qs = req.query as any; const params: unknown[] = []; const w = [`g.visibility = 'public'`, demoFilter('g'), 'g.hidden_at IS NULL'];
     if (qs.city) { params.push(qs.city); w.push(`lower(g.city) = lower($${params.length})`); }
     if (qs.q) { params.push(`%${qs.q}%`); w.push(`g.name ILIKE $${params.length}`); }
     const mine = req.user ? await q(`SELECT g.id, g.slug, g.name, g.description, g.visibility, g.city, g.topic, m.role,
         (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id AND x.status = 'active') AS members
-        FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = $1 AND m.status = 'active' ORDER BY g.name`, [req.user.id]) : [];
+        FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = $1 AND m.status = 'active' WHERE g.hidden_at IS NULL AND ${demoFilter('g')} ORDER BY g.name`, [req.user.id]) : [];
     return {
       groups: await q(`SELECT g.id, g.slug, g.name, g.description, g.visibility, g.city, g.topic, g.is_demo,
         (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id AND x.status = 'active') AS members
