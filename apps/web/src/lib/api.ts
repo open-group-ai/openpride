@@ -80,12 +80,13 @@ async function request<T>(path: string, opts: RequestOpts, attempt: number): Pro
       if (fresh && fresh !== before) return request<T>(path, opts, 1);
       if (!fresh) authLost.forEach((fn) => fn());
     }
-    if (res.status === 429) {
+    if (res.status === 429 || (res.status === 503 && code === 'service_busy')) {
       const after = retryAfterSeconds(res.headers.get('retry-after'));
       // Reads retry once after a short server-advised pause; writes never auto-retry (no duplicate submissions).
       if (method === 'GET' && attempt === 0 && after !== null && after <= RATE_LIMIT_AUTO_RETRY_MAX_S) {
         await wait(after * 1000 + 250, opts.signal); return request<T>(path, opts, 1);
       }
+      if (res.status === 503) throw new ApiError(503, code, { ...(data ?? {}), retryAfter: after });
       throw new ApiError(429, code === 'bad_request' ? 'rate_limited' : code, { ...(data ?? {}), retryAfter: after });
     }
     throw new ApiError(res.status, code, data ?? {});

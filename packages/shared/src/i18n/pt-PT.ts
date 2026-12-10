@@ -206,6 +206,7 @@ export const pt = {
     "rate_limited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
     "rate_limited_seconds": "Demasiados pedidos. Tenta novamente daqui a {n} segundos.",
     "rate_limited_minutes": "Demasiados pedidos. Tenta novamente daqui a cerca de {n} minutos.",
+    "service_busy": "O OpenPride está ocupado neste momento. Tenta novamente daqui a alguns segundos — nada se perdeu.",
     "suspended": "Esta conta está suspensa. Consulta as tuas decisões de moderação ou contacta-nos.",
     "invalid_credentials": "Email ou palavra-passe incorretos.",
     "email_in_use": "Já existe uma conta com este email. Inicia sessão.",
