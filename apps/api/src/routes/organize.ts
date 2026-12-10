@@ -271,7 +271,8 @@ export function organizeRoutes(app: FastifyInstance) {
     }).strict().safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`dupes:${u.id}`, 120, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const links = [p.data.sourceUrl, p.data.ticketUrl].filter((x): x is string => !!x).map((x) => x.replace(/\/+$/, '').toLowerCase());
+    const stripSlashes = (x: string) => { let n = x.length; while (n > 0 && x.charCodeAt(n - 1) === 47) n--; return x.slice(0, n).toLowerCase(); };
+    const links = [p.data.sourceUrl, p.data.ticketUrl].filter((x): x is string => !!x).map(stripSlashes);
     const rows = await q<{ id: string; slug: string; title: string; starts_at: string; city: string | null; status: string; mine: boolean; same_link: boolean }>(`
       SELECT e.id, e.slug, e.title, e.starts_at, e.city, e.status,
              (e.created_by = $1 OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = $1 AND m.role = ANY($6::text[]))) AS mine,
