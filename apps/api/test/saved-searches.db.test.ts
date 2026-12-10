@@ -81,6 +81,24 @@ test('one private update per matching publication across retries; non-matches ne
   assert.deepEqual(reasons, ['new', 'changed']);
 });
 
+test('a draft created before the search and published after it delivers once; one published earlier does not', { skip }, async () => {
+  const u = await mkUser();
+  const old = await publish('ss-already-public');
+  const draft = await publish('ss-late-draft', { status: 'draft' });
+  await pool.query(`UPDATE events SET created_at = now() - interval '2 days' WHERE id = ANY($1::uuid[])`, [[old, draft]]);
+  await pool.query(`UPDATE events SET published_at = now() - interval '2 days' WHERE id = $1`, [old]);
+  const s = (await call('POST', '/me/saved-searches', u, { city })).json().search;
+  await deliver();
+  assert.equal((await notes(u)).length, 0); // a draft is not eligible; an earlier publication is not news
+  await pool.query(`UPDATE events SET status = 'published' WHERE id = $1`, [draft]);
+  const pub = (await pool.query(`SELECT published_at FROM events WHERE id = $1`, [draft])).rows[0].published_at;
+  assert.ok(pub && new Date(pub) >= new Date(s.created_at));
+  await Promise.all([deliver(), deliver()]); await deliver();
+  const n = await notes(u);
+  assert.equal(n.length, 1);
+  assert.equal(n[0].eventId, draft);
+});
+
 test('pause, expiry, deletion and a followed series stop delivery; export lists searches; account deletion removes them', { skip }, async () => {
   const u = await mkUser();
   const s = (await call('POST', '/me/saved-searches', u, { city, category: 'culture' })).json().search;
