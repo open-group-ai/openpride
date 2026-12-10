@@ -1901,6 +1901,7 @@ export const pt = {
       "practical": "Detalhes práticos",
       "capabilities": "Capacidades",
       "metrics": "Métricas do piloto",
+      "ops": "Operações",
       "unserved": "Cidades por servir",
       "jobs": "Tarefas"
     },
@@ -2410,6 +2411,61 @@ export const pt = {
         "degraded": "Degradado",
         "unavailable": "Indisponível",
         "not_configured": "Não configurado"
+      }
+    },
+    "ops": {
+      "intro": "Tudo o que precisa de um operador, num só lugar: saúde das fontes, direitos das fontes, itens retidos, correções, duplicados, falhas de tarefas e reversão de importações. Esta página só lê; atue no separador indicado.",
+      "allClear": "Nada precisa de atenção.",
+      "attention": "{n} {n|área precisa|áreas precisam} de atenção.",
+      "countLabel": "{n} {n|item|itens}",
+      "oldest": "Mais antigo: {when}",
+      "outboxDead": "{n} {n|entrega falhou|entregas falharam} definitivamente na fila de saída.",
+      "newsDupes": "{n} {n|notícia retida é duplicada|notícias retidas são duplicadas}.",
+      "lookback": "Lotes de importação dos últimos {n} dias. Os lotes confirmados ainda podem ser revertidos.",
+      "events": "{n} {n|evento|eventos}",
+      "s": {
+        "sourceHealth": "Saúde das fontes",
+        "rights": "Direitos das fontes",
+        "held": "Itens retidos",
+        "corrections": "Correções",
+        "duplicates": "Duplicados",
+        "jobs": "Falhas de tarefas",
+        "rollback": "Reversão de importações"
+      },
+      "health": {
+        "degraded": "degradada",
+        "failing": "a falhar",
+        "disabled": "desligada",
+        "ok": "ok",
+        "unknown": "desconhecida"
+      },
+      "rights": {
+        "unreviewed": "termos não revistos",
+        "expired": "revisão dos termos expirada",
+        "due_soon": "revisão dos termos a vencer"
+      },
+      "entity": {
+        "city": "Cidade",
+        "place": "Local",
+        "event": "Evento",
+        "organization": "Organização",
+        "resource": "Recurso"
+      },
+      "job": {
+        "failing": "a falhar",
+        "overdue": "atrasada",
+        "ok": "ok",
+        "never": "nunca correu"
+      },
+      "batch": {
+        "committed": "confirmado",
+        "rolled_back": "revertido"
+      },
+      "open": {
+        "launch": "Abrir estúdio de lançamento",
+        "news": "Abrir revisão de notícias",
+        "corrections": "Abrir correções",
+        "jobs": "Abrir tarefas"
       }
     },
     "unserved": {

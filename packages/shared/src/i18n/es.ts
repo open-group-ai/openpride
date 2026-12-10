@@ -1903,6 +1903,7 @@ export const es: Messages = {
       "practical": "Detalles prácticos",
       "capabilities": "Capacidades",
       "metrics": "Métricas del piloto",
+      "ops": "Operaciones",
       "unserved": "Ciudades sin cobertura",
       "jobs": "Tareas"
     },
@@ -2412,6 +2413,61 @@ export const es: Messages = {
         "degraded": "Degradado",
         "unavailable": "No disponible",
         "not_configured": "No configurado"
+      }
+    },
+    "ops": {
+      "intro": "Todo lo que necesita un operador, en un solo lugar: salud de las fuentes, derechos de las fuentes, elementos retenidos, correcciones, duplicados, fallos de tareas y reversión de importaciones. Esta página solo lee; actúa en la pestaña enlazada.",
+      "allClear": "Nada requiere atención.",
+      "attention": "{n} {n|área requiere|áreas requieren} atención.",
+      "countLabel": "{n} {n|elemento|elementos}",
+      "oldest": "Más antiguo: {when}",
+      "outboxDead": "{n} {n|entrega falló|entregas fallaron} definitivamente en la cola de salida.",
+      "newsDupes": "{n} {n|noticia retenida es duplicada|noticias retenidas son duplicadas}.",
+      "lookback": "Lotes de importación de los últimos {n} días. Los lotes confirmados aún se pueden revertir.",
+      "events": "{n} {n|evento|eventos}",
+      "s": {
+        "sourceHealth": "Salud de las fuentes",
+        "rights": "Derechos de las fuentes",
+        "held": "Elementos retenidos",
+        "corrections": "Correcciones",
+        "duplicates": "Duplicados",
+        "jobs": "Fallos de tareas",
+        "rollback": "Reversión de importaciones"
+      },
+      "health": {
+        "degraded": "degradada",
+        "failing": "fallando",
+        "disabled": "desactivada",
+        "ok": "ok",
+        "unknown": "desconocida"
+      },
+      "rights": {
+        "unreviewed": "términos sin revisar",
+        "expired": "revisión de términos vencida",
+        "due_soon": "revisión de términos próxima"
+      },
+      "entity": {
+        "city": "Ciudad",
+        "place": "Lugar",
+        "event": "Evento",
+        "organization": "Organización",
+        "resource": "Recurso"
+      },
+      "job": {
+        "failing": "fallando",
+        "overdue": "atrasada",
+        "ok": "ok",
+        "never": "nunca se ejecutó"
+      },
+      "batch": {
+        "committed": "confirmado",
+        "rolled_back": "revertido"
+      },
+      "open": {
+        "launch": "Abrir estudio de lanzamiento",
+        "news": "Abrir revisión de noticias",
+        "corrections": "Abrir correcciones",
+        "jobs": "Abrir tareas"
       }
     },
     "unserved": {
