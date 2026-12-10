@@ -8,7 +8,7 @@ process.env.OPENPRIDE_ENV ??= 'test'; process.env.AI_GATEWAY_URL = '';
 let pool: any; let news: any; let app: any; let sourceA: string; let sourceB: string; let sourceC: string;
 const tag = randomBytes(3).toString('hex');
 const ok = async (t: string, ex: string) => ({ summary: `Summary of ${t}`, topics: ['culture'], sensitive: false, kind: 'reporting' as const });
-const failing = async () => { throw new Error('gateway_unavailable'); };
+const failing = async () => { throw new Error('http_503'); };
 
 async function item(src: string, guid: string, title: string, url: string, at: string, status = 'pending') {
   return (await pool.query(`INSERT INTO news_items(source_id, guid, url, title, published_at, language, excerpt, content_hash, status, canonical_url)
@@ -126,4 +126,12 @@ test('backfill re-reviews legacy published items: dry run writes nothing, apply 
   assert.equal([(await status(a)).duplicate_of, (await status(b)).duplicate_of].filter(Boolean).length, 1);
   const runs = (await pool.query(`SELECT count(*)::int AS n FROM news_decisions WHERE run_id = 'bf-test'`)).rows[0].n;
   assert.equal(runs, 4);
+});
+
+test('item-specific classifier rejection (422) holds that item and keeps reviewing the rest', { skip }, async () => {
+  const r1 = await item(sourceA, 'r1', `Rejected by gateway ${tag}`, `https://them.test/r1-${tag}`, '2026-12-07T01:00:00Z');
+  const r2 = await item(sourceA, 'r2', `Ordinary council report ${tag}`, `https://them.test/r2-${tag}`, '2026-12-07T02:00:00Z');
+  await news.reviewNews({ limit: 50, classify: async (t: string) => { if (t.startsWith('Rejected')) throw new Error('http_422'); return ok(t, ''); } });
+  assert.deepEqual([(await status(r1)).status, (await status(r1)).hold_reason], ['review', 'classifier_rejected:http_422']);
+  assert.equal((await status(r2)).status, 'published');
 });
