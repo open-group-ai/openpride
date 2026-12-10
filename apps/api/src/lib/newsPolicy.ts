@@ -24,7 +24,7 @@ const EXPLICIT = [
 /** Sexualised framing or ambiguous sex-related headlines — held for an editor rather than guessed. */
 const AMBIGUOUS = [
   /\bsexy\b/, /\bhottest\b/, /\bhot (?:pics|photos|men|guys|hunks?)\b/, /\bhunks?\b/, /\bshirtless\b/, /\bbulging\b/, /\bsultry\b/,
-  /\bsex life\b/, /\bsex\b/, /\bsexo\b/, /\bsensual\w*/, /\bsexy pics\b/, /\bthirst\w*\b/, /\blingerie\b/, /\bunderwear\b/, /\bcalend[aá]rio sexy\b/,
+  /\bsex life\b/, /\bsex scenes?\b/, /\bcenas? de sexo\b/, /\bescenas? de sexo\b/, /\bhorniest\b/, /\bsteamy\b/, /\bfull-frontal\b/, /\bsexiest\b/, /\bsensual\w*/, /\bsexy pics\b/, /\bthirst\w*\b/, /\blingerie\b/, /\bunderwear\b/, /\bcalend[aá]rio sexy\b/,
 ];
 
 const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'");

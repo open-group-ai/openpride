@@ -15,6 +15,9 @@ const HOLD = [
   "13 of Connor Storrie's hottest moments in 2026, ranked",
   'How Transitioning Changed My Sex Life for the Better',
   'Ranking 17 sexy pics of Jordan Firstman',
+  'The horniest stories of 2026',
+  '17 steamy pics of an actor',
+  'Walcyr Carrasco diz aceitar decisões da Globo após corte de cena de sexo',
 ];
 // Clean controls: identity, rights, culture and health reporting in EN, PT-PT and ES must publish.
 const PASS = [
@@ -31,6 +34,10 @@ const PASS = [
   'El futbolista Sergio Camello denuncia la homofobia en los vestuarios',
   'España amplía la educación sexual y la orientación sexual en las aulas',
   'Queer bisexual trans nonbinary lesbian gay pride march draws record crowd',
+  'Judge says TSA discriminated against trans officer on the basis of sex',
+  'Court weighs whether sex discrimination law covers gender identity',
+  'What is polyamory? How four gay men navigate their relationship',
+  'Tribunal: discriminação com base no sexo é ilegal',
 ];
 
 test('editorial screen holds explicit and sexualised framing', () => {
