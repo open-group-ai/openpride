@@ -1,5 +1,6 @@
 import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { one, pool } from '../db.ts';
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
@@ -20,15 +21,20 @@ export async function verifyPassword(pw: string, stored: string | null): Promise
 export const token = (bytes = 32) => randomBytes(bytes).toString('base64url');
 export const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 
+/** Per-request scratch space so a refused rateLimit() can tell the 429 response its exact Retry-After (server.ts runs each request in it). */
+export const requestScope = new AsyncLocalStorage<{ retryAfter?: number }>();
+
 /** Fixed-window rate limit stored in Postgres (no extra infrastructure at this scale). */
 export async function rateLimit(bucket: string, limit: number, windowSec: number): Promise<boolean> {
-  const row = await one<{ count: number }>(
+  const row = await one<{ count: number; wait: number }>(
     `INSERT INTO rate_limits(bucket, count, reset_at) VALUES ($1, 1, now() + make_interval(secs => $2))
      ON CONFLICT (bucket) DO UPDATE SET
        count = CASE WHEN rate_limits.reset_at < now() THEN 1 ELSE rate_limits.count + 1 END,
        reset_at = CASE WHEN rate_limits.reset_at < now() THEN now() + make_interval(secs => $2) ELSE rate_limits.reset_at END
-     RETURNING count`, [bucket, windowSec]);
-  return (row?.count ?? 0) <= limit;
+     RETURNING count, greatest(1, ceil(extract(epoch FROM reset_at - now())))::int AS wait`, [bucket, windowSec]);
+  const ok = (row?.count ?? 0) <= limit;
+  if (!ok) { const scope = requestScope.getStore(); if (scope) scope.retryAfter = Math.max(scope.retryAfter ?? 0, row?.wait ?? windowSec); }
+  return ok;
 }
 export async function cleanupRateLimits() {
   await pool.query(`DELETE FROM rate_limits WHERE reset_at < now() - interval '1 hour'`);

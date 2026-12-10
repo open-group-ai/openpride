@@ -28,6 +28,7 @@ import { connectorRoutes } from './routes/connectors.ts';
 import { analyticsRoutes } from './routes/analytics.ts';
 import { captureRoutes } from './routes/captures.ts';
 import { planDecisionRoutes } from './routes/planDecisions.ts';
+import { requestScope } from './lib/security.ts';
 import { planRecoveryRoutes } from './routes/planRecovery.ts';
 import { practicalRoutes } from './routes/practical.ts';
 
@@ -98,8 +99,11 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
   registerAuth(app);
 
+  app.addHook('onRequest', (req, reply, done) => { requestScope.run({}, done); });
   app.addHook('onSend', async (req, reply, payload) => {
     reply.header('X-Content-Type-Options', 'nosniff');
+    // Every 429 tells clients when to come back (fixed-window limits; routes with a precise value set their own).
+    if (reply.statusCode === 429 && !reply.hasHeader('retry-after')) reply.header('Retry-After', String(requestScope.getStore()?.retryAfter ?? 60));
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
     reply.header('X-Frame-Options', 'DENY');

@@ -206,6 +206,8 @@ export const es: Messages = {
     "csrf": "La sesión ha caducado. Recarga la página e inténtalo de nuevo.",
     "bad_origin": "Solicitud bloqueada por seguridad. Recarga la página.",
     "rate_limited": "Demasiadas solicitudes. Espera un poco e inténtalo de nuevo.",
+    "rate_limited_seconds": "Demasiadas solicitudes. Inténtalo de nuevo en {n} segundos.",
+    "rate_limited_minutes": "Demasiadas solicitudes. Inténtalo de nuevo en unos {n} minutos.",
     "suspended": "Esta cuenta está suspendida. Consulta tus decisiones de moderación o contacta con nosotros.",
     "invalid_credentials": "Correo electrónico o contraseña incorrectos.",
     "email_in_use": "Ya existe una cuenta con este correo. Inicia sesión.",

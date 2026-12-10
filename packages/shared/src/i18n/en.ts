@@ -206,6 +206,8 @@ export const en: Messages = {
     "csrf": "Your session has expired. Reload the page and try again.",
     "bad_origin": "Request blocked for security reasons. Reload the page.",
     "rate_limited": "Too many requests. Wait a moment and try again.",
+    "rate_limited_seconds": "Too many requests. Try again in {n} seconds.",
+    "rate_limited_minutes": "Too many requests. Try again in about {n} minutes.",
     "suspended": "This account is suspended. Check your moderation decisions or contact us.",
     "invalid_credentials": "Incorrect email or password.",
     "email_in_use": "An account with this email already exists. Please sign in.",
