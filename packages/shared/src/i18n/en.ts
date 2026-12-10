@@ -1643,6 +1643,29 @@ export const en: Messages = {
       "inviteHint": "They get an invitation to accept. If they have no account yet, it waits for them when they sign up with this email (valid 14 days).",
       "invite": "Invite"
     },
+    "review": {
+      "title": "Review the extracted details",
+      "intro": "Each change is shown next to what the form has now. Tick the ones to use; nothing else changes.",
+      "conflicts": "{n} {n|field you already filled in differs|fields you already filled in differ} from the source. They stay as you typed them unless you tick them.",
+      "conflict": "Differs from yours",
+      "uncertain": "Check this",
+      "current": "Now",
+      "extracted": "From the source",
+      "apply": "Use {n} selected {n|change|changes}",
+      "discard": "Discard",
+      "nothingSaved": "Nothing is saved or published until you save the draft and then publish it.",
+      "nothing": "The source matches what the form already has."
+    },
+    "dupes": {
+      "title": "{n} similar {n|event may|events may} already be listed",
+      "intro": "Same link, or a similar title within 36 hours. Open them to check before you add another draft.",
+      "sameLink": "Same link",
+      "yours": "Yours",
+      "status_draft": "Draft",
+      "status_cancelled": "Cancelled",
+      "continue": "It is a different event — save the draft",
+      "cancel": "Go back"
+    },
     "extract": {
       "title": "Create from text, poster or link",
       "intro": "Paste or dictate the text, upload a poster (image or PDF), or enter a public link. The AI fills in a draft — you review everything and nothing is published automatically.",

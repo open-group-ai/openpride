@@ -1641,6 +1641,29 @@ export const pt = {
       "inviteHint": "Recebe um convite para aceitar. Se ainda não tiver conta, o convite fica à espera quando se registar com este email (válido 14 dias).",
       "invite": "Convidar"
     },
+    "review": {
+      "title": "Rever os detalhes extraídos",
+      "intro": "Cada alteração aparece ao lado do que o formulário tem agora. Marque as que quer usar; nada mais muda.",
+      "conflicts": "{n} {n|campo que já preencheu difere|campos que já preencheu diferem} da fonte. Ficam como os escreveu, a menos que os marque.",
+      "conflict": "Difere do seu",
+      "uncertain": "Verifique",
+      "current": "Agora",
+      "extracted": "Da fonte",
+      "apply": "Usar {n} {n|alteração selecionada|alterações selecionadas}",
+      "discard": "Descartar",
+      "nothingSaved": "Nada é guardado nem publicado até guardar o rascunho e depois o publicar.",
+      "nothing": "A fonte coincide com o que o formulário já tem."
+    },
+    "dupes": {
+      "title": "{n} {n|evento semelhante pode já estar publicado|eventos semelhantes podem já estar publicados}",
+      "intro": "Mesma ligação, ou um título semelhante num intervalo de 36 horas. Abra-os para confirmar antes de criar outro rascunho.",
+      "sameLink": "Mesma ligação",
+      "yours": "Seu",
+      "status_draft": "Rascunho",
+      "status_cancelled": "Cancelado",
+      "continue": "É um evento diferente — guardar rascunho",
+      "cancel": "Voltar"
+    },
     "extract": {
       "title": "Criar a partir de texto, cartaz ou link",
       "intro": "Cole o texto, dite-o, carregue um cartaz (imagem ou PDF) ou indique um link público. A IA preenche um rascunho — revê tudo e nada é publicado automaticamente.",

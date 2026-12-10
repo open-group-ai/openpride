@@ -1643,6 +1643,29 @@ export const es: Messages = {
       "inviteHint": "Recibe una invitación para aceptar. Si aún no tiene cuenta, la invitación le espera cuando se registre con este email (válida 14 días).",
       "invite": "Invitar"
     },
+    "review": {
+      "title": "Revisa los datos extraídos",
+      "intro": "Cada cambio aparece junto a lo que el formulario tiene ahora. Marca los que quieras usar; nada más cambia.",
+      "conflicts": "{n} {n|campo que ya rellenaste difiere|campos que ya rellenaste difieren} de la fuente. Se quedan como los escribiste salvo que los marques.",
+      "conflict": "Difiere del tuyo",
+      "uncertain": "Revísalo",
+      "current": "Ahora",
+      "extracted": "De la fuente",
+      "apply": "Usar {n} {n|cambio seleccionado|cambios seleccionados}",
+      "discard": "Descartar",
+      "nothingSaved": "No se guarda ni publica nada hasta que guardes el borrador y después lo publiques.",
+      "nothing": "La fuente coincide con lo que ya tiene el formulario."
+    },
+    "dupes": {
+      "title": "{n} {n|evento similar puede estar ya publicado|eventos similares pueden estar ya publicados}",
+      "intro": "Mismo enlace, o un título similar en un margen de 36 horas. Ábrelos para comprobarlo antes de crear otro borrador.",
+      "sameLink": "Mismo enlace",
+      "yours": "Tuyo",
+      "status_draft": "Borrador",
+      "status_cancelled": "Cancelado",
+      "continue": "Es un evento distinto — guardar borrador",
+      "cancel": "Volver"
+    },
     "extract": {
       "title": "Crear a partir de texto, cartel o enlace",
       "intro": "Pega o dicta el texto, sube un cartel (imagen o PDF) o indica un enlace público. La IA rellena un borrador — revisas todo y nada se publica automáticamente.",
