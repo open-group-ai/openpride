@@ -1879,6 +1879,7 @@ export const es: Messages = {
       "practical": "Detalles prácticos",
       "capabilities": "Capacidades",
       "metrics": "Métricas del piloto",
+      "unserved": "Ciudades sin cobertura",
       "jobs": "Tareas"
     },
     "overview": {
@@ -2388,6 +2389,18 @@ export const es: Messages = {
         "unavailable": "No disponible",
         "not_configured": "No configurado"
       }
+    },
+    "unserved": {
+      "intro": "Ciudades sobre las que los miembros pidieron alertas y que aún no cumplen el criterio de lanzamiento. Los recuentos provienen solo de miembros reales con consentimiento y una búsqueda guardada por ciudad, se redondean hacia abajo en grupos de {k} y las ciudades con menos de {k} miembros no se muestran. Nunca se identifica a quien buscó.",
+      "city": "Ciudad",
+      "members": "Miembros atentos",
+      "supply": "Próximos (30 días)",
+      "categories": "Categorías",
+      "gap": "Eventos hasta el criterio",
+      "status": "Página de la ciudad",
+      "noHub": "Aún sin página",
+      "empty": "Ninguna ciudad tiene ahora suficiente demanda consentida para mostrar.",
+      "open": "Abrir estudio de lanzamiento"
     },
     "metrics": {
       "intro": "Totales agregados de cuentas reales (cuentas sintéticas y de prueba excluidas). Las visualizaciones vienen solo de la analítica consentida. Sin identidades, búsquedas ni ubicación.",

@@ -206,7 +206,8 @@ export function memberRoutes(app: FastifyInstance) {
       if (cur && p.data.revision !== cur.revision) return 'conflict' as const;
       if (!cur && p.data.revision != null) return 'conflict' as const;
       if (cur) await c.query('UPDATE event_option_choices SET mode = $3, seen = $4, revision = revision + 1, updated_at = now() WHERE user_id = $1 AND event_id = $2', [u.id, id, p.data.mode, seen]);
-      else await c.query('INSERT INTO event_option_choices(user_id, event_id, mode, seen) VALUES ($1,$2,$3,$4)', [u.id, id, p.data.mode, seen]);
+      // A concurrent first write by the same member already inserted the row: this one is stale, not a server error.
+      else if (!(await c.query('INSERT INTO event_option_choices(user_id, event_id, mode, seen) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [u.id, id, p.data.mode, seen])).rowCount) return 'conflict' as const;
       return 'ok' as const;
     });
     if (r === 'conflict') return reply.code(409).send({ error: 'stale', choice: await choiceView(u.id, id) });
