@@ -4,7 +4,7 @@ import { escalateOverdueReports } from './lib/moderation.ts';
 import { runPlanChangeAlerts } from './lib/planContinuity.ts';
 import { pool, q } from './db.ts';
 import { deliverMail, mailEnabled } from './lib/mail.ts';
-import { ingestAll, summarizePending } from './lib/news.ts';
+import { ingestAll, reviewNews } from './lib/news.ts';
 import { checkIntegrations, syncOpenPartyEvents } from './lib/integrations.ts';
 import { weeklyBaseline } from './lib/pilotMetrics.ts';
 import { JOB_SCHEDULE, recordJobResult, recordJobStart, redactError, requestedJobs } from './lib/jobs.ts';
@@ -71,7 +71,7 @@ const jobs: Job[] = [
   { name: 'outbox', everyMs: JOB_SCHEDULE.outbox, run: drainOutbox, last: 0, busy: false },
   { name: 'integrations', everyMs: JOB_SCHEDULE.integrations, run: checkIntegrations, last: 0, busy: false },
   { name: 'news', everyMs: JOB_SCHEDULE.news, run: ingestAll, last: 0, busy: false },
-  { name: 'news_summaries', everyMs: JOB_SCHEDULE.news_summaries, run: () => summarizePending(10), last: Date.now(), busy: false },
+  { name: 'news_summaries', everyMs: JOB_SCHEDULE.news_summaries, run: () => reviewNews({ limit: 20 }), last: Date.now(), busy: false },
   { name: 'openparty', everyMs: JOB_SCHEDULE.openparty, run: syncOpenPartyEvents, last: 0, busy: false },
   { name: 'workflows', everyMs: JOB_SCHEDULE.workflows, run: resumeStaleWorkflows, last: 0, busy: false },
   { name: 'reminders', everyMs: JOB_SCHEDULE.reminders, run: runReminders, last: 0, busy: false },

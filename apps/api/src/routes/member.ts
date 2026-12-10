@@ -83,7 +83,7 @@ export function memberRoutes(app: FastifyInstance) {
     const [events, organizations, news, resources] = await Promise.all([
       q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = ANY($1::uuid[]) AND (e.visibility <> 'private' OR e.created_by = $2) ORDER BY e.starts_at`, [ids('event'), u.id]),
       q('SELECT id, slug, name, kind, city, verification FROM organizations WHERE id = ANY($1::uuid[])', [ids('organization')]),
-      q(`SELECT n.id, n.title, n.url, n.published_at, s.name AS source_name FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = ANY($1::uuid[])`, [ids('news')]),
+      q(`SELECT n.id, n.title, n.url, n.published_at, s.name AS source_name FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = ANY($1::uuid[]) AND n.status IN ('published','retracted')`, [ids('news')]),
       q('SELECT id, slug, name, provider, category, url FROM resources WHERE id = ANY($1::uuid[])', [ids('resource')]),
     ]);
     return { events, organizations, news, resources };
