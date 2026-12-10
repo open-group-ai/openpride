@@ -241,3 +241,41 @@ Read [group instructions](https://github.com/open-group-ai/prompts/blob/main/AGE
 ### Next actions
 - Physical devices: recheck `ssh mac48 'xcrun devicectl list devices'`. If either device is available, run §1 steps 4–7 in order.
 - Next code slice: the joined-groups restriction and its membership tests (§2), then §3.1, the empty-search recovery on Home and Discover.
+
+## 9. Execution Handoff — Pending · 2026-12-10 (pass 2, 13:05–13:30 UTC)
+
+**Outcome.** Two more §2 items are live in production (`230e491d5e17`) and covered by tests. OP-IOS-001 is still blocked on hardware: at 13:05 UTC, Mac48 still listed "MC's iPhone" and the iPad as `unavailable`. The task file moves back to pending/.
+
+### Completed and deployed (openpride #147, #148, release #149)
+- **"Activity in your groups" shows joined groups only.**
+  - Posts come only from groups where the member is `active`. Pending, invited and banned (removed) members, and members who left, see nothing from that group.
+  - Moderation-hidden groups are excluded everywhere: home activity, `/groups` list, "mine", the public feed and suggestions. Their detail page returns 404 to everyone except the group's own moderators, who keep access for appeal and restoration.
+  - Demo groups are excluded in production. Blocks hide posts in both directions.
+  - Members with no groups see a clearly labelled "Suggested public groups" block, with an explanation in EN, PT-PT and ES. It never lists private or invite-only groups, or any group the member is pending, invited or banned in.
+  - Tests: `test/group-membership.db.test.ts` has 5 tests covering nonmember, pending, invited, banned, leave, rejoin, two-way blocks, moderator, and hidden-then-restored groups. All 5 fail on the old code and pass now.
+- **Stale CSRF and 429 handling.**
+  - The server's CSRF check is unchanged. On a `403 csrf` for a write, the web client fetches the session's current token once and retries; the server refused the write before processing it, so the retry cannot duplicate it.
+  - If the person has been signed out (for example in another tab), the client reports the session as lost instead of looping. Unsent input stays in the form.
+  - Every 429 now carries `Retry-After`. `rateLimit()` supplies the exact remaining window through request-scoped storage; the default is 60 s.
+  - Reads retry once if the wait is 5 s or less. Writes never retry automatically. Longer waits show a localized "try again in N seconds/minutes".
+  - Tests: `test/rate-limit-csrf.db.test.ts` (4).
+- Checks:
+  - Full local API suite: 171 of 172 pass. The one failure, `extract-tz` `settleTimezone`, also fails on develop without these changes; it depends on local DB data and passes in CI.
+  - CI (`affected` and CodeQL) passed on #147, #148 and #149.
+  - Dev `ef522bcd0e92` and prod `230e491d5e17` are healthy, and the new strings are in the web bundle.
+  - Neither environment currently has any hidden groups (prod has 0 groups), so the hidden-group behaviour is proven by tests only.
+
+### Still outstanding
+- OP-IOS-001: the physical-device steps in §8.
+- §2:
+  - nested organization listings with visibility and demo rules
+  - report receipt and block enforcement in the native clients
+  - account deletion and export checks
+  - the shared URL-policy corpus
+  - the 10 December 10:30–10:37 UTC dev Lisbon 500 trace
+  - deterministic dev fixtures
+  - Concierge UI occlusion and the duplicated heading
+- §3–§5 not started.
+
+### Next actions
+§3.1 empty-search recovery on Home and Discover, then the URL-policy corpus, then the fixtures.
