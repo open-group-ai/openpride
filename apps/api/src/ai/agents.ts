@@ -61,6 +61,20 @@ function createsEvent(m: string): boolean {
   const verb = m.search(/create|organi[sz]e|criar|crear/);
   return verb !== -1 && /event/.test(m.slice(verb));
 }
+// OP-EVO-2026-12-10-01 §2: "alcohol-free" describes the event, "free admission" describes the price. Parsed independently in code,
+// so the model path and the rule-based path agree, and a "-free" compound (alcohol-, smoke-, sugar-, gluten-, step-free) never means price.
+const NOT_PRICE = /\b[\p{L}]+-free\b|\b(?:alcohol|smoke|gluten|sugar|step|barrier|drug|scent|nut|dairy|meat|cruelty|carbon) free\b|\bfree (?:of|from) [\p{L}]+|\bsem [\p{L}]+|\bsin [\p{L}]+|\blibres? de [\p{L}]+|\blivres? de [\p{L}]+/gu;
+const PRICE_WORDS = /\b(?:free|gr[aá]tis|gratuit[oa]s?|entrada livre|entrada libre|no cost|sem custo|sin coste|sin costo)\b/u;
+export function mentionsFreePrice(msg: string): boolean {
+  const m = msg.toLowerCase().replace(/\b(?:free (?:entry|admission|event|events|ticket|tickets)|entrada (?:gr[aá]tis|gratuita|livre|libre))\b/gu, ' PRICEFREE ');
+  return /PRICEFREE/i.test(m) || PRICE_WORDS.test(m.replace(NOT_PRICE, ' '));
+}
+export function mentionsAlcoholFree(msg: string): boolean {
+  return /\b(?:sober|alcohol[- ]free|no alcohol|without alcohol|non-alcoholic|sem [aá]lcool|sin alcohol|libre de alcohol|livre de [aá]lcool)\b/u.test(msg.toLowerCase());
+}
+export function mentionsFamily(msg: string): boolean {
+  return /\b(?:family|families|kid|kids|child|children|famíli\w*|famili\w*|crianças|niños|niñas|infantil)\b/u.test(msg.toLowerCase());
+}
 export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
   const m = msg.toLowerCase();
   const intent: Intent['intent'] =
@@ -74,8 +88,7 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
   const budget = m.match(/(?:€|eur\s?|under\s|até\s|hasta\s)(\d{1,4})/);
   return {
     intent, city: cityM?.[1] ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1]) : null,
-    free_only: /(free|grátis|gratis|gratuito)/.test(m), family: /(family|famíl|famil|kids|crianças|niños)/.test(m),
-    alcohol_free: /(sober|alcohol-free|sem álcool|sin alcohol)/.test(m),
+    free_only: mentionsFreePrice(msg), family: mentionsFamily(msg), alcohol_free: mentionsAlcoholFree(msg),
     date_from: null, date_to: null, keywords: null, group_size: null, resource_category: null,
   };
 }
@@ -111,9 +124,13 @@ export async function runConcierge(message: string, ctx: { locale: string; city?
   try {
     intent = await inferJson('concierge.intent', intentSchema,
       `You classify requests for OpenPride, a public LGBTQ+ community and events platform. Today is ${today}. ${UNTRUSTED_NOTE}
-Fields: intent (plan|discover_events|find_resources|news|create_event|other), city, date_from, date_to (ISO dates), categories (subset of ${EVENT_CATEGORIES.join(',')}), budget_max (number per person, EUR), group_size, free_only, family, alcohol_free, keywords, resource_category (one of ${RESOURCE_CATEGORIES.join(',')}). Use null when unknown. Never infer anyone's identity.`,
+Fields: intent (plan|discover_events|find_resources|news|create_event|other), city, date_from, date_to (ISO dates), categories (subset of ${EVENT_CATEGORIES.join(',')}), budget_max (number per person, EUR), group_size, free_only (price: free admission only; \"alcohol-free\" or \"sober\" is alcohol_free, never free_only), family, alcohol_free, keywords, resource_category (one of ${RESOURCE_CATEGORIES.join(',')}). Use null when unknown. Never infer anyone's identity.`,
       wrapUntrusted(message), { maxTokens: 200, userId: ctx.userId });
     if (!intent.city && ctx.city) intent.city = ctx.city;
+    // Hard constraints stay in code: the model may not turn an event attribute into a price filter or drop a stated one.
+    intent.free_only = mentionsFreePrice(message);
+    if (mentionsAlcoholFree(message)) intent.alcohol_free = true;
+    if (mentionsFamily(message)) intent.family = true;
     steps.push({ label: 'understood_request', ok: true });
   } catch {
     ai = false; intent = parseIntentFallback(message, ctx.city);

@@ -1,0 +1,29 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+process.env.AI_GATEWAY_URL = '';
+const { parseIntentFallback, mentionsFreePrice, mentionsAlcoholFree, mentionsFamily } = await import('../src/ai/agents.ts');
+
+// OP-EVO-2026-12-10-01 §2 / QA-20261209-OP-WEB-002: "Alcohol-free, family-friendly events in Porto" set free_only and returned 0.
+const CASES: [string, { free: boolean; alcohol: boolean; family: boolean; city: string | null }][] = [
+  ['Alcohol-free, family-friendly events in Porto', { free: false, alcohol: true, family: true, city: 'Porto' }],
+  ['Free alcohol-free family events in Porto', { free: true, alcohol: true, family: true, city: 'Porto' }],
+  ['Eventos sem álcool para famílias no Porto', { free: false, alcohol: true, family: true, city: 'Porto' }],
+  ['Eventos grátis e sem álcool para famílias no Porto', { free: true, alcohol: true, family: true, city: 'Porto' }],
+  ['Eventos sin alcohol para familias en Porto', { free: false, alcohol: true, family: true, city: 'Porto' }],
+  ['Eventos gratis sin alcohol en Porto', { free: true, alcohol: true, family: false, city: 'Porto' }],
+  ['Smoke-free, step-free venues in Lisboa', { free: false, alcohol: false, family: false, city: 'Lisboa' }],
+  ['Events with free entry in Lisboa', { free: true, alcohol: false, family: false, city: 'Lisboa' }],
+  ['Paid concerts in Porto under 20', { free: false, alcohol: false, family: false, city: 'Porto' }],
+  ['Sober queer meetup', { free: false, alcohol: true, family: false, city: null }],
+];
+
+test('price and alcohol constraints are parsed independently in EN, PT-PT and ES', () => {
+  for (const [msg, want] of CASES) {
+    const i = parseIntentFallback(msg);
+    assert.deepEqual({ free: i.free_only, alcohol: i.alcohol_free, family: i.family, city: i.city }, want, msg);
+    assert.equal(mentionsFreePrice(msg), want.free, msg);
+    assert.equal(mentionsAlcoholFree(msg), want.alcohol, msg);
+    assert.equal(mentionsFamily(msg), want.family, msg);
+  }
+  assert.equal(parseIntentFallback('Paid concerts in Porto under 20').budget_max, 20);
+});
