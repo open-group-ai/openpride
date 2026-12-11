@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { Building2, CalendarDays, MapPin } from 'lucide-react';
 import { useApp } from '../../lib/app';
+import { fmtCountry } from '../../lib/format';
 import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import type { CityHubSummary } from '../../lib/types';
 import { ExploreNav } from '../../components/ExploreNav';
@@ -12,7 +13,7 @@ export function LaunchBadge({ s }: { s: string }) {
 }
 
 export default function Cities() {
-  const { t } = useApp();
+  const { t, locale } = useApp();
   useDocumentTitle(t('cities.title'));
   const q = useQuery<{ hubs: CityHubSummary[] }>('/cities');
   return (
@@ -28,7 +29,7 @@ export default function Cities() {
                   <h2 className="text-[20px] font-bold"><Link to={`/cities/${c.slug}`} className="after:absolute after:inset-0 hover:underline">{c.name}</Link></h2>
                   <span className="flex gap-1.5 flex-wrap justify-end"><LaunchBadge s={c.launch_status} /><DemoBadge show={c.is_demo} /></span>
                 </div>
-                <p className="text-sub text-[14px] flex items-center gap-1.5"><MapPin size={14} aria-hidden />{c.country} · {c.timezone}</p>
+                <p className="text-sub text-[14px] flex items-center gap-1.5"><MapPin size={14} aria-hidden />{fmtCountry(c.country, locale)} · {c.timezone}</p>
                 <p className="flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
                   <span className="inline-flex items-center gap-1.5"><CalendarDays size={15} className="text-accent" aria-hidden />{t('cities.upcomingCount', { n: c.upcoming_events })}</span>
                   <span className="inline-flex items-center gap-1.5"><Building2 size={15} className="text-accent" aria-hidden />{t('cities.placesCount', { n: c.places })}</span>

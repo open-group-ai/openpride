@@ -56,6 +56,30 @@ r = await a.call('POST', '/api/v1/corrections', { entityKind: 'place', entityId:
 r = await a.call('GET', '/api/v1/admin/corrections'); ok(r.s === 403, `non-admin admin blocked ${r.s}`);
 r = await a.call('GET', '/me/export'.replace('/me', '/api/v1/me')); ok(r.s === 200 && JSON.stringify(r.j).includes('passport'), 'export includes passport');
 r = await a.call('GET', '/.well-known/apple-app-site-association'); ok(r.j?.applinks, 'AASA json');
+// LP-002: membership-only activity reaches active members only and vanishes on leave and on removal; suggestions are public groups only.
+{
+  const bId = (await b.me()).j?.user?.id;
+  r = await a.call('POST', '/api/v1/groups', { name: `QA LP002 ${stamp}`, visibility: 'private', description: 'Synthetic QA group (private, emptied after the run).' });
+  ok(r.s < 300 && r.j.id, `lp002 private group ${r.s}`); const gid = r.j.id, gslug = r.j.slug;
+  const home = async () => (await b.call('GET', '/api/v1/me/home')).j;
+  const sees = (h) => (h?.groupsActivity || []).some((p) => p.group_id === gid || p.group?.id === gid || p.group_id === undefined && p.body === `lp002 ${stamp}`);
+  let h = await home();
+  ok((h.suggestedGroups || []).every((g) => g.id !== gid), 'lp002 private group never suggested');
+  r = await b.call('GET', `/api/v1/groups/${gslug}`); ok(r.j?.canRead === false, `lp002 nonmember cannot read ${r.j?.canRead}`);
+  r = await b.call('POST', `/api/v1/groups/${gid}/join`); ok(r.s < 300, `lp002 join request ${r.s} ${r.j?.status}`);
+  r = await a.call('POST', `/api/v1/groups/${gid}/members/${bId}`, { action: 'approve' }); ok(r.s < 300, `lp002 approve ${r.s}`);
+  r = await a.call('POST', '/api/v1/posts', { groupId: gid, body: `lp002 ${stamp}` }); ok(r.s < 300, `lp002 post ${r.s}`); const postId = r.j?.id;
+  h = await home(); ok(sees(h), 'lp002 active member sees group activity');
+  ok((h.suggestedGroups || []).length === 0, 'lp002 no suggestions once in a group');
+  r = await b.call('POST', `/api/v1/groups/${gid}/leave`); ok(r.s < 300, `lp002 leave ${r.s}`);
+  h = await home(); ok(!sees(h), 'lp002 activity gone after leave');
+  r = await b.call('POST', `/api/v1/groups/${gid}/join`); await a.call('POST', `/api/v1/groups/${gid}/members/${bId}`, { action: 'approve' });
+  h = await home(); ok(sees(h), 'lp002 rejoined member sees activity again');
+  r = await a.call('POST', `/api/v1/groups/${gid}/members/${bId}`, { action: 'ban' }); ok(r.s < 300, `lp002 remove ${r.s}`);
+  h = await home(); ok(!sees(h), 'lp002 activity gone after removal');
+  r = await b.call('GET', `/api/v1/groups/${gslug}`); ok(r.j?.canRead !== true, 'lp002 removed member cannot read');
+  if (postId) await a.call('DELETE', `/api/v1/posts/${postId}`);
+}
 } catch (e) {
   ok(false, `journey crashed: ${e?.message ?? e}`);
 } finally {

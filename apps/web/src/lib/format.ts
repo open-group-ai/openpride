@@ -117,3 +117,24 @@ export function presetRange(p: 'any' | 'today' | 'weekend', now = new Date()): {
   }
   return {};
 }
+
+/** Stored language codes ("pt-PT", "en") → names in the reader's locale ("português europeu", "inglês"). Free text is kept as typed. */
+export function fmtLanguages(codes: readonly string[] | null | undefined, locale: string): string {
+  if (!codes?.length) return '';
+  let dn: Intl.DisplayNames | null = null;
+  try { dn = new Intl.DisplayNames([locale], { type: 'language' }); } catch { dn = null; }
+  const names = codes.map((c) => {
+    const code = c.trim();
+    if (!dn || !/^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(code)) return code;
+    try { const n = dn.of(code); return n && n.toLowerCase() !== code.toLowerCase() ? n : code; } catch { return code; }
+  });
+  const uniq = [...new Set(names)];
+  try { return new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(uniq); } catch { return uniq.join(', '); }
+}
+
+/** ISO country code ("PT") → localized name ("Portugal" / "Portugal" / "Portugal"; "ES" → "Espanha"/"Spain"/"España"). */
+export function fmtCountry(code: string | null | undefined, locale: string): string {
+  const c = (code ?? '').trim();
+  if (!/^[A-Za-z]{2}$/.test(c)) return c;
+  try { return new Intl.DisplayNames([locale], { type: 'region' }).of(c.toUpperCase()) ?? c; } catch { return c; }
+}

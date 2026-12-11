@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, Globe2, Languages, MapPin } from 'lucide-react';
 import { useApp } from '../../lib/app';
+import { fmtLanguages } from '../../lib/format';
 import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import type { EventItem, Place } from '../../lib/types';
 import { EventGrid } from '../../components/EventCard';
@@ -28,7 +29,7 @@ const linkFor = (kind: string, slug: string | null) => {
 
 export default function PlaceDetail() {
   const { slug = '' } = useParams();
-  const { t } = useApp();
+  const { t, locale } = useApp();
   const q = useQuery<Detail>(`/places/${encodeURIComponent(slug)}`);
   useDocumentTitle(q.data?.place.name ?? t('places.title'));
   return (
@@ -50,7 +51,7 @@ export default function PlaceDetail() {
                         {p.lat != null && p.lng != null && <MapLinks lat={p.lat} lng={p.lng} label={p.name} className="mt-1" />}</span></p>
                   )}
                   {p.website && <p className="flex gap-2 min-w-0"><Globe2 size={18} className="text-accent shrink-0 mt-0.5" aria-hidden /><a href={p.website} target="_blank" rel="noopener noreferrer" className="link break-all">{p.website.replace(/^https?:\/\//, '')}</a></p>}
-                  {p.languages.length > 0 && <p className="flex gap-2"><Languages size={18} className="text-accent shrink-0 mt-0.5" aria-hidden />{p.languages.join(', ')}</p>}
+                  {p.languages.length > 0 && <p className="flex gap-2"><Languages size={18} className="text-accent shrink-0 mt-0.5" aria-hidden />{fmtLanguages(p.languages, locale)}</p>}
                   <p className="hint">{t('places.hoursNotVerified')}</p>
                   <div className="flex flex-wrap gap-2"><CopyButton text={window.location.href} label={t('places.share')} className="btn btn-sm btn-outline" /><AddToPassport refKind="place" refId={p.id} title={p.name} /></div>
                 </div>
