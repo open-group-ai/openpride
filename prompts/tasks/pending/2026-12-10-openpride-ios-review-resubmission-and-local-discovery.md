@@ -802,3 +802,44 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 
 ### Blocked
 1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 27. Execution Handoff — Pending · 2026-12-11 (pass 20)
+
+### Shipped (develop #198; release #199; prod 5a192ac4cef5 on prod-n-r; prod /api/v1/auth/demo → 404, methods.demo=false)
+- **QA-20261209-OP-WEB-008 (remaining items):**
+  - **Demo entry:** outside production, sign-in offers "Continue as Demo Member". It uses the shared, labelled demo account, and only while that account has the plain member role; admin and moderator are refused. The route is rate-limited and is not registered in production.
+  - **Duplicates removed:**
+    - `/me/privacy` and `/welcome` show one "Language" label (`LocaleSelect labelledExternally`).
+    - The event summary is no longer repeated when the description equals it.
+  - **Links and text:**
+    - `/concierge?tab=guided` opens Guided workflows.
+    - The sign-in prompt's text no longer runs together.
+  - **Selects:** styled selects reset the native arrow explicitly (`-webkit-` and `-moz-appearance`, `::-ms-expand`), so only one caret shows.
+  - **Already fixed earlier:** scroll reset is handled by ScrollRestoration, and analytics already uses sendBeacon/keepalive.
+  - **Not changed on purpose:** the city map stays as links to OpenStreetMap, so no third-party map tiles load when a page opens.
+- **QA-20261209-OP-LP-004:** the footer has an "Other Open Group apps" section linking to OpenParty and OpenMedia, both public and non-adult. The links are plain, with `rel=noopener` and no tracking parameters, in en, pt-PT and es.
+- **QA-20261209-OP-LP-005:**
+  - Upcoming events now use a balanced grid: 3 columns on wide screens when the count is a multiple of 3.
+  - An original, in-house SVG illustration was added (`/illustrations/community.svg`, so no third-party rights).
+  - The My life card now links to `/me`, matching the nav.
+  - The server-side `lang` and `title` were done in pass 19.
+- **Checks:**
+  - API suite 207/207; web typecheck and build pass.
+  - Playwright on dev at 1440 and 390 px:
+    - 1 image and 2 sibling links on the home page.
+    - Every My life link points to `/me`.
+    - 3 grid columns at 1440 px; no overflow.
+    - Demo sign-in works; one Language label on the privacy page.
+    - `?tab=guided` selects Guided workflows.
+
+### Not yet in this slice
+- §4 provider rollout:
+  - Lisbon gate and Agenda Cultural
+  - Eventbrite and Google Calendar
+  - OpenParty and OpenMedia capabilities
+  - transit and Apple
+  - population and commercial rollout
+- Member-scope MCP with OAuth consent.
+
+### Blocked
+1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
