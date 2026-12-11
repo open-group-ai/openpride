@@ -785,8 +785,8 @@ Before writing application code:
 
 1. Review every task in prompts/tasks/pending/, active/ and completed/ in all relevant Open Group repositories. Search for OpenPride, openpride.run and related domain names. Read summaries, handoffs, blockers, dependencies and previous attempts. Avoid duplicate tasks and conflicting changes.
 2. Read the complete Claude Desktop/code-mode transcript named or ID-matched to openpride.run. Read the complete Google Antigravity transcript where one exists. Include all user decisions, assistant decisions, tool results, task notifications and blockers. Do not rely only on summaries.
-3. Review the NSVX Shared Drive folder and locate the OpenPride application folder and its to_do.md files:
-   https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
+3. Review the NSVX QA records folder and locate the OpenPride application folder and its QA report files:
+   https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
    Preserve original issue IDs, discovery timestamps and descriptions. Convert every relevant open item into a prioritized implementation requirement. Update only when implementation and verification are complete.
 4. Inspect the five new repositories, branch settings, workflows, permissions and current content.
 5. Inspect OpenHome web and native design systems and current UI rules.
@@ -903,7 +903,7 @@ The application is complete only when all applicable requirements below are impl
 - No public adult content, adult-app links, adult data or adult cross-promotion exists.
 - No fake buttons, false inventory, fabricated reviews, misleading demos or placeholder content remain in production.
 - Accessibility, performance, localization, privacy and security gates pass for the affected release.
-- All relevant Shared Drive to_do.md items are updated with original IDs and verification evidence.
+- All relevant QA records items are updated with original IDs and verification evidence.
 - Repository READMEs, AGENTS.md, product docs, engineering docs, feature index, API contracts and operational runbooks reflect the working system.
 - A dated Completion Summary is committed and pushed with exact commits, PRs, tests, deployment evidence, verification results, remaining limitations and links.
 - This task is moved from active/ to completed/ only after all applicable requirements are independently verified. Otherwise it returns to pending/ with a precise Execution Handoff.
@@ -922,7 +922,7 @@ During execution:
 COMPLETED:
 - Only when all requirements are implemented, tested, deployed where applicable and independently verified.
 - Add a Completion Summary with delivered work, architecture, root causes fixed, tests, release evidence, commits and PRs.
-- Update relevant Shared Drive to_do.md files, preserving IDs and dates.
+- Update relevant QA records files, preserving IDs and dates.
 - Move the task to prompts/tasks/completed/ and verify its final GitHub location.
 
 PENDING:
@@ -930,7 +930,7 @@ PENDING:
 - Record exact blockers, causes, attempted fixes, errors, missing access, dependencies, skipped tests and deployment gaps.
 - Distinguish complete, partial and outstanding work.
 - Give precise next steps and relevant repository, branch, file, commit, PR, service and endpoint links.
-- Update Shared Drive to_do.md without clearing unresolved items.
+- Update QA records without clearing unresolved items.
 - Move the task back to prompts/tasks/pending/ and verify GitHub.
 
 Do not mark incomplete or unverified work completed. Do not stop at a plan or mockup. Build, test, deploy and verify the real product.
@@ -1012,7 +1012,7 @@ Do not mark incomplete or unverified work completed. Do not stop at a plan or mo
 - https://owasp.org/www-project-application-security-verification-standard/
 
 ### Shared Drive backlog
-- https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
+- https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
 End of specification.
 
@@ -1027,7 +1027,7 @@ Status: PENDING. The web app, API, admin console and first production release ar
 - Production browser checks at 1440px and 390px on landing, discover, news, community, resources, event, cities, organizations, signin, concierge: HTTP 200, 0 console errors, no horizontal scroll. Production contains no demo data (only a real OpenParty import, `is_demo:false`); Cities page shows the honest empty state.
 - iOS (`openpride-ios` develop `0f20ded`): 32/32 XCTest on mac128.
 - Evidence: https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-05-first-production-release.md · feature index https://github.com/open-group-ai/index-openpride/blob/develop/FEATURES.md
-- Shared Drive to_do.md (NSVX › openpride.run): Homepage/LandingPage https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view · Web App https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view · iOS app https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view
+- QA records (NSVX › openpride.run): Homepage/LandingPage https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks · Web App https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks · iOS app https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
 **Outstanding / blocked:**
 1. iOS App Store submission (OP-IOS-001) — externally blocked. The App ID and App Store provisioning profile for `run.openpride.app` (team 4W6N6K8TQ9) do not exist; submission goes through the authorized release owner (Boss) only. Next: create the App ID + profile, archive on mac128 (primary; Mac48 overflow only), hand the build to the release owner, then verify universal links on device.

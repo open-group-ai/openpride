@@ -100,11 +100,11 @@ Preserve free essential discovery, safety and support. Start with organizer prod
 
 ## 5. QA register and design acceptance
 
-Reopen the [Shared Drive Apps folder](https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu) → [openpride.run](https://drive.google.com/drive/folders/1wXCdJCquE1QfWwuGui_ckJ3V_9LVmY3p). Review the entire file including appended reports after older completed sections. The five logs contained 29 distinct QA issues from 9 December and 9 from 10 December. Repeated observations and the Chrome locale addendum belong to their original IDs. All remain open here. Order by user harm and severity. Fix shared causes once and verify each affected surface independently.
+Reopen the [QA records Apps folder](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks) → [openpride.run](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks). Review the entire file including appended reports after older completed sections. The five logs contained 29 distinct QA issues from 9 December and 9 from 10 December. Repeated observations and the Chrome locale addendum belong to their original IDs. All remain open here. Order by user harm and severity. Fix shared causes once and verify each affected surface independently.
 
 Use one prominent action per state, concise familiar words, purposeful official icons, licensed local imagery, minimal motion and clear status. Follow [OpenHome web](https://github.com/open-group-ai/openhome) and [native design](https://github.com/open-group-ai/openhome-ios) while retaining OpenPride’s identity. Default to light, support dark, reduced motion, automatic and manual locale selection, screen readers, visible focus and large text. Cover loading, genuinely empty, offline, stale, denied, expired, conflict, rate-limited and recoverable error states. Verify all relevant QR and deep links against the intended host. Keep internal notes, unsupported CTAs and “Build me!” off user-facing screens.
 
-### [Landing · to_do.md](https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view)
+### [Landing · QA report](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks)
 
 | Original ID | Discovered | Priority | Required acceptance check |
 | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ Use one prominent action per state, concise familiar words, purposeful official 
 | QA-20261209-OP-LP-005 | 2026-12-09T17:16:00Z | P2 | Use a balanced 1–3 card grid and rights-cleared imagery. Align first HTML title and lang to locale. Use one caret and route My Life consistently through /me. |
 | QA-20261210-OP-LP-003 | 2026-12-10 10:46:47 UTC | P2 | Set native color-scheme with theme and use consistent PT-PT tu phrasing throughout. |
 
-### [Web and API · to_do.md](https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view)
+### [Web and API · QA report](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks)
 
 | Original ID | Discovered | Priority | Required acceptance check |
 | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ Use one prominent action per state, concise familiar words, purposeful official 
 | QA-20261209-OP-WEB-010 | 2026-12-09T17:27:00Z | P2 | Make verified phone numbers actionable with readable labels and no automatic calling. State Admission once in comparisons. |
 | QA-20261210-OP-WEB-005 | 2026-12-10 10:28:00 UTC | P2 | Resolve /plans and /passport via auth-safe destinations. Remove repeated confirmation headings and keep fixtures current. |
 
-### [iOS · to_do.md](https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view)
+### [iOS · QA report](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks)
 
 | Original ID | Discovered | Priority | Required acceptance check |
 | --- | --- | --- | --- |
@@ -148,7 +148,7 @@ Use one prominent action per state, concise familiar words, purposeful official 
 | QA-20261210-OP-IOS-001 | 2026-12-10 10:41:00 UTC | P2 | Restore deterministic hybrid fixtures and rerun AttendOptionsUITests/testPrivateChoiceSignedIn without increasing the timeout. |
 | QA-20261209-OP-IOS-004 | 2026-12-09T17:22:00Z | P3 | Fix iPad sidebar spacing. Reduce repeated Concierge controls and rainbow separators. Align the Join in action with signup and sign-in. |
 
-### [Android · to_do.md](https://drive.google.com/file/d/1EZxyhQeCf98ZB8ySzdfwtnw9BR_Ei5ty/view)
+### [Android · QA report](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks)
 
 | Original ID | Discovered | Priority | Required acceptance check |
 | --- | --- | --- | --- |
@@ -158,7 +158,7 @@ Use one prominent action per state, concise familiar words, purposeful official 
 | QA-20261209-OP-AND-004 | 2026-12-09T17:17:00Z | P2 | Add branded Discover, city/date/price/access filters, account creation, recovery and safe demo access. Prioritize Concierge, Community, News, Cities/Places, Passport, Compare and Shortlist with progressive disclosure. Remove duplicate event titles. |
 | QA-20261209-OP-AND-005 | 2026-12-09T17:31:00Z | P2 | Provide debounced search and explicit search, clear and IME actions. Cancel stale results, dismiss the keyboard and retain a visible reset. |
 
-### [Chrome · to_do.md](https://drive.google.com/file/d/1SUziUTVZsKlqcskbrEwWklYKY6puzZGb/view)
+### [Chrome · QA report](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks)
 
 | Original ID | Discovered | Priority | Required acceptance check |
 | --- | --- | --- | --- |
