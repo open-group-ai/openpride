@@ -8,6 +8,8 @@ export const es: Messages = {
     "tagline": "Comunidad, eventos y apoyo LGBTQ+, con un concierge que no se inventa nada."
   },
   "common": {
+    "callNumber": "Llamar al {n}",
+    "emailAddress": "Enviar un correo a {n}",
     "loading": "Cargando…",
     "retry": "Intentar de nuevo",
     "close": "Cerrar",
@@ -591,6 +593,12 @@ export const es: Messages = {
         "desc": "Para espacios y negocios queer-friendly que quieren llegar a la comunidad."
       }
     }
+  },
+  "accountDeleted": {
+    "title": "Tu cuenta se ha eliminado",
+    "body": "Eliminamos tu cuenta y tus datos personales, revocamos tu feed de calendario y quitamos las notificaciones push. El registro de auditoría solo guarda un identificador seudónimo.",
+    "signedOut": "Has cerrado la sesión en este dispositivo. Puedes crear una cuenta nueva cuando quieras.",
+    "policy": "Leer la política de privacidad"
   },
   "notFound": {
     "title": "Página no encontrada",

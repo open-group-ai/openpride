@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { Accessibility, Baby, CupSoda, Globe2, MapPin } from 'lucide-react';
+import { Accessibility, Baby, Columns3, CupSoda, Globe2, MapPin } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { dayParts, fmtDateTime, fmtMoney } from '../lib/format';
 import type { EventItem } from '../lib/types';
 import { DemoBadge } from './ui';
+import { toggleCompare, useCompare } from '../lib/compare';
 
 export function priceLabel(e: Pick<EventItem, 'is_free' | 'cost_min' | 'cost_max' | 'currency'> & { price_status?: string }, locale: string, t: (k: string, v?: any) => string) {
   // Only an explicit free status reads as free; legacy rows without price_status fall back to is_free.
@@ -66,8 +67,25 @@ export function EventCard({ e, compact, note }: { e: EventItem; compact?: boolea
           {e.org_name && <span className="truncate">{e.org_name}</span>}
         </div>
         {note && <p className="text-[13px] text-accent font-semibold mt-1 break-words">{note}</p>}
+        {!compact && e.status === 'published' && <CardCompare e={e} />}
       </div>
     </article>
+  );
+}
+
+/* QA-20261209-OP-WEB-007: compare straight from result cards (same tray and 3-event limit as the event page). */
+function CardCompare({ e }: { e: EventItem }) {
+  const { t, toast } = useApp();
+  const ids = useCompare();
+  const on = ids.includes(e.id);
+  return (
+    <div className="relative z-10 flex flex-wrap items-center gap-2 mt-1.5">
+      <button type="button" className="btn btn-sm btn-ghost !px-2 !min-h-[36px]" aria-pressed={on}
+        onClick={() => { const r = toggleCompare(e.id); if (r === 'full') toast(t('practical.compareFull'), 'error'); }}>
+        <Columns3 size={15} aria-hidden />{on ? t('practical.inCompare') : t('practical.compare')}<span className="sr-only">: {e.title}</span>
+      </button>
+      {on && ids.length > 1 && <Link to={`/compare?ids=${ids.join(',')}`} className="link text-[13px]">{t('practical.compareGo', { n: ids.length })}</Link>}
+    </div>
   );
 }
 

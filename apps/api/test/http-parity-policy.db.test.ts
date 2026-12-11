@@ -1,0 +1,47 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+// QA-20261209-OP-WEB-009: HEAD matches GET for app pages; Permissions-Policy and CSP match the features the web app actually uses
+// (dictation needs the microphone on our origin; nothing uses geolocation; no external fonts are loaded).
+const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
+const skip = !enabled && 'no local test database';
+process.env.OPENPRIDE_ENV ??= 'test'; process.env.AI_GATEWAY_URL = '';
+const dist = mkdtempSync(join(tmpdir(), 'op-web-'));
+writeFileSync(join(dist, 'index.html'), '<!doctype html><html><head><title>OpenPride</title></head><body><div id="root"></div></body></html>');
+process.env.WEB_DIST = dist;
+let app: any;
+
+before(async () => {
+  if (!enabled) return;
+  await (await import('../src/migrate.ts')).migrate();
+  app = await (await import('../src/server.ts')).buildServer();
+});
+after(async () => { await app?.close(); rmSync(dist, { recursive: true, force: true }); });
+
+test('HEAD answers like GET for app pages, and stays 404 for API and asset misses', { skip }, async () => {
+  for (const url of ['/', '/discover', '/resources?category=legal', '/me/plans']) {
+    const g = await app.inject({ method: 'GET', url });
+    const h = await app.inject({ method: 'HEAD', url });
+    assert.equal(g.statusCode, 200, `GET ${url}`);
+    assert.equal(h.statusCode, g.statusCode, `HEAD ${url}`);
+    assert.match(String(h.headers['content-type']), /text\/html/);
+    assert.equal(h.body, '');
+  }
+  for (const url of ['/api/v1/nope', '/assets/missing.js']) {
+    assert.equal((await app.inject({ method: 'HEAD', url })).statusCode, 404, url);
+  }
+});
+
+test('Permissions-Policy and CSP reflect actual features', { skip }, async () => {
+  const r = await app.inject({ method: 'GET', url: '/' });
+  const pp = String(r.headers['permissions-policy']);
+  assert.match(pp, /microphone=\(self\)/);
+  assert.match(pp, /geolocation=\(\)/);
+  assert.match(pp, /camera=\(\)/);
+  const csp = String(r.headers['content-security-policy']);
+  const dir = Object.fromEntries(csp.split(';').map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+  assert.deepEqual(dir['font-src'], ["'self'"]);
+  assert.deepEqual(dir['style-src'], ["'self'", "'unsafe-inline'"]);
+});

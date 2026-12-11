@@ -4,7 +4,7 @@ import { Columns3, ExternalLink, X } from 'lucide-react';
 import { PRACTICAL_COMPARE_MAX, PRACTICAL_FIELDS, matchFor, type PracticalField } from '@openpride/shared/src/practical.ts';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtRange } from '../lib/format';
+import { fmtRangeLong } from '../lib/format';
 import { setCompare, toggleCompare, useCompare } from '../lib/compare';
 import { track } from '../lib/analytics';
 import type { EventItem, PracticalSummary } from '../lib/types';
@@ -87,8 +87,8 @@ export default function Compare() {
                       <button type="button" className="btn btn-sm btn-ghost shrink-0" aria-label={t('practical.compareRemove', { title: e.title })} onClick={() => remove(e.id)}><X size={16} aria-hidden /></button>
                     </div>
                     <dl className="text-[14px] flex flex-col gap-1">
-                      <div><dt className="sr-only">{t('practical.when')}</dt><dd>{fmtRange(e.starts_at, e.ends_at, locale, e.timezone)}</dd></div>
-                      <div><dt className="sr-only">{t('practical.price')}</dt><dd>{t('practical.price')}: {priceLabel(e, locale, t)}</dd></div>
+                      <div><dt className="sr-only">{t('practical.when')}</dt><dd>{fmtRangeLong(e.starts_at, e.ends_at, locale, e.timezone)}</dd></div>
+                      <div className="flex gap-1"><dt>{t('practical.price')}:</dt><dd>{priceLabel(e, locale, t)}</dd></div>
                       <div className="text-sub"><dd>{e.venue_name || e.city || t('attend.placeOnline')}</dd></div>
                     </dl>
                     <ul className="flex flex-col gap-1.5 text-[14px]">

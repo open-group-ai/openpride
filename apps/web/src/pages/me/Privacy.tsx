@@ -58,7 +58,7 @@ export function PrivacyTab() {
 
   const deleteAccount = async () => {
     const r = await run('delete', () => post('/me/delete', { confirm: 'DELETE' }));
-    if (r) { setUser(null); toast(t('me.privacy.deleted')); nav('/'); }
+    if (r) { setUser(null); nav('/account-deleted', { replace: true }); }
   };
 
   return (
