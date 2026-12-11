@@ -2345,6 +2345,9 @@ export const en: Messages = {
         "rowsLabel": "Preview records",
         "agendalx": "Agenda Cultural de Lisboa (JSON)",
         "eventbrite": "Eventbrite organization (read-only)",
+        "googleCalendar": "Google Calendar (read-only, selected calendar)",
+        "googleCalendarHint": "Reads only this selected organizer calendar through a read-only grant. Only changes since the last committed sync are shown; private and confidential events, attendees and meeting links are never read.",
+        "noChanges": "No changes since the last committed sync.",
         "eventbriteHint": "Reads the organization's public listings through the authorized Eventbrite API. Unlisted, private or invite-only events are never staged."
       },
       "s": {

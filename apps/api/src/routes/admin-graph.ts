@@ -12,6 +12,7 @@ import { applyAllowedFields, holdRows, planDigest, unplan, commitRows, fetchAgen
 import { safeGetText } from '../lib/safeFetch.ts';
 import { config } from '../config.ts';
 import { EventbriteError, fetchEventbriteOrg, parseEventbrite } from '../lib/eventbrite.ts';
+import { GoogleCalendarError, calendarIdFrom, fetchGoogleCalendar, gcalRouteFetcher, gcalTestTokenSource, googleAccessToken, parseGoogleCalendar } from '../lib/googleCalendar.ts';
 import { tx } from '../db.ts';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 
@@ -229,7 +230,9 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   /* Source imports: preview → human commit → rollback */
   const importSchema = z.object({
-    inputKind: z.enum(['ics', 'csv', 'agendalx', 'eventbrite']),
+    inputKind: z.enum(['ics', 'csv', 'agendalx', 'eventbrite', 'google_calendar']),
+    /** google_calendar: ignore the stored cursor and read the whole window again. */
+    fullResync: z.boolean().optional(),
     text: z.string().max(900_000).optional(),
     fetch: z.boolean().optional(),
     defaultCategory: z.enum(EVENT_CATEGORIES).default('community'),
@@ -247,7 +250,36 @@ export function adminGraphRoutes(app: FastifyInstance) {
     let text = p.data.text ?? '';
     let agxItems: unknown = null;
     let ebRows: ReturnType<typeof parseEventbrite> | null = null;
-    if (p.data.inputKind === 'eventbrite') {
+    let syncCursor: string | null = null; let gcalInfo: Record<string, unknown> | null = null;
+    if (p.data.inputKind === 'google_calendar') {
+      // Read-only feed of a calendar a steward explicitly selected (the source's canonical URL / calendar ID).
+      const gc = config.googleCalendar; const testToken = gcalTestTokenSource();
+      if (!testToken && !(gc.clientId && gc.clientSecret && gc.refreshToken)) return reply.code(422).send({ error: 'provider_not_configured' });
+      const calId = calendarIdFrom(src.canonical_url);
+      if (!calId) return reply.code(422).send({ error: 'calendar_unknown' });
+      try {
+        const bearer = testToken ? await testToken() : await googleAccessToken(gc);
+        const r = await fetchGoogleCalendar(calId, bearer, gcalRouteFetcher(), { syncToken: p.data.fullResync ? null : src.sync_cursor });
+        const g = parseGoogleCalendar(r.items, r.timeZone ?? src.city_tz, p.data.defaultCategory);
+        // Deletions usually arrive as a bare id: they cancel exactly the event we imported under that id, nothing else.
+        const known = g.cancellations.length ? (await pool.query(`SELECT source_id, title, starts_at, ends_at, timezone, venue_name, source_url FROM events WHERE graph_source_id = $1 AND source_id = ANY($2::text[])`,
+          [id, g.cancellations.map((c) => c.sourceRecordId)])).rows : [];
+        g.excluded.deleted_unknown = g.cancellations.length - known.length;
+        for (const k of known) g.rows.push({ sourceRecordId: k.source_id, title: k.title, startsAt: new Date(k.starts_at).toISOString(), endsAt: k.ends_at ? new Date(k.ends_at).toISOString() : null,
+          timezone: k.timezone, venue: k.venue_name, url: k.source_url, description: '', category: p.data.defaultCategory, isFree: null, costMin: null, cancelled: true, priceStatus: 'unknown' });
+        if (!r.complete) g.rows.forEach((x) => x.warnings = [...(x.warnings ?? []), 'listing_incomplete_no_withdrawal']);
+        syncCursor = r.complete ? r.nextSyncToken : null;
+        gcalInfo = { mode: r.mode, resynced: r.resynced, pages: r.pages, complete: r.complete, excluded: g.excluded };
+        if (!g.rows.length) return reply.code(200).send({ batch: null, noChanges: true, sync: gcalInfo });
+        ebRows = { rows: g.rows, excluded: {} as any };
+      } catch (err) {
+        const e = err instanceof GoogleCalendarError ? err : new GoogleCalendarError('unavailable');
+        await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, e.kind === 'auth' ? 'google_calendar_auth_paused' : `google_calendar_${e.kind}`]);
+        if (e.kind === 'auth') await pool.query(`UPDATE graph_sources SET sync_cursor = NULL WHERE id = $1`, [id]);
+        if (e.kind === 'rate_limited') return reply.code(429).header('retry-after', String(e.retryAfterSec ?? 60)).send({ error: 'provider_rate_limited' });
+        return reply.code(e.kind === 'auth' ? 409 : e.kind === 'not_found' ? 422 : 502).send({ error: e.kind === 'auth' ? 'provider_auth' : e.kind === 'not_found' ? 'calendar_unknown' : 'fetch_failed' });
+      }
+    } else if (p.data.inputKind === 'eventbrite') {
       // Read-only organization listing; never pasted (provider data comes only from the authorized API).
       if (!config.eventbrite.token) return reply.code(422).send({ error: 'provider_not_configured' });
       const orgId = String(src.canonical_url ?? '').match(/(?:\/o\/[^/?#]*-|\/organizations\/)(\d{6,20})(?:[/?#]|$)/)?.[1];
@@ -287,8 +319,9 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
     const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);
     const summary = { ...summarize(planned), total: parsed.rows.length, truncated: parsed.rows.length > planned.length };
-    const b = await one(`INSERT INTO import_batches(source_id, city_id, input_kind, rows, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, created_at`,
-      [id, src.city_id, p.data.inputKind, JSON.stringify(planned), JSON.stringify(summary), a.id]);
+    if (gcalInfo) Object.assign(summary, { sync: gcalInfo });
+    const b = await one(`INSERT INTO import_batches(source_id, city_id, input_kind, rows, summary, created_by, sync_cursor) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, created_at`,
+      [id, src.city_id, p.data.inputKind, JSON.stringify(planned), JSON.stringify(summary), a.id, syncCursor]);
     await audit(a.id, 'import.previewed', { kind: 'graph_source', id }, { batchId: b.id, summary }, 'admin');
     return reply.code(201).send({ batch: { id: b.id, status: 'preview', summary, mapping: parsed.mapping, rows: planned }, termsReviewed: !!src.terms_reviewed_at });
   });
@@ -323,6 +356,8 @@ export function adminGraphRoutes(app: FastifyInstance) {
       await cx.query(`UPDATE import_batches SET status = 'committed', results = $2, summary = summary || $3::jsonb, committed_by = $4, committed_at = now() WHERE id = $1`,
         [id, JSON.stringify(results), JSON.stringify({ committed: counts }), a.id]);
       await cx.query(`UPDATE graph_sources SET last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
+      // Incremental feeds: the cursor moves only with a committed, complete batch.
+      if (b.input_kind === 'google_calendar' && b.sync_cursor) await cx.query(`UPDATE graph_sources SET sync_cursor = $2 WHERE id = $1`, [src.id, b.sync_cursor]);
       return { code: 200, counts, sourceId: src.id };
     });
     if (out.code !== 200) return reply.code(out.code).send({ error: out.error, ...('refreshed' in out ? { refreshed: out.refreshed } : {}) });

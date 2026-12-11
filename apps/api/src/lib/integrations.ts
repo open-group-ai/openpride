@@ -4,6 +4,7 @@ import { aiConfigured, inferenceDisabled } from '../ai/gateway.ts';
 import { pushConfigured } from './push.ts';
 import { uniqueSlug } from './security.ts';
 import { eventbriteCapability } from './eventbrite.ts';
+import { googleCalendarCapability } from './googleCalendar.ts';
 
 /**
  * Integration registry with honest capability status. Every app owns its data; we only use
@@ -113,6 +114,11 @@ export async function checkIntegrations() {
   const eb = eventbriteCapability(!!config.eventbrite.token, null);
   await writeApp('eventbrite', eb.status, [{ capability: 'org_events_read', status: eb.status, detail: eb.detail }],
     'Read-only Eventbrite organization events for steward source imports. Unlisted, private, password or invite-only events are excluded.');
+
+  const gc = config.googleCalendar;
+  const gcal = googleCalendarCapability(!!(gc.clientId && gc.clientSecret && gc.refreshToken), null);
+  await writeApp('google_calendar', gcal.status, [{ capability: 'organizer_calendar_read', status: gcal.status, detail: gcal.detail }],
+    'Read-only events of organizer calendars a steward selected. Attendees, conference links and non-public descriptions are never read.');
 
   for (const [app, detail] of [
     ['opencare', 'Optional chosen-family circles. No member-consented linking contract verified yet.'],
