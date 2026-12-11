@@ -138,3 +138,13 @@ export function fmtCountry(code: string | null | undefined, locale: string): str
   if (!/^[A-Za-z]{2}$/.test(c)) return c;
   try { return new Intl.DisplayNames([locale], { type: 'region' }).of(c.toUpperCase()) ?? c; } catch { return c; }
 }
+
+/** Full localized range for side-by-side comparisons: "sábado, 13 de dezembro de 2026, 18:00 – 22:00". */
+export function fmtRangeLong(start: string, end: string | null, locale: string, tz?: string | null) {
+  const s = new Date(start); if (Number.isNaN(s.getTime())) return '';
+  const zone = safeTz(tz);
+  const full = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: zone });
+  if (!end) return full.format(s);
+  const e = new Date(end); if (Number.isNaN(e.getTime())) return full.format(s);
+  try { return full.formatRange(s, e); } catch { return `${full.format(s)} – ${full.format(e)}`; }
+}

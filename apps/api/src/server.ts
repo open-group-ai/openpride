@@ -36,7 +36,7 @@ import { savedSearchRoutes } from './routes/savedSearches.ts';
 const escHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
 const CSP = [
-  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src 'self' https://fonts.gstatic.com",
+  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
   "img-src 'self' data: https:", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
 ].join('; ');
 
@@ -106,7 +106,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     // Every 429 tells clients when to come back (fixed-window limits; routes with a precise value set their own).
     if (reply.statusCode === 429 && !reply.hasHeader('retry-after')) reply.header('Retry-After', String(requestScope.getStore()?.retryAfter ?? 60));
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
-    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    reply.header('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     reply.header('X-Frame-Options', 'DENY');
     if (config.cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     // API default is no-store; a route that set its own policy (e.g. `private, no-store`) keeps it.
@@ -174,7 +174,7 @@ export async function buildServer(): Promise<FastifyInstance> {
       setHeaders: (res, p) => { if (!p.includes('/assets/')) res.header('Cache-Control', 'public, max-age=300'); } });
     const shell = readFileSync(indexPath, 'utf8');
     app.setNotFoundHandler(async (req, reply) => {
-      if (req.method !== 'GET' || req.url.startsWith('/api/') || /^\/assets\/|\.(js|css|map|png|jpe?g|svg|webp|ico|woff2?|txt|json)(\?|$)/.test(req.url)) return reply.code(404).send({ error: 'not_found' });
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.url.startsWith('/api/') || /^\/assets\/|\.(js|css|map|png|jpe?g|svg|webp|ico|woff2?|txt|json)(\?|$)/.test(req.url)) return reply.code(404).send({ error: 'not_found' });
       let html = shell;
       try {
         const meta = await metaFor(req.url.split('?')[0]);

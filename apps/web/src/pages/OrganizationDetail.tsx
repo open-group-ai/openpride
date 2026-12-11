@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, Building2, ExternalLink, Globe, Mail } from 'lucide-react';
 import { del, post, put } from '../lib/api';
+import { ContactText } from '../components/ContactText';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem, Group, Org } from '../lib/types';
@@ -69,7 +70,7 @@ export default function OrganizationDetail() {
                   {o.description && <p className="mt-3 whitespace-pre-line">{o.description}</p>}
                   <div className="flex flex-wrap gap-3 mt-3 text-[15px]">
                     {o.website && <a href={o.website} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1"><Globe size={16} aria-hidden />{t('orgs.website')}<ExternalLink size={14} aria-hidden /></a>}
-                    {o.contact_public && <span className="inline-flex items-center gap-1 text-sub"><Mail size={16} aria-hidden />{o.contact_public}</span>}
+                    {o.contact_public && <span className="inline-flex items-center gap-1 text-sub"><Mail size={16} aria-hidden /><ContactText text={o.contact_public} /></span>}
                   </div>
                 </div>
                 <div className="flex sm:flex-col gap-2 flex-wrap sm:items-end">

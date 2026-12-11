@@ -6,6 +6,7 @@ import { del, put, qs } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtDate, fmtLanguages } from '../lib/format';
+import { ContactText } from '../components/ContactText';
 import type { Resource } from '../lib/types';
 import { Async, DemoBadge, Empty, PageHeader } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
@@ -72,7 +73,7 @@ export default function Resources() {
                   {r.provider && r.provider !== r.name && <p className="text-[14px] text-sub">{r.provider}</p>}
                   <p className="text-[15px]">{r.description}</p>
                   {r.eligibility && <p className="text-[14px] text-sub">{t('resources.eligibility', { text: r.eligibility })}</p>}
-                  {r.contact && <p className="text-[14px]">{t('resources.contact', { text: r.contact })}</p>}
+                  {r.contact && <p className="text-[14px]">{t('resources.contact', { text: '' }).trim()} <ContactText text={r.contact} /></p>}
                   {r.languages?.length > 0 && <p className="text-[13px] text-sub">{t('event.languages')}: {fmtLanguages(r.languages, locale)}</p>}
                   <span className="flex flex-wrap items-center gap-2"><TrustBadge p={resourceProvenance(r)} /><SuggestCorrection kind="resource" entityId={r.id} title={r.name} className="link text-[13px] min-h-[32px]" /></span>
                   <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">

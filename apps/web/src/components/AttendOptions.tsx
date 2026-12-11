@@ -39,7 +39,7 @@ export function AttendOptions({ eventId, startsAt, eventTz, format, options, wit
   }
   const reg = (o: AttendOption) => t(`attend.reg.${o.registration}`);
   const price = (o: AttendOption) => o.price_status === 'free' ? t('attend.free') : o.price_status === 'paid' && o.cost_min != null && o.currency
-    ? new Intl.NumberFormat(locale, { style: 'currency', currency: o.currency }).format(o.cost_min) : o.price_status === 'paid' ? t('attend.paid') : t('attend.priceUnknown');
+    ? new Intl.NumberFormat(locale, { style: 'currency', currency: o.currency }).format(o.cost_min) : o.price_status === 'paid' ? t('attend.paid') : t('event.checkPrice');
 
   return (
     <section className="card p-5 flex flex-col gap-3" aria-labelledby="attend-h">

@@ -23,7 +23,7 @@ function priceText(i: PlanItem, locale: string, t: (k: string, v?: Record<string
   if (i.kind !== 'event') return null;
   if (i.is_free) return t('event.free');
   const m = fmtMoney(i.cost_min, i.currency ?? 'EUR', locale);
-  return m ? t('event.fromPrice', { price: m }) : t('plan.priceUnknown');
+  return m ? t('event.fromPrice', { price: m }) : t('event.checkPrice');
 }
 
 function ItemRow({ i, planId, canRemove, isOwner, bufferMin, onVote, onRemove, onChanged }: { i: PlanItem; planId: string; canRemove: boolean; isOwner: boolean; bufferMin: number; onVote: (v: Partial<PlanItem>) => void; onRemove: () => void; onChanged: () => void }) {
