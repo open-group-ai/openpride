@@ -41,5 +41,7 @@ test('Permissions-Policy and CSP reflect actual features', { skip }, async () =>
   assert.match(pp, /geolocation=\(\)/);
   assert.match(pp, /camera=\(\)/);
   const csp = String(r.headers['content-security-policy']);
-  assert.ok(!csp.includes('fonts.googleapis.com') && !csp.includes('fonts.gstatic.com'), csp);
+  const dir = Object.fromEntries(csp.split(';').map((d) => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+  assert.deepEqual(dir['font-src'], ["'self'"]);
+  assert.deepEqual(dir['style-src'], ["'self'", "'unsafe-inline'"]);
 });
