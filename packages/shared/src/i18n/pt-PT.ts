@@ -2343,6 +2343,9 @@ export const pt = {
         "rowsLabel": "Registos da pré-visualização",
         "agendalx": "Agenda Cultural de Lisboa (JSON)",
         "eventbrite": "Organização Eventbrite (só leitura)",
+        "googleCalendar": "Google Calendar (só leitura, calendário selecionado)",
+        "googleCalendarHint": "Lê apenas este calendário da organização através de uma autorização só de leitura. Só são mostradas as alterações desde a última sincronização confirmada; eventos privados ou confidenciais, participantes e ligações de reunião nunca são lidos.",
+        "noChanges": "Sem alterações desde a última sincronização confirmada.",
         "eventbriteHint": "Lê as listagens públicas da organização através da API Eventbrite autorizada. Eventos não listados, privados ou só por convite nunca são preparados."
       },
       "s": {
