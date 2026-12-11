@@ -661,3 +661,30 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 
 ### Blocked
 1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 23. Execution Handoff — Pending · 2026-12-11 (pass 16)
+
+### Completed (openpride #183, release #184; dev `1574180`, production `f2a6d7db4179`; prod header audit 0 overflow)
+- **QA-20261210-OP-LP-001: header overflow at 930/1024 px.** On prod, the header overflowed by 189 px at 930 and 95 px at 1024, and "Criar conta" was off-screen.
+  - Fix: between 900 and 1199 px the nav is compact, "Home" is hidden (the logo already links home), Concierge is icon-only with an sr-only label, and the CTAs don't wrap.
+  - Local Playwright audit, guest and signed-in, in pt-PT, en and es from 320 to 1280 px: 0 overflow, and sign-up and My Life are visible (sign-up is hidden below 640 by design).
+- **QA-20261210-OP-WEB-003: /me tabs.** All 10 tabs, including Moderação, are keyboard-reachable at 930 and 390 px.
+  - A focused tab is now scrolled fully into view: `scrollIntoView({inline:'nearest'})` on focus, plus `scroll-padding-inline` on `.tabbar`.
+  - The audit now finds 0 tabs partly out of view.
+- **QA-20261210-OP-LP-003 (color-scheme part):** added `<meta name="color-scheme" content="light dark">`. The meta and the root `color-scheme` follow the light, dark or system preference.
+- **QA-20261210-OP-WEB-001:** the localized 429 with its retry delay (seconds or minutes) was already in place and tested in `rate-limit-csrf.db.test.ts`, and so was keeping the input on capture and Concierge.
+  - Fixed here: a failed Concierge send no longer leaves an orphan user bubble. The text goes back into the box, so a retry doesn't show a duplicate.
+- **QA-20261210-OP-WEB-004 (partial):** an empty resource category now explains the verification policy and offers an "All" action (en, pt-PT, es).
+  - Checked and left unchanged: RSVP counts are updated only on a successful response and then reloaded (there is no optimistic count to roll back). The account menu button already has an sr-only label.
+- **Checks:** API suite 199/199; web typecheck and build pass.
+
+### Not yet in this slice
+- LP-003: an audit of PT-PT "tu" phrasing.
+- WEB-004: localized place and language names, and standardized English.
+- LP-002 proof (membership-only activity disappearing when someone leaves or is revoked).
+- WEB-002: tracing the intermittent city error.
+- The P2 items in §5.
+- §4 provider rollout.
+
+### Blocked
+1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
