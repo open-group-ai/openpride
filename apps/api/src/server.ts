@@ -7,6 +7,9 @@ import rateLimit from '@fastify/rate-limit';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { config, isProd } from './config.ts';
+import { en as enMsgs } from '@openpride/shared/src/i18n/en.ts';
+import { es as esMsgs } from '@openpride/shared/src/i18n/es.ts';
+import { pt as ptMsgs } from '@openpride/shared/src/i18n/pt-PT.ts';
 import { deriveFormat, optionsFor } from './lib/attendance.ts';
 import { isTransientConnect, one, pool, q } from './db.ts';
 import { registerAuth } from './auth.ts';
@@ -168,6 +171,17 @@ export async function buildServer(): Promise<FastifyInstance> {
   });
 
   /* Web app */
+  // QA-20261209-OP-LP-005: the first HTML byte already carries the reader's language (saved choice, else Accept-Language) and a matching home title.
+  const SHELL_LOCALES = { 'pt-PT': ptMsgs, en: enMsgs, es: esMsgs } as const;
+  type ShellLocale = keyof typeof SHELL_LOCALES;
+  const shellLocale = (cookieVal: string | undefined, accept: string | undefined): ShellLocale => {
+    const norm = (v: string): ShellLocale | null => { const l = v.trim().toLowerCase(); return l.startsWith('pt') ? 'pt-PT' : l.startsWith('es') ? 'es' : l.startsWith('en') ? 'en' : null; };
+    if (cookieVal) { const c = norm(cookieVal); if (c) return c; }
+    const prefs = (accept ?? '').split(',').map((p) => { const [tag, ...ps] = p.split(';'); const qv = ps.find((x) => x.trim().startsWith('q=')); return { tag, qv: qv ? Number(qv.trim().slice(2)) || 0 : 1 }; })
+      .filter((x) => x.tag && x.qv > 0).sort((a, b) => b.qv - a.qv);
+    for (const x of prefs) { const n = norm(x.tag); if (n) return n; }
+    return 'pt-PT';
+  };
   const indexPath = join(config.webDist, 'index.html');
   if (existsSync(indexPath)) {
     await app.register(fstatic, { root: config.webDist, wildcard: false, index: false, maxAge: '1y', immutable: true,
@@ -175,7 +189,10 @@ export async function buildServer(): Promise<FastifyInstance> {
     const shell = readFileSync(indexPath, 'utf8');
     app.setNotFoundHandler(async (req, reply) => {
       if ((req.method !== 'GET' && req.method !== 'HEAD') || req.url.startsWith('/api/') || /^\/assets\/|\.(js|css|map|png|jpe?g|svg|webp|ico|woff2?|txt|json)(\?|$)/.test(req.url)) return reply.code(404).send({ error: 'not_found' });
-      let html = shell;
+      const loc = shellLocale((req.cookies as Record<string, string | undefined> | undefined)?.op_locale, req.headers['accept-language']);
+      let html = shell.replace(/<html(?: lang="[^"]*")?>/, `<html lang="${loc}">`);
+      if (req.url.split('?')[0] === '/') html = html.replace(/<title>[^<]*<\/title>/, `<title>${escHtml(`${(SHELL_LOCALES[loc] as any).home.landingTitle} · OpenPride`)}</title>`);
+      reply.header('Vary', 'Accept-Language, Cookie');
       try {
         const meta = await metaFor(req.url.split('?')[0]);
         if (meta) {

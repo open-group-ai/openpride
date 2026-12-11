@@ -45,3 +45,15 @@ test('Permissions-Policy and CSP reflect actual features', { skip }, async () =>
   assert.deepEqual(dir['font-src'], ["'self'"]);
   assert.deepEqual(dir['style-src'], ["'self'", "'unsafe-inline'"]);
 });
+
+test('first HTML carries the reader language: saved cookie wins, then Accept-Language, default pt-PT', { skip }, async () => {
+  const get = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/', headers });
+  let r = await get({ 'accept-language': 'es-ES,es;q=0.9,en;q=0.5' });
+  assert.match(r.body, /<html lang="es">/); assert.match(r.body, /<title>Comunidad, eventos y Pride Concierge · OpenPride<\/title>/);
+  r = await get({ 'accept-language': 'fr-FR,en;q=0.8' }); assert.match(r.body, /<html lang="en">/);
+  r = await get({ 'accept-language': 'es', cookie: 'op_locale=pt-PT' }); assert.match(r.body, /<html lang="pt-PT">/);
+  r = await get({}); assert.match(r.body, /<html lang="pt-PT">/);
+  assert.match(String(r.headers.vary), /Accept-Language/);
+  r = await app.inject({ method: 'GET', url: '/discover', headers: { 'accept-language': 'en' } });
+  assert.match(r.body, /<html lang="en">/);
+});

@@ -570,6 +570,10 @@ export const pt = {
     "ctaSignedIn": "Explorar eventos",
     "plans": {
       "community": {
+    "feedEmptyUseful": "A comunidade está a começar aqui. Os grupos são geridos por membros e revistos pela moderação — cria um para a tua cidade ou interesse, ou conhece pessoas num evento.",
+    "emptyJoin": "Cria uma conta para começar um grupo",
+    "emptyEvents": "Encontrar eventos",
+    "emptyResources": "Recursos de apoio",
         "name": "Comunidade",
         "desc": "Tudo o que precisas para participar na comunidade.",
         "f1": "Descoberta de eventos, organizações e recursos",
