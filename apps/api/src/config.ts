@@ -29,6 +29,8 @@ export const config = {
   },
   /** Organization-authorized, read-only Eventbrite token for this environment (server-side only; never logged). */
   eventbrite: { token: env.EVENTBRITE_TOKEN ?? '' },
+  // Organizer-authorized, read-only (calendar.events.readonly) grant held server-side; empty = not configured.
+  googleCalendar: { clientId: env.GOOGLE_CALENDAR_CLIENT_ID ?? '', clientSecret: env.GOOGLE_CALENDAR_CLIENT_SECRET ?? '', refreshToken: env.GOOGLE_CALENDAR_REFRESH_TOKEN ?? '' },
   openmedia: {
     baseUrl: env.OPENMEDIA_BASE_URL ?? 'https://app.openmedia.run/api/v1',
     webUrl: env.OPENMEDIA_WEB_URL ?? 'https://openmedia.run',

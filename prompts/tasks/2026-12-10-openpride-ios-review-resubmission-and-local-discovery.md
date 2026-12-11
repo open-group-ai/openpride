@@ -1,10 +1,10 @@
 # OpenPride iOS resubmission and useful results in every city
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-11T09:53:44Z
+STATUS: active
+OWNER: claude-code/fb41a687
+UPDATED: 2026-12-11T11:46:55Z
 DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: Read the latest retained handoff, then resume the outstanding requirements.
+NEXT: Ship the read-only Google Calendar feed (§4), then hand off.
 BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
 REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-10-openpride-ios-review-resubmission-and-local-discovery.md
 

@@ -161,11 +161,12 @@ type Batch = { id: string; status: string; summary: Record<string, number>; crea
 const ACTION_TONE: Record<string, string> = { create: 'badge-ok', update: 'badge-ok', duplicate: 'badge-warn', invalid: 'badge-danger', expired: '', unchanged: '' };
 
 /** Source import (§2.1): paste or fetch ICS/CSV → preview with dedup → human commit → rollback. */
-type ImpKind = 'ics' | 'csv' | 'agendalx' | 'eventbrite';
+type ImpKind = 'ics' | 'csv' | 'agendalx' | 'eventbrite' | 'google_calendar';
+const PROVIDER_KINDS: ImpKind[] = ['eventbrite', 'google_calendar'];
 function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, locale, toast, errorText } = useApp();
   const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);
-  const [kind, setKind] = useState<ImpKind>(src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : 'ics');
+  const [kind, setKind] = useState<ImpKind>(src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : /calendar\.google\.com|@group\.calendar\.google\.com$/.test(src.canonical_url ?? '') ? 'google_calendar' : 'ics');
   const [text, setText] = useState('');
   const [fetchUrl, setFetchUrl] = useState(false);
   const [category, setCategory] = useState('community');
@@ -175,7 +176,10 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const err = (e: unknown) => toast(humanErr(e, t, errorText), 'error');
   const run = async () => {
     setBusy(true);
-    try { setPreview(await post(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...(kind === 'eventbrite' ? { text: '' } : fetchUrl ? { fetch: true } : { text }), defaultCategory: category })); }
+    try {
+      const r = await post<{ batch: Batch | null; termsReviewed?: boolean; noChanges?: boolean }>(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...(PROVIDER_KINDS.includes(kind) ? { text: '' } : fetchUrl ? { fetch: true } : { text }), defaultCategory: category });
+      if (r.noChanges || !r.batch) toast(t('admin.launch.imp.noChanges')); else setPreview({ batch: r.batch, termsReviewed: !!r.termsReviewed });
+    }
     catch (e) { err(e); } finally { setBusy(false); }
   };
   const s = preview?.batch.summary ?? {};
@@ -192,16 +196,16 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
         }}>{t('admin.launch.imp.commit', { n })}</button>
       </> : <>
         <button type="button" className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || (kind !== 'eventbrite' && !fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || (!PROVIDER_KINDS.includes(kind) && !fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
       </>}>
       {!preview ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('admin.launch.imp.format')}>{(p) => (
-            <select {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option></select>)}</Field>
+            <select {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option><option value="google_calendar">{t('admin.launch.imp.googleCalendar')}</option></select>)}</Field>
           <Field label={t('admin.launch.imp.category')}>{(p) => (
             <select {...p} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
               {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</select>)}</Field>
-          {kind === 'eventbrite' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.eventbriteHint')}</p> : <>
+          {kind === 'google_calendar' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.googleCalendarHint')}</p> : kind === 'eventbrite' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.eventbriteHint')}</p> : <>
           <label className="check sm:col-span-2"><input type="checkbox" checked={fetchUrl} onChange={(e) => setFetchUrl(e.target.checked)} /> <span className="min-w-0 break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</span></label>
           {!fetchUrl && <div className="sm:col-span-2"><Field label={t('admin.launch.imp.paste')} hint={t('admin.launch.imp.pasteHint')}>{(p) => (
             <textarea {...p} className="input font-mono text-[13px]" rows={8} maxLength={900000} value={text} onChange={(e) => setText(e.target.value)} />)}</Field></div>}

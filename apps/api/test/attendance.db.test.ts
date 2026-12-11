@@ -324,6 +324,8 @@ test('migrations 0025–0028 replay twice without changing data; private event b
   for (let i = 0; i < 2; i++) for (const f of ['0025_attendance_options.sql', '0026_online_only_geography.sql', '0027_eventbrite_imports.sql', '0028_option_withdrawals.sql']) {
     await pool.query(readFileSync(new URL(`../migrations/${f}`, import.meta.url), 'utf8'));
   }
+  // 0027 sets the import-kind list of its time; re-apply the latest definition so later test files see the current schema.
+  await pool.query(readFileSync(new URL('../migrations/0033_google_calendar_imports.sql', import.meta.url), 'utf8'));
   assert.deepEqual(await snap(), before, 'replay is idempotent');
 
   // A host makes the event private: nobody can choose for it any more and the public detail is gone.
