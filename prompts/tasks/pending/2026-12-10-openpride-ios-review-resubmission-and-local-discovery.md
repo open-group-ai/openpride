@@ -769,3 +769,36 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 
 ### Blocked
 1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 26. Execution Handoff — Pending · 2026-12-11 (pass 19)
+
+### Shipped (develop #193, #195; releases #194, #196; prod 983201db04a2 on prod-n-r)
+- **QA-20261209-OP-LP-005 (server `<html lang>`):** the first HTML byte now carries the reader's language. It uses the saved `op_locale` cookie, else Accept-Language, and sets a matching localized home `<title>` with `Vary: Accept-Language, Cookie`. Verified on prod: an `es` request gets `<html lang="es">` and the Spanish title.
+- **WEB-008 community empty state:** an empty feed now explains what to do, with create group / sign up, events and resources actions, in en, pt-PT and es.
+- **§4 "Agents – Start here!" (current tools / AI connections):**
+  - New endpoints: `/AGENTS.md` (also `/agents`, `/agents.md`), `/llms.txt`, `/llms-full.txt`, `/openapi.json` (OpenAPI 3.1), `/api/docs` (server HTML), `/.well-known/agent-card.json` and `POST /mcp`.
+  - `/mcp` speaks JSON-RPC 2.0: `initialize`, `ping`, `tools/list`, `tools/call`, and batches of up to 10.
+  - Everything is generated from the existing 16-tool registry (`apps/api/src/ai/tools.ts`).
+  - Anonymous MCP exposes only the 6 side-effect-free `public:read` tools. Member, inference and URL-fetching tools are refused with `-32602`. Member actions still need a signed-in session, explicit confirmation and revocable links in the app.
+  - Errors are JSON-RPC: `-32600` / `-32601` / `-32602`, and `-32000` with 429 plus Retry-After at 60 calls per minute per IP. `GET /mcp` returns 405 JSON and a non-JSON POST returns 415. No machine endpoint returns the SPA shell anymore.
+  - Test `apps/api/test/agents-discovery.db.test.ts` covers content types, schemas, scope filtering, errors, the rate limit and a real `tools/call` round trip.
+- **Already satisfied (verified this pass):**
+  - LP-003 at 320 px: labels are distinct, words wrap and there is no overflow.
+  - WEB-008 analytics flush on pagehide.
+  - The CityHub map/list toggle.
+- **Ops:** the prod `openpride-qa.service` had been failing since the host move because its scripts were missing. Reinstalled them in `/srv/openpride/qa`; the 4-hour timer is active.
+- **Checks:** API suite 206/206. Dev and prod curl probes all returned 200 with the correct content types, plus a live `city.resolve` round trip.
+
+### Not yet in this slice
+- LP-004 sibling links; LP-005 card grid and imagery.
+- WEB-008 remaining polish: duplicate summaries and carets, guided-link and capture spacing, safe demo entry.
+- §4 provider rollout:
+  - Lisbon gate and Agenda Cultural
+  - Eventbrite and Google Calendar
+  - OpenParty and OpenMedia
+  - transit and Apple
+  - population and commercial rollout
+- Authenticated (member-scope) MCP with OAuth consent and revocation is deliberately not exposed yet. Anonymous MCP is read-only.
+
+### Blocked
+1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
