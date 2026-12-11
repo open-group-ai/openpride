@@ -10,7 +10,7 @@ import { Table } from './panels';
 type Cmp = Record<string, { baseline: number | null; current: number | null; delta: number | null }>;
 type Resp = { current: Record<string, any>; baseline: { id: number; capturedAt: string; label: string; revision: string | null } | null; comparison: Cmp | null;
   baselines: { id: number; captured_at: string; window_days: number; label: string; revision: string | null }[] };
-const SECTIONS = ['funnel', 'plans', 'corrections', 'inventory', 'providers', 'cost', 'repeatUse'] as const;
+const SECTIONS = ['funnel', 'zeroResult', 'watches', 'organizer', 'plans', 'corrections', 'inventory', 'providers', 'cost', 'repeatUse'] as const;
 
 export function PilotMetricsPanel() {
   const { t, locale } = useApp();
@@ -40,7 +40,7 @@ export function PilotMetricsPanel() {
             {d.current.repeatUse?.suppressed && <p className="notice text-[14px]">{t('admin.metrics.suppressed', { k: d.current.kMin })}</p>}
             {SECTIONS.map((sec) => {
               const rows = Object.entries(d.current[sec] ?? {}).filter(([, v]) => typeof v === 'number' || v === null);
-              const note = sec === 'funnel' || sec === 'cost' ? t(`admin.metrics.note.${sec}`) : undefined;
+              const note = sec === 'funnel' || sec === 'cost' || sec === 'zeroResult' || sec === 'watches' || sec === 'organizer' ? t(`admin.metrics.note.${sec}`, { k: d.current.kMin }) : undefined;
               return (
                 <Section key={sec} title={t(`admin.metrics.sec.${sec}`)}>
                   {note && <p className="hint mb-2">{note}</p>}
