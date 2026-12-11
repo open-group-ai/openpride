@@ -728,3 +728,44 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 
 ### Blocked
 1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 25. Execution Handoff — Pending · 2026-12-11 (pass 18)
+
+### Completed (openpride #189, #191; release #190; dev `00bfbb85f428`, production `017cd3409e23`)
+- **QA-20261209-OP-WEB-009:**
+  - App pages returned 200 for GET but 404 for HEAD. HEAD now matches GET: `/`, `/discover` and `/account-deleted` all return 200 on prod.
+  - Permissions-Policy is now `microphone=(self)`, because the event editor's dictation needs the mic. Geolocation is now `geolocation=()`; nothing uses it.
+  - The CSP no longer allows the unused Google Fonts.
+  - The sitemap is correct: prod has no launched city hubs, so none are listed.
+  - Test `http-parity-policy.db.test.ts`.
+- **QA-20261209-OP-WEB-010:**
+  - Phone numbers and emails in resource and organisation contact text are now explicit `tel:`/`mailto:` links. They are labelled "Call …"/"Email …" in en, pt-PT and es, and nothing dials automatically.
+  - Admission is now stated once per event in comparisons: it was a hidden term plus "Admission:" repeated in the value.
+- **QA-20261209-OP-WEB-007:**
+  - Unknown prices read "Check price" everywhere: Concierge, attendance options and plans.
+  - Price caps already excluded unknown prices (verified in the SQL).
+  - Result cards now have a Compare toggle, using the same tray and 3-event limit as the event page; a 4th is refused with a toast.
+  - Comparisons show full localized dates, e.g. "domingo, 13 de dezembro de 2026, 14:53 – 16:53".
+- **QA-20261209-OP-WEB-008 (deletion):** after deleting their account, the user lands on a persistent, signed-out `/account-deleted` page that explains what was removed. The heading is focused. Before, only a toast appeared before redirecting home.
+- **QA-20261209-OP-LP-002:** the bottom nav is now opaque when backdrop blur is unsupported or the user prefers reduced transparency.
+- **QA-20261210-OP-WEB-005:** already done in pass 9: the redirects and the deterministic rolling dev fixtures (`devFixtures.ts`, the `dev_fixtures` job).
+- **Checks:**
+  - API suite 201/201; web typecheck and build pass.
+  - Local Playwright run at 390 px in pt-PT: 17 cards with Compare and the limit toast, the compare page, and the deletion page; 0 overflow.
+  - Recurring QA after the release: dev 44/0, prod 20/0.
+  - CodeQL had flagged a substring check in the new test; replaced with exact CSP directive asserts (#191).
+
+### Not yet in this slice
+- WEB-008, remaining sub-items:
+  - duplicate summaries and carets
+  - guided-link, capture spacing and scroll polish
+  - consented analytics on navigation
+  - map/list toggle
+  - community empty state
+  - safe demo entry
+- LP-003 (09 Dec): Spanish labels at 320 px, and the hero wrap.
+- LP-004 and LP-005: sibling links, card grid and imagery, and a server-side `<html lang>`.
+- §4 provider rollout.
+
+### Blocked
+1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
