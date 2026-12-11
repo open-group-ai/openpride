@@ -688,3 +688,43 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 
 ### Blocked
 1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 24. Execution Handoff — Pending · 2026-12-11 (pass 17)
+
+### Completed (openpride #186, release #187; dev `8feb855db4ab`, production `31b9064e9982`)
+- **QA-20261210-OP-LP-003, PT-PT "tu" phrasing:**
+  - Changed 137 pt-PT strings from the formal register (Escolha, Tente, você, seu/sua, lhe, por si) to informal "tu". No keys changed.
+  - Third-person text was left as it is: about events or organisations, about invitees, or in admin views about another member.
+  - The production pt-PT chunk now contains "Escolhe uma cidade" and "Tenta novamente".
+- **QA-20261210-OP-WEB-004, localized names:**
+  - Language codes on events, places and resources now show as names in the reader's language: `en, es, pt-PT` reads as "inglês, espanhol e português europeu", "English, Spanish, and European Portuguese", or "inglés, español y portugués de Portugal". This uses `fmtLanguages` (Intl.DisplayNames + ListFormat).
+  - ISO country codes on events and the cities list use `fmtCountry`.
+  - City names are kept as their local proper names.
+- **QA-20261210-OP-LP-002, live proof:**
+  - Suggestions are labelled "Suggested public groups", with a hint that they are not posts from the reader's groups.
+  - `group-membership.db.test.ts` covers this in the suite.
+  - Added a live section to `deploy/qa/journey-dev.mjs` with 14 checks: a private group is never suggested; a non-member cannot read it; a join request needs approval; an approved member sees the activity; leaving makes it disappear; rejoining brings it back; removal makes it disappear again and blocks reading.
+  - Dev result: 14/14 pass. The test post is deleted and the synthetic accounts are deleted at the end. The emptied private group stays because there is no group-delete API.
+- **QA-20261210-OP-WEB-002, city error:**
+  - The root cause was found and fixed in pass 7: Postgres 53300 slot exhaustion, now handled with retry/backoff, a 503 `service_busy` with Retry-After, and a client retry.
+  - Bounded concurrency test, 120 requests at 20 in parallel: prod `/api/v1/cities` returned 200 for all 120, and dev `/api/v1/cities/lisboa` returned 200 for all 120.
+  - The prod journal has had 0 slot-exhaustion lines since 10 Dec.
+  - On prod, `/cities/lisboa` returns an honest 404 `not_found` because no city is launched there yet; it is not a server error.
+- **Recurring QA restored on prod-n-r:**
+  - `openpride-qa.service` had been failing since the host move: `/srv/openpride/qa/run-qa.sh` was missing (203/EXEC).
+  - Reinstalled the scripts. The latest run is dev 44/0 and prod 20/0, with results in `/var/lib/private/openpride-qa/last.json`.
+  - The README now names prod-n-r.
+- **Checks:** API suite 199/199; web typecheck and build pass.
+
+### Not yet in this slice
+- §5 P2 items:
+  - LP-003/004/005 (09 Dec)
+  - WEB-005 and WEB-007 to WEB-010
+- §4 provider rollout:
+  - Lisbon gate and Agenda Cultural
+  - Eventbrite and Google Calendar
+  - OpenParty and OpenMedia
+  - transit and Apple
+
+### Blocked
+1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
