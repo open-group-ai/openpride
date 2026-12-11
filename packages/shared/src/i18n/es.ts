@@ -1006,6 +1006,7 @@ export const es: Messages = {
     "notVerified": "Aún sin verificar",
     "empty": "No se ha encontrado ningún recurso",
     "emptyBody": "Prueba con otra categoría o búsqueda.",
+    "emptyCategory": "Aún no hemos verificado recursos de {cat}. Solo mostramos servicios comprobados por el equipo: mira todas las categorías o haz una búsqueda.",
     "disclaimer": "Verificamos cada recurso periódicamente, pero los datos de contacto pueden cambiar. Confirma siempre en el sitio oficial."
   },
   "community": {

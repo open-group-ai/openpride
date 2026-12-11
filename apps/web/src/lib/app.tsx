@@ -56,6 +56,9 @@ export function initialLocale(): Locale {
 export function applyTheme(pref: ThemePref) {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) meta.setAttribute('content', dark ? 'dark' : 'light');
 }
 export const initialTheme = (): ThemePref => (store.get('op.theme') as ThemePref) || 'system';
 

@@ -1004,6 +1004,7 @@ export const pt = {
     "notVerified": "Ainda não verificado",
     "empty": "Nenhum recurso encontrado",
     "emptyBody": "Experimenta outra categoria ou pesquisa.",
+    "emptyCategory": "Ainda não verificámos recursos de {cat}. Só listamos serviços confirmados pela equipa — vê todas as categorias ou faz uma pesquisa.",
     "disclaimer": "Verificamos periodicamente cada recurso, mas os contactos podem mudar. Confirma sempre no site oficial."
   },
   "community": {

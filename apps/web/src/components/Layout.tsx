@@ -96,18 +96,18 @@ function Header() {
   return (
     <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-md border-b border-line">
       <div className="pride-bar" aria-hidden />
-      <div className="container-op h-16 flex items-center gap-2 sm:gap-3">
+      <div className="container-op h-16 flex items-center gap-2 sm:gap-3 min-[900px]:max-[1199px]:gap-1">
         <Link to="/" className="shrink-0 rounded-lg" aria-label={t('nav.homeAria')}><Logo /></Link>
-        <nav aria-label={t('nav.primary')} className="hidden min-[900px]:flex items-center gap-1 ml-4">
+        <nav aria-label={t('nav.primary')} className="hidden min-[900px]:flex items-center gap-0.5 min-[1200px]:gap-1 ml-1 min-[1200px]:ml-4">
           {PRIMARY.map((n) => (
-            <NavLink key={n.to} to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `px-3 min-h-[44px] inline-flex items-center rounded-full text-[15px] font-semibold ${navActive(n.key, isActive, pathname) ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
+            <NavLink key={n.to} to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `${n.key === 'home' ? 'max-[1199px]:hidden ' : ''}px-2 min-[1200px]:px-3 min-h-[44px] inline-flex items-center rounded-full text-[14px] min-[1200px]:text-[15px] font-semibold whitespace-nowrap ${navActive(n.key, isActive, pathname) ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
               {t(`nav.${n.key}`)}
             </NavLink>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 max-[360px]:gap-0 min-w-0">
           <Link to="/concierge" className="btn btn-primary btn-sm !min-h-[40px] max-[420px]:!px-3">
-            <Sparkles size={16} aria-hidden /><span className="max-[420px]:sr-only">{t('nav.concierge')}</span>
+            <Sparkles size={16} aria-hidden /><span className="max-[420px]:sr-only min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span>
           </Link>
           <div className="hidden sm:block"><ThemeToggle /></div>
           {user && (
@@ -118,10 +118,10 @@ function Header() {
           )}
           {ready && !user && (
             <>
-              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[40px] max-[380px]:!px-2.5 max-[360px]:!min-w-[40px]">
+              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[40px] max-[380px]:!px-2.5 max-[360px]:!min-w-[40px] min-[900px]:max-[1199px]:!px-2.5">
                 <LogIn size={18} aria-hidden className="hidden max-[360px]:inline" /><span className="max-[360px]:sr-only">{t('nav.signIn')}</span>
               </Link>
-              <Link to="/signup" className="btn btn-dark btn-sm !min-h-[40px] hidden sm:inline-flex">{t('nav.signUp')}</Link>
+              <Link to="/signup" className="btn btn-dark btn-sm !min-h-[40px] hidden sm:inline-flex whitespace-nowrap min-[900px]:max-[1199px]:!px-3">{t('nav.signUp')}</Link>
             </>
           )}
           <AccountMenu />
