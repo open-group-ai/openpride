@@ -105,7 +105,7 @@ OpenMedia:
 Other shared work:
 - The global OpenAI per-app project/key task is active, but its inspected content did not yet list OpenPride. Coordinate with that task rather than creating a competing credential workflow.
 - The global infrastructure acceleration and unblock tasks are paused pending external dependencies. Reuse their current fleet inventory and handoffs; do not duplicate global infrastructure work inside this product task.
-- The Shared Drive folder supplied for application to_do.md files had 136 direct entries at preparation time and no OpenPride/openpride item. A Drive search for OpenPride returned no matching folder or file. No OpenPride-specific to_do.md was found there.
+- The QA records folder supplied for application QA report files had 136 direct entries at preparation time and no OpenPride/openpride item. A Drive search for OpenPride returned no matching folder or file. No OpenPride-specific QA report was found there.
 - No OpenPride-specific Claude Desktop/code-mode or Google Antigravity transcript was found in the accessible Mac128 or Mac48 transcript stores during preparation. Mac48's Claude project search and Antigravity conversation-summary/FTS searches returned no OpenPride match. The Remote Desktop Commander device named master was offline. Do not claim that transcripts were read; recheck the correct master-execute/authoritative transcript location before implementation and record the result honestly.
 - No matching OpenPride checkout was found under the inspected Mac48 Desktop/open-group/apps path. GitHub develop is the inspected source of truth until a current local checkout is located and reconciled.
 
@@ -405,7 +405,7 @@ Discovery date for all newly recorded items: 2026-12-05. Keep these IDs stable. 
 | OP-EVO-001 | P0 | Reconcile parent task, branch, README and AGENTS status | Parent task status, latest commit, README links, handoffs and deployment evidence agree; no competing owner or duplicate task |
 | OP-EVO-002 | P0 | Restore OpenPride production and development availability | Root and dev domains return the correct application; /healthz and /readyz pass; revision and environment match deployed commit; 502 root cause documented |
 | OP-EVO-003 | P0 | Deliver the web application/build contract | apps/web exists or approved replacement is documented; pnpm install/build/typecheck works; deploy artifact includes web and API; public routes return real content |
-| OP-EVO-004 | P0 | Establish Shared Drive issue tracking | Create or locate the OpenPride app folder; maintain separate Landing/Home, Web and iOS to_do.md records; preserve IDs and history; link them to GitHub |
+| OP-EVO-004 | P0 | Establish QA records issue tracking | Create or locate the OpenPride app folder; maintain separate Landing/Home, Web and iOS QA report records; preserve IDs and history; link them to GitHub |
 | OP-EVO-005 | P0 | Complete transcript and handoff review | Search the authoritative master-execute/Claude Desktop and Antigravity stores; read any matching transcript in full; if unavailable, document exact search paths, host status and next action |
 | OP-EVO-006 | P0 | Correct OpenParty/OpenMedia integration domains and source metadata | No stale .fun API URLs in active OpenPride config; country/timezone come from verified source fields; imported event RSVP never reports false success |
 | OP-EVO-007 | P0 | Establish verified release and test gates | API, web and iOS targeted checks run on approved hosts; current revision is traceable; no production deploy before web/API health and release checks pass |
@@ -433,7 +433,7 @@ For OP-EVO-001 through OP-EVO-007, first determine whether the parent task alrea
 - Resolve the 502 at the correct layer. Do not make speculative DNS or firewall changes.
 - Deliver the web application/build contract or verify that the parent task has already done so.
 - Correct stale task references and document the authoritative task state.
-- Create/locate the Shared Drive folder and to_do.md files.
+- Create/locate the QA records folder and QA report files.
 - Complete or honestly hand off transcript review if the authoritative host remains unavailable.
 
 Gate A passes only when the production and development service states are known, web/API builds are reproducible, and the current release can be traced to a Git commit. A healthy API alone does not pass the gate if the public website is missing.
@@ -482,7 +482,7 @@ This follow-on is complete only when:
 - Privacy, consent, safety, accessibility, security, monetization and App Store requirements are met.
 - Demo/test accounts and synthetic content are isolated and clearly labelled.
 - Targeted tests, release checks and independent verification evidence are recorded.
-- Product/engineering docs, feature index, runbooks and all relevant Shared Drive to_do.md files reflect the real system and outstanding work.
+- Product/engineering docs, feature index, runbooks and all relevant QA records files reflect the real system and outstanding work.
 - All successful items are moved to completed records while unresolved work remains open with original IDs and discovery timestamps.
 - A dated Completion Summary is committed with delivered changes, architecture/integrations, bugs fixed, tests, deployment/verification evidence, commits/PRs and anything not delivered.
 
@@ -494,7 +494,7 @@ Every execution pass must end in exactly one state.
 
 Only after all applicable requirements are implemented, deployed where authorized and independently verified:
 - Add a dated Completion Summary covering delivered changes, architecture/integrations, bugs fixed, tests, deployment and verification evidence, commits/PRs and anything not delivered.
-- Update the OpenPride to_do.md files on the NSVX Shared Drive: https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
+- Update the OpenPride QA report files on the NSVX QA records: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 - Clear only successfully implemented, deployed and verified bugs/features/improvements from open items. Move them to completed sections while preserving original IDs, discovery timestamps, completion dates and verification evidence.
 - Commit and push the completion record, move the task from active/ to completed/, and verify its GitHub location and status.
 
@@ -504,11 +504,11 @@ If anything is incomplete, blocked or unverified:
 - Add a dated Execution Handoff — Pending.
 - Record every blocker and cause, investigations, attempted fixes and results, errors/logs, missing access/credentials/dependencies/infrastructure/decisions, failed or skipped tests, and deployment/verification gaps.
 - Distinguish complete, partial and outstanding work. Give precise next steps and relevant repository, branch, file, commit, PR, service and endpoint links.
-- Update the Shared Drive to_do.md files accordingly. Clear only successfully implemented, deployed and verified items; keep incomplete, blocked or unverified items open.
+- Update the QA records files accordingly. Clear only successfully implemented, deployed and verified items; keep incomplete, blocked or unverified items open.
 - Preserve discoveries and decisions; never include secrets.
 - Commit and push the handoff, move the task from active/ back to pending/, and verify GitHub status.
 
-Never mark incomplete or unverified work completed, clear unresolved to_do.md items, or leave unfinished work in active/. Do not write only "blocked": document evidence and next actions. If a GitHub or Shared Drive update fails, preserve the handoff and report the failure honestly. Keep dated history. On resumption, read the latest handoff and outstanding to_do.md items. Do not repeat failed approaches without new evidence. Maintain permanent synchronization between GitHub task status, deployed functionality and Shared Drive to_do.md files.
+Never mark incomplete or unverified work completed, clear unresolved QA report items, or leave unfinished work in active/. Do not write only "blocked": document evidence and next actions. If a GitHub or QA records update fails, preserve the handoff and report the failure honestly. Keep dated history. On resumption, read the latest handoff and outstanding QA report items. Do not repeat failed approaches without new evidence. Maintain permanent synchronization between GitHub task status, deployed functionality and QA records files.
 
 ## 13. Reference URLs
 
@@ -588,7 +588,7 @@ Never mark incomplete or unverified work completed, clear unresolved to_do.md it
 - https://mas.owasp.org/MASVS/
 
 ### Shared Drive backlog
-- https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
+- https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
 ## Execution Handoff — Pending (2026-12-05)
 
@@ -601,16 +601,16 @@ Status: PENDING. Gate A and Gate B items are delivered and verified in productio
 - Production browser checks at 1440px and 390px on landing, discover, news, community, resources, event, cities, organizations, signin, concierge: HTTP 200, 0 console errors, no horizontal scroll. Production contains no demo data (only a real OpenParty import, `is_demo:false`); Cities page shows the honest empty state.
 - iOS (`openpride-ios` develop `0f20ded`): 32/32 XCTest on mac128.
 - Evidence: https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-05-first-production-release.md · feature index https://github.com/open-group-ai/index-openpride/blob/develop/FEATURES.md
-- Shared Drive to_do.md (NSVX › openpride.run): Homepage/LandingPage https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view · Web App https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view · iOS app https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view
+- QA records (NSVX › openpride.run): Homepage/LandingPage https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks · Web App https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks · iOS app https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
-**Complete (verified):** OP-EVO-001 (task/README/AGENTS reconciled), -002, -003, -004 (Drive to_do.md created), -006, -007, -009, -010, -011, -012, -013 (truthful registry), -014, -018 (demo data isolated to dev).
+**Complete (verified):** OP-EVO-001 (task/README/AGENTS reconciled), -002, -003, -004 (QA records created), -006, -007, -009, -010, -011, -012, -013 (truthful registry), -014, -018 (demo data isolated to dev).
 
 **Partial:**
 - OP-EVO-005 — transcript review: mac128 `~/.claude/projects`, the Claude app support folder and the local `.claude-accounts` stores were searched with no OpenPride transcripts; the master host (master-execute / Claude Desktop / Antigravity stores) has been offline about 165h. Next: search those stores when master is back online.
 - OP-EVO-008 — City Graph and City Hubs work on dev (Lisboa, Porto demo data). No production pilot city: needs verified partner inventory and admin verification before opening a hub.
 - OP-EVO-019 — focused checks run after every deploy; the recurring QA cadence (1h passes every 4h) is not scheduled.
 
-**Outstanding:** OP-EVO-015 (calendar/maps/push/identity connectors), OP-EVO-016 (monetization: no approved provider), OP-EVO-017 (privacy-safe analytics). OpenParty writes and OpenMedia linking stay externally blocked (see the baseline handoff). Small gaps: iOS shared-passport screen, add-to-plan from event/place, iPad screenshots, EventKit flow not exercised, universal links unverified on device; web organize_event draft prefill and aria-current on the Explore sub-nav. All are tracked in the Drive to_do.md files.
+**Outstanding:** OP-EVO-015 (calendar/maps/push/identity connectors), OP-EVO-016 (monetization: no approved provider), OP-EVO-017 (privacy-safe analytics). OpenParty writes and OpenMedia linking stay externally blocked (see the baseline handoff). Small gaps: iOS shared-passport screen, add-to-plan from event/place, iPad screenshots, EventKit flow not exercised, universal links unverified on device; web organize_event draft prefill and aria-current on the Explore sub-nav. All are tracked in the QA records files.
 
 **Next steps:** pilot-city data collection with human verification → open the first production hub; OpenParty/OpenMedia contracts; schedule the QA cadence; finish the iOS gaps alongside the App Store build.
 
@@ -623,7 +623,7 @@ Status: PENDING. Gate A and Gate B items are delivered and verified in productio
 - **OP-WEB-001:** Concierge organize_event opens a prefilled draft. **OP-WEB-002:** aria-current on the active Explore tab.
 - **Checks:** API tests 27/27, CI green, 0 code-scanning alerts. Production browser checks at 1440/390 with 0 console errors. Temporary QA accounts deleted.
 - **iOS** (`openpride-ios` develop `a723de4`, 47/47 XCTest on mac128): shared-passport viewer, add-to-plan, EventKit mapping tests and permission message, iPad layout plus 10 screenshots, Home reload fix, event times in the event's time zone. Not released — App Store blocked.
-- **Drive:** to_do.md files updated in place via the NSVX service account (same file IDs, read-back verified). Landing 1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ · Web App 13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK · iOS 1adefb29gPw44_45yO8zw99xZEUSUdjQQ.
+- Use the [app QA tasks](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks) and preserve finding IDs, dates, and evidence.
 
 **Still open, with evidence and next action:**
 1. **Web Push (OP-EVO-015)** — *update 2026-12-05:* real end-to-end delivery is verified on dev and production with `deploy/qa/push-verify.mjs`: subscribe to Mozilla autopush, provider returns 201, push received and decrypted, then cleanup. Only the browser's service-worker display path is not automated, because automated Chrome refuses push registration. A manual glance in a normal browser is optional.

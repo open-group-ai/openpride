@@ -1,0 +1,15 @@
+# QA OP-LP-001
+
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-11T10:48:08Z
+DONE: Recorded the unresolved finding with its original evidence.
+NEXT: Read the report, confirm what remains, and resolve it through the app’s delivery gates.
+BLOCKER: none
+REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/homepage.md#L9
+
+Finding ID `OP-LP-001` · openpride.run · homepage
+
+- [QA report and acceptance evidence 1](https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/homepage.md#L9)
+
+Record the fix and verification here. Keep the finding open while any required delivery or confirmation is outstanding.

@@ -12,4 +12,4 @@ rg -l '^STATUS: pending$' prompts/tasks -g '*.md'
 
 Read the selected task's requirements and current handoff. Claim with a fresh file SHA and confirm remote ownership before work. Use the shared [taskctl.py](https://github.com/open-group-ai/prompts/blob/main/tools/taskctl.py) when available.
 
-Preserve original requirements, issue IDs and references. Replace current handoffs; Git retains committed history. Existing retained context is historical; the top state block is authoritative. Update only affected Shared Drive reports.
+Preserve original requirements, issue IDs and references. Replace current handoffs; Git retains committed history. Existing retained context is historical; the top state block is authoritative. Record evidence in the affected app tasks.

@@ -28,7 +28,7 @@ OpenPride is the global, public, non-adult LGBTQ+ Community & Lifestyle platform
 - Keep secrets out of Git, prompts, logs, screenshots and documentation. Retrieve credentials only through the authorized 1Password service account.
 - Keep public, development, test, demo and production data separate.
 - No fake buttons, dead ends, misleading success states or unverified integration claims.
-- Update the feature index, product/engineering docs and relevant Shared Drive to_do.md records when implementation is verified.
+- Update the feature index, product/engineering docs and relevant QA records records when implementation is verified.
 
 ## Engineering and delivery
 - Primary branch: develop. Promotion: develop → main → production.
