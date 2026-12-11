@@ -113,6 +113,9 @@ export const en: Messages = {
     "pricing": "Plans",
     "privacy": "Privacy",
     "terms": "Terms",
+    "siblingsLabel": "Other Open Group apps",
+    "siblingOpenParty": "parties and tickets",
+    "siblingOpenMedia": "creators and brands",
     "legal": "© {year} OpenPride · openpride.run · We never sell your data."
   },
   "settings": {
@@ -334,6 +337,8 @@ export const en: Messages = {
     "passwordRequired": "Enter your password.",
     "passwordTooShort": "The password needs at least 10 characters.",
     "displayNameRequired": "Enter a display name.",
+    "demoNote": "Test environment: you can look around as the shared, clearly labelled Demo Member. Anything you do there is visible to other testers and gets reset.",
+    "demoCta": "Continue as Demo Member",
     "otherMethodsNote": "Google, Apple, passkeys and WhatsApp will only be enabled once each provider's official setup has been verified.",
     "forgotTitle": "Recover password",
     "forgotIntro": "Enter your email and we'll send you a link to set a new password.",

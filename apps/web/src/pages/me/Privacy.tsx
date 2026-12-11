@@ -68,7 +68,7 @@ export function PrivacyTab() {
       <section className="card p-5 flex flex-col gap-4">
         <h2 className="text-[18px] font-bold">{t('me.privacy.preferences')}</h2>
         <div className="flex flex-wrap gap-6">
-          <div className="field"><span className="label">{t('settings.language')}</span><LocaleSelect id="privacy-locale" /></div>
+          <div className="field"><label htmlFor="privacy-locale" className="label">{t('settings.language')}</label><LocaleSelect id="privacy-locale" labelledExternally /></div>
           <Field label={t('me.privacy.theme')}>
             {(p) => (
               <select {...p} className="input !w-auto" value={theme} onChange={(e) => setTheme(e.target.value as ThemePref)}>

@@ -13,7 +13,7 @@ export function pickLocale(h: unknown): string | null {
   }
   return null;
 }
-import { config } from '../config.ts';
+import { config, isProd } from '../config.ts';
 import { one, pool, q, tx } from '../db.ts';
 import { createSession, destroySession, requireUser } from '../auth.ts';
 import { hashPassword, rateLimit, sha256, token, verifyPassword } from '../lib/security.ts';
@@ -35,6 +35,8 @@ export function authRoutes(app: FastifyInstance) {
   app.get('/api/v1/auth/methods', async () => ({
     password: true,
     magicLink: mailEnabled(),
+    // QA-20261209-OP-WEB-008: outside production testers can enter as the labelled demo member (no admin or moderator roles).
+    demo: !isProd,
     google: false, apple: false, passkeys: false, whatsapp: false,
     note: 'Google, Apple, passkeys and WhatsApp sign-in are enabled only after their official provider configuration is verified.',
   }));
@@ -70,6 +72,16 @@ export function authRoutes(app: FastifyInstance) {
     const csrf = await createSession(reply, u.id, req.headers['user-agent']);
     return { user: await meFor(u.id), csrf };
   });
+
+  if (!isProd) {
+    app.post('/api/v1/auth/demo', async (req, reply) => {
+      if (!(await rateLimit(`demo-login:${ip(req)}`, 20, 900))) return reply.code(429).send({ error: 'rate_limited' });
+      const u = await one<{ id: string }>(`SELECT id FROM users WHERE email = 'demo-member@openpride.invalid' AND account_type = 'demo' AND roles = ARRAY['member']::text[] AND suspended_at IS NULL`);
+      if (!u) return reply.code(404).send({ error: 'demo_unavailable' });
+      const csrf = await createSession(reply, u.id, req.headers['user-agent']);
+      return { user: await meFor(u.id), csrf };
+    });
+  }
 
   app.post('/api/v1/auth/logout', async (req, reply) => { await destroySession(req, reply); return { ok: true }; });
 

@@ -42,6 +42,15 @@ export default function SignIn() {
     } catch (ex) { setErr(errorText(ex)); setBusy(false); }
   }
 
+  async function demo() {
+    setErr(null); setBusy(true);
+    try {
+      const r = await post<{ user: Me; csrf: string }>('/auth/demo', {});
+      signedIn(r.user, r.csrf);
+      nav(next, { replace: true });
+    } catch (ex) { setErr(errorText(ex)); setBusy(false); }
+  }
+
   const magic = methods.data?.magicLink;
   return (
     <AuthCard title={t('auth.signInTitle')} subtitle={t('auth.signInSubtitle')}
@@ -62,6 +71,12 @@ export default function SignIn() {
           </div>
         )}
         <p className="hint text-center">{t('auth.otherMethodsNote')}</p>
+        {methods.data?.demo && (
+          <div className="notice notice-warn flex flex-col gap-2">
+            <p>{t('auth.demoNote')}</p>
+            <button type="button" className="btn btn-outline w-full" onClick={demo} disabled={busy}>{t('auth.demoCta')}</button>
+          </div>
+        )}
       </form>
     </AuthCard>
   );
