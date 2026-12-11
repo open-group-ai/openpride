@@ -218,7 +218,8 @@ export default function Concierge() {
     const message = text.trim();
     if (!message || busy) return;
     setErr(null); setBusy(true); setInput('');
-    setMsgs((m) => [...m, { id: nid(), role: 'user', text: message }]);
+    const pendingId = nid();
+    setMsgs((m) => [...m, { id: pendingId, role: 'user', text: message }]);
     try {
       // The zone only resolves "my time" for this request; the API never stores it.
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
@@ -227,6 +228,8 @@ export default function Concierge() {
       setMsgs((m) => [...m, { id: nid(), role: 'assistant', text: r.reply, ai: r.ai, result: r, runId: r.runId }]);
     } catch (e) {
       setErr(errorText(e));
+      // Unsent: take the bubble back out and return the text to the box, so a retry is not a duplicate.
+      setMsgs((m) => m.filter((x) => x.id !== pendingId));
       setInput(message);
     } finally {
       setBusy(false);

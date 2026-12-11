@@ -155,7 +155,8 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
   return (
     <div className="tabbar" role="tablist" aria-label={label}>
       {items.map((it) => (
-        <button key={it.id} type="button" role="tab" aria-selected={value === it.id} className={`chip ${value === it.id ? 'is-active' : ''}`} onClick={() => onChange(it.id)}>
+        <button key={it.id} type="button" role="tab" aria-selected={value === it.id} className={`chip ${value === it.id ? 'is-active' : ''}`} onClick={() => onChange(it.id)}
+          onFocus={(e) => { try { e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* old browsers */ } }}>
           {it.label}{typeof it.count === 'number' && it.count > 0 && <span className="badge !py-0 !px-1.5">{it.count}</span>}
         </button>
       ))}
