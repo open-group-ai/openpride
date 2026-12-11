@@ -609,3 +609,27 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 ### Blocked (unchanged)
 1. **Production deploy of #152–#175.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 21. Execution Handoff — Pending · 2026-12-11 (pass 14, 00:00–00:20 UTC)
+
+### Completed (openpride #177; on dev as `0f87c1ba8ae5`; production pending the migration deploy path)
+- **§3.6 metric comparisons.** Pilot metrics and the admin Metrics tab now add, compared against the saved baselines:
+  - Zero-result recovery: new consented client counters `zero_result_shown` and `zero_result_recovered`, tracked from the Discover recovery actions, the "also online" offer and the resources link. DNT/GPC is honored by the existing tracker.
+  - Watches: created and kept (not paused or deleted).
+  - Alerts: delivered and read rate.
+  - Organizer time from draft to publication, P50 and P90, for organizer-created events only (imports excluded).
+  - AI tokens and calls per confirmed action.
+- All of these are aggregates from real accounts only. Anything below k=5 is suppressed, and no ids or emails are returned. Copy is in en, pt-PT and es.
+- **Checks:**
+  - `pilot-metrics-comparisons.db.test.ts` covers the allowlist, counter deltas, rate bounds and the absence of identifiers.
+  - Suite 199/199; API and web typecheck pass; CI green. Dev is healthy, and the endpoint returns 401 without a session.
+- **Limits:**
+  - Recovery and alert-read numbers only start accumulating from this release, so the first meaningful comparison needs a baseline captured after it.
+  - "Read" means the in-app notification was marked read; it is not a click-through.
+
+### Not yet in this slice
+- The rest of §3.5 (a richer plan preview and receipt), §4 (provider rollout) and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#177.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
