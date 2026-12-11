@@ -111,6 +111,9 @@ export const pt = {
     "pricing": "Planos",
     "privacy": "Privacidade",
     "terms": "Termos",
+    "siblingsLabel": "Outras apps do Open Group",
+    "siblingOpenParty": "festas e bilhetes",
+    "siblingOpenMedia": "criadores e marcas",
     "legal": "© {year} OpenPride · openpride.run · Nunca vendemos os teus dados."
   },
   "settings": {
@@ -332,6 +335,8 @@ export const pt = {
     "passwordRequired": "Indica a palavra-passe.",
     "passwordTooShort": "A palavra-passe precisa de pelo menos 10 caracteres.",
     "displayNameRequired": "Indica um nome a mostrar.",
+    "demoNote": "Ambiente de testes: podes explorar como o Membro Demo partilhado e claramente identificado. O que fizeres fica visível para outras pessoas que testam e é reposto.",
+    "demoCta": "Continuar como Membro Demo",
     "otherMethodsNote": "Google, Apple, passkeys e WhatsApp só serão ativados depois de verificada a configuração oficial de cada fornecedor.",
     "forgotTitle": "Recuperar palavra-passe",
     "forgotIntro": "Indica o teu email e enviamos-te uma ligação para definires uma nova palavra-passe.",

@@ -89,9 +89,11 @@ function CardCompare({ e }: { e: EventItem }) {
   );
 }
 
-export function EventGrid<E extends EventItem>({ events, compact, note }: { events: E[]; compact?: boolean; note?: (e: E) => ReactNode }) {
+export function EventGrid<E extends EventItem>({ events, compact, note, balanced }: { events: E[]; compact?: boolean; note?: (e: E) => ReactNode; balanced?: boolean }) {
+  // QA-20261209-OP-LP-005: a balanced grid never leaves an empty slot (3 or 6 cards → 3 columns on wide screens).
+  const cols = balanced && events.length % 3 === 0 ? 'lg:grid-cols-3' : balanced && events.length === 1 ? '' : 'md:grid-cols-2';
   return (
-    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2" role="list">
+    <ul className={`grid grid-cols-1 gap-3 ${cols}`} role="list">
       {events.map((e) => <li key={e.id}><EventCard e={e} compact={compact} note={note?.(e)} /></li>)}
     </ul>
   );

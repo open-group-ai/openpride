@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 240" role="img" aria-hidden="true">
+  <!-- Original OpenPride illustration (made in-house, no third-party rights): a city skyline and a gathering under a rainbow arc. -->
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf2f8"/><stop offset="1" stop-color="#eef2ff"/></linearGradient></defs>
+  <rect width="960" height="240" rx="24" fill="url(#sky)"/>
+  <g fill="none" stroke-width="14" stroke-linecap="round" opacity=".9">
+    <path d="M150 230a330 330 0 0 1 660 0" stroke="#e40303"/><path d="M168 230a312 312 0 0 1 624 0" stroke="#ff8c00"/>
+    <path d="M186 230a294 294 0 0 1 588 0" stroke="#ffed00"/><path d="M204 230a276 276 0 0 1 552 0" stroke="#008026"/>
+    <path d="M222 230a258 258 0 0 1 516 0" stroke="#004dff"/><path d="M240 230a240 240 0 0 1 480 0" stroke="#750787"/>
+  </g>
+  <g fill="#c7d2fe"><rect x="40" y="120" width="60" height="120"/><rect x="110" y="90" width="44" height="150"/><rect x="800" y="100" width="50" height="140"/><rect x="860" y="130" width="64" height="110"/></g>
+  <g fill="#312e81"><circle cx="390" cy="150" r="16"/><path d="M366 240v-48a24 24 0 0 1 48 0v48z"/>
+    <circle cx="450" cy="140" r="18"/><path d="M424 240v-54a26 26 0 0 1 52 0v54z"/>
+    <circle cx="515" cy="148" r="16"/><path d="M491 240v-48a24 24 0 0 1 48 0v48z"/>
+    <circle cx="575" cy="156" r="14"/><path d="M554 240v-42a21 21 0 0 1 42 0v42z"/></g>
+</svg>

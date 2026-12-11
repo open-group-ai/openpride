@@ -19,14 +19,19 @@ export function Logo({ className = '' }: { className?: string }) {
 
 const LOCALE_LABEL: Record<Locale, string> = { 'pt-PT': 'Português', en: 'English', es: 'Español' };
 
-export function LocaleSelect({ id = 'locale-select', className = '' }: { id?: string; className?: string }) {
+/** `labelledExternally`: the page shows its own visible <label htmlFor={id}>, so no hidden duplicate label is rendered (QA-20261209-OP-WEB-008). */
+export function LocaleSelect({ id = 'locale-select', className = '', labelledExternally = false }: { id?: string; className?: string; labelledExternally?: boolean }) {
   const { locale, setLocale, t } = useApp();
+  const select = (
+    <select id={id} className="input !min-h-[40px] !py-1 !w-auto !text-[14px]" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
+      {LOCALES.map((l) => <option key={l} value={l} lang={l}>{LOCALE_LABEL[l]}</option>)}
+    </select>
+  );
+  if (labelledExternally) return select;
   return (
     <label className={`inline-flex items-center gap-2 ${className}`}>
       <span className="sr-only">{t('settings.language')}</span>
-      <select id={id} className="input !min-h-[40px] !py-1 !w-auto !text-[14px]" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
-        {LOCALES.map((l) => <option key={l} value={l} lang={l}>{LOCALE_LABEL[l]}</option>)}
-      </select>
+      {select}
     </label>
   );
 }
@@ -158,6 +163,14 @@ function Footer() {
         <div className="max-w-sm flex flex-col gap-3">
           <Logo />
           <p className="text-sub text-[14px]">{t('footer.tagline')}</p>
+          {/* QA-20261209-OP-LP-004: public, non-adult Open Group sibling apps only; plain links, no tracking parameters. */}
+          <nav aria-label={t('footer.siblingsLabel')} className="text-[14px]">
+            <p className="text-sub">{t('footer.siblingsLabel')}</p>
+            <ul className="flex flex-wrap gap-x-4">
+              <li><a href="https://openparty.run/" rel="noopener" className="link inline-flex min-h-[40px] items-center">OpenParty<span className="text-sub ml-1">· {t('footer.siblingOpenParty')}</span></a></li>
+              <li><a href="https://openmedia.run/" rel="noopener" className="link inline-flex min-h-[40px] items-center">OpenMedia<span className="text-sub ml-1">· {t('footer.siblingOpenMedia')}</span></a></li>
+            </ul>
+          </nav>
           <div className="flex items-center gap-2"><LocaleSelect id="footer-locale" /><ThemeToggle /></div>
         </div>
         <nav aria-label={t('footer.nav')}>
