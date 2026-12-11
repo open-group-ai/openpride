@@ -83,7 +83,8 @@ export default function Resources() {
                 </li>
               ))}
             </ul>
-          ) : <Empty icon={<LifeBuoy size={28} />} title={t('resources.empty')} body={t('resources.emptyBody')} />}
+          ) : <Empty icon={<LifeBuoy size={28} />} title={t('resources.empty')} body={category && !dq ? t('resources.emptyCategory', { cat: t(`resources.cat.${category}`).toLowerCase() }) : t('resources.emptyBody')}
+            action={category ? <button type="button" className="btn btn-outline btn-sm" onClick={() => setSp({}, { replace: true })}>{t('common.all')}</button> : undefined} />}
         </Async>
       </div>
       <p className="hint mt-6">{t('resources.disclaimer')}</p>

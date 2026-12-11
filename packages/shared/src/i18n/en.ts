@@ -1006,6 +1006,7 @@ export const en: Messages = {
     "notVerified": "Not verified yet",
     "empty": "No resources found",
     "emptyBody": "Try another category or search.",
+    "emptyCategory": "We haven't verified any {cat} resources yet. We only list services the team has checked — see all categories or try a search.",
     "disclaimer": "We check each resource periodically, but contact details can change. Always confirm on the official website."
   },
   "community": {

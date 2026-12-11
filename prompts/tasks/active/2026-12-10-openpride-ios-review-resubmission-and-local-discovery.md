@@ -633,3 +633,31 @@ Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev.
 ### Blocked (unchanged)
 1. **Production deploy of #152–#177.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
 2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 22. Execution Handoff — Pending · 2026-12-11 (pass 15, 00:25–01:30 UTC)
+
+### Production blocker resolved: #152–#181 are live
+- Before changing anything, re-checked hosting: `openpride.run` resolves to 51.79.96.92 (`prod-n-r`). That host was serving `230e491d5e17` and is now reachable over SSH as `ubuntu` with sudo.
+- Took a pre-release DB dump: `/var/backups/openpride/prod-pre-release-20261211003833.dump` (root, 0600, 84 table-data entries). It was made as the app user because the DB uses peer auth.
+- Aligned release-directory ownership with the old host: `/srv/openpride/prod` and `releases` are now `ubuntu:openpride`, mode unchanged.
+- Release #179 (develop → main) deployed with `DEPLOY_HOST=prod-n-r bash deploy/deploy.sh prod`:
+  - Healthy at `f2d3412bca08`, with migrations 0031 and 0032 applied.
+  - API and worker are active; the admin and member endpoints return 401 without a session.
+- Release #181 (#180, web only) deployed: production is healthy at `c1a6673017cc`, and the production bundles contain the new copy.
+- **From now on, prod releases use `DEPLOY_HOST=prod-n-r`. Never `ogp`.**
+
+### Completed (openpride #180; dev `48d9e6269dfa`; production `c1a6673017cc`)
+- **§3.5 preview and receipt UX.**
+  - The run view shows the inputs the run used, with internal ids hidden.
+  - Each proposed write has an "Exact change" disclosure showing the scope, provider and fields. It is bound to the confirmation digest.
+  - Confirming a stale offer now refreshes the run. The cancelled view explains why and offers replanning with fresh data.
+  - Copy is in en, pt-PT and es.
+- **Checks:**
+  - Local Playwright run at 390 px: real run → event changed → confirm → stale-cancelled notice and the replan control. No overflow; only the expected 409 in the console.
+  - Suite 199/199.
+
+### Not yet in this slice
+- §4 provider rollout (the Lisbon gate and Agenda Cultural review, Eventbrite and Google Calendar, OpenParty and OpenMedia, transit and Apple) and §5.
+
+### Blocked
+1. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
