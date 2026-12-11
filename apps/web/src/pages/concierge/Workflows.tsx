@@ -383,6 +383,8 @@ function Proposals({ run, onDone }: { run: WorkflowRun; onDone: (r: WorkflowRun,
     catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       setErr(code === 'confirmation_expired' ? t('workflows.err.expired') : code === 'confirmation_mismatch' ? t('workflows.err.mismatch') : code === 'proposal_stale' ? t('workflows.err.stale') : errorText(e));
+      // The server cancelled the stale offer; show the cancelled run, which explains why and offers a fresh replan.
+      if (code === 'proposal_stale') { try { onDone((await get<{ run: WorkflowRun }>(`/concierge/runs/${run.id}`)).run); } catch { /* keep the message */ } }
     } finally { setBusy(null); }
   }
   async function cancel() {
@@ -402,6 +404,7 @@ function Proposals({ run, onDone }: { run: WorkflowRun; onDone: (r: WorkflowRun,
               <span><span className="font-semibold">{t(`workflows.tool.${p.tool}`) === `workflows.tool.${p.tool}` ? p.tool : t(`workflows.tool.${p.tool}`)}</span>
                 {p.label && <span className="block text-sub text-[13px] break-words">{p.label}</span>}</span>
             </label>
+            <ExactPreview p={p} />
           </li>
         ))}
       </ul>
@@ -411,6 +414,48 @@ function Proposals({ run, onDone }: { run: WorkflowRun; onDone: (r: WorkflowRun,
         <button type="button" className="btn btn-outline" disabled={!!busy} onClick={cancel}><XCircle size={18} aria-hidden />{t('workflows.cancel')}</button>
       </div>
     </div>
+  );
+}
+
+/** Inputs the run actually used, so the person can check what was interpreted. Internal ids are left out. */
+const HIDDEN_INPUTS = new Set(['orgId', 'eventId', 'planId', 'optionId', 'cityId', 'userId']);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Shown fields: not an internal id and not empty. */
+const shown = ([k, v]: [string, unknown]) => !HIDDEN_INPUTS.has(k) && !(typeof v === 'string' && UUID.test(v)) && v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
+function fmtInput(v: unknown, t: (k: string, p?: any) => string): string {
+  if (typeof v === 'boolean') return v ? t('workflows.input.yes') : t('workflows.input.no');
+  if (Array.isArray(v)) return v.length ? (v.every((x) => typeof x === 'string' && !UUID.test(x)) ? v.join(', ') : t('workflows.input.count', { n: v.length })) : '—';
+  if (v && typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}: ${String(x)}`).join(', ');
+  const s = String(v ?? ''); return s.length > 120 ? `${s.slice(0, 117)}…` : s;
+}
+function RunInputs({ input }: { input: Record<string, unknown> | null | undefined }) {
+  const { t } = useApp();
+  const rows = Object.entries(input ?? {}).filter(shown);
+  if (!rows.length) return null;
+  const label = (k: string) => { const l = t(`workflows.input.${k}`); return l === `workflows.input.${k}` ? k : l; };
+  return (
+    <details className="card p-3 text-[14px]" data-testid="run-inputs">
+      <summary className="cursor-pointer font-semibold min-h-[32px] inline-flex items-center">{t('workflows.input.heading')}</summary>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 mt-2">
+        {rows.map(([k, v]) => <div key={k} className="contents"><dt className="text-sub">{label(k)}</dt><dd className="break-words">{fmtInput(v, t)}</dd></div>)}
+      </dl>
+    </details>
+  );
+}
+/** Exact preview of one proposed write: what it changes, where, and through which provider. Nothing runs until confirmed. */
+function ExactPreview({ p }: { p: WorkflowProposal }) {
+  const { t } = useApp();
+  const fields = Object.entries(p.input ?? {}).filter(shown);
+  return (
+    <details className="ml-8 mt-1 text-[13px]" data-testid={`exact-${p.seq}`}>
+      <summary className="cursor-pointer text-accent min-h-[32px] inline-flex items-center">{t('workflows.exact.open')}</summary>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 mt-1">
+        <dt className="text-sub">{t('workflows.exact.scope')}</dt><dd className="break-words">{p.scope}</dd>
+        <dt className="text-sub">{t('workflows.exact.provider')}</dt><dd>{p.provider}</dd>
+        {fields.map(([k, v]) => <div key={k} className="contents"><dt className="text-sub">{t(`workflows.input.${k}`) === `workflows.input.${k}` ? k : t(`workflows.input.${k}`)}</dt><dd className="break-words">{fmtInput(v, t)}</dd></div>)}
+      </dl>
+      <p className="hint mt-1">{t('workflows.exact.note')}</p>
+    </details>
   );
 }
 
@@ -481,6 +526,7 @@ export function RunView({ run: initial, once: initialOnce = null, onBack }: { ru
         <h3 className="text-[20px] font-bold">{t(`workflows.name.${run.workflow}`)}</h3><StateBadge s={run.state} />
       </div>
       <Progress run={run} />
+      <RunInputs input={run.input} />
       {o && <p className="text-[16px] whitespace-pre-line">{o.reply}</p>}
       {o?.outcome === 'provider_unavailable' && <p className="notice notice-warn text-[14px] flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden />{t('workflows.providerUnavailable')}</p>}
       {o?.outcome === 'no_data' && <p className="notice text-[14px]">{t('workflows.noData')}</p>}
@@ -492,9 +538,9 @@ export function RunView({ run: initial, once: initialOnce = null, onBack }: { ru
           {run.attempts < run.max_attempts && <button type="button" className="btn btn-sm btn-outline self-start" disabled={busy} onClick={resume}><RotateCcw size={16} aria-hidden />{t('workflows.resume')}</button>}
         </div>
       )}
-      {run.state === 'cancelled' && <p className="notice text-[14px]">{t('workflows.cancelled')}</p>}
+      {run.state === 'cancelled' && <p className="notice text-[14px]" data-testid="run-cancelled">{run.error === 'proposal_stale' ? t('workflows.staleCancelled') : t('workflows.cancelled')}</p>}
       {run.replanned_from && <p className="hint">{t('workflows.replannedFrom')}</p>}
-      {REPLANNABLE.includes(run.workflow) && (run.state === 'awaiting_confirmation' || run.state === 'completed') && o?.findings && <Replan run={run} onReplanned={(r) => { setRun(r); setOnce(null); }} />}
+      {REPLANNABLE.includes(run.workflow) && (run.state === 'awaiting_confirmation' || run.state === 'completed' || (run.state === 'cancelled' && run.error === 'proposal_stale')) && o?.findings && <Replan run={run} onReplanned={(r) => { setRun(r); setOnce(null); }} />}
       {err && <p className="err" role="alert">{err}</p>}
       {run.receipt && <ReceiptView run={run} once={once} />}
       {o?.findings && <Findings name={run.workflow} f={o.findings} />}
