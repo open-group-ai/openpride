@@ -111,15 +111,15 @@ Keep all truthful capability states. OpenParty RSVP, tickets, waitlists, webhook
 ### 1.4 Shared Drive issues — preserve every ID and discovery timestamp
 
 The source of truth is the OpenPride folder in the NSVX Shared Drive:
-https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
+https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
 Current application folder:
-https://drive.google.com/drive/folders/1wXCdJCquE1QfWwuGui_ckJ3V_9LVmY3p
+https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
-Read and update the three current to_do.md files:
-- Homepage/LandingPage: https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view
-- Web App/API/Admin: https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view
-- iOS App: https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view
+Read and update the three current QA report files:
+- Homepage/LandingPage: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- Web App/API/Admin: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- iOS App: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
 Outstanding items at the time of audit:
 
@@ -453,7 +453,7 @@ The current landing experience is copy-led: welcome/hero, Concierge entry, event
 
 - Run targeted API, web, integration, privacy, security, accessibility and iOS tests for affected changes.
 - Verify production revision, health, database migrations, public routes, logs, provider capability states and real user journeys.
-- Update the feature index, product docs, engineering docs, runbooks and all three Shared Drive to_do.md files.
+- Update the feature index, product docs, engineering docs, runbooks and all three QA records files.
 - Keep original issue IDs, discovery timestamps and history. Create new IDs only after checking all related repos and Shared Drive items for duplicates.
 
 ## 8. Acceptance criteria
@@ -486,7 +486,7 @@ Every execution pass must end in exactly one state:
 
 Only after all requirements are implemented, released where applicable and independently verified:
 - Add a dated Completion Summary with delivered changes, architecture/integrations, bugs fixed, targeted tests, deployment and verification evidence, commits/PRs, and anything not delivered.
-- Update the three Shared Drive to_do.md files. Move only successfully implemented, released and verified items to Completed. Preserve original IDs, discovery timestamps, completion dates and evidence.
+- Update the three QA records files. Move only successfully implemented, released and verified items to Completed. Preserve original IDs, discovery timestamps, completion dates and evidence.
 - Update feature index, product/engineering docs and operational runbooks.
 - Commit/push changes, move the task from active/ to completed/, and verify the final GitHub location and status.
 
@@ -522,11 +522,11 @@ Never mark incomplete work complete, never clear unresolved to_do items, and nev
 - https://github.com/open-group-ai/openpride/blob/develop/README.md
 
 ### OpenPride Shared Drive backlog
-- https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
-- https://drive.google.com/drive/folders/1wXCdJCquE1QfWwuGui_ckJ3V_9LVmY3p
-- https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view
-- https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view
-- https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view
+- https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
 ### OpenHome design reference
 - https://github.com/open-group-ai/openhome
@@ -667,7 +667,7 @@ Runner: Claude Code on the ubuntu runner that holds the `ogp` / `prod-public-eu-
 4. When a real partner appears: register its sources, review terms, appoint a steward, check readiness, then open the pilot city.
 5. Get this runner's key authorized on master-execute, or run Boss there, for OP-IOS-001, OP-EVO-005 and OP-EVO-019.
 
-Shared Drive: all three to_do.md files were updated 2026-12-06 (read back). No open item was cleared.
+QA records: all three QA report files were updated 2026-12-06 (read back). No open item was cleared.
 
 ## Execution Handoff — Pending (2026-12-06, second pass)
 

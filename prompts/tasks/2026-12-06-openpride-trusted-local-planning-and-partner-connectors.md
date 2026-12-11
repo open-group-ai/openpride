@@ -39,11 +39,11 @@ Read the canonical instructions, all OpenPride task lifecycle directories, relea
 - Web/API/admin: https://github.com/open-group-ai/openpride
 - iOS: https://github.com/open-group-ai/openpride-ios
 - Feature inventory and docs: https://github.com/open-group-ai/index-openpride/blob/develop/FEATURES.md, https://github.com/open-group-ai/docs-openpride and https://github.com/open-group-ai/docs-dev-openpride
-- NSVX Shared Drive: https://drive.google.com/drive/folders/16cfZVhOCuSdzTX1ZfEYywCp_xotw_LRu
-- OpenPride folder and QA logs: https://drive.google.com/drive/folders/1wXCdJCquE1QfWwuGui_ckJ3V_9LVmY3p
-- Landing: https://drive.google.com/file/d/1ST6KNvOiiumtJUhDmcWyMfQDlG6u0CqJ/view
-- Web/API/admin: https://drive.google.com/file/d/13uRF1b-Z-VTmPV9FvoeeM0VqRnk1jfeK/view
-- iOS: https://drive.google.com/file/d/1adefb29gPw44_45yO8zw99xZEUSUdjQQ/view
+- NSVX QA records: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- OpenPride folder and QA logs: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- Landing: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- Web/API/admin: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
+- iOS: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
 
 ### Starting evidence from 2026-12-06
 
