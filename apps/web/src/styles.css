@@ -191,6 +191,9 @@ img { max-width: 100%; }
 
   .bottom-nav { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 40; background: color-mix(in srgb, var(--card) 92%, transparent);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
+  /* QA-20261209-OP-LP-002: never let scrolled text show through the tab bar when blur is unavailable or transparency is reduced. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bottom-nav { background: var(--card); } }
+  @media (prefers-reduced-transparency: reduce) { .bottom-nav { background: var(--card); backdrop-filter: none; -webkit-backdrop-filter: none; } }
   .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .line-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }

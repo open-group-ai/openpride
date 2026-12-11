@@ -6,6 +6,8 @@ export const pt = {
     "tagline": "Comunidade, eventos e apoio LGBTQ+ — com um concierge que não inventa nada."
   },
   "common": {
+    "callNumber": "Ligar para {n}",
+    "emailAddress": "Enviar email para {n}",
     "loading": "A carregar…",
     "retry": "Tentar novamente",
     "close": "Fechar",
@@ -589,6 +591,12 @@ export const pt = {
         "desc": "Para espaços e negócios queer-friendly que querem chegar à comunidade."
       }
     }
+  },
+  "accountDeleted": {
+    "title": "A tua conta foi eliminada",
+    "body": "Eliminámos a tua conta e os teus dados pessoais, revogámos o teu feed de calendário e removemos as notificações push. O registo de auditoria guarda apenas um identificador pseudónimo.",
+    "signedOut": "Terminaste a sessão neste dispositivo. Podes criar uma nova conta quando quiseres.",
+    "policy": "Ler a política de privacidade"
   },
   "notFound": {
     "title": "Página não encontrada",

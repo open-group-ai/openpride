@@ -265,7 +265,7 @@ function EventList({ events }: { events: WfEvent[] }) {
       {events.map((e) => (
         <li key={e.id} className="card px-4 py-3 flex flex-col gap-1 min-w-0">
           <span className="flex flex-wrap items-center gap-2"><Link to={`/events/${e.slug}`} className="font-semibold hover:underline break-words">{e.title}</Link><DemoBadge show={e.is_demo} /></span>
-          <span className="text-sub text-[13px]">{fmtDateTime(e.starts_at, locale)}{e.venue_name ? ` · ${e.venue_name}` : ''} · {e.is_free ? t('event.free') : e.cost_min != null ? fmtMoney(e.cost_min, e.currency, locale) : t('workflows.priceUnknown')}</span>
+          <span className="text-sub text-[13px]">{fmtDateTime(e.starts_at, locale)}{e.venue_name ? ` · ${e.venue_name}` : ''} · {e.is_free ? t('event.free') : e.cost_min != null ? fmtMoney(e.cost_min, e.currency, locale) : t('event.checkPrice')}</span>
           {e.provenance && <TrustBadge p={e.provenance} />}
         </li>
       ))}
@@ -283,7 +283,7 @@ function Itinerary({ it, events }: { it: any; events: WfEvent[] }) {
           <li key={s.eventId} className="card px-4 py-3 text-[14px] flex flex-col gap-0.5 min-w-0">
             <span className="font-semibold break-words">{byId.get(s.eventId) ? <Link to={`/events/${byId.get(s.eventId)!.slug}`} className="hover:underline">{s.title}</Link> : s.title}</span>
             <span className="text-sub text-[13px]">{fmtDateTime(s.startsAt, locale)} – {fmtDateTime(s.endsAt, locale)}{s.endEstimated ? ` (${t('workflows.endEstimated')})` : ''}
-              {' · '}{s.cost === 0 ? t('event.free') : s.cost != null ? fmtMoney(s.cost, s.currency, locale) : t('workflows.priceUnknown')}</span>
+              {' · '}{s.cost === 0 ? t('event.free') : s.cost != null ? fmtMoney(s.cost, s.currency, locale) : t('event.checkPrice')}</span>
           </li>
         ))}
       </ol>
