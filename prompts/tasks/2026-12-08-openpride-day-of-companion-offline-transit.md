@@ -1,5 +1,19 @@
 # OpenPride — Day-of companion, offline plans and transit context
 
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: Read the latest retained handoff, then resume the outstanding requirements.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-08-openpride-day-of-companion-offline-transit.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OpenPride — Day-of companion, offline plans and transit context
+
 **Task** OP-EVO-2026-12-08-01 · **Created** 2026-12-08 Asia/Bangkok · **State** Pending (pass 1 handoff 2026-12-08, Claude session d658b137; see Execution Handoff below).
 **Product outcome** A person who already has an OpenPride plan can see what is next, get there, and recover from a change even with poor service. Keep this useful for an individual and for an existing private group. Deliver a coherent landing, web, native iOS, native Android and Chrome experience.
 

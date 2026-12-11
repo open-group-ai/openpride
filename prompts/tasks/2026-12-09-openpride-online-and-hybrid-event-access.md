@@ -1,5 +1,19 @@
 # OpenPride — Find an event online or in person and know how to take part
 
+STATUS: active
+OWNER: legacy-unconfirmed
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: Read the latest retained handoff, then resume the outstanding requirements.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-09-openpride-online-and-hybrid-event-access.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OpenPride — Find an event online or in person and know how to take part
+
 **OP-EVO-2026-12-09-03 · Pending · 9 December 2026 · openpride.run**
 
 A reader in Bangkok finds a book club in Lisbon. The library welcomes walk-ins, but remote participants must register the previous day. The reader should see the meeting in their own time, know which option needs registration and save it privately. If the host cancels the online option, tell the reader exactly what changed. Leave the trip to Lisbon out of their plan.

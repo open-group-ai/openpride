@@ -1,5 +1,19 @@
 # OpenPride App Review recovery and accessible discovery
 
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: the admin reviews the terms in City Launch Studio. Only after that can the connector be switched on and its use verified with real readback.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-09-openpride-guideline-2-1-and-accessible-discovery.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OpenPride App Review recovery and accessible discovery
+
 **Task** OP-EVO-2026-12-09-01 · **Status** PENDING · **Priority** P0 App Review, then P1 product and QA · **Scope** Landing, web, iOS, Android and Chrome
 
 Resolve the iOS Guideline 2.1 request with evidence from the actual release candidate. Then help people choose an outing they can attend by showing which practical details the event source has confirmed, what remains uncertain, and how to find a suitable alternative. Pilot the experience with real local inventory and carry the same evidence into each client.
@@ -108,7 +122,7 @@ Reviewed the seven pending/active specifications and their handoffs at develop `
 
 ## Execution Handoff — Pending (2026-12-09, pass 1)
 
-**State:** PENDING. The accessible discovery work for web and API (§3) is delivered in production. The guideline 2.1 reply (§2) is blocked on a physical device and the owner's App Store Connect web session. Provider activation (§4), native clients and the partner work in §5 remain open. Related active task: [2026-12-07 App Review and private group planning](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md). Its owner keeps the App Review submission and must send the single Resolution Center reply.
+**State:** PENDING. The accessible discovery work for web and API (§3) is delivered in production. The guideline 2.1 reply (§2) is blocked on a physical device and the owner's App Store Connect web session. Provider activation (§4), native clients and the partner work in §5 remain open. Related active task: [2026-12-07 App Review and private group planning](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-07-openpride-app-review-and-private-group-planning.md). Its owner keeps the App Review submission and must send the single Resolution Center reply.
 
 ### Delivered (deployed and verified)
 - **§3 practical facts, compare and shortlist.** PR [#86](https://github.com/open-group-ai/openpride/pull/86), then the 320 px reflow fix [#87](https://github.com/open-group-ai/openpride/pull/87), released in [#88](https://github.com/open-group-ai/openpride/pull/88). Production `ee90c35`, migration `0023_practical_facts.sql`, kill switch `practical_facts`.

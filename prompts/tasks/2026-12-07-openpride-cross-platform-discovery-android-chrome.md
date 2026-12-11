@@ -1,5 +1,19 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: Read the latest retained handoff, then resume the outstanding requirements.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-07-openpride-cross-platform-discovery-android-chrome.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OpenPride cross-platform discovery, Android and Chrome
+
 - Task OP-EVO-2026-12-07-01 · Pending · 2026-12-07 (Asia/Bangkok)
 - Surfaces: public landing, web member/partner/admin, native iOS, native Android, Chrome extension.
 
@@ -13,7 +27,7 @@ This task owns capture and continuation, Android and Chrome delivery, and result
 
 - Global instructions: https://github.com/open-group-ai/prompts/blob/main/AGENTS.md, https://github.com/open-group-ai/prompts/blob/main/CLAUDE.md, https://github.com/open-group-ai/prompts/blob/main/GOOGLE.md
 - Lifecycle queue: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
-- Baseline and City Graph: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md and https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
+- Baseline and City Graph: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md and https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
 - Active evolution and continuity specs at audit revision: https://github.com/open-group-ai/openpride/blob/be3ca533a3176b38826fd39e24e14bb926370810/prompts/tasks/active/2026-12-06-openpride-autonomous-product-evolution.md and https://github.com/open-group-ai/openpride/blob/be3ca533a3176b38826fd39e24e14bb926370810/prompts/tasks/active/2026-12-06-openpride-trusted-local-planning-and-partner-connectors.md
 - Repositories and engineering evidence: https://github.com/open-group-ai/openpride, https://github.com/open-group-ai/openpride-ios, https://github.com/open-group-ai/index-openpride, https://github.com/open-group-ai/docs-openpride and https://github.com/open-group-ai/docs-dev-openpride
 

@@ -1,3 +1,17 @@
+# OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
+
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: resolve 1 with the release owner; resume follow-on OP-EVO-2026-12-05-01 for 2–5. Do not repeat the App Store attempt without the App ID/profile.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
 
 ## Handoff route update (2026-12-06)
 

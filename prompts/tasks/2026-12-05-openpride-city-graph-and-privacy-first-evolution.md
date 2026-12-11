@@ -1,5 +1,19 @@
 # OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
 
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: pilot-city data collection with human verification → open the first production hub; OpenParty/OpenMedia contracts; schedule the QA cadence; finish the iOS gaps alongside the App Store build.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
+
 Status: PENDING (2026-12-05, after second pass) — Gates A/B and OP-EVO-015 (calendar/maps), -017, -019 verified in production; remaining items blocked externally or need human verification. See latest Execution Handoff — Pending.
 
 ### Ownership and sequencing (2026-12-05)
@@ -18,7 +32,7 @@ Native iOS repository: https://github.com/open-group-ai/openpride-ios
 Feature index: https://github.com/open-group-ai/index-openpride
 Product documentation: https://github.com/open-group-ai/docs-openpride
 Engineering documentation: https://github.com/open-group-ai/docs-dev-openpride
-Parent/baseline task: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+Parent/baseline task: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
 
 ## 0. Authority, purpose and non-duplication
 
@@ -502,9 +516,9 @@ Never mark incomplete or unverified work completed, clear unresolved to_do.md it
 - https://github.com/open-group-ai/prompts/blob/main/AGENTS.md
 - https://github.com/open-group-ai/prompts/blob/main/CLAUDE.md
 - https://github.com/open-group-ai/prompts/blob/main/GOOGLE.md
-- https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/active/openai-project-per-app-api-keys.md
-- https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/pending/open-group-infrastructure-100x-acceleration.md
-- https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/pending/open-group-infrastructure-100x-unblock-and-delivery.md
+- https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/openai-project-per-app-api-keys.md
+- https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/open-group-infrastructure-100x-acceleration.md
+- https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/open-group-infrastructure-100x-unblock-and-delivery.md
 - https://github.com/open-group-ai/nsvx-bot/blob/develop/clone/docs/IN_APPS_INFERENCE.md
 - https://github.com/open-group-ai/grow-ops/blob/develop/IN-APPS-INFERENCE-CONTRACT.md
 - https://github.com/open-group-ai/nsvx-bot/blob/develop/docs/fleet/inventory.json
@@ -514,7 +528,7 @@ Never mark incomplete or unverified work completed, clear unresolved to_do.md it
 - https://github.com/open-group-ai/openpride
 - https://github.com/open-group-ai/openpride/blob/develop/README.md
 - https://github.com/open-group-ai/openpride/blob/develop/AGENTS.md
-- https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+- https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
 - https://github.com/open-group-ai/openpride-ios
 - https://github.com/open-group-ai/openpride-ios/blob/develop/README.md
 - https://github.com/open-group-ai/index-openpride
@@ -539,7 +553,7 @@ Never mark incomplete or unverified work completed, clear unresolved to_do.md it
 - https://github.com/open-group-ai/openmedia/blob/develop/docs/operations/agentos-integration.md
 - https://github.com/open-group-ai/openmedia/blob/develop/api/src/agent/openapi.ts
 - https://github.com/open-group-ai/openmedia/blob/develop/prompts/tasks/active/2026-12-05-openmedia-qa-driven-product-integrations-native-evolution.md
-- https://github.com/open-group-ai/openmedia/blob/develop/prompts/tasks/completed/2026-11-30-openmedia-run-migration-home-marketplace-features.md
+- https://github.com/open-group-ai/openmedia/blob/develop/prompts/tasks/2026-11-30-openmedia-run-migration-home-marketplace-features.md
 - https://openmedia.run/api/v1/health
 - https://app.openmedia.run/api/v1/health
 

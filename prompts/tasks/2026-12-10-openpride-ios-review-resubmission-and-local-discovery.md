@@ -1,5 +1,19 @@
 # OpenPride iOS resubmission and useful results in every city
 
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: Read the latest retained handoff, then resume the outstanding requirements.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-10-openpride-ios-review-resubmission-and-local-discovery.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OpenPride iOS resubmission and useful results in every city
+
 **OP-EVO-2026-12-10-01 · PENDING · 10 December 2026 · openpride.run**
 
 Recover the rejected iOS submission first. In parallel, give visitors a useful, truthful next step when their city has no listings. A person looking for a family-friendly, alcohol-free event in Porto should be able to see which conditions are confirmed, try another date or opt into online results, and privately ask to hear when a suitable listing appears. An organizer should be able to supply one verifiable listing once and maintain it across clients.
@@ -174,7 +188,7 @@ Read [group instructions](https://github.com/open-group-ai/prompts/blob/main/AGE
 | [Cross-platform capture](https://github.com/open-group-ai/openpride/blob/3feb052a7190400b2a96157bbfd36f3eec7dc51f/prompts/tasks/pending/2026-12-07-openpride-cross-platform-discovery-android-chrome.md) · [App Review and private groups](https://github.com/open-group-ai/openpride/blob/3feb052a7190400b2a96157bbfd36f3eec7dc51f/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md) | Native signing, capture rules, private planning, one Apple case |
 | [Day-of companion](https://github.com/open-group-ai/openpride/blob/3feb052a7190400b2a96157bbfd36f3eec7dc51f/prompts/tasks/pending/2026-12-08-openpride-day-of-companion-offline-transit.md) · [Accessible discovery](https://github.com/open-group-ai/openpride/blob/3feb052a7190400b2a96157bbfd36f3eec7dc51f/prompts/tasks/pending/2026-12-09-openpride-guideline-2-1-and-accessible-discovery.md) | Reuse memory-only offline view, calendar conflict handling, deterministic recovery and proposals, practical facts, compare and shortlist |
 | [Recurring events](https://github.com/open-group-ai/openpride/blob/3feb052a7190400b2a96157bbfd36f3eec7dc51f/prompts/tasks/pending/2026-12-09-openpride-recurring-events-and-private-series-follows.md) · [Online and hybrid](https://github.com/open-group-ai/openpride/blob/3feb052a7190400b2a96157bbfd36f3eec7dc51f/prompts/tasks/active/2026-12-09-openpride-online-and-hybrid-event-access.md) | Reuse recurrence, private choices, meeting-link refusal, attendance updates and withdrawal history. Last attendance handoff in [PR 128](https://github.com/open-group-ai/openpride/pull/128). |
-| [Infrastructure acceleration](https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/pending/open-group-infrastructure-100x-acceleration.md) · [Delivery](https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/pending/open-group-infrastructure-100x-unblock-and-delivery.md) | Respect shared capacity and existing deployment ownership. No fleet migration is assigned here. |
+| [Infrastructure acceleration](https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/open-group-infrastructure-100x-acceleration.md) · [Delivery](https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/open-group-infrastructure-100x-unblock-and-delivery.md) | Respect shared capacity and existing deployment ownership. No fleet migration is assigned here. |
 
 **Architecture.** Keep React views in [web](https://github.com/open-group-ai/openpride/tree/develop/apps/web), Fastify routes, Postgres migrations and background processing in [API](https://github.com/open-group-ai/openpride/tree/develop/apps/api), and contracts in [shared](https://github.com/open-group-ai/openpride/tree/develop/packages/shared). Reuse migration history through 0028 and verify the actual schema head before numbering a migration. Check [current release](https://github.com/open-group-ai/openpride/pull/126), [engineering notes](https://github.com/open-group-ai/docs-dev-openpride/tree/develop/releases) and [deployment QA](https://github.com/open-group-ai/openpride/tree/develop/deploy/qa). Update [features](https://github.com/open-group-ai/index-openpride/blob/develop/FEATURES.md), [product documentation](https://github.com/open-group-ai/docs-openpride) and [engineering documentation](https://github.com/open-group-ai/docs-dev-openpride) with each verified behavior change.
 

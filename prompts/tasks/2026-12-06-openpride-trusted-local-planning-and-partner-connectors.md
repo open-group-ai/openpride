@@ -1,5 +1,19 @@
 # OpenPride trusted local planning, partner connectors and product experience
 
+STATUS: active
+OWNER: legacy-unconfirmed
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: Read the latest retained handoff, then resume the outstanding requirements.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-trusted-local-planning-and-partner-connectors.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OpenPride trusted local planning, partner connectors and product experience
+
 Task ID OP-EVO-2026-12-06-02
 Status ACTIVE · execution started 2026-12-06 (first pass: core plan continuity slice B1)
 Surfaces: public landing, web member and partner/admin app, API and native iOS.
@@ -19,8 +33,8 @@ Read the canonical instructions, all OpenPride task lifecycle directories, relea
 
 - Canonical instructions: https://github.com/open-group-ai/prompts/blob/main/AGENTS.md, https://github.com/open-group-ai/prompts/blob/main/CLAUDE.md and https://github.com/open-group-ai/prompts/blob/main/GOOGLE.md
 - Current queue: https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks
-- Baseline: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
-- City Graph follow-on: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
+- Baseline: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+- City Graph follow-on: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
 - Active 2026-12-06 evolution task at audit revision: https://github.com/open-group-ai/openpride/blob/9d1d736393a8d6d75076f06f59556c8b1be6e4b4/prompts/tasks/active/2026-12-06-openpride-autonomous-product-evolution.md
 - Web/API/admin: https://github.com/open-group-ai/openpride
 - iOS: https://github.com/open-group-ai/openpride-ios

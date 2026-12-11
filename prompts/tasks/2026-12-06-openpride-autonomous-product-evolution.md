@@ -1,5 +1,19 @@
 # OpenPride — Autonomous Product Evolution: City Launch, Community Activation and Agentic Experience
 
+STATUS: active
+OWNER: legacy-unconfirmed
+UPDATED: 2026-12-11T09:53:44Z
+DONE: Prior work and original requirements retained below; execution state preserved during migration.
+NEXT: the account holder, or Boss, creates the app record in App Store Connect. Then this runner can upload the build from develop and submit it through the ASC API.
+BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-autonomous-product-evolution.md
+
+## Requirements and retained context
+
+The current state above and the canonical Open Group lifecycle govern execution. Folder moves and duplicated lifecycle instructions in this retained record are historical. Confirm any previous active execution has ended before recovering ownership.
+
+# OpenPride — Autonomous Product Evolution: City Launch, Community Activation and Agentic Experience
+
 **Task ID:** OP-EVO-2026-12-06-01  
 **Created:** 2026-12-06  
 **Status:** ACTIVE — 2026-12-06: iOS 1.0.0 (build `202612060001`, from `cade86c`) submitted 08:08 UTC and verified `WAITING_FOR_REVIEW` through the ASC API (criterion 9 met pending Apple's decision); prod `7eb23a5` (support page); iOS develop `0498e19` (84/84). Remaining: criterion 2 (real partner and steward for the pilot city) and on-device OP-IOS-006/011 checks (no physical iPhone).  
@@ -36,8 +50,8 @@ Work autonomously within the established Open Group authority and release rules.
 
 The two existing specifications below remain authoritative for their original scope. Read their complete contents and latest handoffs before doing anything. Resume their outstanding work under the original task and issue IDs. Do not rebuild delivered City Graph, Passport, Group Plans, six Concierge workflows, calendar feed, map links, Web Push delivery, analytics, demo isolation, security fixes or recurring QA. This task covers remaining gaps and the next product-evolution layer. If an item is already covered by an existing task, complete it there rather than creating a duplicate.
 
-- Baseline: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
-- First follow-on: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
+- Baseline: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+- First follow-on: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
 
 ## 1. Verified audit snapshot — 2026-12-06
 
