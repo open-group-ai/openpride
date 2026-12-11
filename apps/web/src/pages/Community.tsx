@@ -91,7 +91,13 @@ export default function Community() {
                 <div className="flex flex-col gap-3">
                   {d.posts.map((p) => <PostCard key={p.id} p={p} showGroup canWrite={!!p.group_id && myIds.has(p.group_id)} onChange={feed.reload} />)}
                 </div>
-              ) : <Empty icon={<MessagesSquare size={28} />} title={t('community.feedEmpty')} body={t('community.feedEmptyBody')} />}
+              ) : <Empty icon={<MessagesSquare size={28} />} title={t('community.feedEmpty')} body={t('community.feedEmptyUseful')}
+                  action={<div className="flex flex-wrap gap-2 justify-center">
+                    {user ? <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)}><Plus size={16} aria-hidden />{t('community.createGroup')}</button>
+                      : <Link to="/signup" className="btn btn-primary btn-sm">{t('community.emptyJoin')}</Link>}
+                    <Link to="/discover" className="btn btn-outline btn-sm">{t('community.emptyEvents')}</Link>
+                    <Link to="/resources" className="btn btn-ghost btn-sm">{t('community.emptyResources')}</Link>
+                  </div>} />}
             </Async>
           ) : (
             <>
@@ -100,7 +106,9 @@ export default function Community() {
               <Async q={groups}>
                 {(d) => d.groups.length ? (
                   <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">{d.groups.map((g) => <li key={g.id}><GroupCard g={g} /></li>)}</ul>
-                ) : <Empty icon={<Users size={28} />} title={t('community.noGroups')} body={t('community.noGroupsBody')} />}
+                ) : <Empty icon={<Users size={28} />} title={t('community.noGroups')} body={t('community.noGroupsBody')}
+                  action={user ? <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)}><Plus size={16} aria-hidden />{t('community.createGroup')}</button>
+                    : <Link to="/signup" className="btn btn-primary btn-sm">{t('community.emptyJoin')}</Link>} />}
               </Async>
             </>
           )}

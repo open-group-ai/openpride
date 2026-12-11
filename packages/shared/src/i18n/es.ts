@@ -572,6 +572,10 @@ export const es: Messages = {
     "ctaSignedIn": "Explorar eventos",
     "plans": {
       "community": {
+    "feedEmptyUseful": "La comunidad acaba de empezar aquí. Los grupos los gestionan miembros y los revisa la moderación: crea uno para tu ciudad o interés, o conoce gente en un evento.",
+    "emptyJoin": "Crea una cuenta para empezar un grupo",
+    "emptyEvents": "Buscar eventos",
+    "emptyResources": "Recursos de apoyo",
         "name": "Comunidad",
         "desc": "Todo lo que necesitas para participar en la comunidad.",
         "f1": "Descubrimiento de eventos, organizaciones y recursos",

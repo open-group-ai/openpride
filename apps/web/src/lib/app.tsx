@@ -115,7 +115,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (ready) { if (user) store.set('op.member', '1'); else store.del('op.member'); } }, [ready, user]);
   useEffect(() => onAuthLost(() => { setUser(null); setCsrf(null); }), []);
 
-  useEffect(() => { document.documentElement.lang = locale; }, [locale]);
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    // A preference cookie (not tracking) so the server's first HTML matches the chosen language.
+    try { document.cookie = `op_locale=${encodeURIComponent(locale)}; path=/; max-age=31536000; samesite=lax${location.protocol === 'https:' ? '; secure' : ''}`; } catch { /* cookies blocked */ }
+  }, [locale]);
   useEffect(() => {
     applyTheme(theme);
     if (theme !== 'system') return;
