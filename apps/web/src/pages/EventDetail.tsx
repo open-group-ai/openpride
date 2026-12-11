@@ -209,7 +209,7 @@ export default function EventDetail() {
           {e.stale_unlisted && <p className="notice notice-warn mt-4" role="status">{t('event.staleUnlisted')}</p>}
           {e.rescheduled_from && e.status !== 'cancelled' && <p className="notice notice-warn mt-4">{t('event.rescheduledFrom', { date: fmtDateTime(e.rescheduled_from, locale, e.timezone) })}</p>}
           {e.image_url && <img src={e.image_url} alt={e.image_alt ?? ''} className="mt-6 w-full rounded-[18px] max-h-[420px] object-cover" />}
-          {e.description ? <div className="mt-6 text-[16px] leading-relaxed whitespace-pre-line break-words">{e.description}</div> : null}
+          {e.description && e.description.trim() !== (e.summary ?? '').trim() ? <div className="mt-6 text-[16px] leading-relaxed whitespace-pre-line break-words">{e.description}</div> : null}
 
           <dl className="mt-8 grid gap-4 sm:grid-cols-2">
             <div><dt className="label flex items-center gap-2"><Accessibility size={16} aria-hidden />{t('event.accessibility')}</dt><dd className="text-[15px] mt-1">{accessLabels.length ? accessLabels.join(' · ') : <span className="text-sub">{t('event.accessibilityUnknown')}</span>}</dd></div>

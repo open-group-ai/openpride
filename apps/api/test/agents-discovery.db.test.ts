@@ -91,3 +91,25 @@ test('MCP is rate limited per client with Retry-After', { skip }, async () => {
   assert.ok(Number(last.headers['retry-after']) >= 1);
   assert.equal(JSON.parse(last.body).error.code, -32000);
 });
+
+// QA-20261209-OP-WEB-008: outside production testers can enter as the labelled demo member, never with elevated roles.
+test('demo sign-in exists outside production and only for the member-role demo account', { skip }, async () => {
+  const { pool } = await import('../src/db.ts');
+  const methods = JSON.parse((await app.inject({ method: 'GET', url: '/api/v1/auth/methods' })).body);
+  assert.equal(methods.demo, true);
+  await pool.query(`DELETE FROM rate_limits WHERE bucket LIKE 'demo-login:%'`);
+  await pool.query(`INSERT INTO users(email, display_name, account_type, roles, email_verified_at) VALUES ('demo-member@openpride.invalid','Demo Member','demo',ARRAY['member'], now())
+    ON CONFLICT (email) DO UPDATE SET account_type = 'demo', roles = ARRAY['member'], suspended_at = NULL`);
+  const ok = await app.inject({ method: 'POST', url: '/api/v1/auth/demo', headers: { 'content-type': 'application/json' }, payload: '{}' });
+  assert.equal(ok.statusCode, 200);
+  assert.ok(String(ok.headers['set-cookie']).includes('op_session'));
+  const body = JSON.parse(ok.body);
+  assert.ok(body.csrf);
+  assert.ok(!body.user.roles?.includes('admin'));
+  await pool.query(`UPDATE users SET roles = ARRAY['member','admin'] WHERE email = 'demo-member@openpride.invalid'`);
+  try {
+    assert.equal((await app.inject({ method: 'POST', url: '/api/v1/auth/demo', headers: { 'content-type': 'application/json' }, payload: '{}' })).statusCode, 404);
+  } finally {
+    await pool.query(`UPDATE users SET roles = ARRAY['member'] WHERE email = 'demo-member@openpride.invalid'`);
+  }
+});

@@ -65,7 +65,7 @@ export default function Welcome() {
               {hubs.map((h) => <option key={h.slug} value={h.slug}>{h.name}</option>)}
             </select>
           )}
-          <div className="flex items-center gap-2 text-[14px]"><label htmlFor="welcome-locale" className="font-semibold">{t('welcome.language')}</label><LocaleSelect id="welcome-locale" /></div>
+          <div className="flex items-center gap-2 text-[14px]"><label htmlFor="welcome-locale" className="font-semibold">{t('welcome.language')}</label><LocaleSelect id="welcome-locale" labelledExternally /></div>
         </section>
         <fieldset className="card p-5 flex flex-col gap-3">
           <legend className="font-bold text-[17px] px-1">{t('welcome.topics')}</legend>

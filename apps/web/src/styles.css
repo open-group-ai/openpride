@@ -139,8 +139,9 @@ img { max-width: 100%; }
   .input:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
   .input[aria-invalid='true'] { border-color: var(--danger); }
   textarea.input { min-height: 96px; resize: vertical; }
-  select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%);
+  select.input { -webkit-appearance: none; -moz-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--sub) 50%), linear-gradient(135deg, var(--sub) 50%, transparent 50%);
     background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 36px; }
+  select.input::-ms-expand { display: none; }
   .input-uncertain { border-color: var(--warn) !important; background: var(--warn-soft) !important; }
   .err { font-size: 13px; color: var(--danger); font-weight: 500; }
 

@@ -80,7 +80,7 @@ function Landing() {
   ];
   const pillars = [
     { icon: Compass, k: 'discover', to: '/discover' }, { icon: Users, k: 'community', to: '/community' },
-    { icon: MessageCircle, k: 'news', to: '/news' }, { icon: CalendarHeart, k: 'mylife', to: '/signup' },
+    { icon: MessageCircle, k: 'news', to: '/news' }, { icon: CalendarHeart, k: 'mylife', to: '/me' },
   ];
   return (
     <div>
@@ -107,7 +107,7 @@ function Landing() {
           <Async q={events}>
             {(d) => d.events.length ? (
               <>
-                <EventGrid events={d.events} />
+                <EventGrid events={d.events} balanced />
                 {d.events.some((e) => e.is_demo) && <p className="hint mt-3">{t('home.demoNote')}</p>}
               </>
             ) : (
@@ -118,6 +118,8 @@ function Landing() {
         </Section>
 
         <Section title={t('home.pillarsTitle')}>
+          {/* QA-20261209-OP-LP-005: original in-house illustration (no third-party rights), decorative. */}
+          <img src="/illustrations/community.svg" alt="" width={960} height={240} loading="lazy" decoding="async" className="w-full h-auto rounded-[18px] mb-4 max-h-[200px] object-cover" />
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {pillars.map((p) => (
               <li key={p.k}>
