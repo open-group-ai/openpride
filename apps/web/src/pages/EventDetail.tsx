@@ -4,7 +4,7 @@ import { Accessibility, ArrowLeft, Bell, BellRing, Bookmark, BookmarkCheck, Cale
 import { del, get, post, put, uuid } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtDate, fmtDateTime, fmtRange } from '../lib/format';
+import { fmtCountry, fmtDate, fmtDateTime, fmtLanguages, fmtRange } from '../lib/format';
 import type { EventDetail as Ev, Post, SeriesDate, SeriesSummary, VolunteerRole } from '../lib/types';
 import { EventBadges, priceLabel, sourceName } from '../components/EventCard';
 import { PostCard } from '../components/PostCard';
@@ -213,7 +213,7 @@ export default function EventDetail() {
 
           <dl className="mt-8 grid gap-4 sm:grid-cols-2">
             <div><dt className="label flex items-center gap-2"><Accessibility size={16} aria-hidden />{t('event.accessibility')}</dt><dd className="text-[15px] mt-1">{accessLabels.length ? accessLabels.join(' · ') : <span className="text-sub">{t('event.accessibilityUnknown')}</span>}</dd></div>
-            {e.languages.length > 0 && <div><dt className="label flex items-center gap-2"><Globe2 size={16} aria-hidden />{t('event.languages')}</dt><dd className="text-[15px] mt-1">{e.languages.join(', ')}</dd></div>}
+            {e.languages.length > 0 && <div><dt className="label flex items-center gap-2"><Globe2 size={16} aria-hidden />{t('event.languages')}</dt><dd className="text-[15px] mt-1">{fmtLanguages(e.languages, locale)}</dd></div>}
             <div><dt className="label">{t('event.age')}</dt><dd className="text-[15px] mt-1">{t(`event.ageValues.${e.age_suitability}`)}</dd></div>
             <div><dt className="label">{t('event.options')}</dt><dd className="text-[15px] mt-1">
               {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ') || t('common.none')}</dd></div>
@@ -234,7 +234,7 @@ export default function EventDetail() {
             : <div className="flex gap-3"><MapPin size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
               <div>
                 <p className="font-semibold">{e.venue_name || e.city}</p>
-                <p className="text-[14px] text-sub">{e.city}, {e.country}</p>
+                <p className="text-[14px] text-sub">{e.city}, {fmtCountry(e.country, locale)}</p>
                 {e.lat != null && e.lng != null && <MapLinks lat={e.lat} lng={e.lng} label={e.venue_name || e.city} className="mt-1" />}
                 {e.address_private ? <p className="text-[14px] mt-1"><span className="badge badge-ok mr-1">{t('event.privateAddress')}</span>{e.address_private}</p>
                   : e.has_private_address ? <p className="hint mt-1">{t('event.addressHidden')}</p> : null}
