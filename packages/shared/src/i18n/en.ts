@@ -2499,15 +2499,21 @@ export const en: Messages = {
       "history": "Saved baselines",
       "revision": "Revision",
       "sec": {
+        "zeroResult": "Zero-result recovery",
+        "watches": "Watches and alerts",
+        "organizer": "Organizer time to publication",
         "funnel": "Discovery → detail → plan",
         "plans": "Confirmed plan actions",
         "corrections": "Listing corrections",
         "inventory": "Stale inventory",
         "providers": "Provider errors",
-        "cost": "Cost per completed workflow",
+        "cost": "Cost per completed workflow and confirmed action",
         "repeatUse": "Repeat use"
       },
       "note": {
+        "zeroResult": "Counted from consented analytics only (DNT/GPC excluded). The rate is hidden below {k} empty searches.",
+        "watches": "Saved searches by real members. Kept means not paused or deleted; read means the alert was opened in the app. Hidden below {k}.",
+        "organizer": "From draft to publication for events organizers created themselves (imports excluded). Hidden below {k} events.",
         "funnel": "Views come from consented analytics only (DNT/GPC and non-consenting members excluded); plan adds are real-account rows, so ratios are indicative.",
         "cost": "Cost is reported in gateway calls and tokens; the gateway owns pricing."
       }

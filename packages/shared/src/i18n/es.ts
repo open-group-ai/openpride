@@ -2499,15 +2499,21 @@ export const es: Messages = {
       "history": "Referencias guardadas",
       "revision": "Versión",
       "sec": {
+        "zeroResult": "Recuperación de búsquedas sin resultados",
+        "watches": "Búsquedas guardadas y alertas",
+        "organizer": "Tiempo del organizador hasta la publicación",
         "funnel": "Descubrimiento → detalle → plan",
         "plans": "Acciones de plan confirmadas",
         "corrections": "Correcciones de eventos",
         "inventory": "Inventario desactualizado",
         "providers": "Errores de proveedores",
-        "cost": "Coste por flujo completado",
+        "cost": "Coste por flujo completado y acción confirmada",
         "repeatUse": "Uso repetido"
       },
       "note": {
+        "zeroResult": "Contado solo con analítica consentida (DNT/GPC excluidos). La tasa se oculta por debajo de {k} búsquedas vacías.",
+        "watches": "Búsquedas guardadas por miembros reales. Mantenidas significa no pausadas ni eliminadas; leídas significa que la alerta se abrió en la app. Oculto por debajo de {k}.",
+        "organizer": "Del borrador a la publicación, para eventos creados por los propios organizadores (importaciones excluidas). Oculto por debajo de {k} eventos.",
         "funnel": "Las visualizaciones vienen solo de la analítica consentida (DNT/GPC y miembros sin consentimiento excluidos); las adiciones a planes son de cuentas reales, así que los ratios son orientativos.",
         "cost": "El coste se mide en llamadas y tokens del gateway; los precios pertenecen al gateway."
       }

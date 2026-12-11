@@ -53,6 +53,23 @@ export async function pilotMetrics(days: number) {
       UNION SELECT w.user_id, w.created_at::date FROM agent_runs w WHERE w.created_at > ${since})
     SELECT count(DISTINCT a.uid)::int AS active, count(DISTINCT a.uid) FILTER (WHERE x.days >= 2)::int AS repeat
     FROM a JOIN users u ON u.id = a.uid JOIN (SELECT uid, count(DISTINCT day) AS days FROM a GROUP BY uid) x ON x.uid = a.uid WHERE ${REAL}`))!;
+  // §3.6 comparisons. Zero-result recovery counts come from consented web/iOS analytics (DNT/GPC excluded).
+  const zr = (await one<{ shown: number; recovered: number }>(`SELECT
+      coalesce(sum(count) FILTER (WHERE event = 'zero_result_shown'),0)::int AS shown,
+      coalesce(sum(count) FILTER (WHERE event = 'zero_result_recovered'),0)::int AS recovered
+    FROM analytics_daily WHERE day > (now() AT TIME ZONE 'UTC')::date - $1::int`, [d]))!;
+  // Watches: saved searches created in the window by real members; "kept" = still present and not paused.
+  const ws = (await one<{ created: number; kept: number; alerts: number; read: number }>(`SELECT
+      (SELECT count(*)::int FROM saved_searches s JOIN users u ON u.id = s.user_id WHERE s.created_at > ${since} AND ${REAL}) AS created,
+      (SELECT count(*)::int FROM saved_searches s JOIN users u ON u.id = s.user_id WHERE s.created_at > ${since} AND s.paused_at IS NULL AND ${REAL}) AS kept,
+      (SELECT count(*)::int FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.kind = 'saved_search.match' AND n.created_at > ${since} AND ${REAL}) AS alerts,
+      (SELECT count(*)::int FROM notifications n JOIN users u ON u.id = n.user_id WHERE n.kind = 'saved_search.match' AND n.read_at IS NOT NULL AND n.created_at > ${since} AND ${REAL}) AS read`))!;
+  // Organizer time from draft to publication, for events organizers created themselves (imports excluded).
+  const org = (await one<{ n: number; p50_h: number | null; p90_h: number | null }>(`SELECT count(*)::int AS n,
+      round((percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM e.published_at - e.created_at)) / 3600)::numeric, 1)::float AS p50_h,
+      round((percentile_cont(0.9) WITHIN GROUP (ORDER BY extract(epoch FROM e.published_at - e.created_at)) / 3600)::numeric, 1)::float AS p90_h
+    FROM events e WHERE e.published_at > ${since} AND e.org_id IS NOT NULL AND e.import_batch_id IS NULL AND e.graph_source_id IS NULL AND NOT e.is_demo`))!;
+  const orgOk = org.n >= K_MIN;
   return {
     windowDays: d, kMin: K_MIN, computedAt: new Date().toISOString(),
     funnel: {
@@ -64,7 +81,12 @@ export async function pilotMetrics(days: number) {
     corrections: { reviewed: corr.reviewed, turnaroundHoursP50: corr.p50_h, turnaroundHoursP90: corr.p90_h, open: corr.open, oldestOpenHours: corr.oldest_open_h },
     inventory: { upcomingPublic: inv.upcoming, stale: inv.stale, staleShare: ratio(inv.stale, inv.upcoming), neverVerified: inv.unverified, staleDays: STALE_DAYS },
     providers: { aiCalls: ai.calls, aiFailed: ai.failed, aiErrorRate: ratio(ai.failed, ai.calls), aiRefused: ai.refused, capabilities: caps.total, capabilitiesFailing: caps.failing },
+    zeroResult: { shown: zr.shown, recovered: zr.recovered, recoveryRate: zr.shown < K_MIN ? null : ratio(zr.recovered, zr.shown) },
+    watches: { created: suppress(ws.created), kept: ws.created < K_MIN ? null : ws.kept, keptShare: ws.created < K_MIN ? null : ratio(ws.kept, ws.created),
+      alertsDelivered: suppress(ws.alerts), alertsRead: ws.alerts < K_MIN ? null : ws.read, alertReadRate: ws.alerts < K_MIN ? null : ratio(ws.read, ws.alerts) },
+    organizer: { published: suppress(org.n), hoursToPublicationP50: orgOk ? org.p50_h : null, hoursToPublicationP90: orgOk ? org.p90_h : null },
     cost: { aiTokens: ai.tokens, aiCallsPerCompletedWorkflow: ratio(wf.ai, wf.completed), toolCallsPerCompletedWorkflow: ratio(wf.tools, wf.completed),
+      aiTokensPerConfirmedAction: ratio(ai.tokens, confirmedActions), aiCallsPerConfirmedAction: ratio(ai.calls, confirmedActions),
       note: 'Cost is reported in gateway calls and tokens; the gateway owns pricing.' },
     repeatUse: { activeMembers: suppress(act.active), repeatMembers: act.active < K_MIN ? null : suppress(act.repeat), repeatShare: act.active < K_MIN ? null : ratio(act.repeat, act.active), suppressed: act.active < K_MIN },
   };

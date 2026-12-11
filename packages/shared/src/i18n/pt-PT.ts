@@ -2497,15 +2497,21 @@ export const pt = {
       "history": "Referências guardadas",
       "revision": "Versão",
       "sec": {
+        "zeroResult": "Recuperação de pesquisas sem resultados",
+        "watches": "Pesquisas guardadas e alertas",
+        "organizer": "Tempo do organizador até à publicação",
         "funnel": "Descoberta → detalhe → plano",
         "plans": "Ações de plano confirmadas",
         "corrections": "Correções de eventos",
         "inventory": "Inventário desatualizado",
         "providers": "Erros de fornecedores",
-        "cost": "Custo por fluxo concluído",
+        "cost": "Custo por fluxo concluído e ação confirmada",
         "repeatUse": "Uso repetido"
       },
       "note": {
+        "zeroResult": "Contado apenas com analítica consentida (DNT/GPC excluídos). A taxa fica oculta abaixo de {k} pesquisas vazias.",
+        "watches": "Pesquisas guardadas por membros reais. Mantidas significa não pausadas nem eliminadas; lidas significa que o alerta foi aberto na app. Oculto abaixo de {k}.",
+        "organizer": "Do rascunho à publicação, para eventos criados pelos próprios organizadores (importações excluídas). Oculto abaixo de {k} eventos.",
         "funnel": "As visualizações vêm só da análise consentida (DNT/GPC e membros sem consentimento excluídos); as adições a planos são de contas reais, por isso os rácios são indicativos.",
         "cost": "O custo é medido em chamadas e tokens do gateway; os preços pertencem ao gateway."
       }

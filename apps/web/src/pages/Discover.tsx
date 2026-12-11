@@ -86,6 +86,7 @@ export default function Discover() {
   const empty = !loading && !error && !!events && events.length === 0;
   useEffect(() => {
     if (!empty) { setRecovery(null); return; }
+    track('zero_result_shown');
     const ac = new AbortController();
     get<Recovery>(`/events/recovery${key}`, ac.signal).then(setRecovery).catch(() => setRecovery(null));
     return () => ac.abort();
@@ -95,6 +96,7 @@ export default function Discover() {
     for (const [k, v] of Object.entries(o.patch)) { if (v === null) nx.delete(k); else nx.set(k, v); }
     if (o.patch.q === null) setQText('');
     setUndo({ search: prev, applied: nx.toString(), label: t(`discover.recovery.${o.kind}`, { n: o.count }) });
+    track('zero_result_recovered');
     setSp(nx);
   };
   const undoRecovery = () => { if (!undo) return; const prev = new URLSearchParams(undo.search); setQText(prev.get('q') ?? ''); setSp(prev); setUndo(null); };
@@ -149,7 +151,7 @@ export default function Discover() {
 
   // Offered only on a city search that is not already online-only; pushes a new history entry so Back restores the search.
   const alsoOnlineOffer = sp.get('city') && sp.get('attend') !== 'online' && sp.get('alsoOnline') !== 'true' ? (
-    <div className="mt-5"><button type="button" className="btn btn-outline btn-sm" data-testid="also-online" onClick={() => { const nx = new URLSearchParams(sp); nx.set('alsoOnline', 'true'); setSp(nx); }}>
+    <div className="mt-5"><button type="button" className="btn btn-outline btn-sm" data-testid="also-online" onClick={() => { const nx = new URLSearchParams(sp); nx.set('alsoOnline', 'true'); if (empty) track('zero_result_recovered'); setSp(nx); }}>
       <Globe2 size={16} aria-hidden />{t('discover.alsoOnline')}</button></div>) : null;
 
   return (
@@ -299,7 +301,7 @@ export default function Discover() {
                   </ul></>}
               </> : <p className="text-[14px]">{t('discover.recoveryNone')} <Link to="/capture" className="link">{t('discover.recoverySuggest')}</Link></p>}
               {recovery.kept.length > 0 && <p className="hint mt-3">{t('discover.recoveryKept')}</p>}
-              {recovery.resources && <p className="text-[14px] mt-3"><Link to={`/cities/${encodeURIComponent(recovery.resources.city)}`} className="link">{t('discover.recoveryResources', { n: recovery.resources.count })}</Link></p>}
+              {recovery.resources && <p className="text-[14px] mt-3"><Link to={`/cities/${encodeURIComponent(recovery.resources.city)}`} className="link" onClick={() => track('zero_result_recovered')}>{t('discover.recoveryResources', { n: recovery.resources.count })}</Link></p>}
             </div>
           )}
           {empty && !recovery && alsoOnlineOffer}
