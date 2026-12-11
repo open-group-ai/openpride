@@ -291,6 +291,7 @@ export const en: Messages = {
     "busy": "We’re still working on this request. Try again shortly.",
     "not_https": "Use a public link that starts with https://.",
     "meeting_link": "This looks like a private meeting link or invitation. OpenPride never saves or opens those. Use the public event page.",
+    "url_not_public": "That link isn't a public web page (it points to a local, private, test or staging address, isn't HTTPS, or hides its destination). Use the public event page.",
     "private_url": "This link looks private or contains credentials, so we will not send it.",
     "invalid_url": "That does not look like a valid link.",
     "unsupported_url": "This kind of link is not supported. Use the event’s public link.",
@@ -737,7 +738,61 @@ export const en: Messages = {
     "shareLink": "Share",
     "linkCopied": "Link copied",
     "linkFailed": "Could not copy",
-    "nearbyTitle": "Other cities with events"
+    "nearbyTitle": "Other cities with events",
+    "recoveryReason": "Nothing upcoming matches all {n} of your conditions.",
+    "recoveryPrimary": "One change that would help:",
+    "recoveryOther": "Or change something else:",
+    "recovery": {
+      "dates": "Any upcoming date (+{n})",
+      "online": "Add online sessions (+{n})",
+      "time": "Any time of day (+{n})",
+      "category": "Any category (+{n})",
+      "keyword": "Without the search words (+{n})",
+      "attend": "Any way to attend (+{n})"
+    },
+    "recoveryKept": "Your city, price, safety and accessibility choices stay as they are.",
+    "recoveryResources": "See {n} reviewed local resources",
+    "recoveryNone": "No single change would find an event. Know a public source or organiser? Suggest it and it goes to organiser review.",
+    "recoverySuggest": "Suggest a source",
+    "recoveryApplied": "Changed one condition: {label}.",
+    "recoveryUndo": "Undo"
+  },
+  "watch": {
+    "cta": "Get a private alert for this search",
+    "guestCta": "Sign in to get a private alert for this search",
+    "title": "Private alert for this search",
+    "scope": "What is saved",
+    "city": "City",
+    "online": "Online sessions (any city)",
+    "category": "Category",
+    "any": "Any",
+    "attend": "Way to attend",
+    "budget": "Budget",
+    "free": "Free only",
+    "upTo": "Up to €{n}",
+    "window": "Look ahead",
+    "days": "{n} days",
+    "expires": "Stop after",
+    "notSaved": "Search words and personal filters (accessibility, alcohol-free, family, age, language) stay on this device and are not saved.",
+    "preview": "In-app only. You will see: “{text}” Email or push only if you turned them on separately.",
+    "save": "Save private alert",
+    "saved": "Private alert saved. Manage it in My life → Saved.",
+    "sectionTitle": "Saved searches",
+    "sectionHint": "Only you can see these. They notify you in the app when a new or changed event matches.",
+    "matches": "{n} upcoming {n|match|matches} now",
+    "status_active": "Active",
+    "status_paused": "Paused",
+    "status_expired": "Expired",
+    "status_silent": "No alerts",
+    "expiresOn": "Until {date}",
+    "pause": "Pause",
+    "resume": "Resume",
+    "extend": "Extend 90 days",
+    "open": "Open in Discover",
+    "delete": "Delete",
+    "deleted": "Saved search deleted.",
+    "limit": "You can keep up to 10 saved searches. Delete one first.",
+    "notif": "{n} new or changed {n|event|events} match one of your saved searches"
   },
   "attend": {
     "applyFuture": "Also apply to later dates of this series (dates that don't fit are left as they are)",
@@ -1312,6 +1367,7 @@ export const en: Messages = {
       "emptyFilteredBody": "Try another category or include read notifications."
     },
     "notif": {
+      "saved_search_match": "{n} new or changed {n|event|events} match one of your saved searches",
       "rsvp_promoted": "You're off the waitlist: you have a spot at “{title}”.",
       "plan_invited": "{from} invited you to the plan “{title}”.",
       "group_join_request": "There's a new request to join the group “{group}”.",
@@ -1587,6 +1643,29 @@ export const en: Messages = {
       "inviteHint": "They get an invitation to accept. If they have no account yet, it waits for them when they sign up with this email (valid 14 days).",
       "invite": "Invite"
     },
+    "review": {
+      "title": "Review the extracted details",
+      "intro": "Each change is shown next to what the form has now. Tick the ones to use; nothing else changes.",
+      "conflicts": "{n} {n|field you already filled in differs|fields you already filled in differ} from the source. They stay as you typed them unless you tick them.",
+      "conflict": "Differs from yours",
+      "uncertain": "Check this",
+      "current": "Now",
+      "extracted": "From the source",
+      "apply": "Use {n} selected {n|change|changes}",
+      "discard": "Discard",
+      "nothingSaved": "Nothing is saved or published until you save the draft and then publish it.",
+      "nothing": "The source matches what the form already has."
+    },
+    "dupes": {
+      "title": "{n} similar {n|event may|events may} already be listed",
+      "intro": "Same link, or a similar title within 36 hours. Open them to check before you add another draft.",
+      "sameLink": "Same link",
+      "yours": "Yours",
+      "status_draft": "Draft",
+      "status_cancelled": "Cancelled",
+      "continue": "It is a different event — save the draft",
+      "cancel": "Go back"
+    },
     "extract": {
       "title": "Create from text, poster or link",
       "intro": "Paste or dictate the text, upload a poster (image or PDF), or enter a public link. The AI fills in a draft — you review everything and nothing is published automatically.",
@@ -1598,6 +1677,7 @@ export const en: Messages = {
       "run": "Fill in draft",
       "working": "Reading…",
       "applied": "Draft filled in. Review the highlighted fields.",
+      "fromCapture": "Your saved link was loaded into the form. Nothing has been saved or published — check the marked fields, then save the draft.",
       "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published — review it and save when ready.",
       "reviewTitle": "Review required",
       "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published.",
@@ -1823,6 +1903,8 @@ export const en: Messages = {
       "practical": "Practical details",
       "capabilities": "Capabilities",
       "metrics": "Pilot metrics",
+      "ops": "Operations",
+      "unserved": "Unserved cities",
       "jobs": "Jobs"
     },
     "overview": {
@@ -2333,6 +2415,73 @@ export const en: Messages = {
         "not_configured": "Not configured"
       }
     },
+    "ops": {
+      "intro": "Everything that needs an operator, in one place: source health, source rights, held items, corrections, duplicates, job failures and import rollback. This page only reads; act in the linked tab.",
+      "allClear": "Nothing needs attention.",
+      "attention": "{n} {n|area needs|areas need} attention.",
+      "countLabel": "{n} {n|item|items}",
+      "oldest": "Oldest: {when}",
+      "outboxDead": "{n} {n|delivery|deliveries} failed permanently in the outbox.",
+      "newsDupes": "{n} held news {n|item is a duplicate|items are duplicates}.",
+      "lookback": "Import batches from the last {n} days. Committed batches can still be rolled back.",
+      "events": "{n} {n|event|events}",
+      "s": {
+        "sourceHealth": "Source health",
+        "rights": "Source rights",
+        "held": "Held items",
+        "corrections": "Corrections",
+        "duplicates": "Duplicates",
+        "jobs": "Job failures",
+        "rollback": "Import rollback"
+      },
+      "health": {
+        "degraded": "degraded",
+        "failing": "failing",
+        "disabled": "switched off",
+        "ok": "ok",
+        "unknown": "unknown"
+      },
+      "rights": {
+        "unreviewed": "terms not reviewed",
+        "expired": "terms review expired",
+        "due_soon": "terms review due"
+      },
+      "entity": {
+        "city": "City",
+        "place": "Place",
+        "event": "Event",
+        "organization": "Organization",
+        "resource": "Resource"
+      },
+      "job": {
+        "failing": "failing",
+        "overdue": "overdue",
+        "ok": "ok",
+        "never": "never ran"
+      },
+      "batch": {
+        "committed": "committed",
+        "rolled_back": "rolled back"
+      },
+      "open": {
+        "launch": "Open launch studio",
+        "news": "Open news review",
+        "corrections": "Open corrections",
+        "jobs": "Open jobs"
+      }
+    },
+    "unserved": {
+      "intro": "Cities members asked to be alerted about that do not yet meet the launch gate. Counts come only from consented, real members with a saved city search, are rounded down to groups of {k}, and cities with fewer than {k} members are not shown. Nobody who searched is ever identified.",
+      "city": "City",
+      "members": "Members watching",
+      "supply": "Upcoming (30 days)",
+      "categories": "Categories",
+      "gap": "Events to the gate",
+      "status": "City hub",
+      "noHub": "No hub yet",
+      "empty": "No city currently has enough consented demand to show.",
+      "open": "Open launch studio"
+    },
     "metrics": {
       "intro": "Aggregate totals from real accounts (synthetic and test accounts excluded). Views come from consented analytics only. No identities, queries or location.",
       "window": "Window",
@@ -2350,15 +2499,21 @@ export const en: Messages = {
       "history": "Saved baselines",
       "revision": "Revision",
       "sec": {
+        "zeroResult": "Zero-result recovery",
+        "watches": "Watches and alerts",
+        "organizer": "Organizer time to publication",
         "funnel": "Discovery → detail → plan",
         "plans": "Confirmed plan actions",
         "corrections": "Listing corrections",
         "inventory": "Stale inventory",
         "providers": "Provider errors",
-        "cost": "Cost per completed workflow",
+        "cost": "Cost per completed workflow and confirmed action",
         "repeatUse": "Repeat use"
       },
       "note": {
+        "zeroResult": "Counted from consented analytics only (DNT/GPC excluded). The rate is hidden below {k} empty searches.",
+        "watches": "Saved searches by real members. Kept means not paused or deleted; read means the alert was opened in the app. Hidden below {k}.",
+        "organizer": "From draft to publication for events organizers created themselves (imports excluded). Hidden below {k} events.",
         "funnel": "Views come from consented analytics only (DNT/GPC and non-consenting members excluded); plan adds are real-account rows, so ratios are indicative.",
         "cost": "Cost is reported in gateway calls and tokens; the gateway owns pricing."
       }
@@ -3003,7 +3158,8 @@ export const en: Messages = {
       "notCancellable": "This run can no longer be cancelled.",
       "exhausted": "No attempts left. Start a new run.",
       "expired": "This offer has expired. Replan to get a fresh version.",
-      "mismatch": "The offer changed since you saw it. Nothing was saved; replan to review the current version."
+      "mismatch": "The offer changed since you saw it. Nothing was saved; replan to review the current version.",
+      "stale": "One or more events changed or were cancelled since this plan was made. Nothing was saved; start a new plan to use the latest details."
     },
     "state": {
       "planning": "Planning",
@@ -3359,6 +3515,11 @@ export const en: Messages = {
     }
   },
   "capture": {
+    "organize": {
+      "title": "Do you organize this event?",
+      "body": "Start a public draft from this link. Only the event details and the link are used — never your notes. You review every field, see possible duplicates, and publish only when you choose.",
+      "cta": "Start an organizer draft"
+    },
     "eyebrow": "Save from a link",
     "title": "Save an event you found",
     "lead": "Paste or share a public event link. We check the source, then you can save it to a private plan.",

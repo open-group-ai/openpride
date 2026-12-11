@@ -40,7 +40,7 @@ const API_TO_FORM: Record<string, FKey> = {
 /** AI draft (snake_case) → form key. */
 const DRAFT_TO_FORM: Record<string, FKey> = {
   title: 'title', summary: 'summary', category: 'category', starts_at: 'start', ends_at: 'end', timezone: 'timezone', venue_name: 'venueName', city: 'city',
-  country: 'country', is_free: 'isFree', cost_min: 'costMin', currency: 'currency', ticket_url: 'ticketUrl', accessibility: 'accessibility', age_suitability: 'ageSuitability',
+  country: 'country', is_free: 'isFree', cost_min: 'costMin', currency: 'currency', ticket_url: 'ticketUrl', accessibility: 'accessibility', age_suitability: 'ageSuitability', source_url: 'sourceUrl',
 };
 const ERR_FIELDS = ['title', 'summary', 'description', 'category', 'start', 'end', 'timezone', 'city', 'country', 'costMin', 'costMax', 'currency', 'capacity', 'ticketUrl', 'sourceUrl', 'imageUrl', 'imageAlt', 'languages', 'venueName', 'addressPrivate'];
 
@@ -227,7 +227,7 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
   const handoff = useRef(false);
   useEffect(() => {
     if (eventId || handoff.current) return;
-    const st = location.state as { workflowDraft?: unknown; uncertain?: unknown } | null;
+    const st = location.state as { workflowDraft?: unknown; uncertain?: unknown; from?: unknown } | null;
     const raw = st?.workflowDraft;
     if (!raw || typeof raw !== 'object') return;
     handoff.current = true;
@@ -238,13 +238,14 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
       else if (k === 'accessibility' && Array.isArray(v)) d[k] = v.filter((x) => typeof x === 'string');
     }
     const unc = Array.isArray(st?.uncertain) ? (st!.uncertain as unknown[]).filter((x): x is string => typeof x === 'string') : [];
-    applyDraft(d, unc, t('organize.extract.fromWorkflow'));
+    applyDraft(d, unc, t(st?.from === 'capture' ? 'organize.extract.fromCapture' : 'organize.extract.fromWorkflow'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [eventId]);
 
-  function applyDraft(d: Record<string, any>, unc: string[], message?: string) {
-    const next = { ...f };
-    const tz = typeof d.timezone === 'string' && TIMEZONES.includes(d.timezone) ? d.timezone : f.timezone;
+  /** The form as it would look with every extracted value taken (pure; nothing applied yet). */
+  function draftToForm(base: Form, d: Record<string, any>): Form {
+    const next = { ...base };
+    const tz = typeof d.timezone === 'string' && TIMEZONES.includes(d.timezone) ? d.timezone : base.timezone;
     next.timezone = tz;
     for (const [k, key] of Object.entries(DRAFT_TO_FORM)) {
       const v = d[k];
@@ -259,13 +260,38 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
       else (next as any)[key] = String(v);
     }
     if (d.cost_min != null && Number(d.cost_min) > 0) next.isFree = false;
+    return next;
+  }
+
+  function applyDraft(d: Record<string, any>, unc: string[], message?: string, only?: Set<FKey>) {
+    const all = draftToForm(f, d);
+    const next = { ...f };
+    for (const k of Object.keys(all) as FKey[]) if (!only || only.has(k)) (next as any)[k] = all[k];
     setF(next);
     const u = new Set<FKey>();
-    for (const name of unc) { const key = DRAFT_TO_FORM[name] ?? API_TO_FORM[name]; if (key) u.add(key); }
+    for (const name of unc) { const key = DRAFT_TO_FORM[name] ?? API_TO_FORM[name]; if (key && (!only || only.has(key))) u.add(key); }
     setUncertain(u);
     toast(message ?? t('organize.extract.applied'), 'info');
     document.getElementById('event-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  /* §3.4 An extracted source or poster is a proposal: every change is previewed next to the current value, a value the
+     organizer already typed is flagged as a conflict and kept unless they choose the extracted one. */
+  const [proposal, setProposal] = useState<{ d: Record<string, any>; unc: string[]; rows: ChangeRow[]; pick: Set<FKey> } | null>(null);
+  function propose(d: Record<string, any>, unc: string[]) {
+    const next = draftToForm(f, d);
+    const rows: ChangeRow[] = [];
+    for (const k of Object.keys(next) as FKey[]) {
+      if (same(next[k], f[k])) continue;
+      rows.push({ key: k, from: show(f[k]), to: show(next[k]), conflict: filled(f[k], emptyForm()[k]), uncertain: unc.some((n) => (DRAFT_TO_FORM[n] ?? API_TO_FORM[n]) === k) });
+    }
+    if (!rows.length) { toast(t('organize.review.nothing'), 'info'); return; }
+    setProposal({ d, unc, rows, pick: new Set(rows.filter((r) => !r.conflict).map((r) => r.key)) });
+  }
+
+  /* §3.4 Before a new draft is created, likely duplicates (same link, or the same title within 36 hours) are shown; the organizer decides. */
+  const [dupes, setDupes] = useState<Dupe[] | null>(null);
+  const [dupesOk, setDupesOk] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setFormErr(null);
@@ -284,6 +310,10 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
         toast(r.rescheduled ? t('organize.event.savedRescheduled') : t('organize.event.saved'));
         onSaved?.();
       } else {
+        if (!dupesOk && body.title.length >= 3 && body.startsAt) {
+          const dc = await post<{ candidates: Dupe[] }>('/organize/duplicates', { title: body.title, startsAt: body.startsAt, sourceUrl: body.sourceUrl ?? null, ticketUrl: body.ticketUrl ?? null }).catch(() => null);
+          if (dc?.candidates.length) { setDupes(dc.candidates); return; }
+        }
         const r = await post<{ id: string }>('/organize/events', body);
         toast(t('organize.event.draftCreated'));
         nav(`/organize/events/${r.id}`, { replace: true });
@@ -309,7 +339,13 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
 
   return (
     <>
-      {!eventId && <ExtractPanel onDraft={(r) => { setEvidence(r.evidence ?? {}); applyDraft(r.draft, r.uncertain ?? []); }} />}
+      {!eventId && <ExtractPanel onDraft={(r) => { setEvidence(r.evidence ?? {}); propose(r.draft, r.uncertain ?? []); }} />}
+      {proposal && (
+        <ChangePreview rows={proposal.rows} pick={proposal.pick}
+          onToggle={(k) => setProposal((p) => { if (!p) return p; const n = new Set(p.pick); if (n.has(k)) n.delete(k); else n.add(k); return { ...p, pick: n }; })}
+          onApply={() => { applyDraft(proposal.d, proposal.unc, undefined, proposal.pick); setProposal(null); }}
+          onDiscard={() => { setProposal(null); setEvidence({}); }} />
+      )}
       {uncertain.size > 0 && (
         <div className="notice notice-warn mb-4" role="status">
           <p className="font-semibold">{t('organize.extract.reviewTitle')}</p>
@@ -421,6 +457,10 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
         </fieldset>
 
         {formErr && <p className="err" role="alert">{formErr}</p>}
+        {dupes && !dupesOk && (
+          <DuplicateReview dupes={dupes} onCancel={() => setDupes(null)}
+            onContinue={() => { setDupesOk(true); setDupes(null); setTimeout(() => (document.getElementById('event-form') as HTMLFormElement | null)?.requestSubmit(), 0); }} />
+        )}
         <div className="flex flex-wrap gap-2 justify-end">
           <Link to="/organize" className="btn btn-ghost">{t('common.cancel')}</Link>
           <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? t('common.saving') : eventId ? t('organize.event.saveChanges') : t('organize.event.saveDraft')}</button>
@@ -428,6 +468,71 @@ function EventForm({ initial, eventId, onSaved }: { initial: Form; eventId?: str
         {!eventId && <p className="hint text-right">{t('organize.event.draftNote')}</p>}
       </form>
     </>
+  );
+}
+
+
+/* ------------------------------ §3.4 review helpers ------------------------------ */
+type ChangeRow = { key: FKey; from: string; to: string; conflict: boolean; uncertain: boolean };
+type Dupe = { id: string; slug: string; title: string; startsAt: string; city: string | null; status: string; mine: boolean; sameLink: boolean };
+const FORM_LABEL: Partial<Record<FKey, string>> = Object.fromEntries(Object.entries(DRAFT_TO_FORM).map(([d, k]) => [k, EVIDENCE_LABEL[d]]).filter(([, l]) => l));
+const same = (a: unknown, b: unknown) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((x, i) => x === b[i]) : a === b);
+const show = (v: unknown) => (Array.isArray(v) ? v.join(', ') : typeof v === 'boolean' ? (v ? '✓' : '✗') : String(v ?? ''));
+/** A value the organizer already set (different from the blank form). Booleans and the default zone never count as typed. */
+const filled = (cur: unknown, blank: unknown) => (typeof cur === 'boolean' ? false : Array.isArray(cur) ? cur.length > 0 && !same(cur, blank) : String(cur ?? '').trim() !== '' && cur !== blank);
+
+function ChangePreview({ rows, pick, onToggle, onApply, onDiscard }: { rows: ChangeRow[]; pick: Set<FKey>; onToggle: (k: FKey) => void; onApply: () => void; onDiscard: () => void }) {
+  const { t } = useApp();
+  const conflicts = rows.filter((r) => r.conflict).length;
+  return (
+    <section className="card p-5 mb-6" aria-labelledby="review-h" data-testid="change-preview">
+      <h2 id="review-h" className="font-bold text-[18px]">{t('organize.review.title')}</h2>
+      <p className="hint mt-1">{t('organize.review.intro')}</p>
+      {conflicts > 0 && <p className="notice notice-warn mt-2 text-[14px]" role="status">{t('organize.review.conflicts', { n: conflicts })}</p>}
+      <ul className="mt-3 grid gap-2">
+        {rows.map((r) => (
+          <li key={r.key} className="flex items-start gap-2 text-[14px]" data-conflict={r.conflict || undefined}>
+            <input id={`pick-${r.key}`} type="checkbox" className="mt-1" checked={pick.has(r.key)} onChange={() => onToggle(r.key)} />
+            <label htmlFor={`pick-${r.key}`} className="min-w-0">
+              <span className="font-semibold">{FORM_LABEL[r.key] ? t(FORM_LABEL[r.key]!) : r.key}</span>
+              {r.conflict && <span className="badge ml-2">{t('organize.review.conflict')}</span>}
+              {r.uncertain && <span className="badge ml-2">{t('organize.review.uncertain')}</span>}
+              <span className="block break-words text-sub">{r.from ? <>{t('organize.review.current')}: “{r.from}” → </> : null}{t('organize.review.extracted')}: “{r.to}”</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2 mt-4">
+        <button type="button" className="btn btn-primary" data-testid="review-apply" disabled={pick.size === 0} onClick={onApply}>{t('organize.review.apply', { n: pick.size })}</button>
+        <button type="button" className="btn btn-ghost" onClick={onDiscard}>{t('organize.review.discard')}</button>
+      </div>
+      <p className="hint mt-2">{t('organize.review.nothingSaved')}</p>
+    </section>
+  );
+}
+
+function DuplicateReview({ dupes, onContinue, onCancel }: { dupes: Dupe[]; onContinue: () => void; onCancel: () => void }) {
+  const { t, locale } = useApp();
+  return (
+    <section className="notice notice-warn" role="alert" data-testid="duplicate-review">
+      <p className="font-semibold">{t('organize.dupes.title', { n: dupes.length })}</p>
+      <p className="text-[14px]">{t('organize.dupes.intro')}</p>
+      <ul className="mt-2 grid gap-1 text-[14px]">
+        {dupes.map((d) => (
+          <li key={d.id}>
+            <Link className="link" to={d.mine ? `/organize/events/${d.id}` : `/events/${d.slug}`} target="_blank" rel="noopener">{d.title}</Link>
+            {' · '}{fmtDateTime(d.startsAt, locale)}{d.city ? ` · ${d.city}` : ''}
+            {d.sameLink && <span className="badge ml-2">{t('organize.dupes.sameLink')}</span>}
+            {d.mine && <span className="badge ml-2">{t('organize.dupes.yours')}</span>}
+            {d.status !== 'published' && <span className="badge ml-2">{t(`organize.dupes.status_${d.status === 'draft' ? 'draft' : 'cancelled'}`)}</span>}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2 mt-3">
+        <button type="button" className="btn btn-sm btn-primary" data-testid="dupes-continue" onClick={onContinue}>{t('organize.dupes.continue')}</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>{t('organize.dupes.cancel')}</button>
+      </div>
+    </section>
   );
 }
 

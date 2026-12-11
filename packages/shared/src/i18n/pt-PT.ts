@@ -289,6 +289,7 @@ export const pt = {
     "busy": "Ainda estamos a trabalhar neste pedido. Tente daqui a pouco.",
     "not_https": "Usa um link público que comece por https://.",
     "meeting_link": "Isto parece um link ou convite privado de reunião. O OpenPride nunca o guarda nem abre. Usa a página pública do evento.",
+    "url_not_public": "Esse link não é uma página web pública (aponta para um endereço local, privado, de teste ou de staging, não usa HTTPS ou esconde o destino). Usa a página pública do evento.",
     "private_url": "Este link parece privado ou contém credenciais, por isso não o enviamos.",
     "invalid_url": "Isto não parece um link válido.",
     "unsupported_url": "Este tipo de link não é suportado. Usa o link público do evento.",
@@ -735,7 +736,61 @@ export const pt = {
     "shareLink": "Partilhar",
     "linkCopied": "Ligação copiada",
     "linkFailed": "Não foi possível copiar",
-    "nearbyTitle": "Outras cidades com eventos"
+    "nearbyTitle": "Outras cidades com eventos",
+    "recoveryReason": "Nada de próximo corresponde às {n} condições escolhidas.",
+    "recoveryPrimary": "Uma alteração que ajudaria:",
+    "recoveryOther": "Ou altere outra coisa:",
+    "recovery": {
+      "dates": "Qualquer data futura (+{n})",
+      "online": "Incluir sessões online (+{n})",
+      "time": "Qualquer hora do dia (+{n})",
+      "category": "Qualquer categoria (+{n})",
+      "keyword": "Sem as palavras de pesquisa (+{n})",
+      "attend": "Qualquer forma de participar (+{n})"
+    },
+    "recoveryKept": "A cidade, o preço e as escolhas de segurança e acessibilidade mantêm-se.",
+    "recoveryResources": "Ver {n} recursos locais revistos",
+    "recoveryNone": "Nenhuma alteração isolada encontraria um evento. Conhece uma fonte pública ou um organizador? Sugira-o e segue para revisão.",
+    "recoverySuggest": "Sugerir uma fonte",
+    "recoveryApplied": "Alterou uma condição: {label}.",
+    "recoveryUndo": "Anular"
+  },
+  "watch": {
+    "cta": "Receber um alerta privado para esta pesquisa",
+    "guestCta": "Inicie sessão para receber um alerta privado para esta pesquisa",
+    "title": "Alerta privado para esta pesquisa",
+    "scope": "O que fica guardado",
+    "city": "Cidade",
+    "online": "Sessões online (qualquer cidade)",
+    "category": "Categoria",
+    "any": "Qualquer",
+    "attend": "Forma de participar",
+    "budget": "Orçamento",
+    "free": "Só gratuitos",
+    "upTo": "Até {n} €",
+    "window": "Procurar nos próximos",
+    "days": "{n} dias",
+    "expires": "Parar após",
+    "notSaved": "As palavras de pesquisa e os filtros pessoais (acessibilidade, sem álcool, família, idade, idioma) ficam neste dispositivo e não são guardados.",
+    "preview": "Só na aplicação. Verá: «{text}» Email ou push apenas se os tiver ativado à parte.",
+    "save": "Guardar alerta privado",
+    "saved": "Alerta privado guardado. Gira-o em A minha vida → Guardados.",
+    "sectionTitle": "Pesquisas guardadas",
+    "sectionHint": "Só você as vê. Avisam na aplicação quando um evento novo ou alterado corresponde.",
+    "matches": "{n} {n|correspondência futura|correspondências futuras} agora",
+    "status_active": "Ativa",
+    "status_paused": "Em pausa",
+    "status_expired": "Expirada",
+    "status_silent": "Sem alertas",
+    "expiresOn": "Até {date}",
+    "pause": "Pausar",
+    "resume": "Retomar",
+    "extend": "Prolongar 90 dias",
+    "open": "Abrir em Descobrir",
+    "delete": "Eliminar",
+    "deleted": "Pesquisa guardada eliminada.",
+    "limit": "Pode guardar até 10 pesquisas. Elimine uma primeiro.",
+    "notif": "{n} {n|evento novo ou alterado corresponde|eventos novos ou alterados correspondem} a uma das suas pesquisas guardadas"
   },
   "attend": {
     "applyFuture": "Aplicar também às datas seguintes desta série (as datas incompatíveis ficam como estão)",
@@ -1310,6 +1365,7 @@ export const pt = {
       "emptyFilteredBody": "Experimente outra categoria ou mostre também as já lidas."
     },
     "notif": {
+      "saved_search_match": "{n} {n|evento novo ou alterado corresponde|eventos novos ou alterados correspondem} a uma das suas pesquisas guardadas",
       "rsvp_promoted": "Saíste da lista de espera: tens lugar em «{title}».",
       "plan_invited": "{from} convidou-te para o plano «{title}».",
       "group_join_request": "Há um novo pedido de adesão ao grupo «{group}».",
@@ -1585,6 +1641,29 @@ export const pt = {
       "inviteHint": "Recebe um convite para aceitar. Se ainda não tiver conta, o convite fica à espera quando se registar com este email (válido 14 dias).",
       "invite": "Convidar"
     },
+    "review": {
+      "title": "Rever os detalhes extraídos",
+      "intro": "Cada alteração aparece ao lado do que o formulário tem agora. Marque as que quer usar; nada mais muda.",
+      "conflicts": "{n} {n|campo que já preencheu difere|campos que já preencheu diferem} da fonte. Ficam como os escreveu, a menos que os marque.",
+      "conflict": "Difere do seu",
+      "uncertain": "Verifique",
+      "current": "Agora",
+      "extracted": "Da fonte",
+      "apply": "Usar {n} {n|alteração selecionada|alterações selecionadas}",
+      "discard": "Descartar",
+      "nothingSaved": "Nada é guardado nem publicado até guardar o rascunho e depois o publicar.",
+      "nothing": "A fonte coincide com o que o formulário já tem."
+    },
+    "dupes": {
+      "title": "{n} {n|evento semelhante pode já estar publicado|eventos semelhantes podem já estar publicados}",
+      "intro": "Mesma ligação, ou um título semelhante num intervalo de 36 horas. Abra-os para confirmar antes de criar outro rascunho.",
+      "sameLink": "Mesma ligação",
+      "yours": "Seu",
+      "status_draft": "Rascunho",
+      "status_cancelled": "Cancelado",
+      "continue": "É um evento diferente — guardar rascunho",
+      "cancel": "Voltar"
+    },
     "extract": {
       "title": "Criar a partir de texto, cartaz ou link",
       "intro": "Cole o texto, dite-o, carregue um cartaz (imagem ou PDF) ou indique um link público. A IA preenche um rascunho — revê tudo e nada é publicado automaticamente.",
@@ -1596,6 +1675,7 @@ export const pt = {
       "run": "Preencher rascunho",
       "working": "A ler…",
       "applied": "Rascunho preenchido. Revê os campos assinalados.",
+      "fromCapture": "A sua ligação guardada foi carregada no formulário. Nada foi guardado nem publicado — verifique os campos assinalados e guarde o rascunho.",
       "fromWorkflow": "Rascunho do Concierge carregado no formulário. Nada foi guardado nem publicado — revê e guarda quando quiseres.",
       "reviewTitle": "Revisão obrigatória",
       "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado.",
@@ -1821,6 +1901,8 @@ export const pt = {
       "practical": "Detalhes práticos",
       "capabilities": "Capacidades",
       "metrics": "Métricas do piloto",
+      "ops": "Operações",
+      "unserved": "Cidades por servir",
       "jobs": "Tarefas"
     },
     "overview": {
@@ -2331,6 +2413,73 @@ export const pt = {
         "not_configured": "Não configurado"
       }
     },
+    "ops": {
+      "intro": "Tudo o que precisa de um operador, num só lugar: saúde das fontes, direitos das fontes, itens retidos, correções, duplicados, falhas de tarefas e reversão de importações. Esta página só lê; atue no separador indicado.",
+      "allClear": "Nada precisa de atenção.",
+      "attention": "{n} {n|área precisa|áreas precisam} de atenção.",
+      "countLabel": "{n} {n|item|itens}",
+      "oldest": "Mais antigo: {when}",
+      "outboxDead": "{n} {n|entrega falhou|entregas falharam} definitivamente na fila de saída.",
+      "newsDupes": "{n} {n|notícia retida é duplicada|notícias retidas são duplicadas}.",
+      "lookback": "Lotes de importação dos últimos {n} dias. Os lotes confirmados ainda podem ser revertidos.",
+      "events": "{n} {n|evento|eventos}",
+      "s": {
+        "sourceHealth": "Saúde das fontes",
+        "rights": "Direitos das fontes",
+        "held": "Itens retidos",
+        "corrections": "Correções",
+        "duplicates": "Duplicados",
+        "jobs": "Falhas de tarefas",
+        "rollback": "Reversão de importações"
+      },
+      "health": {
+        "degraded": "degradada",
+        "failing": "a falhar",
+        "disabled": "desligada",
+        "ok": "ok",
+        "unknown": "desconhecida"
+      },
+      "rights": {
+        "unreviewed": "termos não revistos",
+        "expired": "revisão dos termos expirada",
+        "due_soon": "revisão dos termos a vencer"
+      },
+      "entity": {
+        "city": "Cidade",
+        "place": "Local",
+        "event": "Evento",
+        "organization": "Organização",
+        "resource": "Recurso"
+      },
+      "job": {
+        "failing": "a falhar",
+        "overdue": "atrasada",
+        "ok": "ok",
+        "never": "nunca correu"
+      },
+      "batch": {
+        "committed": "confirmado",
+        "rolled_back": "revertido"
+      },
+      "open": {
+        "launch": "Abrir estúdio de lançamento",
+        "news": "Abrir revisão de notícias",
+        "corrections": "Abrir correções",
+        "jobs": "Abrir tarefas"
+      }
+    },
+    "unserved": {
+      "intro": "Cidades sobre as quais os membros pediram alertas e que ainda não cumprem o critério de lançamento. As contagens vêm apenas de membros reais com consentimento e uma pesquisa guardada por cidade, são arredondadas para baixo em grupos de {k}, e cidades com menos de {k} membros não são mostradas. Nunca é identificado quem pesquisou.",
+      "city": "Cidade",
+      "members": "Membros atentos",
+      "supply": "Próximos (30 dias)",
+      "categories": "Categorias",
+      "gap": "Eventos em falta",
+      "status": "Página da cidade",
+      "noHub": "Ainda sem página",
+      "empty": "Nenhuma cidade tem, de momento, procura consentida suficiente para mostrar.",
+      "open": "Abrir estúdio de lançamento"
+    },
     "metrics": {
       "intro": "Totais agregados de contas reais (contas sintéticas e de teste excluídas). As visualizações vêm apenas da análise consentida. Sem identidades, pesquisas nem localização.",
       "window": "Janela",
@@ -2348,15 +2497,21 @@ export const pt = {
       "history": "Referências guardadas",
       "revision": "Versão",
       "sec": {
+        "zeroResult": "Recuperação de pesquisas sem resultados",
+        "watches": "Pesquisas guardadas e alertas",
+        "organizer": "Tempo do organizador até à publicação",
         "funnel": "Descoberta → detalhe → plano",
         "plans": "Ações de plano confirmadas",
         "corrections": "Correções de eventos",
         "inventory": "Inventário desatualizado",
         "providers": "Erros de fornecedores",
-        "cost": "Custo por fluxo concluído",
+        "cost": "Custo por fluxo concluído e ação confirmada",
         "repeatUse": "Uso repetido"
       },
       "note": {
+        "zeroResult": "Contado apenas com analítica consentida (DNT/GPC excluídos). A taxa fica oculta abaixo de {k} pesquisas vazias.",
+        "watches": "Pesquisas guardadas por membros reais. Mantidas significa não pausadas nem eliminadas; lidas significa que o alerta foi aberto na app. Oculto abaixo de {k}.",
+        "organizer": "Do rascunho à publicação, para eventos criados pelos próprios organizadores (importações excluídas). Oculto abaixo de {k} eventos.",
         "funnel": "As visualizações vêm só da análise consentida (DNT/GPC e membros sem consentimento excluídos); as adições a planos são de contas reais, por isso os rácios são indicativos.",
         "cost": "O custo é medido em chamadas e tokens do gateway; os preços pertencem ao gateway."
       }
@@ -3001,7 +3156,8 @@ export const pt = {
       "notCancellable": "Esta execução já não pode ser cancelada.",
       "exhausted": "Já não há tentativas disponíveis. Começa uma nova execução.",
       "expired": "Esta proposta expirou. Volte a planear para ver uma versão atualizada.",
-      "mismatch": "A proposta mudou desde que a viu. Nada foi guardado; volte a planear para rever a versão atual."
+      "mismatch": "A proposta mudou desde que a viu. Nada foi guardado; volte a planear para rever a versão atual.",
+      "stale": "Um ou mais eventos mudaram ou foram cancelados desde que este plano foi feito. Nada foi guardado; crie um novo plano com os dados atuais."
     },
     "state": {
       "planning": "A preparar",
@@ -3357,6 +3513,11 @@ export const pt = {
     }
   },
   "capture": {
+    "organize": {
+      "title": "Organiza este evento?",
+      "body": "Crie um rascunho público a partir desta ligação. Só são usados os detalhes do evento e a ligação — nunca as suas notas. Revê cada campo, vê possíveis duplicados e só publica quando decidir.",
+      "cta": "Criar rascunho de organizador"
+    },
     "eyebrow": "Guardar a partir de um link",
     "title": "Guardar um evento que encontraste",
     "lead": "Cola ou partilha o link público de um evento. Verificamos a fonte e podes guardá-lo num plano privado.",

@@ -279,3 +279,357 @@ Read [group instructions](https://github.com/open-group-ai/prompts/blob/main/AGE
 
 ### Next actions
 §3.1 empty-search recovery on Home and Discover, then the URL-policy corpus, then the fixtures.
+
+## 10. Execution Handoff — Pending · 2026-12-10 (pass 3, 13:35–14:05 UTC)
+
+**Outcome.** Two more fixes are merged to `main` (#152, #153; release PR #154) and verified on dev at `aa0f496643e2`. Neither is live in production yet: OpenPride production moved to `prod-n-r` (51.79.96.92) at about 13:52 UTC under [the production migration task](https://github.com/open-group-ai/prompts/blob/main/prompts/tasks/active/2026-12-10-non-adult-production-migration-by-app-name.md), and this account has no SSH access to that host. Production serves `230e491d5e17` (everything up to pass 2). OP-IOS-001 is still blocked on the physical devices.
+
+### Completed (merged to main; on dev; production pending the migration deploy path)
+- **Concierge layout (rest of QA-20261209-OP-WEB-002) and QA-20261210-OP-WEB-005.**
+  - The confirmation card has a single visible legend; it previously had a hidden legend plus a visible `p`, so the heading was read twice.
+  - The auto-scroll target has a bottom scroll margin, so the newest card's Confirm, "No thanks" and checkboxes clear the sticky composer and the mobile tab bar.
+  - `html { scroll-padding-top }` keeps focused or scrolled-to items, such as the mode tabs, below the sticky header.
+  - `/plans` redirects to `/me/plans` and `/passport` to `/me/passport`, keeping the query string.
+  - **Evidence:** a scripted geometry check with a mocked API (nothing is sent) measured the old dev build at: composer covers 2 controls, the heading appears twice, the header covers the tabs, and no redirects. On dev `6435c7b77b75` and later, at 390×844 and 1280×800: 0 covered, 1 heading, tabs clear, both redirects work.
+- **Dev Lisbon 500 traced (10 Dec, 10:30–10:37 UTC).**
+  - `GET /api/v1/cities/lisboa` (`req-8x`) failed with Postgres `53300` ("remaining connection slots are reserved"). The shared cluster (`max_connections` 400; about 309 in use at 13:40 UTC; about 70 apps) was out of slots. OpenPride itself holds about 3.
+  - The same error hit dev 4 times and prod once between 8 and 10 December. It was not a city-availability problem; an unavailable city returns an honest 404.
+  - **Fix:**
+    - A refused connection open is retried with backoff (50/200/600 ms). The statement never ran, so this is safe for reads and writes.
+    - If refusals persist, the API returns `503 {error: service_busy}` with `Retry-After: 5` instead of a 500.
+    - Idle connections are released after 10 s.
+    - The web client retries reads once and shows a localized message.
+  - Tests: `db-resilience.db.test.ts` (3) and a 503 case in `rate-limit-csrf.db.test.ts`.
+  - **Infrastructure follow-up for the cluster owner:** the shared Postgres is close to capacity. Raise `max_connections` or add a pooler such as PgBouncer.
+
+### Production deploy incident (no impact)
+- At 13:53 UTC, `deploy.sh prod` (still pointed at `ogp`, 51.77.85.58) ran about one minute after the cutover.
+- On the old host it staged a release directory and ran `migrate.js`. There were no pending migrations, so nothing changed. It did not switch `current` or start anything: the old units were already stopped and disabled.
+- The staged directory `20261210135310-a958f96d3433` was removed afterwards. Production on the new host was untouched.
+
+### Blocked
+1. **Production deploy of #152 and #153.** This waits for the migration task to re-point OpenPride's normal deploy path (`deploy/deploy.sh` `HOST`) to `prod-n-r`, or for SSH access to `prod-n-r`. Do not deploy to `ogp` again.
+2. **Public dev returns 502.** The migration proxy on `ogp` forwards `dev.openpride.run` to 51.79.96.92. The dev API is healthy locally on `ogp` (127.0.0.1:29911, `aa0f496643e2`). The migration owner should route dev back to the local upstream, or decide where dev lives.
+3. **OP-IOS-001:** the physical devices, as in §8.
+
+### Still outstanding
+- §2: the URL-policy corpus, deterministic dev fixtures (including the rolling Porto, online, hybrid and series events in QA-20261210-OP-WEB-005), nested organization visibility, and native report/block/deletion checks.
+- §3–§5.
+
+## 11. Execution Handoff — Pending · 2026-12-10 (pass 4, 14:05–14:25 UTC)
+
+Status: **PENDING**. Link policy v2 shipped to dev. Production and the iOS work are still blocked as described in §10.
+
+### Completed (openpride #156; on dev as `f078df7e8391`; production pending the migration deploy path)
+- **Shared link policy v2** (`packages/shared/src/linkPolicy.ts`, `LINK_POLICY_VERSION = 2`):
+  - New reason `non_public_host`, which rejects:
+    - IPv4 and IPv6 literals, including the integer, hex and short forms that WHATWG normalises
+    - single-label hosts
+    - reserved or internal suffixes: localhost, local, internal, intranet, lan, home, corp, home.arpa, test, invalid, example, onion, arpa
+    - the non-production hosts dev, staging and qa `.openpride.run`
+  - `linkPolicy.vectors.json` has 29 new vectors and is the corpus that the Swift, Kotlin and MV3 clients must port.
+- **Enforcement before storage:**
+  - The new `publicUrl()` zod helper is applied to event `ticketUrl` and `sourceUrl`, the organization `website` fields, the `organize_event` workflow URL and the `events.extract_draft` tool input.
+  - Organize routes return an explained 422 `{error: meeting_link | url_not_public, field, hint}`.
+  - i18n `errors.url_not_public` added in en, pt-PT and es.
+- **Enforcement before fetch and model:**
+  - `extractEventDraft` and `fetchPublicText` refuse before any outbound request or model call.
+  - Every redirect is re-checked; fetches are https-only and must stay public.
+- **Test:** `apps/api/test/link-policy-enforcement.db.test.ts`. Eight refused URLs make no outbound request and produce no draft; the organization website and event ticket URL return 422 and nothing is stored. Local suite 177/178 (the remaining failure is the known extract-tz failure, which passes in CI); CI green.
+- **Dev verification:** health is `f078df7e8391`, checked locally on `ogp` because public dev is still 502 (§10 Blocked 2).
+
+### Blocked (unchanged from §10)
+1. **Production deploy of #152, #153 and #156.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`, or for SSH access to it. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001:** the physical devices must be unlocked, connected and trusted, and TestFlight accepted.
+
+### Still outstanding
+- §2:
+  - deterministic dev fixtures: the rolling Porto, online, hybrid, series and cancellation events (QA-20261210-OP-WEB-005)
+  - nested organization visibility
+  - native report, block and deletion checks
+  - porting vectors v2 to the iOS, Android and extension repositories
+- §3–§5.
+
+## 12. Execution Handoff — Pending · 2026-12-10 (pass 5, 14:25–14:50 UTC)
+
+Status: **PENDING**. Deterministic dev fixtures shipped to dev. Production and the iOS work are still blocked as described in §10 and §11.
+
+### Completed (openpride #158; on dev as `ded4b377813f`; production pending the migration deploy path)
+- **Fixtures** (`apps/api/src/lib/devFixtures.ts`). Every row is `is_demo`, keyed by a stable slug or email, and upserted in place. The set:
+  - Lisbon: a walk-in event (free) and a workshop (€12)
+  - Porto: a meetup (€5)
+  - an online-only talk (no city or venue)
+  - a three-occurrence hybrid series (`event_series` key `dev-fixture:hybrid-circle`; in person €3 plus a free online option)
+  - a cancelled event (its option is cancelled too)
+  - two fixture authors, each with a visible post in the public group `fx-lisboa-community`
+- **Behaviour:**
+  - Dates are recomputed from today in Lisbon at fixed local hours on every run.
+  - An advisory lock serialises concurrent runs.
+  - Nothing is deleted, so member choices, RSVPs and per-run QA records survive.
+  - Fixtures are refused in production.
+- **Keeping them current:** the worker job `dev_fixtures` runs outside production only, at worker start (so on every deploy) and every 6 hours. It is not in the production schedule or health view.
+- **Prerequisite check:** `GET /api/v1/dev/fixtures` exists outside production only. It returns `{ready, missing[], events[{slug,id,startsAt}], group}`. UI tests (web, iOS `AttendOptionsUITests`) should assert `ready` before launching.
+- **Tests:** `apps/api/test/dev-fixtures.db.test.ts` covers coverage, concurrent idempotence, rolling dates, kept member choices and the endpoint. The test removes its fixtures afterwards because the test database is shared. Local suite 181/181; CI green.
+- **Dev verification (on `ogp`, 127.0.0.1:29911):**
+  - The endpoint reports `ready: true`.
+  - All Lisbon, Porto, hybrid and cancelled fixtures are listed, with both posts visible.
+  - `fx-online-talk` appears for clients sending `x-op-geo: optional` with format `online`; the hybrid series has format `hybrid`.
+  - Older clients without that header do not see the online-only event, by design (0026).
+
+### Blocked (unchanged)
+1. **Production deploy of #152, #153, #156 and #158.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001 and the iOS private-choice rerun (QA-20261210-OP-IOS-001):** these need the physical devices or Mac48 simulator access. The fixture prerequisite is now in place.
+
+### Still outstanding
+- §2:
+  - nested organization visibility
+  - native report, block and deletion checks
+  - porting link-policy vectors v2 to the iOS, Android and extension repositories
+  - pointing the iOS UI tests at `/api/v1/dev/fixtures` (iOS repository)
+- §3–§5.
+
+## 13. Execution Handoff — Pending · 2026-12-10 (pass 6, 14:50–15:05 UTC)
+
+Status: **PENDING**. Nested organization visibility fixed and on dev. Production and the iOS work are still blocked as described in §10–§12.
+
+### Completed (openpride #160; on dev as `dbcb77423e0c`; production pending the migration deploy path)
+- **Confirmed disclosures, now fixed:**
+  - The organization page listed moderation-hidden groups.
+  - The organization page listed online-only events to clients that cannot show them, which bypassed the 0026 compatibility rule.
+  - Global search group results included moderation-hidden groups.
+  - The server-rendered group share preview exposed a hidden group's name and description.
+- **Fix:**
+  - Organization page events now use the shared discovery filter through the new `EventFilters.orgId`: public visibility, published or cancelled, never demo in production, and online-only events only with `x-op-geo: optional`.
+  - Organization page groups exclude hidden groups, and demo groups in production.
+  - Search and the share preview exclude hidden groups.
+- **Test:** `apps/api/test/org-nested-visibility.db.test.ts` (3 tests) uses public, private, unlisted, draft and online-only events plus public, private and hidden groups, and checks that restoration works. On the old code it fails 2 of 3. Local suite 184/184; CI green.
+- **Membership states** (nonmember, pending, invited, removed, blocked, moderator, hidden and restored) were already covered by `group-membership.db.test.ts` (§9).
+- **Dev verification:** the `fx-collective` organization page lists its seven in-person and hybrid fixtures. `fx-online-talk` appears only with `x-op-geo: optional`.
+
+### Blocked (unchanged)
+1. **Production deploy of #152, #153, #156, #158 and #160.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001 and the iOS private-choice rerun:** these need the physical devices.
+
+### Still outstanding
+- §2:
+  - native report, block and deletion checks (iOS and Android repositories)
+  - porting link-policy vectors v2 to the iOS, Android and extension repositories
+  - pointing the iOS UI tests at `/api/v1/dev/fixtures`
+- §3–§5.
+
+## 14. Execution Handoff — Pending · 2026-12-10 (pass 7, 15:05–15:35 UTC)
+
+Status: **PENDING**. The first slice of §3.1 (empty-search recovery) is on dev. Production and the iOS work are still blocked as described in §10–§13.
+
+### Completed (openpride #162; on dev as `214d8802652a`; production pending the migration deploy path)
+- **API `GET /api/v1/events/recovery`** takes the same query as `/events` and is read-only.
+  - Returns `{total, options[{kind, count, patch}], kept[], resources}`.
+  - Each option changes exactly one condition: any upcoming date, add online sessions, any time of day, any category, without the search words, or any way to attend. `count` is the number of extra results that change would add.
+  - City, price (free or maxCost), accessibility, alcohol-free, family, age and language are never relaxed; they are listed in `kept`. Cancelled occurrences never count.
+  - For a known city it also returns the count of reviewed local resources.
+- **Discover (empty result):**
+  - The selected conditions stay visible as chips, with a compact reason.
+  - One primary action shows its preview count, followed by the other single changes and a note that the kept criteria stay as they are.
+  - It links to the city's reviewed resources.
+  - When no single change helps, it offers "Suggest a source" (`/capture`, which goes to review).
+  - Applying an option changes only that condition; Undo restores the previous search exactly.
+  - Online results stay in their own "remote" section.
+- **Home:** for a signed-in member whose city has nothing, it previews "Add online sessions (+n)" and the resources link.
+- **i18n:** en, pt-PT and es.
+- **Tests:** `apps/api/test/search-recovery.db.test.ts` (3 tests): one condition per option, price, safety and accessibility never relaxed, and cancelled occurrences excluded. Local suite 187/187; CI green.
+- **Dev API check:**
+  - Porto, sports, max €4 → no options, `kept: [city, maxCost]`, plus the resources link.
+  - Lisbon, culture, two-day window → any date +2, any category +1.
+- **Scripted browser check:** a local build on the test database with fixtures, 390×844. The primary action, apply (only `from` and `to` removed, one result shown) and Undo (the original URL restored exactly) all pass. A tunnel to `ogp` is not permitted, and public dev returns 502.
+
+### Not yet in this slice (§3.1 and onward)
+- The private availability alert needs §3.2 saved searches (an additive saved-search record, delivery key and jobs), which are not started.
+- Stale and uncertain facts are already marked on event cards. The recovery preview does not yet break counts down by freshness.
+- §3.3–§3.6, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152, #153, #156, #158, #160 and #162.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **Public dev returns 502** through the migration proxy.
+3. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 15. Execution Handoff — Pending · 2026-12-10 (pass 8, 15:35–16:55 UTC)
+
+### Completed (openpride #164; on dev as `523e9aa589e8`, migration `0031_saved_searches.sql` applied; production pending the migration deploy path)
+- **Data:** `saved_searches` has a strict scope: city (not required for online), a 7/14/30/60-day window, category, way to attend, and free or a max cost but not both. It also stores locale, timezone, in-app or no alerts, pause, expiry and a revision.
+  - `saved_search_deliveries` is keyed `search:event:revision`.
+  - Search words, accessibility and other personal filters are never stored; they stay in the device URL.
+- **API `/api/v1/me/saved-searches`:**
+  - GET, POST (201), PATCH (pause/resume, alerts, `expiresInDays`, scope; a scope change bumps the revision) and DELETE.
+  - Owner-only, with strict zod validation.
+  - Errors: `saved_search_limit` (10), `city_required` and `free_or_budget`.
+- **Worker job `saved_searches`, every 15 minutes:**
+  - It considers only published, non-stale events from hosts the member has not blocked or muted, created after the search.
+  - It re-checks each search under a row lock and inserts deliveries with `ON CONFLICT DO NOTHING`, so concurrent runs and retries never double-notify.
+  - A changed event is re-delivered at a new revision. Series the member already follows are recorded as `skipped/series_follow`.
+  - It sends one `saved_search.match` in-app notice per search per run, and purges searches 30 days after expiry.
+  - It is running on dev.
+- **Privacy:** saved searches are included in the account export and deleted with the account.
+- **Web:**
+  - Discover has "Alert me" (guests get a sign-in link). It shows the exact scope, look-ahead, expiry, a "not saved" note and an in-app notification preview before saving.
+  - My life → Saved lists each search with status, expiry and the current match count, plus pause/resume, extend 90 days, open in Discover and delete.
+  - Copy is in en, pt-PT and es.
+- **Tests:**
+  - `apps/api/test/saved-searches.db.test.ts` (4 tests). Local suite 191/191; CI green.
+  - Scripted browser check: a local build at 390×844 runs Discover → Alert me → save (201) → Saved → pause → delete with no console errors. The POST body contained no search words or accessibility filter.
+  - Dev: `/api/v1/me/saved-searches` returns 401 when signed out; `/discover` returns 200.
+
+### Caveats / not yet in this slice
+- Delivery covers events **created** after the search was saved. A draft created earlier and published later is not matched yet; it needs a `published_at` cursor.
+- Delivery is in-app only. Email and push still follow the member's separate notification settings, and no saved-search digest exists yet.
+- §3.3–§3.6, §4 and §5.
+
+### Blocked (updated)
+1. **Production deploy of #152, #153, #156, #158, #160, #162 and #164.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. Public dev at https://dev.openpride.run is now responding (health OK at `523e9aa589e8`), so the 502 is resolved.
+3. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 16. Execution Handoff — Pending · 2026-12-10 (pass 9, 17:40–20:30 UTC)
+
+### Completed (on dev as `83f9627072bd`; migration `0032_event_published_at.sql` applied and backfilled; production pending the migration deploy path)
+- **§3.2/§3.6 publication cursor (#166):**
+  - New `events.published_at` column, set by a trigger the first time an event becomes published and backfilled from `created_at`.
+  - Saved-search delivery now uses it as its cursor. A draft created before a search was saved and published afterwards now produces exactly one private update, including with concurrent runs and a retry. An event published before the search does not.
+- **§3.4 unserved-city queue (#167):**
+  - Admin-only `GET /api/v1/admin/unserved-cities` (`no-store`) and an **Unserved cities** admin tab (en, pt-PT, es).
+  - Demand counts distinct real, non-suspended members with analytics consent and an active city-scoped saved search. Counts are bucketed down to multiples of k=5, and cities below k are omitted entirely.
+  - Each city is compared with its public, non-stale 30-day supply against the launch gate; cities that pass are hidden. It links to the launch studio. Identities are never returned.
+- **Attendance race fix (#167):** two concurrent first option choices by one member now answer 409 `stale` instead of a 500 from the unique violation. This was the root cause of the flaky `attendance.db.test.ts` (2 failures in 5 runs before, 0 in 8 after).
+- **Tests:** saved-searches 5/5 (new publication-cursor test) and new `unserved-cities.db.test.ts`. Suite 193/193; CI green.
+
+### Not yet in this slice
+- §3.4 still needs the organizer side: a source or poster suggestion shown next to the editable draft with conflict and duplicate flags. The admin queue also does not yet show source health, rights expiry, held items, corrections, job failures or rollback in one view; these exist as separate admin tabs.
+- §3.5 (Concierge plan, preview and receipt), §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#167.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 17. Execution Handoff — Pending · 2026-12-10 (pass 10, 20:30–22:30 UTC)
+
+### Completed (on dev as `c99399f1768a`; production pending the migration deploy path)
+- **§3.4, the organizer side (#169):**
+  - **Extraction is now a proposal.** Details extracted from text, a link or a poster appear as a change preview against the current form: "Now" next to "From the source", per field.
+    - A value the organizer already typed is flagged "Differs from yours" and left unticked, so it stays as typed unless the organizer explicitly ticks it.
+    - Uncertain fields are marked "Check this".
+    - Only the selected changes are applied. Nothing is saved or published by applying.
+  - **Duplicate check endpoint, `POST /api/v1/organize/duplicates`:**
+    - Candidates are public published or cancelled events, plus drafts the caller can edit, starting within 36 hours of the proposed start.
+    - A candidate either shares the source or ticket link (ranked first) or has the same title after accent and case folding, or one title contains the other.
+    - Other people's drafts are never revealed. The request schema is strict, rate-limited and `no-store`.
+  - **Duplicate review before saving.** Saving a new draft first lists likely duplicates, linking to the public event or to the organizer's own draft. Saving then needs an explicit "It is a different event — save the draft". Publication remains a separate, explicit step.
+  - Copy is in en, pt-PT and es.
+- **CodeQL follow-up (#170, closes alert 74):** trailing-slash stripping on user input no longer uses a regex.
+- **Tests:**
+  - New `organize-duplicates.db.test.ts`. Suite 194/194.
+  - Scripted browser check: a local build at 390×844 with a stubbed extraction.
+    - The conflict was kept by default and taken only when ticked.
+    - The duplicate review appeared for the existing event, and confirming created the draft.
+    - No console errors.
+  - On dev, the endpoint answers 401 when signed out.
+
+### Not yet in this slice
+- A member's "Suggest a source" capture still goes to their private plan and staff review. It does not yet become an organizer draft; that needs an organizer to claim the capture.
+- A combined admin operations view (source health, rights expiry, held items, corrections, job failures, rollback). These exist as separate admin tabs today.
+- §3.5 (Concierge plan, preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#170.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 18. Execution Handoff — Pending · 2026-12-10 (pass 11, 22:45–23:40 UTC)
+
+### Completed (openpride #171; on dev as `240f173e5f48`; production pending the migration deploy path)
+- **§3.4 suggested source → organizer draft.** A member's saved link (a capture) now has a card, "Do you organize this event?", which opens the existing organizer form prefilled.
+  - Only the structured details and the source link are handed over. The member's private notes never are.
+  - A start time the member typed without an offset is read in the event's zone, so it does not shift with the browser's zone.
+  - Facts without structured page evidence (start, zone, venue, city, price) are marked "check this".
+  - The organizer then goes through the normal review: every field is editable, the pass 10 duplicate review runs before the draft is saved, and publication is a separate, explicit step.
+  - The card is hidden for cancelled sources and for links that already match a listed event.
+  - Copy is in en, pt-PT and es.
+- **Checks:**
+  - Local Playwright run with the browser in Europe/Lisbon and the event in America/New_York: the start stayed 20:00 in the event's zone, the source link was carried over, five fields were marked to check, notes did not appear and there were no console errors.
+  - Suite 194/194; CI and CodeQL green. The dev bundle contains the new card.
+
+### Not yet in this slice
+- A combined admin operations view (source health, rights expiry, held items, corrections, job failures, rollback). These are separate admin tabs today.
+- §3.5 (Concierge plan, preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#171.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 19. Execution Handoff — Pending · 2026-12-10 (pass 12, 23:40–23:59 UTC)
+
+### Completed (openpride #173; on dev as `ba65420b3ec1`; production pending the migration deploy path)
+- **§3.5 stale-proposal invalidation.** When a Concierge plan is proposed, it now records the revision and status of every event it references.
+  - At confirmation the server re-checks those events. If any event changed, was cancelled, was removed or hidden, or moved to another status, the confirmation is refused with 409 `proposal_stale`.
+  - In that case the run is cancelled with no side effects, its pending steps are skipped and the refusal is audited as `workflow.stale`.
+  - Replanning takes fresh data, and the replanned run confirms normally.
+  - The web app shows a message in en, pt-PT and es saying nothing was saved and inviting a new plan.
+- **Checks:**
+  - `workflow-stale-proposal.db.test.ts` covers changed, cancelled and hidden events, the confirm after a replan, and the event-reference walk.
+  - Suite 196/196; web and API typecheck pass; CI and CodeQL green. Dev is healthy.
+
+### Not yet in this slice
+- A combined admin operations view (source health, rights expiry, held items, corrections, job failures, rollback).
+- The rest of §3.5 (a richer plan preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#173.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 20. Execution Handoff — Pending · 2026-12-10 (pass 13, 23:59 UTC)
+
+### Completed (openpride #175; on dev as `680504a8055b`; production pending the migration deploy path)
+- **§3.4 combined admin operations view.** A new admin-only "Operations" tab is backed by `GET /api/v1/admin/ops`. The endpoint only reads and is never cached. The tab gathers, in one place:
+  - Source health: degraded, failing or switched-off sources.
+  - Source rights: terms not reviewed, review older than 365 days, or review due within 30 days.
+  - Held news items, grouped by hold reason.
+  - Open corrections and duplicates, including held news duplicates.
+  - Job failures and permanently failed outbox deliveries.
+  - Import batches from the last 30 days that can still be rolled back.
+- Each section links to the tab that acts on it. Demo sources are excluded and reporter identities are never returned. Copy is in en, pt-PT and es.
+- **Checks:**
+  - `admin-ops.db.test.ts` (delta-based): moderators get 403; checks the rights states and the rollback window; demo sources are excluded and reporter ids do not appear.
+  - Suite 197/197; API and web typecheck pass; CI and CodeQL green.
+  - Local Playwright run in pt-PT at 390 px and 1280 px: no horizontal overflow, no console errors, and the section links route to the right tab.
+  - Dev is healthy, and `/api/v1/admin/ops` returns 401 without a session.
+
+### Not yet in this slice
+- The rest of §3.5 (a richer plan preview and receipt), the §3.6 metric comparisons, §4 and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#175.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.
+
+## 21. Execution Handoff — Pending · 2026-12-11 (pass 14, 00:00–00:20 UTC)
+
+### Completed (openpride #177; on dev as `0f87c1ba8ae5`; production pending the migration deploy path)
+- **§3.6 metric comparisons.** Pilot metrics and the admin Metrics tab now add, compared against the saved baselines:
+  - Zero-result recovery: new consented client counters `zero_result_shown` and `zero_result_recovered`, tracked from the Discover recovery actions, the "also online" offer and the resources link. DNT/GPC is honored by the existing tracker.
+  - Watches: created and kept (not paused or deleted).
+  - Alerts: delivered and read rate.
+  - Organizer time from draft to publication, P50 and P90, for organizer-created events only (imports excluded).
+  - AI tokens and calls per confirmed action.
+- All of these are aggregates from real accounts only. Anything below k=5 is suppressed, and no ids or emails are returned. Copy is in en, pt-PT and es.
+- **Checks:**
+  - `pilot-metrics-comparisons.db.test.ts` covers the allowlist, counter deltas, rate bounds and the absence of identifiers.
+  - Suite 199/199; API and web typecheck pass; CI green. Dev is healthy, and the endpoint returns 401 without a session.
+- **Limits:**
+  - Recovery and alert-read numbers only start accumulating from this release, so the first meaningful comparison needs a baseline captured after it.
+  - "Read" means the in-app notification was marked read; it is not a click-through.
+
+### Not yet in this slice
+- The rest of §3.5 (a richer plan preview and receipt), §4 (provider rollout) and §5.
+
+### Blocked (unchanged)
+1. **Production deploy of #152–#177.** This waits for `deploy.sh` `HOST` to point at `prod-n-r`. Do not deploy to `ogp`.
+2. **OP-IOS-001 and the iOS reruns:** these need the physical devices.

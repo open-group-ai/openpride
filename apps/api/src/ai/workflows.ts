@@ -170,7 +170,9 @@ export async function startWorkflow(name: string, userId: string, rawInput: unkn
         [runId, s, p.tool, tool.requiresConfirmation, JSON.stringify(p.input), `${runId}:${s}`]);
       proposals.push({ seq: s, tool: p.tool, label: p.label, provider: tool.provider, scope: tool.scope, requiresConfirmation: tool.requiresConfirmation, input: p.input });
     }
-    const output = { outcome: plan.outcome, reply: plan.reply, findings: plan.findings, missing: plan.missing, proposals };
+    // §3.5 Bind the proposal to the exact revisions of the events it would write about; confirmation rechecks them.
+    const sources = proposals.length ? await sourceRevisions(proposals.map((p) => p.input)) : [];
+    const output = { outcome: plan.outcome, reply: plan.reply, findings: plan.findings, missing: plan.missing, proposals, sources };
     const next: WorkflowState = proposals.length ? 'awaiting_confirmation' : 'completed';
     const digest = proposals.length ? confirmDigest(runId, userId, await pendingWrites(runId)) : null;
     await transition(runId, next, `, output = $5, usage = $6, confirm_digest = $7, confirm_expires_at = CASE WHEN $7::text IS NULL THEN NULL ELSE now() + interval '${CONFIRM_TTL_MIN} minutes' END`,
@@ -180,6 +182,47 @@ export async function startWorkflow(name: string, userId: string, rawInput: unkn
     await transition(runId, 'failed', `, error = $5, usage = $6`, [errCode(e), JSON.stringify(usage)]);
   }
   return { run: await getRun(runId, userId), replayed: false };
+}
+
+
+/** Event ids a proposal input refers to: plan items of kind "event" and any eventId / eventIds field (bounded walk). */
+export function referencedEvents(inputs: unknown[]): string[] {
+  const out = new Set<string>();
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const walk = (v: unknown, depth: number) => {
+    if (!v || typeof v !== 'object' || depth > 5 || out.size > 200) return;
+    if (Array.isArray(v)) { for (const x of v) walk(x, depth + 1); return; }
+    const o = v as Record<string, unknown>;
+    if (o.kind === 'event' && typeof o.refId === 'string' && uuid.test(o.refId)) out.add(o.refId);
+    if (typeof o.eventId === 'string' && uuid.test(o.eventId)) out.add(o.eventId);
+    if (Array.isArray(o.eventIds)) for (const x of o.eventIds) if (typeof x === 'string' && uuid.test(x)) out.add(x);
+    for (const x of Object.values(o)) walk(x, depth + 1);
+  };
+  walk(inputs, 0);
+  return [...out];
+}
+
+async function sourceRevisions(inputs: unknown[]) {
+  const ids = referencedEvents(inputs);
+  if (!ids.length) return [];
+  return q<{ eventId: string; revision: number; status: string }>(`SELECT id AS "eventId", revision, status FROM events WHERE id = ANY($1::uuid[]) ORDER BY id`, [ids]);
+}
+
+/** Sources recorded at planning time that no longer hold: changed revision, cancelled/unpublished, hidden as stale, or deleted. */
+async function staleSources(runId: string): Promise<{ eventId: string; reason: 'changed' | 'cancelled' | 'unavailable' }[]> {
+  const run = await one<{ sources: { eventId: string; revision: number; status: string }[] | null }>(`SELECT output->'sources' AS sources FROM agent_runs WHERE id = $1`, [runId]);
+  const src = Array.isArray(run?.sources) ? run!.sources : [];
+  if (!src.length) return [];
+  const now = new Map((await q<{ id: string; revision: number; status: string; hidden: boolean }>(
+    `SELECT id, revision, status, stale_hidden_at IS NOT NULL AS hidden FROM events WHERE id = ANY($1::uuid[])`, [src.map((x) => x.eventId)])).map((r) => [r.id, r]));
+  const out: { eventId: string; reason: 'changed' | 'cancelled' | 'unavailable' }[] = [];
+  for (const x of src) {
+    const e = now.get(x.eventId);
+    if (!e || e.hidden || (e.status !== x.status && e.status !== 'cancelled')) out.push({ eventId: x.eventId, reason: 'unavailable' });
+    else if (e.status === 'cancelled' && x.status !== 'cancelled') out.push({ eventId: x.eventId, reason: 'cancelled' });
+    else if (e.revision !== x.revision) out.push({ eventId: x.eventId, reason: 'changed' });
+  }
+  return out;
 }
 
 /**
@@ -198,6 +241,15 @@ export async function confirmWorkflow(runId: string, userId: string, selected?: 
   if (!run.confirm_digest || confirmDigest(runId, userId, pending) !== run.confirm_digest) return { error: 'confirmation_mismatch' as const, state: run.state };
   if (digest !== undefined && digest !== run.confirm_digest) return { error: 'confirmation_mismatch' as const, state: run.state };
   if (selected && (!selected.length || selected.some((s) => !pending.some((p) => p.seq === s)))) return { error: 'invalid_steps' as const, state: run.state };
+  // §3.5 A proposal is stale once an event it names changed, was cancelled or stopped being available: it is revoked
+  // (never executed) and the member replans from fresh data.
+  const stale = await staleSources(runId);
+  if (stale.length) {
+    await transition(runId, 'cancelled', `, cancel_requested_at = now(), confirm_digest = NULL, error = 'proposal_stale'`);
+    await pool.query(`UPDATE agent_steps SET state = 'skipped' WHERE run_id = $1 AND state = 'pending'`, [runId]);
+    await audit(userId, 'workflow.stale', { kind: 'agent_run', id: runId }, { changed: stale.length }, 'agent');
+    return { error: 'proposal_stale' as const, state: 'cancelled' as const, changed: stale };
+  }
   const method = digest ? 'digest' : 'legacy_no_digest';
   const claimed = await transition(runId, 'executing', `, confirmed_at = now(), confirm_method = $5, attempts = attempts + 1, lease_until = now() + interval '${LEASE_SECONDS} seconds'`, [method]);
   if (!claimed) return { error: 'already_confirmed' as const };

@@ -2,11 +2,11 @@ import { countableView, recordEventView } from '../lib/partner.ts';
 import type { FastifyInstance } from 'fastify';
 import { isProd } from '../config.ts';
 import { one, q } from '../db.ts';
-import { PUBLIC_EVENT_COLS, searchEvents, searchNews, searchResources, type EventFilters } from '../lib/discovery.ts';
+import { PUBLIC_EVENT_COLS, eventWhere, searchEvents, searchNews, searchResources, type EventFilters } from '../lib/discovery.ts';
 import { listCapabilities, listIntegrations } from '../lib/integrations.ts';
 import { isUuid } from '../lib/security.ts';
 import { alsoListedBy } from '../lib/sourceImport.ts';
-import { provenanceOf } from '../lib/cityGraph.ts';
+import { findPublicCity, provenanceOf } from '../lib/cityGraph.ts';
 import { practicalEnabled, practicalFor } from '../lib/practical.ts';
 
 /** Provenance block for a public record (reads only provenance columns' source row; nothing private is returned). */
@@ -65,6 +65,37 @@ export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/events', async (req) => {
     const f = { ...filtersFrom(req.query), geoOptional: geoOptional(req.headers) };
     return { events: await searchEvents(f), time_basis: f.viewerTz ? 'viewer' : 'event_local' };
+  });
+
+  /**
+   * §3.1 Empty-search recovery. For a search that found nothing, preview what each single, opt-in change would find.
+   * Only one condition changes per option; city, price, safety and accessibility criteria are never relaxed, and online
+   * sessions are offered as an addition kept distinct from local results. Read-only: nothing is stored or logged.
+   */
+  app.get('/api/v1/events/recovery', async (req) => {
+    const qs = req.query as any;
+    const base: EventFilters = { ...filtersFrom(qs), geoOptional: geoOptional(req.headers), limit: undefined, offset: undefined, bbox: undefined };
+    const count = async (f: EventFilters) => { const params: unknown[] = []; return (await one<{ n: number }>(`SELECT count(*)::int AS n FROM events e WHERE ${eventWhere(f, params)} AND e.status = 'published'`, params))!.n; };
+    // Cancelled occurrences never count as a way out of an empty search.
+    const total = await count(base);
+    const candidates: { kind: string; when: boolean; patch: Record<string, string | null>; f: EventFilters }[] = [
+      { kind: 'dates', when: !!(base.from || base.to || base.toExclusive), patch: { from: null, to: null }, f: { ...base, from: undefined, to: undefined, toExclusive: undefined } },
+      { kind: 'online', when: !!base.city && !base.alsoOnline && base.attend !== 'online', patch: { alsoOnline: 'true' }, f: { ...base, alsoOnline: true } },
+      { kind: 'time', when: !!(base.startAfter || base.startBefore), patch: { startAfter: null, startBefore: null }, f: { ...base, startAfter: undefined, startBefore: undefined } },
+      { kind: 'category', when: !!base.category, patch: { category: null }, f: { ...base, category: undefined } },
+      { kind: 'keyword', when: !!base.q, patch: { q: null }, f: { ...base, q: undefined } },
+      { kind: 'attend', when: base.attend === 'in_person' || base.attend === 'hybrid', patch: { attend: null }, f: { ...base, attend: undefined } },
+    ];
+    const options = [];
+    for (const c of candidates.filter((x) => x.when)) {
+      const n = await count(c.f);
+      if (n > total) options.push({ kind: c.kind, count: n - total, patch: c.patch });
+    }
+    options.sort((a, b) => b.count - a.count);
+    const kept = (['city', 'free', 'maxCost', 'accessible', 'alcoholFree', 'family', 'age', 'language'] as const).filter((k) => (base as any)[k] !== undefined && (base as any)[k] !== false);
+    const city = base.city ? await findPublicCity(base.city) : null;
+    const resources = city ? (await one<{ n: number }>(`SELECT count(*)::int AS n FROM resources r WHERE (r.city_id = $1 OR r.geography = lower($2)) AND ${demoFilter('r')}`, [city.id, city.country]))!.n : 0;
+    return { total, options, kept, resources: city && resources > 0 ? { count: resources, city: city.slug } : null };
   });
 
   app.get('/api/v1/events/:ref', async (req, reply) => {
@@ -142,9 +173,11 @@ export function publicRoutes(app: FastifyInstance) {
     const o = await one(`SELECT id, slug, name, kind, description, website, city, country, contact_public, logo_url, queer_owned, verification, is_demo, created_at
                          FROM organizations o WHERE slug = $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL`, [slug]);
     if (!o) return reply.code(404).send({ error: 'not_found' });
-    const events = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
-      WHERE e.org_id = $1 AND e.status IN ('published','cancelled') AND e.visibility = 'public' AND e.starts_at > now() - interval '1 day' ORDER BY e.starts_at LIMIT 20`, [o.id]);
-    const groups = await q(`SELECT id, slug, name, description, visibility FROM groups WHERE org_id = $1 AND visibility = 'public'`, [o.id]);
+    // Nested listings follow the same rules as the top-level ones: public only, never moderation-hidden, never demo in
+    // production, and online-only events only for clients that declare optional geography.
+    const events = await searchEvents({ orgId: o.id, geoOptional: geoOptional(req.headers), limit: 20 });
+    const groups = await q(`SELECT g.id, g.slug, g.name, g.description, g.visibility FROM groups g
+      WHERE g.org_id = $1 AND g.visibility = 'public' AND g.hidden_at IS NULL AND ${demoFilter('g')} ORDER BY g.name`, [o.id]);
     const viewer = req.user;
     const role = viewer ? (await one<{ role: string }>('SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2', [o.id, viewer.id]))?.role ?? null : null;
     const following = viewer ? !!(await one(`SELECT 1 FROM follows WHERE user_id = $1 AND target_kind = 'organization' AND target_id = $2`, [viewer.id, o.id])) : false;
@@ -219,7 +252,7 @@ export function publicRoutes(app: FastifyInstance) {
     const [events, organizations, groups, news, resources] = await Promise.all([
       searchEvents({ q: s, limit: 8, geoOptional: geoOptional(req.headers) }),
       q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE name ILIKE $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL LIMIT 8`, [like]),
-      q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
+      q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND g.hidden_at IS NULL AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
       searchNews({ q: s, limit: 8 }),
       searchResources({ q: s, limit: 8 }),
     ]);

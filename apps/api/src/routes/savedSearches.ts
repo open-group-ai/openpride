@@ -1,0 +1,94 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import { EVENT_CATEGORIES } from '@openpride/shared';
+import { one, q } from '../db.ts';
+import { requireUser } from '../auth.ts';
+import { rateLimit, isUuid } from '../lib/security.ts';
+import { SAVED_SEARCH_LIMIT, previewCount, publicSearch, type SavedSearchRow } from '../lib/savedSearches.ts';
+
+const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
+// .strict(): any other key (free text, identity, location, needs, notes) is rejected rather than silently dropped.
+const scope = {
+  city: z.string().trim().min(1).max(80).nullable().optional(),
+  windowDays: z.union([z.literal(7), z.literal(14), z.literal(30), z.literal(60)]).optional(),
+  category: z.enum(EVENT_CATEGORIES as unknown as [string, ...string[]]).nullable().optional(),
+  attend: z.enum(['online', 'in_person', 'hybrid']).nullable().optional(),
+  free: z.boolean().optional(),
+  maxCost: z.number().min(0).max(10000).nullable().optional(),
+};
+const createSchema = z.object({
+  ...scope,
+  expiresInDays: z.number().int().min(1).max(180).optional(),
+  alerts: z.enum(['in_app', 'none']).optional(),
+  locale: z.enum(['en', 'pt-PT', 'es']).optional(),
+  timezone: z.string().max(64).refine(validTz).optional(),
+}).strict();
+const patchSchema = z.object({ ...scope, expiresInDays: z.number().int().min(1).max(180).optional(), alerts: z.enum(['in_app', 'none']).optional(), paused: z.boolean().optional() }).strict();
+
+const shapeError = (city: string | null | undefined, attend: string | null | undefined, free: boolean | undefined, maxCost: number | null | undefined) =>
+  !city && attend !== 'online' ? 'city_required' : free && maxCost != null ? 'free_or_budget' : null;
+
+export function savedSearchRoutes(app: FastifyInstance) {
+  app.get('/api/v1/me/saved-searches', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const rows = await q<SavedSearchRow>('SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC', [u.id]);
+    reply.header('cache-control', 'no-store');
+    return { searches: await Promise.all(rows.map(async (s) => ({ ...publicSearch(s), matches: await previewCount(s) }))) };
+  });
+
+  app.post('/api/v1/me/saved-searches', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = createSchema.safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const d = p.data;
+    const bad = shapeError(d.city, d.attend, d.free, d.maxCost);
+    if (bad) return reply.code(400).send({ error: bad });
+    if (!(await rateLimit(`saved-search:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const n = (await one<{ n: number }>('SELECT count(*)::int AS n FROM saved_searches WHERE user_id = $1', [u.id]))!.n;
+    if (n >= SAVED_SEARCH_LIMIT) return reply.code(409).send({ error: 'saved_search_limit', limit: SAVED_SEARCH_LIMIT });
+    const s = (await one<SavedSearchRow>(`INSERT INTO saved_searches(user_id, city, window_days, category, attend, free, max_cost, locale, timezone, alerts, expires_at)
+      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + make_interval(days => $11)) RETURNING *`,
+      [u.id, d.attend === 'online' ? null : d.city ?? null, d.windowDays ?? 30, d.category ?? null, d.attend ?? null, !!d.free, d.maxCost ?? null,
+        d.locale ?? 'en', d.timezone ?? 'Europe/Lisbon', d.alerts ?? 'in_app', d.expiresInDays ?? 90]))!;
+    reply.header('cache-control', 'no-store');
+    return reply.code(201).send({ search: { ...publicSearch(s), matches: await previewCount(s) } });
+  });
+
+  app.patch('/api/v1/me/saved-searches/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const id = (req.params as any).id;
+    if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = patchSchema.safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    const cur = await one<SavedSearchRow>('SELECT * FROM saved_searches WHERE id = $1 AND user_id = $2', [id, u.id]);
+    if (!cur) return reply.code(404).send({ error: 'not_found' });
+    const d = p.data;
+    const has = (k: keyof typeof d) => Object.prototype.hasOwnProperty.call(d, k);
+    const next = {
+      city: has('city') ? d.city ?? null : cur.city, window_days: d.windowDays ?? cur.window_days, category: has('category') ? d.category ?? null : cur.category,
+      attend: has('attend') ? d.attend ?? null : cur.attend, free: d.free ?? cur.free,
+      max_cost: has('maxCost') ? d.maxCost ?? null : cur.max_cost == null ? null : Number(cur.max_cost),
+    };
+    if (next.attend === 'online') next.city = null;
+    const bad = shapeError(next.city, next.attend, next.free, next.max_cost);
+    if (bad) return reply.code(400).send({ error: bad });
+    const scopeChanged = (['city', 'windowDays', 'category', 'attend', 'free', 'maxCost'] as const).some((k) => has(k));
+    const s = (await one<SavedSearchRow>(`UPDATE saved_searches SET city = $3, window_days = $4, category = $5, attend = $6, free = $7, max_cost = $8,
+        alerts = coalesce($9, alerts), expires_at = CASE WHEN $10::int IS NULL THEN expires_at ELSE now() + make_interval(days => $10::int) END,
+        paused_at = CASE WHEN $11::boolean IS NULL THEN paused_at WHEN $11 THEN coalesce(paused_at, now()) ELSE NULL END,
+        revision = revision + CASE WHEN $12 THEN 1 ELSE 0 END, updated_at = now()
+      WHERE id = $1 AND user_id = $2 RETURNING *`,
+      [id, u.id, next.city, next.window_days, next.category, next.attend, next.free, next.max_cost, d.alerts ?? null, d.expiresInDays ?? null, d.paused ?? null, scopeChanged]))!;
+    reply.header('cache-control', 'no-store');
+    return { search: { ...publicSearch(s), matches: await previewCount(s) } };
+  });
+
+  app.delete('/api/v1/me/saved-searches/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const id = (req.params as any).id;
+    // Deliveries cascade with the search.
+    if (isUuid(id)) await q('DELETE FROM saved_searches WHERE id = $1 AND user_id = $2', [id, u.id]);
+    reply.header('cache-control', 'no-store');
+    return { deleted: true };
+  });
+}
