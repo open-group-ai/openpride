@@ -1,9 +1,11 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { pool } from '../db.ts';
+import { one, pool, q } from '../db.ts';
 import { config } from '../config.ts';
-import { rateLimit } from '../lib/security.ts';
+import { rateLimit, sha256, token } from '../lib/security.ts';
+import { requireUser } from '../auth.ts';
+import { audit } from '../lib/audit.ts';
 import { TOOLS, getTool, type ToolDef } from '../ai/tools.ts';
 
 /*
@@ -11,11 +13,22 @@ import { TOOLS, getTool, type ToolDef } from '../ai/tools.ts';
  * Machine endpoints always answer with their own content type — never the SPA shell — and are generated from the
  * same tool registry the Concierge uses, so documentation cannot drift from what actually runs.
  * Anonymous MCP exposes only side-effect-free public:read tools that need no inference and fetch no URLs.
- * Member scopes (plans, drafts, captures) stay behind a signed-in session with explicit confirmation in the app.
+ * A member can additionally issue an agent token (explicit consent, scoped, expiring, revocable, audited) that unlocks
+ * read-only member:read tools for their own account. Write scopes (plans, invites, drafts) are never offered over
+ * MCP: they stay behind a signed-in session with explicit confirmation in the app.
  */
 const ANON_EXCLUDED = new Set(['events.extract_draft', 'captures.inspect']);
 export const publicMcpTools = (): ToolDef<any, any>[] =>
   (TOOLS as readonly ToolDef<any, any>[]).filter((t) => t.scope === 'public:read' && !t.write && !ANON_EXCLUDED.has(t.name));
+
+const MEMBER_EXCLUDED = new Set(['captures.inspect']);
+export const memberMcpTools = (): ToolDef<any, any>[] => [
+  ...publicMcpTools(),
+  ...(TOOLS as readonly ToolDef<any, any>[]).filter((t) => t.scope === 'member:read' && !t.write && !t.requiresConfirmation && !MEMBER_EXCLUDED.has(t.name)),
+];
+export const AGENT_TOKEN_PREFIX = 'opat_';
+const MAX_ACTIVE_TOKENS = 5;
+type McpAuth = { userId: string; tokenId: string; locale: string } | null;
 
 const MCP_PROTOCOL = '2025-06-18';
 const SERVER_INFO = { name: 'openpride', title: 'OpenPride public discovery', version: '1.0.0' };
@@ -55,6 +68,14 @@ restating facts as certain. Prices are "free", "paid" or "unknown" — never inv
 - Read only. Anonymous MCP never creates, edits, publishes or sends anything.
 - Member actions (private plans, invites, organizer drafts, saved links) are not available here. A person must sign in
   at ${base()} and confirm each action themselves; members can revoke invite links and delete their account at any time.
+
+## Member access (scope \`member:read\`)
+
+A signed-in member can create an agent token at ${base()}/me/privacy after explicit consent. Send it as
+\`Authorization: Bearer opat_…\` to ${base()}/mcp. The token is shown once, expires within 90 days, can be revoked
+at any time from the same page, and every member-scope tool call is recorded in the member's audit log. It adds
+these read-only tools for that member's own account: ${memberMcpTools().filter((t) => t.scope !== 'public:read').map((t) => `\`${t.name}\``).join(', ')}.
+It never grants write, invite, draft, payment or moderation access.
 - Do not scrape pages when an endpoint exists. Respect \`429\` and its \`Retry-After\` header (limit: 60 MCP calls per
   minute per client address).
 - Do not infer anyone's identity, health status or location from community data. Do not re-share private group content.
@@ -152,13 +173,13 @@ type RpcId = string | number | null;
 const rpcError = (id: RpcId, code: number, message: string) => ({ jsonrpc: '2.0', id, error: { code, message } });
 const rpcResult = (id: RpcId, result: unknown) => ({ jsonrpc: '2.0', id, result });
 
-async function runTool(t: ToolDef<any, any>, args: unknown) {
+async function runTool(t: ToolDef<any, any>, args: unknown, auth: McpAuth = null) {
   const parsed = t.input.safeParse(args ?? {});
   if (!parsed.success) return { content: [{ type: 'text', text: 'invalid_arguments' }], isError: true, structuredContent: { error: 'invalid_arguments', issues: parsed.error.issues.map((i: z.core.$ZodIssue) => ({ path: i.path.join('.'), message: i.message })) } };
   let timer: NodeJS.Timeout | undefined;
   try {
     const out = await Promise.race([
-      t.run({ userId: '', locale: 'en', runId: randomUUID(), client: pool }, parsed.data),
+      t.run({ userId: auth?.userId ?? '', locale: auth?.locale ?? 'en', runId: randomUUID(), client: pool }, parsed.data),
       new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('timeout')), t.timeoutMs); }),
     ]);
     return { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out as object, isError: false };
@@ -168,24 +189,31 @@ async function runTool(t: ToolDef<any, any>, args: unknown) {
   } finally { if (timer) clearTimeout(timer); }
 }
 
-async function handleRpc(msg: any): Promise<object | null> {
+async function handleRpc(msg: any, auth: McpAuth = null): Promise<object | null> {
+  const tools = auth ? memberMcpTools() : publicMcpTools();
   const id: RpcId = msg && (typeof msg.id === 'string' || typeof msg.id === 'number') ? msg.id : null;
   if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0' || typeof msg.method !== 'string') return rpcError(id, -32600, 'invalid_request');
   const isNotification = !('id' in msg);
   switch (msg.method) {
     case 'initialize':
-      return rpcResult(id, { protocolVersion: MCP_PROTOCOL, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: `Read-only public OpenPride data. Rules: ${base()}/AGENTS.md` });
+      return rpcResult(id, { protocolVersion: MCP_PROTOCOL, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: auth
+        ? `Read-only OpenPride data for the member who issued this agent token (scope member:read). Writes need the app. Rules: ${base()}/AGENTS.md`
+        : `Read-only public OpenPride data. Rules: ${base()}/AGENTS.md` });
     case 'notifications/initialized': case 'notifications/cancelled':
       return null;
     case 'ping':
       return rpcResult(id, {});
     case 'tools/list':
-      return rpcResult(id, { tools: publicMcpTools().map((t) => ({ name: t.name, description: t.description, inputSchema: inputSchema(t), outputSchema: outputSchema(t), annotations: { readOnlyHint: true, openWorldHint: false } })) });
+      return rpcResult(id, { tools: tools.map((t) => ({ name: t.name, description: t.description, inputSchema: inputSchema(t), outputSchema: outputSchema(t), annotations: { readOnlyHint: true, openWorldHint: false } })) });
     case 'tools/call': {
       const name = msg.params?.name;
       const t = typeof name === 'string' ? getTool(name) : null;
-      if (!t || !publicMcpTools().includes(t)) return rpcError(id, -32602, 'unknown_tool');
-      return rpcResult(id, await runTool(t, msg.params?.arguments));
+      if (!t || !tools.includes(t)) return rpcError(id, -32602, 'unknown_tool');
+      const res = await runTool(t, msg.params?.arguments, auth);
+      if (auth && t.scope !== 'public:read') {
+        await audit(auth.userId, 'agent_token.tool_called', { kind: 'agent_token', id: auth.tokenId }, { tool: t.name, ok: !res.isError }, 'agent').catch(() => {});
+      }
+      return rpcResult(id, res);
     }
     default:
       return isNotification ? null : rpcError(id, -32601, 'method_not_found');
@@ -204,18 +232,74 @@ export function agentRoutes(app: FastifyInstance) {
   app.get('/.well-known/agent-card.json', async (_req, reply) => { cache(reply).type('application/json; charset=utf-8'); return agentCard(); });
 
   app.get('/mcp', async (_req, reply) => reply.code(405).header('Allow', 'POST').send({ error: 'method_not_allowed', hint: 'POST JSON-RPC 2.0 to /mcp; streaming is not offered' }));
-  app.options('/mcp', async (_req, reply) => reply.code(204).header('Access-Control-Allow-Origin', '*').header('Access-Control-Allow-Methods', 'POST').header('Access-Control-Allow-Headers', 'content-type, mcp-protocol-version').send());
+  app.options('/mcp', async (_req, reply) => reply.code(204).header('Access-Control-Allow-Origin', '*').header('Access-Control-Allow-Methods', 'POST').header('Access-Control-Allow-Headers', 'authorization, content-type, mcp-protocol-version').send());
   app.post('/mcp', async (req, reply) => {
     reply.header('Cache-Control', 'no-store').header('Access-Control-Allow-Origin', '*');
     if (!String(req.headers['content-type'] ?? '').includes('application/json')) return reply.code(415).send(rpcError(null, -32600, 'content_type_must_be_application_json'));
     if (!(await rateLimit(`mcp:${req.ip}`, 60, 60))) return reply.code(429).send(rpcError(null, -32000, 'rate_limited'));
+    let auth: McpAuth = null;
+    const authz = String(req.headers.authorization ?? '');
+    if (authz) {
+      const m = /^Bearer\s+(\S+)$/i.exec(authz);
+      auth = m ? await authenticateAgentToken(m[1]) : null;
+      if (!auth) {
+        return reply.code(401).header('WWW-Authenticate', `Bearer realm="openpride", error="invalid_token", resource_metadata="${base()}/AGENTS.md"`)
+          .send(rpcError(null, -32001, 'invalid_token'));
+      }
+      if (!(await rateLimit(`mcp:t:${auth.tokenId}`, 120, 3600))) return reply.code(429).send(rpcError(null, -32000, 'rate_limited'));
+    }
     const body = req.body as any;
     if (Array.isArray(body)) {
       if (!body.length || body.length > 10) return reply.code(400).send(rpcError(null, -32600, 'invalid_request'));
-      const out = (await Promise.all(body.map(handleRpc))).filter(Boolean);
+      const out = (await Promise.all(body.map((m) => handleRpc(m, auth)))).filter(Boolean);
       return out.length ? reply.send(out) : reply.code(202).send();
     }
-    const out = await handleRpc(body);
+    const out = await handleRpc(body, auth);
     return out ? reply.send(out) : reply.code(202).send();
   });
+
+  /* Member-issued agent tokens. Cookie session + CSRF (enforced globally for /api/ unsafe methods). */
+  const tokenView = (r: any) => ({ id: r.id, label: r.label, prefix: r.prefix, scopes: r.scopes, created_at: r.created_at, expires_at: r.expires_at, last_used_at: r.last_used_at, use_count: r.use_count });
+  app.get('/api/v1/me/agent-tokens', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const rows = await q(`SELECT * FROM agent_tokens WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC`, [u.id]);
+    return { tokens: rows.map(tokenView), tools: memberMcpTools().filter((t) => t.scope !== 'public:read').map((t) => t.name), endpoint: `${base()}/mcp` };
+  });
+  const createBody = z.object({ label: z.string().trim().min(1).max(60), days: z.number().int().min(1).max(90).default(30), consent: z.literal(true) });
+  app.post('/api/v1/me/agent-tokens', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const p = createBody.safeParse(req.body ?? {});
+    if (!p.success) return reply.code(400).send({ error: p.error.issues.some((i) => i.path[0] === 'consent') ? 'consent_required' : 'invalid' });
+    if (!(await rateLimit(`agent-token:${u.id}`, 10, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const active = await one<{ n: number }>(`SELECT count(*)::int AS n FROM agent_tokens WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()`, [u.id]);
+    if ((active?.n ?? 0) >= MAX_ACTIVE_TOKENS) return reply.code(409).send({ error: 'too_many_tokens', max: MAX_ACTIVE_TOKENS });
+    const raw = AGENT_TOKEN_PREFIX + token(32);
+    const row = await one(`INSERT INTO agent_tokens(user_id, label, token_hash, prefix, scopes, expires_at)
+      VALUES ($1,$2,$3,$4,ARRAY['public:read','member:read'], now() + make_interval(days => $5)) RETURNING *`, [u.id, p.data.label, sha256(raw), raw.slice(0, 10), p.data.days]);
+    await pool.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1, 'agent_access', true)`, [u.id]);
+    await audit(u.id, 'agent_token.created', { kind: 'agent_token', id: (row as any).id }, { scopes: ['public:read', 'member:read'], days: p.data.days });
+    reply.header('Cache-Control', 'no-store');
+    return reply.code(201).send({ token: raw, agentToken: tokenView(row), endpoint: `${base()}/mcp` });
+  });
+  app.delete('/api/v1/me/agent-tokens/:id', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as { id: string };
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return reply.code(404).send({ error: 'not_found' });
+    const r = await pool.query(`UPDATE agent_tokens SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`, [id, u.id]);
+    if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
+    await pool.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1, 'agent_access', false)`, [u.id]);
+    await audit(u.id, 'agent_token.revoked', { kind: 'agent_token', id });
+    return { ok: true };
+  });
+}
+
+async function authenticateAgentToken(raw: string): Promise<McpAuth> {
+  if (!raw.startsWith(AGENT_TOKEN_PREFIX) || raw.length > 80) return null;
+  const row = await one<{ id: string; user_id: string; locale: string | null }>(
+    `UPDATE agent_tokens t SET last_used_at = now(), use_count = use_count + 1
+       FROM users u
+      WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > now() AND u.id = t.user_id AND u.suspended_at IS NULL
+        AND 'member:read' = ANY(t.scopes)
+    RETURNING t.id, t.user_id, u.locale`, [sha256(raw)]);
+  return row ? { userId: row.user_id, tokenId: row.id, locale: row.locale ?? 'en' } : null;
 }

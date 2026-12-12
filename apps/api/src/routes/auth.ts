@@ -183,6 +183,7 @@ export function authRoutes(app: FastifyInstance) {
       profile: await one('SELECT id, email, display_name, chosen_name, pronouns, bio, interests, languages, city, locale, visibility, onboarding, notification_prefs, plan, created_at FROM users WHERE id = $1', [id]),
       consents: await q('SELECT kind, granted, created_at FROM consents WHERE user_id = $1', [id]),
       sessions: await q('SELECT user_agent, created_at, last_seen_at, revoked_at FROM sessions WHERE user_id = $1', [id]),
+      agent_tokens: await q('SELECT label, prefix, scopes, created_at, expires_at, last_used_at, use_count, revoked_at FROM agent_tokens WHERE user_id = $1', [id]),
       access_history: await q('SELECT action, created_at FROM access_history WHERE user_id = $1', [id]),
       saved: await q('SELECT kind, ref_id, created_at FROM saved_items WHERE user_id = $1', [id]),
       follows: await q('SELECT target_kind, target_id, created_at FROM follows WHERE user_id = $1', [id]),
