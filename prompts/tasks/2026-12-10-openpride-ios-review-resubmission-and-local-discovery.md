@@ -1,12 +1,12 @@
 # OpenPride iOS resubmission and useful results in every city
 
-STATUS: active
-OWNER: claude-code/fb41a687
-UPDATED: 2026-12-12T02:35:01Z
-DONE: On prod 003ea5dd657f (migration 0033; backup prod-pre-release-20261211120913.dump). Passes 19–21 shipped the server-side page language, the agent discovery pages plus a read-only public /mcp, the WEB-008, LP-004 and LP-005 fixes, and a read-only Google Calendar import. The import uses incremental sync, a full resync after 410, revocation, DST/exception handling and rollback (#204/#205). API suite 214/214.
-NEXT: §4 rollout: a Google Calendar grant, then one verified preview, sync, cancellation and revocation run. Next, the Eventbrite organization token, the Lisbon gate review and Agenda Cultural, OpenParty and OpenMedia contract rechecks, transit licences, member-scope MCP OAuth, and population and commercial rollout.
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-12T07:57:32Z
+DONE: On prod ccd43802df57 (migration 0034; backup prod-pre-release-20261212055127.dump). Pass 22 added member-scope MCP. Members can create read-only agent tokens with explicit consent on the Privacy page. Only token hashes are stored. Tokens expire within 90 days, are capped at 5 per member and can be revoked. Suspended members are refused. Every member tool call is audited. Write, invite and draft tools stay off MCP. Earlier passes shipped Google Calendar import, agent discovery and public MCP.
+NEXT: §4 rollout. First a Google Calendar grant and one verified sync. Then the Eventbrite organization token, the Lisbon gate review with Agenda Cultural, and the contract rechecks against OpenParty #365 and OpenMedia #720. Then the Carris and Metro transit licences, Apple sign-in and notifications, and the population and commercial rollout. Possible later step: OAuth consent in place of pasted tokens for MCP clients.
 BLOCKER: OP-IOS-001 needs physical iPhone/iPad devices. Live Google Calendar and Eventbrite need organizer-authorized grants (none configured).
-REF: https://github.com/open-group-ai/openpride/pull/205
+REF: https://github.com/open-group-ai/openpride/pull/208
 
 ## Requirements and retained context
 
