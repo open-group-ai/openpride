@@ -7,6 +7,7 @@ import { useAction, useQuery } from '../../lib/hooks';
 import { fmtDateTime, fmtRelative } from '../../lib/format';
 import { Async, Empty, Field } from '../../components/ui';
 import { LocaleSelect } from '../../components/Layout';
+import { AgentAccess } from './AgentAccess';
 
 type Session = { id: string; user_agent: string; created_at: string; last_seen_at: string; current: boolean };
 type History = { history: { action: string; created_at: string }[]; consents: { kind: string; granted: boolean; created_at: string }[] };
@@ -100,6 +101,8 @@ export function PrivacyTab() {
           ) : <p className="text-sub">{t('common.none')}</p>}
         </Async>
       </section>
+
+      <AgentAccess />
 
       <section className="card p-5 flex flex-col gap-3">
         <h2 className="text-[18px] font-bold">{t('me.privacy.consents')}</h2>

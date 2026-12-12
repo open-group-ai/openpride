@@ -2,11 +2,11 @@
 
 STATUS: active
 OWNER: claude-code/fb41a687
-UPDATED: 2026-12-11T11:46:55Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: Ship the read-only Google Calendar feed (§4), then hand off.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-10-openpride-ios-review-resubmission-and-local-discovery.md
+UPDATED: 2026-12-12T02:35:01Z
+DONE: On prod 003ea5dd657f (migration 0033; backup prod-pre-release-20261211120913.dump). Passes 19–21 shipped the server-side page language, the agent discovery pages plus a read-only public /mcp, the WEB-008, LP-004 and LP-005 fixes, and a read-only Google Calendar import. The import uses incremental sync, a full resync after 410, revocation, DST/exception handling and rollback (#204/#205). API suite 214/214.
+NEXT: §4 rollout: a Google Calendar grant, then one verified preview, sync, cancellation and revocation run. Next, the Eventbrite organization token, the Lisbon gate review and Agenda Cultural, OpenParty and OpenMedia contract rechecks, transit licences, member-scope MCP OAuth, and population and commercial rollout.
+BLOCKER: OP-IOS-001 needs physical iPhone/iPad devices. Live Google Calendar and Eventbrite need organizer-authorized grants (none configured).
+REF: https://github.com/open-group-ai/openpride/pull/205
 
 ## Requirements and retained context
 
