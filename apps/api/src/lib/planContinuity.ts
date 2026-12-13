@@ -1,5 +1,6 @@
-import { one, pool, q, type Q } from '../db.ts';
-import { notify } from './audit.ts';
+import { one, pool, q, tx, type Q } from '../db.ts';
+import { claimOccurrence } from './occurrenceInbox.ts';
+import { pushForNotification } from './push.ts';
 import { STALE_DAYS } from './partner.ts';
 
 /**
@@ -100,21 +101,46 @@ export async function alternatives(planId: string, itemId: string, limit = 5) {
 
 /** One in-app notice per plan item per unacknowledged change, only for participants who opted in. */
 export async function runPlanChangeAlerts() {
-  const rows = await q<{ user_id: string; plan_id: string; item_id: string; ack: number; event_id: string; title: string; status: string }>(`
-    SELECT s.user_id, i.plan_id, i.id AS item_id, coalesce(i.ack_revision, 1) AS ack, e.id AS event_id, e.title, e.status
-    FROM plan_items i JOIN events e ON e.id = i.ref_id JOIN plans p ON p.id = i.plan_id JOIN plan_alert_subs s ON s.plan_id = i.plan_id
-    JOIN users u ON u.id = s.user_id AND u.suspended_at IS NULL
-    WHERE i.kind = 'event' AND e.revision > coalesce(i.ack_revision, 1) AND e.visibility <> 'private'
-      AND coalesce(e.ends_at, e.starts_at + interval '2 hours') > now() - interval '1 day'
-      AND (s.user_id = p.owner_id OR EXISTS (SELECT 1 FROM plan_members m WHERE m.plan_id = p.id AND m.user_id = s.user_id AND m.status = 'accepted'))
-      AND NOT EXISTS (SELECT 1 FROM alert_deliveries d WHERE d.user_id = s.user_id AND d.kind = 'plan.event_changed' AND d.ref = i.id::text || ':' || coalesce(i.ack_revision, 1))
-    LIMIT 500`);
+  // A cancellation needs its own notice even when an earlier move still awaits acknowledgement.
+  const receipt = `i.id::text || ':' || coalesce(i.ack_revision,1) ||
+    CASE WHEN e.status='cancelled' THEN ':cancelled:' || e.revision ELSE '' END`;
+  const selection = `
+    SELECT s.user_id,i.plan_id,i.id AS item_id,${receipt} AS receipt,
+      e.id AS event_id,e.revision,e.title,e.status
+    FROM plan_items i JOIN events e ON e.id=i.ref_id JOIN plans p ON p.id=i.plan_id
+    JOIN plan_alert_subs s ON s.plan_id=i.plan_id JOIN users u ON u.id=s.user_id
+    WHERE i.kind='event' AND u.suspended_at IS NULL AND e.revision>coalesce(i.ack_revision,1)
+      AND e.visibility='public' AND e.stale_hidden_at IS NULL AND e.status IN ('published','cancelled')
+      AND coalesce(e.ends_at,e.starts_at+interval '2 hours')>now()-interval '1 day'
+      AND (s.user_id=p.owner_id OR EXISTS (SELECT 1 FROM plan_members m WHERE m.plan_id=p.id AND m.user_id=s.user_id AND m.status='accepted'))
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id=s.user_id AND b.blocked_id=e.created_by)
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE b.user_id=e.created_by AND b.blocked_id=s.user_id AND b.kind='block')
+      AND NOT EXISTS (SELECT 1 FROM alert_deliveries d WHERE d.user_id=s.user_id AND d.kind='plan.event_changed'
+        AND d.ref=${receipt})`;
+  const rows = await q(selection + ' ORDER BY i.id,s.user_id LIMIT 500');
   let sent = 0;
-  for (const r of rows) {
-    const claimed = await one(`INSERT INTO alert_deliveries(user_id, kind, ref, items, channels) VALUES ($1,'plan.event_changed',$2,1,'{in_app}') ON CONFLICT DO NOTHING RETURNING 1`, [r.user_id, `${r.item_id}:${r.ack}`]);
-    if (!claimed) continue;
-    await notify(r.user_id, 'plan.event_changed', { planId: r.plan_id, eventId: r.event_id, title: r.title, change: r.status === 'cancelled' ? 'cancelled' : 'changed' });
-    sent++;
+  for (const candidate of rows) {
+    const delivered = await tx(async c => {
+      const r = await one(selection + ' AND i.id=$1 AND s.user_id=$2 FOR UPDATE OF s SKIP LOCKED FOR SHARE OF i,e,u',
+        [candidate.item_id,candidate.user_id], c);
+      if (!r) return false;
+      const claimed = await one(`INSERT INTO alert_deliveries(user_id,kind,ref,items,channels)
+        VALUES ($1,'plan.event_changed',$2,1,'{in_app}') ON CONFLICT DO NOTHING RETURNING 1`,
+        [r.user_id,r.receipt], c);
+      if (!claimed) return false;
+      if (!await claimOccurrence(c, r.user_id, r.event_id, r.revision)) {
+        await c.query(`UPDATE alert_deliveries SET items=0,channels='{}' WHERE user_id=$1 AND kind='plan.event_changed' AND ref=$2`,
+          [r.user_id,r.receipt]);
+        return false;
+      }
+      await c.query(`INSERT INTO notifications(user_id,kind,payload) VALUES ($1,'plan.event_changed',$2)`,
+        [r.user_id,{ planId: r.plan_id, eventId: r.event_id, title: r.title, change: r.status === 'cancelled' ? 'cancelled' : 'changed' }]);
+      return true;
+    });
+    if (delivered) {
+      sent++;
+      pushForNotification(candidate.user_id, 'plan.event_changed');
+    }
   }
   return sent;
 }

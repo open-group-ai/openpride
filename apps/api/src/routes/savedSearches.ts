@@ -109,13 +109,13 @@ export function savedSearchRoutes(app: FastifyInstance) {
       if (next.attend === 'online') next.city = null;
       const bad = shapeError(next.city, next.attend, next.free, next.max_cost);
       if (bad) return { error: bad };
-      const scopeChanged = (['city', 'windowDays', 'category', 'attend', 'free', 'maxCost'] as const).some((k) => has(k));
+      const changed = Object.keys(d).some(k => k !== 'revision');
       const s = (await one<SavedSearchRow>(`UPDATE saved_searches SET city = $3, window_days = $4, category = $5, attend = $6, free = $7, max_cost = $8,
           alerts = coalesce($9, alerts), expires_at = CASE WHEN $10::int IS NULL THEN expires_at ELSE now() + make_interval(days => $10::int) END,
           paused_at = CASE WHEN $11::boolean IS NULL THEN paused_at WHEN $11 THEN coalesce(paused_at, now()) ELSE NULL END,
           revision = revision + CASE WHEN $12 THEN 1 ELSE 0 END, updated_at = now()
         WHERE id = $1 AND user_id = $2 RETURNING *`,
-        [id, u.id, next.city, next.window_days, next.category, next.attend, next.free, next.max_cost, d.alerts ?? null, d.expiresInDays ?? null, d.paused ?? null, scopeChanged], c))!;
+        [id, u.id, next.city, next.window_days, next.category, next.attend, next.free, next.max_cost, d.alerts ?? null, d.expiresInDays ?? null, d.paused ?? null, changed], c))!;
       return { search: s };
     });
     if (!result.search) return reply.code(result.error === 'not_found' ? 404 : result.error === 'search_changed' ? 409 : 400).send({ error: result.error });
@@ -128,7 +128,10 @@ export function savedSearchRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const id = (req.params as any).id;
     // Deliveries cascade with the search.
-    if (isUuid(id)) await q('DELETE FROM saved_searches WHERE id = $1 AND user_id = $2', [id, u.id]);
+    if (isUuid(id)) await tx(async c => {
+      await c.query('DELETE FROM saved_searches WHERE id = $1 AND user_id = $2', [id, u.id]);
+      await c.query(`DELETE FROM notifications WHERE user_id=$1 AND kind='saved_search.match' AND payload->>'searchId'=$2`, [u.id,id]);
+    });
     reply.header('cache-control', 'no-store');
     return { deleted: true };
   });

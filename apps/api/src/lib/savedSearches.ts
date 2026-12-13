@@ -1,3 +1,5 @@
+import { claimOccurrence, hasPlanAlert } from './occurrenceInbox.ts';
+import { inQuietHours, prefsOf } from './activation.ts';
 import { listingFacts } from '@openpride/shared/src/listingFacts.ts';
 import { pool, q, tx, one, type Q } from '../db.ts';
 import { eventWhere, PUBLIC_EVENT_COLS, type EventFilters } from './discovery.ts';
@@ -42,7 +44,7 @@ export async function previewCount(s: SavedSearchRow, c: Q = pool) {
 }
 
 export function publicSearch(s: SavedSearchRow) {
-  const status = s.paused_at ? 'paused' : new Date(s.expires_at) <= new Date() ? 'expired' : s.alerts === 'none' ? 'silent' : 'active';
+  const status = new Date(s.expires_at) <= new Date() ? 'expired' : s.paused_at ? 'paused' : s.alerts === 'none' ? 'silent' : 'active';
   return {
     id: s.id, status, revision: s.revision, alerts: s.alerts, expires_at: s.expires_at, created_at: s.created_at,
     scope: { city: s.city, windowDays: s.window_days, category: s.category, attend: s.attend, free: s.free, maxCost: s.max_cost == null ? null : Number(s.max_cost) },
@@ -85,15 +87,16 @@ export async function deliverSavedSearches(now = new Date()) {
       AND expires_at > now() AND ($1::uuid IS NULL OR id > $1) ORDER BY id LIMIT 200`, [cursor]);
     for (const { id } of batch) {
       delivered += await tx(async c => {
-        const s = await one<SavedSearchRow>(`SELECT s.* FROM saved_searches s JOIN users u ON u.id = s.user_id
+        const s = await one<SavedSearchRow & { notification_prefs: unknown }>(`SELECT s.*,u.notification_prefs FROM saved_searches s JOIN users u ON u.id = s.user_id
           WHERE s.id = $1 AND u.suspended_at IS NULL AND s.paused_at IS NULL AND s.alerts = 'in_app'
-            AND s.expires_at > clock_timestamp() FOR UPDATE OF s SKIP LOCKED`, [id], c);
-        if (!s) return 0;
+            AND s.expires_at > clock_timestamp() FOR SHARE OF u FOR UPDATE OF s SKIP LOCKED`, [id], c);
+        if (!s || inQuietHours(prefsOf(s.notification_prefs), now, s.timezone)) return 0;
         const params: unknown[] = [];
         const where = eligibleSql(s, params, now);
         params.push(s.created_at, s.id);
-        const rows = await q<{ id: string; revision: number; series_followed: boolean; prior: boolean }>(`SELECT e.id, e.revision,
+        const rows = await q<{ id: string; revision: number; series_followed: boolean; plan_alert: boolean; prior: boolean }>(`SELECT e.id, e.revision,
             EXISTS (SELECT 1 FROM series_follows f WHERE f.user_id = $${params.length - 2} AND f.series_id = e.series_id) AS series_followed,
+            ${hasPlanAlert(`$${params.length - 2}`)} AS plan_alert,
             EXISTS (SELECT 1 FROM saved_search_deliveries d WHERE d.search_id = $${params.length} AND d.event_id = e.id AND d.outcome = 'delivered') AS prior
           FROM events e LEFT JOIN organizations o ON o.id = e.org_id
           WHERE ${where} AND COALESCE(e.published_at, e.created_at) >= $${params.length - 1}::timestamptz
@@ -101,10 +104,12 @@ export async function deliverSavedSearches(now = new Date()) {
           ORDER BY e.starts_at, e.id LIMIT 50 FOR SHARE OF e SKIP LOCKED`, params, c);
         let count = 0;
         for (const e of rows) {
+          const skip = e.series_followed ? 'series_follow' : e.plan_alert ? 'plan_alert'
+            : await claimOccurrence(c, s.user_id, e.id, e.revision) ? null : 'overlap';
           const ins = await c.query(`INSERT INTO saved_search_deliveries(delivery_key, search_id, event_id, event_revision, outcome, reason)
             VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (delivery_key) DO NOTHING RETURNING 1`,
-            [`${s.id}:${e.id}:${e.revision}`, s.id, e.id, e.revision, e.series_followed ? 'skipped' : 'delivered', e.series_followed ? 'series_follow' : e.prior ? 'changed' : 'new']);
-          if (ins.rowCount && !e.series_followed) count++;
+            [`${s.id}:${e.id}:${e.revision}`, s.id, e.id, e.revision, skip ? 'skipped' : 'delivered', skip ?? (e.prior ? 'changed' : 'new')]);
+          if (ins.rowCount && !skip) count++;
         }
         if (count) await c.query(`INSERT INTO notifications(user_id, kind, payload) VALUES ($1,'saved_search.match',$2)`, [s.user_id, { searchId: s.id, count }]);
         return count;

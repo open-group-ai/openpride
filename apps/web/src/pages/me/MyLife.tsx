@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Bell, CalendarDays, Download } from 'lucide-react';
 import { del, patch, post, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
@@ -115,18 +115,45 @@ type SavedData = {
 };
 
 /** Private list of followed recurring series. Renders nothing until the member follows one. */
-function FollowingSeries() {
+function SeriesUpdates() {
   const { t, locale } = useApp();
-  const q = useQuery<{ follows: SeriesFollow[]; next_cursor: string | null }>('/me/series-follows');
+  const location = useLocation();
+  const [closed, close] = useState<string | null>(null);
+  const series = location.state?.seriesId;
+  const show = typeof series === 'string' && /^s[0-9a-f]{20}$/.test(series) && closed !== location.key;
+  const q = useQuery<{ dates: Pick<EventItem, 'id' | 'slug' | 'title' | 'status' | 'starts_at' | 'timezone' | 'all_day'>[] }>(
+    show ? `/me/series-follows/${series}/updates` : null);
+  if (!show) return null;
+  return <Section className="!mt-0 mb-8" title={t('me.saved.seriesUpdates')}
+    action={<button className="btn btn-ghost btn-sm" type="button" onClick={() => close(location.key)}>{t('common.close')}</button>}>
+    <Async q={q}>{({ dates }) => dates.length ? <ul className="flex flex-col gap-2">{dates.map(d =>
+      <li key={d.id} className="card p-3">
+        <Link className="link" to={`/events/${d.slug}`}>{d.title} · {d.all_day ? fmtDate(d.starts_at, locale, d.timezone) : fmtDateTime(d.starts_at, locale, d.timezone)}</Link>
+        {d.status === 'cancelled' && <span className="badge badge-danger ml-2">{t('event.cancelled')}</span>}
+      </li>)}</ul> : <p role="status">{t('me.saved.noUpcoming')}</p>}</Async>
+  </Section>;
+}
+
+function FollowingSeries({ onChange }: { onChange: () => void }) {
+  const { t, locale } = useApp();
+  const [pages, setPages] = useState<string[]>([]);
+  const q = useQuery<{ follows: SeriesFollow[]; next_cursor: string | null }>(`/me/series-follows${qs({ cursor: pages.at(-1) })}`);
   const { pending, run } = useAction();
   const follows = q.data?.follows ?? [];
-  if (!follows.length) return null;
+  if (q.loading || q.error) return <Async q={q}>{() => null}</Async>;
+  if (!follows.length && !pages.length) return null;
   const unfollow = async (id: string) => {
-    if (await run(`u:${id}`, () => del(`/me/series-follows/${id}`), t('event.seriesUnfollowed'))) q.setData((d) => d && ({ ...d, follows: d.follows.filter((f) => f.public_id !== id) }));
+    if (await run(`u:${id}`, () => del(`/me/series-follows/${id}`), t('event.seriesUnfollowed'))) {
+      onChange();
+      q.setData((d) => d && ({ ...d, follows: d.follows.filter((f) => f.public_id !== id) }));
+    }
   };
   const mute = async (f: SeriesFollow) => {
     const r = await run(`m:${f.public_id}`, () => patch<{ muted: boolean }>(`/me/series-follows/${f.public_id}`, { muted: !f.muted }));
-    if (r) q.setData((d) => d && ({ ...d, follows: d.follows.map((x) => (x.public_id === f.public_id ? { ...x, muted: r.muted } : x)) }));
+    if (r) {
+      onChange();
+      q.setData((d) => d && ({ ...d, follows: d.follows.map((x) => (x.public_id === f.public_id ? { ...x, muted: r.muted } : x)) }));
+    }
   };
   return (
     <Section className="!mt-0 mb-8" title={t('me.saved.following')}>
@@ -135,22 +162,28 @@ function FollowingSeries() {
         {follows.map((f) => (
           <li key={f.public_id} className="card p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              {f.next ? <Link to={`/events/${f.next.slug}`} className="font-semibold hover:underline">{f.title}</Link> : <span className="font-semibold">{f.title}</span>}
+              {f.next ? <Link to={`/events/${f.next.slug}`} className="font-semibold hover:underline">{f.title}</Link> : <span className="font-semibold">{f.title || t('event.seriesTitle')}</span>}
               {f.muted && <span className="badge ml-2">{t('me.saved.muted')}</span>}
               <p className="text-sub text-[14px]">{f.next ? t('me.saved.nextDate', { date: f.next.all_day ? fmtDate(f.next.starts_at, locale, f.next.timezone) : fmtDateTime(f.next.starts_at, locale, f.next.timezone) }) : t('me.saved.noUpcoming')}</p>
             </div>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               <button type="button" className="btn btn-sm btn-ghost" aria-pressed={f.muted} disabled={pending === `m:${f.public_id}`} onClick={() => mute(f)}>{f.muted ? t('me.saved.unmute') : t('me.saved.mute')}</button>
               <button type="button" className="btn btn-sm btn-ghost text-sub" disabled={pending === `u:${f.public_id}`} onClick={() => unfollow(f.public_id)}>{t('me.saved.unfollow')}</button>
             </div>
           </li>
         ))}
       </ul>
+      <div className="flex flex-wrap gap-2">
+        {pages.length > 0 && <button type="button" disabled={!!pending} className="btn btn-outline btn-sm" onClick={() => setPages(pages.slice(0,-1))}>{t('common.previous')}</button>}
+        {q.data?.next_cursor && <button type="button" disabled={!!pending} className="btn btn-outline btn-sm" onClick={() => setPages([...pages,q.data!.next_cursor!])}>{t('common.next')}</button>}
+      </div>
     </Section>
   );
 }
 
 function Saved() {
+  const location = useLocation();
+  const [dismissed, dismiss] = useState<string>();
   const { t, locale } = useApp();
   const q = useQuery<SavedData>('/me/saved');
   const { pending, run } = useAction();
@@ -166,8 +199,9 @@ function Saved() {
   );
   return (
     <>
+    {dismissed !== location.key && <SeriesUpdates key={location.key} />}
     <SavedSearches />
-    <FollowingSeries />
+    <FollowingSeries onChange={() => dismiss(location.key)} />
     <Async q={q}>
       {(d) => {
         const empty = !d.events.length && !d.organizations.length && !d.news.length && !d.resources.length;
@@ -287,7 +321,7 @@ function Calendar() {
 
 function notificationLink(n: Notification): string | null {
   const p = n.payload ?? {};
-  if (n.kind === 'saved_search.match') return '/me/saved';
+  if (n.kind === 'saved_search.match' || n.kind === 'event.series_update') return '/me/saved';
   if (p.eventId) return `/events/${p.eventId}`;
   if (p.planId) return `/me/plans/${p.planId}`;
   if (n.kind === 'moderation.overdue') return '/admin/moderation';
@@ -349,7 +383,7 @@ function Notifications() {
                   <Bell size={18} className={`mt-1 shrink-0 ${n.read_at ? 'text-sub' : 'text-accent'}`} aria-hidden />
                   <div className="min-w-0 flex-1">
                     {!n.read_at && <span className="sr-only">{t('me.notifications.new')}: </span>}
-                    {link ? <Link to={link} state={n.kind === 'saved_search.match' ? { searchId: n.payload?.searchId } : undefined} className="hover:underline">{text}</Link> : <span>{text}</span>}
+                    {link ? <Link to={link} state={n.kind === 'saved_search.match' ? { searchId: n.payload?.searchId } : n.kind === 'event.series_update' ? { seriesId: n.payload?.seriesId } : undefined} className="hover:underline">{text}</Link> : <span>{text}</span>}
                     <p className="text-[13px] text-sub mt-0.5"><time dateTime={n.created_at}>{fmtRelative(n.created_at, locale)}</time></p>
                   </div>
                 </li>

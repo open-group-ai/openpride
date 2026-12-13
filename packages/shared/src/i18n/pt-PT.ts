@@ -984,7 +984,7 @@ export const pt = {
     "seriesFollowing": "A seguir a série",
     "seriesFollowed": "Estás a seguir esta série. Só tu vês isto.",
     "seriesUnfollowed": "Deixaste de seguir esta série.",
-    "seriesFollowHint": "Seguir é privado. As datas guardadas mantêm-se se deixares de seguir.",
+    "seriesFollowHint": "Recebe avisos privados na aplicação sobre datas novas, alteradas ou canceladas. Podes silenciar ou deixar de seguir em A minha vida. As datas guardadas mantêm-se.",
     "allDay": "Todo o dia",
     "priceUnknown": "Preço não indicado",
     "accessibilityUnknown": "Não indicada pela organização — confirma antes de ires."
@@ -1326,6 +1326,7 @@ export const pt = {
       "news": "Notícias",
       "resources": "Recursos",
       "following": "A seguir",
+      "seriesUpdates": "Atualizações recentes da série",
       "followingHint": "Séries recorrentes que segues. Só tu vês esta lista.",
       "unfollow": "Deixar de seguir",
       "mute": "Silenciar",
@@ -1404,6 +1405,7 @@ export const pt = {
       "emptyFilteredBody": "Experimenta outra categoria ou mostra também as já lidas."
     },
     "notif": {
+      "event_series_update": "Há {n} {n|data nova ou alterada|datas novas ou alteradas} numa série que segues",
       "saved_search_match": "{n} {n|evento novo ou alterado corresponde|eventos novos ou alterados correspondem} a uma das tuas pesquisas guardadas",
       "rsvp_promoted": "Saíste da lista de espera: tens lugar em «{title}».",
       "plan_invited": "{from} convidou-te para o plano «{title}».",

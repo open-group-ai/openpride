@@ -1,3 +1,4 @@
+import { allowedSeriesEvent } from '../lib/occurrenceInbox.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { OWNED_TARGET, isBlockedBy, targetExists } from '../lib/moderation.ts';
@@ -166,8 +167,11 @@ export function memberRoutes(app: FastifyInstance) {
   });
   app.delete('/api/v1/me/series-follows/:publicId', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    // Saved dates are separate records and are kept. Nothing else is queued for series follows.
-    await pool.query(`DELETE FROM series_follows f USING event_series s WHERE s.id = f.series_id AND f.user_id = $1 AND s.public_id = $2`, [u.id, (req.params as any).publicId]);
+    const publicId = (req.params as any).publicId;
+    await tx(async c => {
+      await c.query(`DELETE FROM series_follows f USING event_series s WHERE s.id=f.series_id AND f.user_id=$1 AND s.public_id=$2`, [u.id,publicId]);
+      await c.query(`DELETE FROM notifications WHERE user_id=$1 AND kind='event.series_update' AND payload->>'seriesId'=$2`, [u.id,publicId]);
+    });
     reply.header('cache-control', 'no-store');
     return { following: false };
   });
@@ -230,16 +234,32 @@ export function memberRoutes(app: FastifyInstance) {
     await pool.query('DELETE FROM event_option_choices WHERE user_id = $1 AND event_id = $2', [u.id, id]);
     return { choice: null };
   });
+  // Open the notice against the current private follow and public occurrence, never a stored snapshot.
+  app.get('/api/v1/me/series-follows/:publicId/updates', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    const u = requireUser(req, reply); if (!u) return;
+    const { publicId } = req.params as { publicId: string };
+    const dates = await q(`SELECT e.id,e.slug,e.title,e.status,e.starts_at,e.timezone,e.all_day,
+        max(d.delivered_at) AS updated
+      FROM series_follows f JOIN event_series s ON s.id=f.series_id
+      JOIN events e ON e.series_id=s.id JOIN occurrence_inbox d ON d.event_id=e.id AND d.user_id=f.user_id
+      WHERE f.user_id=$1 AND s.public_id=$2 AND f.alerts='in_app' AND f.muted_at IS NULL
+        AND d.delivered_at>=f.created_at AND e.status IN ('published','cancelled') AND ${allowedSeriesEvent}
+      GROUP BY e.id ORDER BY updated DESC,e.starts_at,e.id LIMIT 50`, [u.id,publicId]);
+    return { dates };
+  });
   app.get('/api/v1/me/series-follows', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const qs = req.query as { cursor?: string; limit?: string };
     const limit = Math.min(Math.max(Number(qs.limit) || 20, 1), 50);
     const cur = qs.cursor ? decodeCursor(qs.cursor) : null;
     if (qs.cursor && !cur) return reply.code(400).send({ error: 'invalid_cursor' });
-    const rows = await q<any>(`SELECT s.public_id, s.title, f.alerts, f.muted_at, f.created_at, f.series_id,
+    const rows = await q<any>(`SELECT s.public_id,
+        CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.series_id=s.id AND e.status IN ('published','cancelled') AND ${allowedSeriesEvent})
+          THEN s.title ELSE '' END AS title, f.alerts, f.muted_at, f.created_at, f.series_id,
         (SELECT json_build_object('slug', e.slug, 'starts_at', e.starts_at, 'timezone', e.timezone, 'all_day', e.all_day, 'city', e.city) FROM events e
-          WHERE e.series_id = s.id AND e.visibility = 'public' AND e.status = 'published' AND e.stale_hidden_at IS NULL AND coalesce(e.ends_at, e.starts_at) >= now()
-          ${isProd ? 'AND e.is_demo = false' : ''} ORDER BY e.starts_at, e.id LIMIT 1) AS next
+          WHERE e.series_id = s.id AND e.status = 'published' AND ${allowedSeriesEvent}
+          ORDER BY e.starts_at, e.id LIMIT 1) AS next
       FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1
         ${cur ? 'AND (f.created_at, f.series_id) < ($2::timestamptz, $3::uuid)' : ''}
       ORDER BY f.created_at DESC, f.series_id DESC LIMIT ${limit + 1}`, cur ? [u.id, cur.t, cur.id] : [u.id]);
