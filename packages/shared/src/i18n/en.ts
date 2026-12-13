@@ -1944,6 +1944,11 @@ export const en: Messages = {
       }
     },
     "repeat": {
+      "preview": "Preview dates",
+      "scope": "Create only checked drafts. Existing dates stay unchanged.",
+      "reserved": "Already scheduled or moved",
+      "invalid": "Invalid local time",
+      "stale": "The schedule changed. Preview it again.",
       "title": "Repeat event",
       "intro": "Creates the next dates as drafts at the same local time (daylight saving included). Publish each one when it is ready.",
       "every": "Repeat",

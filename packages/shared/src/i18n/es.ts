@@ -1944,6 +1944,11 @@ export const es: Messages = {
       }
     },
     "repeat": {
+      "preview": "Ver fechas",
+      "scope": "Crear solo los borradores marcados. Las fechas existentes se mantienen.",
+      "reserved": "Ya programada o cambiada",
+      "invalid": "Hora local no válida",
+      "stale": "El calendario ha cambiado. Vuelve a consultar las fechas.",
       "title": "Repetir evento",
       "intro": "Crea las próximas fechas como borradores a la misma hora local (incluido el cambio de hora). Publica cada una cuando esté lista.",
       "every": "Repetir",

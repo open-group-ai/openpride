@@ -773,6 +773,9 @@ function Repeat({ data, reload }: { data: Manage; reload: () => void }) {
   const [interval, setIv] = useState<'weekly' | 'biweekly' | 'monthly'>('weekly');
   const [count, setCount] = useState('4');
   const [busy, setBusy] = useState(false);
+  type Preview = { digest: string; timezone: string; slots: { n: number; starts_at: string; existing: boolean; invalid: boolean }[] };
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [exclude, setExclude] = useState<number[]>([]);
   const tz = data.event.timezone || browserTz();
   const series = data.series ?? [];
   return (
@@ -792,18 +795,40 @@ function Repeat({ data, reload }: { data: Manage; reload: () => void }) {
       <form className="card p-4 flex flex-wrap items-end gap-3" onSubmit={async (ev) => {
         ev.preventDefault(); setBusy(true);
         try {
-          const r = await post<{ created: unknown[]; skipped: number }>(`/organize/events/${data.event.id}/repeat`, { interval, count: Number(count) });
+          const path = `/organize/events/${data.event.id}/repeat`;
+          const body = { interval, count: Number(count) };
+          if (!preview) {
+            setExclude([]);
+            setPreview(await post<Preview>(path, { ...body, preview: true }));
+            return;
+          }
+          const r = await post<{ created: unknown[]; skipped: number }>(path, { ...body, digest: preview.digest, exclude });
+          setPreview(null);
           toast(t('organize.repeat.done', { n: r.created.length }) + (r.skipped ? ` ${t('organize.repeat.skipped', { n: r.skipped })}` : ''));
           reload();
-        } catch (e) { toast(errorText(e), 'error'); } finally { setBusy(false); }
+        } catch (e) {
+          setPreview(null);
+          toast(e instanceof ApiError && e.code === 'stale_preview' ? t('organize.repeat.stale') : errorText(e), 'error');
+        } finally { setBusy(false); }
       }}>
         <Field label={t('organize.repeat.every')}>{(p) => (
-          <select {...p} className="input" value={interval} onChange={(e) => setIv(e.target.value as typeof interval)}>
+          <select {...p} className="input" value={interval} disabled={busy} onChange={(e) => { setPreview(null); setIv(e.target.value as typeof interval); }}>
             {(['weekly', 'biweekly', 'monthly'] as const).map((k) => <option key={k} value={k}>{t(`organize.repeat.${k}`)}</option>)}
           </select>)}
         </Field>
-        <Field label={t('organize.repeat.count')}>{(p) => <input {...p} type="number" min={1} max={12} className="input w-24" value={count} onChange={(e) => setCount(e.target.value)} />}</Field>
-        <button type="submit" className="btn btn-outline" disabled={busy}>{t('organize.repeat.create')}</button>
+        <Field label={t('organize.repeat.count')}>{(p) => <input {...p} type="number" min={1} max={12} className="input w-24" value={count} disabled={busy} onChange={(e) => { setPreview(null); setCount(e.target.value); }} />}</Field>
+        {preview && <fieldset className="w-full min-w-0" disabled={busy}>
+          <legend>{t('organize.repeat.scope')} · {preview.timezone}</legend>
+          {preview.slots.map(x => <label key={x.n} className="flex items-center gap-2 py-3">
+            <input type="checkbox" disabled={x.existing || x.invalid} checked={!x.existing && !x.invalid && !exclude.includes(x.n)}
+              onChange={e => setExclude(e.target.checked ? exclude.filter(n => n !== x.n) : [...exclude, x.n])} />
+            {fmtDateTime(x.starts_at, locale, preview.timezone)}
+            {x.existing ? t('organize.repeat.reserved') : x.invalid ? t('organize.repeat.invalid') : ''}
+          </label>)}
+        </fieldset>}
+        <button type="submit" className="btn btn-outline" disabled={busy || !!preview?.slots.every(x => x.existing || x.invalid || exclude.includes(x.n))}>
+          {t(preview ? 'organize.repeat.create' : 'organize.repeat.preview')}
+        </button>
       </form>
     </Section>
   );
@@ -845,7 +870,7 @@ function ManageEvent({ id }: { id: string }) {
       <EventForm key={`${e.id}-${e.updated_at}`} initial={initial} eventId={e.id} onSaved={reload} />
       {e.source_kind === 'organizer' && <AttendEditor eventId={e.id} timezone={e.timezone} laterDates={(data.series ?? []).filter((x) => x.starts_at > e.starts_at && x.status !== 'cancelled').length} />}
       {e.source_kind === 'organizer' && <PracticalEditor eventId={e.id} legacyTags={e.accessibility ?? []} onSaved={reload} />}
-      {e.status !== 'cancelled' && e.source_kind === 'organizer' && <Repeat data={data} reload={reload} />}
+      {e.status !== 'cancelled' && e.source_kind === 'organizer' && <Repeat key={e.id} data={data} reload={reload} />}
       <Roles data={data} reload={reload} />
       <Attendees data={data} />
       <Social data={data} reload={reload} />

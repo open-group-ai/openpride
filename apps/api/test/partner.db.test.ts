@@ -81,4 +81,18 @@ test('overview: measured numbers, next actions by urgency, least-privilege audit
   r = await call('GET', `/api/v1/orgs/${org}/audit`, owner); assert.equal(r.statusCode, 200);
   const a = r.json().entries; assert.ok(a.some((x: any) => x.action === 'event.repeated' && x.event_title === 'Partner picnic'));
   assert.ok(a.every((x: any) => !('meta' in x)));
+
+  const path = `/api/v1/organize/events/${ev.id}/repeat`;
+  const schedule = { interval: 'weekly', count: 4 };
+  const preview = async () => (await call('POST', path, editor, { ...schedule, preview: true })).json();
+  await pool.query(`UPDATE events SET starts_at=starts_at+interval '1 day', ends_at=ends_at+interval '1 day'
+    WHERE series_id=$1 AND id<>$1 AND starts_at<'2027-04-01'`, [ev.id]);
+  const before = await preview();
+  assert.deepEqual(before.slots.map((x: any) => x.existing), [true, true, false, false]);
+  await pool.query('UPDATE events SET capacity=101 WHERE id=$1', [ev.id]);
+  assert.equal((await call('POST', path, editor, { ...schedule, digest: before.digest })).statusCode, 409);
+  const fresh = await preview();
+  const confirmed = await call('POST', path, editor, { ...schedule, digest: fresh.digest, exclude: [3] });
+  assert.deepEqual(confirmed.json().created.map((x: any) => x.starts_at), [fresh.slots[3].starts_at]);
+  assert.deepEqual((await preview()).slots.map((x: any) => x.existing), [true, true, false, true]);
 });
