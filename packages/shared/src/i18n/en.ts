@@ -7,7 +7,7 @@ export const en: Messages = {
     "title": "Submit a calendar",
     "intro": "Verified team owners and admins can propose a public iCalendar feed for daily review. Use public HTTPS links with no tokens or query strings. Staff check rights and preview dates before publishing.",
     "login": "Sign in to submit",
-    "team": "Organization",
+    "team": "Organisation",
     "city": "City covered by the license",
     "name": "Calendar name",
     "feed": "Public iCalendar URL (up to 1 MB)",
@@ -17,7 +17,7 @@ export const en: Messages = {
     "until": "Rights valid through (UTC)",
     "withdrawal": "Public contact for withdrawal (URL)",
     "permission": "I have permission to republish titles, start and end times, venues and public event links. This feed contains only public events.",
-    "unverified": "This organization needs verification before it can submit a calendar.",
+    "unverified": "This organisation needs verification before it can submit a calendar.",
     "enabled": "Active",
     "inactive": "Awaiting review or paused",
     "expired": "Rights expired",
@@ -116,7 +116,7 @@ export const en: Messages = {
     "notificationsUnread": "Notifications: {n} unread",
     "account": "Account menu",
     "profile": "Profile",
-    "organize": "Organizer Studio",
+    "organize": "Organiser Studio",
     "admin": "Administration",
     "settings": "Settings and privacy",
     "signOut": "Sign out",
@@ -262,8 +262,8 @@ export const en: Messages = {
     "already_confirmed": "These actions have already been confirmed.",
     "ai_unavailable": "The AI assistant isn't available right now. Please fill in the form manually.",
     "provider_not_configured": "This provider isn't connected on this environment yet.",
-    "organization_unknown": "The source link doesn't identify an Eventbrite organization.",
-    "provider_auth": "The provider refused access. The connection is paused until an organizer re-authorizes.",
+    "organization_unknown": "The source link doesn't identify an Eventbrite organisation.",
+    "provider_auth": "The provider refused access. The connection is paused until an organiser re-authorizes.",
     "provider_rate_limited": "The provider asked us to wait. Try again shortly.",
     "agenda_incomplete": "AgendaLX stopped before the last page. No preview was saved. Check the source and retry.",
     "fetch_failed": "We couldn't read that link.",
@@ -316,9 +316,9 @@ export const en: Messages = {
     "slots_below_filled": "You can't have fewer spots than people signed up.",
     "shift_end_before_start": "The shift must end after it starts.",
     "group_restricted": "This group was restricted by moderators. Posting is turned off.",
-    "owner_only": "Only the organization owner can manage admins.",
+    "owner_only": "Only the organisation owner can manage admins.",
     "cannot_change_owner": "The owner’s role can’t be changed.",
-    "not_in_org": "One of the events no longer belongs to this organization or is not published.",
+    "not_in_org": "One of the events no longer belongs to this organisation or is not published.",
     "changed_since": "The listing was edited after this change, so it cannot be undone automatically.",
     "already_undone": "This change was already undone.",
     "confirmation_expired": "This offer has expired. Please replan.",
@@ -717,7 +717,7 @@ export const en: Messages = {
     "forYouHint": "Based on what you chose to follow.",
     "forYouEmpty": "Nothing in the next two weeks for what you follow. Try following more topics or a city.",
     "why": {
-      "org": "Organization you follow",
+      "org": "Organisation you follow",
       "city": "In {city}",
       "category": "You follow {topic}",
       "accessible": "Confirmed accessibility"
@@ -780,7 +780,7 @@ export const en: Messages = {
       "dates": "on your dates ({tz})",
       "window": "start between {from} and {to}, local time",
       "budget": "free or up to €{n}",
-      "accessible": "the organizer stated accessibility",
+      "accessible": "the organiser stated accessibility",
       "unknowns": "Anything the source does not state is shown as unknown."
     },
     "chip": {
@@ -1010,7 +1010,7 @@ export const en: Messages = {
     "noDiscussion": "No messages yet. Be the first to ask.",
     "volunteerCap": "You can sign up for up to {n} {n|shift|shifts} at this event. Overlapping shifts are not allowed.",
     "volunteerNoOverlap": "Overlapping shifts are not allowed.",
-    "staleUnlisted": "Its source hasn't confirmed this event for a while, so it no longer appears in listings. Check the details with the organizer before you go.",
+    "staleUnlisted": "Its source hasn't confirmed this event for a while, so it no longer appears in listings. Check the details with the organiser before you go.",
     "alsoListedBy": "Also listed by",
     "checkPrice": "Check price",
     "zoneUnknown": "Confirm the time zone with the host before choosing a date.",
@@ -1046,7 +1046,7 @@ export const en: Messages = {
     "seriesFollowHint": "Get private in-app updates about new, moved or cancelled dates. Mute or stop following in My life. Saved dates stay in your plan.",
     "allDay": "All day",
     "priceUnknown": "Price not stated",
-    "accessibilityUnknown": "Not stated by the organizer — check before you go."
+    "accessibilityUnknown": "Not stated by the organiser — check before you go."
   },
   "orgs": {
     "title": "Organisations",
@@ -1487,7 +1487,7 @@ export const en: Messages = {
       "volunteer_message": "Volunteers at “{title}”: {body}",
       "volunteer_shift_changed": "The time of your shift at “{title}” changed.",
       "source_changes_pending": "Source “{title}” has {n} {n|change|changes} waiting for review. Open Admin › City launch to preview and import.",
-      "org_invited": "You were invited to the “{title}” team as {role}. Accept or decline in Organize.",
+      "org_invited": "You were invited to the “{title}” team as {role}. Accept or decline in Organise.",
       "org_invite_accepted": "{from} accepted your invitation and joined the team as {role}.",
       "moderation_overdue": "{n} {n|report is|reports are} past the review deadline. Open Admin › Moderation.",
       "plan_decision_confirmed": "Your group plan was confirmed. Open the plan to see it.",
@@ -1537,7 +1537,7 @@ export const en: Messages = {
       "digestPreview": "If the digest went out now it would have {n} {n|event|events}.",
       "digestEmpty": "If nothing matches what you follow, we send nothing.",
       "follows": "What I follow",
-      "followsNone": "You do not follow any cities, topics or organizations yet.",
+      "followsNone": "You do not follow any cities, topics or organisations yet.",
       "unfollow": "Unfollow {name}"
     },
     "privacy": {
@@ -2293,7 +2293,7 @@ export const en: Messages = {
       "entity": {
         "place": "Place",
         "event": "Event",
-        "organization": "Organization",
+        "organization": "Organisation",
         "resource": "Resource",
         "city": "City"
       },
@@ -2305,7 +2305,7 @@ export const en: Messages = {
       "acceptHint": "Record what you checked and what you will fix.",
       "resolutionLabel": "Resolution",
       "resolved": "Correction resolved.",
-      "organizerNote": "The organizer disputes this: {note}"
+      "organizerNote": "The organiser disputes this: {note}"
     },
     "places": {
       "create": "New place",
@@ -2460,11 +2460,11 @@ export const en: Messages = {
         "mergeHint": "Repeats from another source are not created again: they are linked to the existing event and their source is kept.",
         "rowsLabel": "Preview records",
         "agendalx": "Agenda Cultural de Lisboa (JSON)",
-        "eventbrite": "Eventbrite organization (read-only)",
+        "eventbrite": "Eventbrite organisation (read-only)",
         "googleCalendar": "Google Calendar (read-only, selected calendar)",
-        "googleCalendarHint": "Reads only this selected organizer calendar through a read-only grant. Only changes since the last committed sync are shown; private and confidential events, attendees and meeting links are never read.",
+        "googleCalendarHint": "Reads only this selected organiser calendar through a read-only grant. Only changes since the last committed sync are shown; private and confidential events, attendees and meeting links are never read.",
         "noChanges": "No changes since the last committed sync.",
-        "eventbriteHint": "Reads the organization's public listings through the authorized Eventbrite API. Unlisted, private or invite-only events are never staged."
+        "eventbriteHint": "Reads the organisation's public listings through the authorized Eventbrite API. Unlisted, private or invite-only events are never staged."
       },
       "s": {
         "name": "Name",
@@ -2594,7 +2594,7 @@ export const en: Messages = {
         "city": "City",
         "place": "Place",
         "event": "Event",
-        "organization": "Organization",
+        "organization": "Organisation",
         "resource": "Resource"
       },
       "job": {
@@ -2645,7 +2645,7 @@ export const en: Messages = {
       "sec": {
         "zeroResult": "Zero-result recovery",
         "watches": "Watches and alerts",
-        "organizer": "Organizer time to publication",
+        "organizer": "Organiser time to publication",
         "funnel": "Discovery → detail → plan",
         "plans": "Confirmed plan actions",
         "corrections": "Listing corrections",
@@ -2657,7 +2657,7 @@ export const en: Messages = {
       "note": {
         "zeroResult": "Counted from consented analytics only (DNT/GPC excluded). The rate is hidden below {k} empty searches.",
         "watches": "Saved searches by real members. Kept means not paused or deleted; read means the alert was opened in the app. Hidden below {k}.",
-        "organizer": "From draft to publication for events organizers created themselves (imports excluded). Hidden below {k} events.",
+        "organizer": "From draft to publication for events organisers created themselves (imports excluded). Hidden below {k} events.",
         "funnel": "Views come from consented analytics only (DNT/GPC and non-consenting members excluded); plan adds are real-account rows, so ratios are indicative.",
         "cost": "Cost is reported in gateway calls and tokens; the gateway owns pricing."
       }
@@ -3253,7 +3253,7 @@ export const en: Messages = {
     },
     "desc": {
       "series_date": "Choose a date from a series and save it to your plan after confirmation.",
-      "decide_plan": "Summarizes a plan’s group decision from totals only and lets the organizer confirm one option after reviewing it. Works without AI.",
+      "decide_plan": "Summarizes a plan’s group decision from totals only and lets the organiser confirm one option after reviewing it. Works without AI.",
       "save_link": "Share or paste an event link. It is cleaned, matched to a verified event or read into a draft, and saved to a plan only after you confirm. Dates are never changed.",
       "plan_weekend": "An itinerary of published events and places with no overlaps and a known minimum cost. You confirm to save it as a private plan.",
       "plan_with_friends": "Prepares a shared plan and an expiring invite link. You confirm before the plan and link are created.",
@@ -3389,7 +3389,7 @@ export const en: Messages = {
     "ruleBased": "Extracted with simple rules (AI not configured). Check every field.",
     "duplicates": "{n} possible {n|duplicate|duplicates}",
     "neverPublish": "Drafts are never published automatically.",
-    "openForm": "Open this draft in the organizer form",
+    "openForm": "Open this draft in the organiser form",
     "disclosure": "Sponsored or partnership content must be labelled as such.",
     "capKey": {
       "campaigns": "Campaigns",
@@ -3532,13 +3532,13 @@ export const en: Messages = {
     "topics": "Topics to follow",
     "topicsHint": "Used for recommendations and for the digest, if you turn it on.",
     "access": "Accessibility",
-    "accessHint": "We prioritise events where the organizer confirmed these features.",
+    "accessHint": "We prioritise events where the organiser confirmed these features.",
     "role": "How will you use OpenPride? (optional)",
     "roleHint": "Only changes what we show first. It grants no permissions.",
     "roles": {
       "member": "Discover and take part",
-      "organizer": "Organize events",
-      "organization": "Represent an organization or venue",
+      "organizer": "Organise events",
+      "organization": "Represent an organisation or venue",
       "creator": "Create content",
       "visitor": "I am visiting"
     },
@@ -3550,7 +3550,7 @@ export const en: Messages = {
   },
   "digest": {
     "subject": "OpenPride: {n} upcoming {n|event|events} you follow",
-    "intro": "Upcoming events from the cities, topics and organizations you follow:",
+    "intro": "Upcoming events from the cities, topics and organisations you follow:",
     "why": "You get this because you turned on the digest. Change what you follow or how often:",
     "unsubscribe": "Unsubscribe from the digest:"
   },
@@ -3612,8 +3612,8 @@ export const en: Messages = {
       "user": "Member"
     },
     "audit": {
-      "org_created": "created the organization",
-      "org_updated": "updated the organization",
+      "org_created": "created the organisation",
+      "org_updated": "updated the organisation",
       "org_member_set": "changed a team role",
       "org_member_removed": "removed a team member",
       "org_claim_submitted": "submitted a claim",
@@ -3702,9 +3702,9 @@ export const en: Messages = {
   },
   "capture": {
     "organize": {
-      "title": "Do you organize this event?",
+      "title": "Do you organise this event?",
       "body": "Start a public draft from this link. Only the event details and the link are used — never your notes. You review every field, see possible duplicates, and publish only when you choose.",
-      "cta": "Start an organizer draft"
+      "cta": "Start an organiser draft"
     },
     "eyebrow": "Save from a link",
     "title": "Save an event you found",
@@ -3721,7 +3721,7 @@ export const en: Messages = {
     "signInToSave": "Sign in to save this event to a private plan.",
     "privacy": "The link stays private to your account and expires in 14 days. We never read your history, cookies or other pages.",
     "matched": "Verified OpenPride event",
-    "cancelled": "The organizer marked this event as cancelled.",
+    "cancelled": "The organiser marked this event as cancelled.",
     "verified": "Source verified {date}",
     "openEvent": "View event",
     "recent": "Recently saved links",

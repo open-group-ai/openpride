@@ -116,6 +116,8 @@ export async function listPlaces(f: { cityId?: string; kind?: string; neighborho
 
 export function publicPlace(r: any) {
   const { source_provider, source_id, canonical_url, source_attribution, data_license, trust_status, verified_at, last_checked_at, next_review_at, ...rest } = r;
+  // Older demo fixtures embedded a slug in the address. The joined name is shown separately.
+  if (r.is_demo && r.neighborhood && r.neighborhood_slug && r.address === `Demo address, ${r.neighborhood_slug}`) rest.address = 'Demo address';
   return { ...rest, provenance: provenanceOf('place', r) };
 }
 

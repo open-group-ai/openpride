@@ -388,3 +388,19 @@ test('a euro ceiling excludes a stated price in another currency, even on a lega
     assert.deepEqual(r.json().events, []);
   }
 });
+
+test('RSVP replies include the counts after joining, repeating, promotion and cancellation', { skip }, async () => {
+  const owner = await mkUser(), first = await mkUser(), second = await mkUser();
+  const id = await mkEvent(owner.id, 'Capacity', new Date(Date.now() + 86400000).toISOString(), null);
+  await pool.query('UPDATE events SET capacity = 1 WHERE id = $1', [id]);
+  async function change(user: typeof first, status: string) {
+    const r = await call('POST', `/api/v1/events/${id}/rsvp`, user, { status });
+    assert.equal(r.statusCode, 200);
+    return r.json();
+  }
+  assert.deepEqual(await change(first, 'going'), { status: 'going', going_count: 1, waitlist: 0 });
+  assert.deepEqual(await change(first, 'going'), { status: 'going', going_count: 1, waitlist: 0 });
+  assert.deepEqual(await change(second, 'going'), { status: 'waitlist', going_count: 1, waitlist: 1 });
+  assert.deepEqual(await change(first, 'cancelled'), { status: 'cancelled', going_count: 1, waitlist: 0 });
+  assert.deepEqual(await change(second, 'cancelled'), { status: 'cancelled', going_count: 0, waitlist: 0 });
+});
