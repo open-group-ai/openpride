@@ -13,6 +13,7 @@ import { NoteDialog, Table } from './panels';
 type Criterion = { key: string; value: number; required: number; pass: boolean };
 type Readiness = { city: { slug: string; name: string; launchStatus: string; isDemo: boolean }; ready: boolean; launchable: boolean; criteria: Criterion[]; breakdown: { events: { upcoming30d: number; series30d?: number; organizers30d?: number } }; missingCategories: string[]; computedAt: string };
 type Source = {
+  rights_until: string | null; withdrawal_url: string; live_rights: boolean; geography: string; allowed_fields: string[]; attribution: string;
   id: string; city_slug: string | null; name: string; kind: string; owner: string; canonical_url: string; license: string; license_url: string | null;
   terms_reviewed_at: string | null; refresh_policy: string; enabled: boolean; disabled_reason: string | null; health: string; last_success_at: string | null;
   last_refresh_at?: string | null; last_refresh?: { ok: boolean; error?: string; confirmed?: number; pending?: { create: number; update: number; duplicate: number } } | null;
@@ -112,6 +113,7 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
                 <div className="min-w-0">
                   <a href={s.canonical_url} target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline break-words">{s.name}</a>
                   <p className="text-sub text-[13px] break-words">{t(`admin.launch.kinds.${s.kind}`)} · {s.owner}{s.city_slug ? '' : ` · ${t('admin.launch.s.national')}`}</p>
+                  {s.rights_until && <p className="text-sm break-words">{s.geography} · {s.allowed_fields.join(', ')} · {t('proposal.attribution')} {s.attribution} · {t('proposal.until')} {s.rights_until} · <a className="link" href={s.withdrawal_url} rel="noreferrer">{t('proposal.withdrawal')}</a></p>}
                   <p className="text-[13px] mt-1 flex flex-wrap items-center gap-2">
                     <span>{t('admin.launch.s.license')}: {s.license_url ? <a href={s.license_url} target="_blank" rel="noopener noreferrer" className="hover:underline">{s.license || '—'}</a> : (s.license || '—')}</span>
                     {s.terms_reviewed_at
@@ -130,11 +132,11 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
                   )}
                 </div>
                 {canEdit && <div className="flex flex-wrap gap-2 shrink-0">
-                  {s.city_slug && s.enabled && <button type="button" className="btn btn-sm btn-primary" onClick={() => setImp(s)}>{t('admin.launch.imp.open')}</button>}
-                  {!s.terms_reviewed_at && <button type="button" className="btn btn-sm btn-outline" onClick={() => s.license ? setReview(s) : toast(t('admin.launch.s.needLicense'), 'error')}>{t('admin.launch.s.review')}</button>}
+                  {s.city_slug && s.enabled && s.live_rights && <button type="button" className="btn btn-sm btn-primary" onClick={() => setImp(s)}>{t('admin.launch.imp.open')}</button>}
+                  {s.live_rights && !s.terms_reviewed_at && <button type="button" className="btn btn-sm btn-outline" onClick={() => s.license ? setReview(s) : toast(t('admin.launch.s.needLicense'), 'error')}>{t('admin.launch.s.review')}</button>}
                   {s.enabled
                     ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOff(s)}>{t('admin.launch.s.disable')}</button>
-                    : <button type="button" className="btn btn-sm btn-ghost" onClick={async () => {
+                    : <button disabled={!!s.rights_until && (!s.terms_reviewed_at || !s.live_rights)} type="button" className="btn btn-sm btn-ghost" onClick={async () => {
                         try { await patch(`/admin/sources/${s.id}`, { enabled: true }); done(t('admin.launch.s.saved')); } catch (e) { toast(humanErr(e, t, errorText), 'error'); }
                       }}>{t('admin.launch.s.enable')}</button>}
                 </div>}
@@ -171,9 +173,9 @@ const PROVIDER_KINDS: ImpKind[] = ['eventbrite', 'google_calendar'];
 function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, locale, toast, errorText } = useApp();
   const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);
-  const [kind, setKind] = useState<ImpKind>(src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : /calendar\.google\.com|@group\.calendar\.google\.com$/.test(src.canonical_url ?? '') ? 'google_calendar' : 'ics');
+  const [kind, setKind] = useState<ImpKind>(src.rights_until ? 'ics' : src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : /calendar\.google\.com|@group\.calendar\.google\.com$/.test(src.canonical_url ?? '') ? 'google_calendar' : 'ics');
   const [text, setText] = useState('');
-  const [fetchUrl, setFetchUrl] = useState(false);
+  const [fetchUrl, setFetchUrl] = useState(!!src.rights_until);
   const [category, setCategory] = useState('community');
   const [preview, setPreview] = useState<{ batch: Batch; termsReviewed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -206,12 +208,12 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
       {!preview ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('admin.launch.imp.format')}>{(p) => (
-            <select {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option><option value="google_calendar">{t('admin.launch.imp.googleCalendar')}</option></select>)}</Field>
+            <select disabled={!!src.rights_until} {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option><option value="google_calendar">{t('admin.launch.imp.googleCalendar')}</option></select>)}</Field>
           <Field label={t('admin.launch.imp.category')}>{(p) => (
             <select {...p} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
               {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</select>)}</Field>
           {kind === 'google_calendar' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.googleCalendarHint')}</p> : kind === 'eventbrite' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.eventbriteHint')}</p> : <>
-          <label className="check sm:col-span-2"><input type="checkbox" checked={fetchUrl} onChange={(e) => setFetchUrl(e.target.checked)} /> <span className="min-w-0 break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</span></label>
+          <label className="check sm:col-span-2"><input disabled={!!src.rights_until} type="checkbox" checked={fetchUrl} onChange={(e) => setFetchUrl(e.target.checked)} /> <span className="min-w-0 break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</span></label>
           {!fetchUrl && <div className="sm:col-span-2"><Field label={t('admin.launch.imp.paste')} hint={t('admin.launch.imp.pasteHint')}>{(p) => (
             <textarea {...p} className="input font-mono text-[13px]" rows={8} maxLength={900000} value={text} onChange={(e) => setText(e.target.value)} />)}</Field></div>}
           </>}

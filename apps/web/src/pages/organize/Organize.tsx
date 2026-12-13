@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { CalendarProposal } from './CalendarProposal';
+import { Link, useSearchParams } from 'react-router';
 import { Building2, CalendarPlus, MailOpen, Plus } from 'lucide-react';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
@@ -53,6 +54,7 @@ function OrganizeHome() {
           <Link to="/organize/events/new" className="btn btn-primary"><CalendarPlus size={18} aria-hidden />{t('organize.newEvent')}</Link>
           <Link to="/organize/orgs/new" className="btn btn-outline"><Plus size={18} aria-hidden />{t('organize.newOrg')}</Link>
         </>} />
+      <Link to="/organize?calendar=1" className="link inline-block mb-4">{t('proposal.title')}</Link>
       <TeamInvites onJoined={() => { setTab('orgs'); orgs.reload(); }} />
       <Tabs label={t('organize.title')} value={tab} onChange={setTab} items={[{ id: 'events', label: t('organize.myEvents') }, { id: 'orgs', label: t('organize.myOrgs') }]} />
       <div className="mt-5">
@@ -110,5 +112,7 @@ function OrganizeHome() {
 }
 
 export default function Organize() {
+  const [params] = useSearchParams();
+  if (params.get('calendar') === '1') return <CalendarProposal />;
   return <RequireAuth><OrganizeHome /></RequireAuth>;
 }

@@ -3,6 +3,29 @@
 import type { Messages } from './core.ts';
 
 export const en: Messages = {
+  "proposal": {
+    "title": "Submit a calendar",
+    "intro": "Verified team owners and admins can propose a public iCalendar feed for daily review. Use public HTTPS links with no tokens or query strings. Staff check rights and preview dates before publishing.",
+    "login": "Sign in to submit",
+    "team": "Organization",
+    "city": "City covered by the license",
+    "name": "Calendar name",
+    "feed": "Public iCalendar URL (up to 1 MB)",
+    "license": "Republication terms",
+    "evidence": "Public proof of permission (URL)",
+    "attribution": "Publisher credit",
+    "until": "Rights valid through (UTC)",
+    "withdrawal": "Public contact for withdrawal (URL)",
+    "permission": "I have permission to republish titles, start and end times, venues and public event links. This feed contains only public events.",
+    "unverified": "This organization needs verification before it can submit a calendar.",
+    "enabled": "Active",
+    "inactive": "Awaiting review or paused",
+    "expired": "Rights expired",
+    "withdrawn": "Calendar withdrawn",
+    "withdraw": "Withdraw",
+    "confirm": "Permanently withdraw this calendar and stop its updates? This can hide upcoming dates.",
+    "sent": "Submitted for staff review. Reference"
+  },
   "app": {
     "name": "OpenPride",
     "tagline": "LGBTQ+ community, events and support — with a concierge that never makes things up."

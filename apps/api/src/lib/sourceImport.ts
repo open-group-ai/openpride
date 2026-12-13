@@ -1,3 +1,4 @@
+import { type FeedFetcher, fetchPublicCalendar, liveRights } from './publicCalendar.ts';
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { EVENT_CATEGORIES, classifyLink, findPrivateAccess, isPublicLink } from '@openpride/shared';
@@ -663,6 +664,8 @@ export const STALE_HIDE_DAYS = 28;
  * link with its freshness marked. It is relisted as soon as an enabled source confirms it again. Nothing is deleted.
  */
 export async function staleSweep() {
+  await pool.query(`UPDATE graph_sources s SET enabled=false, calendar_etag=NULL, updated_at=now(),
+    disabled_reason='Calendar rights inactive' WHERE s.enabled AND NOT ${liveRights}`);
   const confirmedElsewhere = `EXISTS (SELECT 1 FROM event_source_links l JOIN graph_sources s2 ON s2.id = l.graph_source_id
       WHERE l.event_id = e.id AND s2.enabled AND l.last_seen_at > now() - make_interval(days => ${STALE_HIDE_DAYS}))`;
   const hidden = await pool.query(`UPDATE events e SET visibility = 'unlisted', stale_hidden_at = now() FROM graph_sources s
@@ -686,7 +689,6 @@ export async function recentBatches(sourceId: string) {
 }
 
 /* ------------------------------ scheduled refresh ------------------------------ */
-type Fetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string } | null>;
 const REFRESH_DUE = `coalesce(s.last_refresh_at, '-infinity'::timestamptz) < now() - make_interval(days => CASE s.refresh_policy WHEN 'daily' THEN 1 WHEN 'weekly' THEN 7 ELSE 30 END)`;
 
 /**
@@ -695,45 +697,61 @@ const REFRESH_DUE = `coalesce(s.last_refresh_at, '-infinity'::timestamptz) < now
  * lists unchanged are confirmed (freshness, stale relist). New, changed and duplicate records are never published
  * automatically: they are counted and human admins are told a reviewed import is waiting.
  */
-export async function scheduledRefresh(fetcher: Fetcher = safeGetText, limit = 10) {
-  const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.last_refresh, c.timezone AS city_tz,
+export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit = 10) {
+  const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.last_refresh, s.calendar_etag, s.updated_at::text AS version, c.timezone AS city_tz,
       (SELECT b.input_kind FROM import_batches b WHERE b.source_id = s.id AND b.status = 'committed' ORDER BY b.committed_at DESC LIMIT 1) AS input_kind
     FROM graph_sources s JOIN cities c ON c.id = s.city_id
-    WHERE s.enabled AND NOT s.is_demo AND s.terms_reviewed_at IS NOT NULL AND s.refresh_policy <> 'manual' AND ${REFRESH_DUE}
+    WHERE s.enabled AND NOT s.is_demo AND s.terms_reviewed_at IS NOT NULL AND s.refresh_policy <> 'manual' AND ${REFRESH_DUE} AND ${liveRights}
+      AND (SELECT b.input_kind FROM import_batches b WHERE b.source_id=s.id AND b.status='committed' ORDER BY b.committed_at DESC LIMIT 1) IN ('ics','csv','agendalx')
       AND EXISTS (SELECT 1 FROM import_batches b WHERE b.source_id = s.id AND b.status = 'committed')
     ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit]);
   const out: Record<string, unknown>[] = [];
   for (const src of due) {
     let agx: Awaited<ReturnType<typeof fetchAgendaLx>> | null = null;
-    const res = src.input_kind === 'agendalx' ? null : await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: src.input_kind === 'ics' ? 'text/calendar,*/*;q=0.1' : 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
+    const res = src.input_kind === 'agendalx' ? null
+      : src.input_kind === 'ics' ? await fetchPublicCalendar(src.canonical_url, fetcher, src.calendar_etag)
+      : await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
     if (src.input_kind === 'agendalx') agx = await fetchAgendaLx(src.canonical_url, fetcher);
+    // Force a complete check on the next cycle. A 304 never renews individual records.
+    if (src.input_kind === 'ics' && src.calendar_etag && res?.status === 304) {
+      const r = await pool.query(`UPDATE graph_sources s SET calendar_etag=NULL, last_refresh_at=now(), updated_at=now()
+        WHERE id=$1 AND updated_at=$2 AND enabled AND ${liveRights}`, [src.id, src.version]);
+      if (r.rowCount) out.push({ sourceId: src.id, ok: true, notModified: true });
+      continue;
+    }
     if (agx ? !agx.ok : (!res || res.status !== 200 || !res.body.trim())) {
       const error = agx ? (agx.ok ? '' : agx.error) : res ? (res.status !== 200 ? `HTTP ${res.status}` : 'empty') : 'fetch_failed';
-      await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, last_refresh_at = now(), last_refresh = $3, updated_at = now() WHERE id = $1`,
-        [src.id, error, JSON.stringify({ ok: false, error })]);
+      const failure = await pool.query(`UPDATE graph_sources s SET health = 'failing', calendar_etag=NULL, last_error = $2,
+        last_refresh_at = now(), last_refresh = coalesce(last_refresh, '{}'::jsonb) || $3::jsonb, updated_at = now() WHERE id=$1 AND updated_at=$4 AND enabled AND ${liveRights}`,
+        [src.id, error, JSON.stringify({ ok: false, error }), src.version]);
+      if (!failure.rowCount) continue;
       await audit(null, 'import.auto_refresh_failed', { kind: 'graph_source', id: src.id }, { error }, 'system');
       out.push({ sourceId: src.id, ok: false, error }); continue;
     }
     const rows = holdRows(agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics' ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows);
     const planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
     const confirm = planned.filter((r) => r.action === 'unchanged' && r.matchId);
-    const c = await pool.connect();
-    try { await c.query('BEGIN'); await commitRows(c, { id: '', rows: confirm }, src, null); await c.query('COMMIT'); }
-    catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
     const s = summarize(planned);
     const pending = s.create + s.update + s.duplicate;
     const summary = { ok: true, confirmed: confirm.length, pending: { create: s.create, update: s.update, duplicate: s.duplicate }, expired: s.expired, invalid: s.invalid, inputKind: src.input_kind };
-    await pool.query(`UPDATE graph_sources SET health = 'ok', last_error = NULL, last_success_at = now(), last_refresh_at = now(), last_refresh = $2, updated_at = now() WHERE id = $1`,
-      [src.id, JSON.stringify(summary)]);
-    await audit(null, 'import.auto_refreshed', { kind: 'graph_source', id: src.id }, summary, 'system');
-    // Tell human admins once per change in the waiting count (not on every refresh).
     // Fingerprint the waiting changes so a different change with the same count still reaches review.
     const fingerprint = createHash('sha256').update(JSON.stringify(planned.filter((r) => ['create', 'update', 'duplicate'].includes(r.action))
       .map((r) => [r.sourceRecordId, r.action, r.startsAt, [...r.reasons].sort()]))).digest('hex').slice(0, 16);
     const before = src.last_refresh?.pending ? src.last_refresh.pending.create + src.last_refresh.pending.update + src.last_refresh.pending.duplicate : 0;
     const beforeFp = src.last_refresh?.fingerprint ?? null;
     (summary as any).fingerprint = fingerprint;
-    await pool.query(`UPDATE graph_sources SET last_refresh = $2 WHERE id = $1`, [src.id, JSON.stringify(summary)]);
+    const etag = src.input_kind === 'ics' && res?.etag && /^(?:W\/)?"[!#-~]{1,200}"$/.test(res.etag) ? res.etag : null;
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      const lock = await c.query(`UPDATE graph_sources s SET health='ok', last_error=NULL, last_success_at=now(),
+        last_refresh_at=now(), last_refresh=$2, calendar_etag=$3, updated_at=now()
+        WHERE id=$1 AND updated_at=$4 AND enabled AND ${liveRights}`, [src.id, JSON.stringify(summary), etag, src.version]);
+      if (!lock.rowCount) { await c.query('ROLLBACK'); continue; }
+      await commitRows(c, { id: '', rows: confirm }, src, null);
+      await c.query('COMMIT');
+    } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
+    await audit(null, 'import.auto_refreshed', { kind: 'graph_source', id: src.id }, summary, 'system');
     if (pending > 0 && (pending !== before || (beforeFp && beforeFp !== fingerprint))) {
       const admins = await q<{ id: string }>(`SELECT id FROM users WHERE 'admin' = ANY(roles) AND account_type IN ('real','internal') AND suspended_at IS NULL`);
       for (const a of admins) await notify(a.id, 'source.changes_pending', { sourceId: src.id, title: src.name, count: pending });

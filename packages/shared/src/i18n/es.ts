@@ -3,6 +3,29 @@
 import type { Messages } from './core.ts';
 
 export const es: Messages = {
+  "proposal": {
+    "title": "Enviar un calendario",
+    "intro": "Los propietarios y administradores de equipos verificados pueden proponer un calendario iCalendar público para revisión diaria. Usa enlaces HTTPS públicos sin claves ni parámetros. El personal revisa los derechos y las fechas antes de publicar.",
+    "login": "Inicia sesión para enviar",
+    "team": "Organización",
+    "city": "Ciudad cubierta por la licencia",
+    "name": "Nombre del calendario",
+    "feed": "URL pública de iCalendar (hasta 1 MB)",
+    "license": "Condiciones de republicación",
+    "evidence": "Prueba pública de autorización (URL)",
+    "attribution": "Crédito del editor",
+    "until": "Derechos válidos hasta (UTC)",
+    "withdrawal": "Contacto público para retirada (URL)",
+    "permission": "Tengo permiso para publicar títulos, horarios, lugares y enlaces públicos. El calendario solo contiene eventos públicos.",
+    "unverified": "La organización debe verificarse antes de enviar un calendario.",
+    "enabled": "Activo",
+    "inactive": "En revisión o en pausa",
+    "expired": "Derechos vencidos",
+    "withdrawn": "Calendario retirado",
+    "withdraw": "Retirar",
+    "confirm": "¿Retirar el calendario definitivamente y detener sus actualizaciones? Esto puede ocultar próximas fechas.",
+    "sent": "Enviado para revisión. Referencia"
+  },
   "app": {
     "name": "OpenPride",
     "tagline": "Comunidad, eventos y apoyo LGBTQ+, con un concierge que no se inventa nada."

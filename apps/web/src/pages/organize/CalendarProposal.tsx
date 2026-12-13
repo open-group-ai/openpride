@@ -1,0 +1,77 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { useApp } from '../../lib/app';
+import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
+import { post } from '../../lib/api';
+import { Async, PageHeader } from '../../components/ui';
+
+type Team = { id: string; name: string; role: string; verification: string };
+type Calendar = { id: string; name: string; rights_until: string; enabled: boolean; withdrawn_at: string | null };
+
+export function CalendarProposal() {
+  const { user, ready, t } = useApp();
+  useDocumentTitle(t('proposal.title'));
+  const orgs = useQuery<{ orgs: Team[] }>(user ? '/me/orgs' : null);
+  const [team, select] = useState('');
+  return <div className="container-op max-w-2xl">
+    <PageHeader title={t('proposal.title')} />
+    <p className="mb-5">{t('proposal.intro')}</p>
+    {ready && !user && <Link className="btn btn-primary" to="/signin?next=%2Forganize%3Fcalendar%3D1">{t('proposal.login')}</Link>}
+    {user && <Async q={orgs}>{({ orgs }) => {
+      const teams = orgs.filter(o => ['admin','owner'].includes(o.role));
+      const active = teams.find(o => o.id === team) ?? teams[0];
+      if (!active) return <Link className="link" to="/organize">{t('organize.myOrgs')}</Link>;
+      return <>
+        <label>{t('proposal.team')}<select className="input" value={active.id} onChange={e => select(e.target.value)}>
+          {teams.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select></label>
+        <Schedule key={active.id} team={active} />
+      </>;
+    }}</Async>}
+  </div>;
+}
+
+function Schedule({ team }: { team: Team }) {
+  const { t, locale } = useApp();
+  const root = '/orgs/' + team.id + '/calendars';
+  const list = useQuery<{ calendars: Calendar[] }>(root);
+  const cities = useQuery<{ hubs: { slug: string; name: string; country: string; is_demo: boolean }[] }>('/cities');
+  const { run, pending } = useAction();
+  const [receipt, setReceipt] = useState('');
+  return <>
+    <Async q={list}>{({ calendars }) => <ul>{calendars.map(c => {
+      const status = c.withdrawn_at ? 'withdrawn' : Date.parse(c.rights_until) <= Date.now() ? 'expired' : c.enabled ? 'enabled' : 'inactive';
+      return <li key={c.id} className="card p-3 my-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="break-words">{c.name} · {t('proposal.' + status)} · {new Date(c.rights_until).toLocaleDateString(locale)}</span>
+        {!c.withdrawn_at && <button className="btn btn-outline" disabled={!!pending} onClick={async () => {
+          if (window.confirm(t('proposal.confirm')) && await run(c.id, () => post(root + '/' + c.id + '/withdraw', {}))) {
+            setReceipt(t('proposal.withdrawn')); list.reload();
+          }
+        }}>{t('proposal.withdraw')}</button>}
+      </li>;
+    })}</ul>}</Async>
+    <p role="status" className="my-3 font-semibold">{receipt}</p>
+    {team.verification !== 'verified' ? <p>{t('proposal.unverified')}</p> :
+      <Async q={cities}>{({ hubs }) => <form className="card p-5 grid gap-4" onSubmit={async e => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const data = Object.fromEntries(new FormData(form));
+        setReceipt('');
+        const result = await run('send', () => post<{ id: string }>(root, {
+          ...data, until: data.until + 'T23:59:59Z', publicSchedule: true,
+        }));
+        if (result) { setReceipt(t('proposal.sent') + ' ' + result.id); form.reset(); list.reload(); }
+      }}>
+        <label>{t('proposal.city')}<select className="input" required name="citySlug" defaultValue="">
+          <option value="" disabled>—</option>
+          {hubs.filter(c => !c.is_demo).map(c => <option key={c.slug} value={c.slug}>{c.name}, {c.country}</option>)}
+        </select></label>
+        {['name','feed','license','evidence','attribution','until','withdrawal'].map(key =>
+          <label key={key}>{t('proposal.' + key)}<input className="input" name={key} required
+            maxLength={key === 'name' ? 120 : key === 'attribution' ? 240 : 500}
+            type={key === 'until' ? 'date' : ['feed','evidence','withdrawal'].includes(key) ? 'url' : 'text'} /></label>)}
+        <label className="check"><input type="checkbox" required />{t('proposal.permission')}</label>
+        <button type="submit" className="btn btn-primary" disabled={!!pending}>{t('proposal.title')}</button>
+      </form>}</Async>}
+  </>;
+}
