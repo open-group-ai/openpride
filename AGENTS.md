@@ -5,8 +5,7 @@ Read and follow the canonical Open Group instructions before working:
 - https://github.com/open-group-ai/prompts/blob/main/GOOGLE.md
 - https://github.com/open-group-ai/prompts/blob/main/CLAUDE.md
 
-Read the complete current task specification before implementation:
-https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks (OP-2026-12-05-01, `2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md`; check active/, pending/ and completed/ for its current state)
+Read the selected [permanent task file](https://github.com/open-group-ai/openpride/tree/develop/prompts/tasks) and its linked requirements on the current GitHub default branch. Keep the flat path and original finding IDs. Claim only unowned work with a current SHA and a unique owner, then verify ownership on GitHub.
 
 ## Product authority
 OpenPride is the global, public, non-adult LGBTQ+ Community & Lifestyle platform. It is not a dating app, adult app, auditing app or generic AI chatbot. Events and local community discovery are the initial growth engine; Pride Concierge is the defining differentiator.
@@ -28,13 +27,13 @@ OpenPride is the global, public, non-adult LGBTQ+ Community & Lifestyle platform
 - Keep secrets out of Git, prompts, logs, screenshots and documentation. Retrieve credentials only through the authorized 1Password service account.
 - Keep public, development, test, demo and production data separate.
 - No fake buttons, dead ends, misleading success states or unverified integration claims.
-- Update the feature index, product/engineering docs and relevant QA records records when implementation is verified.
+- Update the feature index, product/engineering docs and relevant QA records when implementation is verified.
 
 ## Engineering and delivery
 - Primary branch: develop. Promotion: develop → main → production.
 - Fetch and inspect before modifying; preserve all existing work.
 - Use focused, incremental builds and affected tests only. Never run full test suites or full-suite builds during deployment.
 - Test with synthetic accounts and isolated databases. Never run destructive tests against production.
-- Verify the exact staged build in desktop and mobile browsers before production.
-- Deploy only through approved Open Group workflows and verify the exact live revision and user journeys.
-- If a task is incomplete, write a dated handoff and return it to pending/. Never mark unverified work complete.
+- Follow required CI and external release gates. No agent QA, delegation, QA waiting, smoke tests or walkthroughs. Keep Miguel’s reports and link fixes to their GitHub task files.
+- Promote the exact reviewed artifacts through approved Open Group workflows. Verify the deployed revision, service readiness and rollback point.
+- Update STATUS, OWNER, UPDATED, DONE, NEXT, BLOCKER and REF in the same permanent task file. Release ownership on handoff and verify the default branch. Keep incomplete requirements open.

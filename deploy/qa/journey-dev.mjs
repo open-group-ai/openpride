@@ -1,5 +1,5 @@
 // Signed-in synthetic journey for the DEVELOPMENT environment only (uses demo data). Accounts use @openpride.invalid and are deleted at the end.
-// Usage: node journey-dev.mjs https://dev.openpride.run
+// Retired reference only. See deploy/qa/README.md.
 const B = process.argv[2] || 'https://dev.openpride.run';
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) process.exitCode = 1; };
 function client() {
