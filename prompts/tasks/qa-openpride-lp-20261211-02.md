@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-LP-20261211-02
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-13T03:55:15Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T23:44:08Z
 DONE: The site links to the human agent guide alongside machine-readable discovery. Shipped through production release #215 with targeted tests and required CI.
 NEXT: Retain original visual acceptance for narrow screens.
 BLOCKER: Original development environment was not reverified. Its host assignment requires fleet reconciliation.
