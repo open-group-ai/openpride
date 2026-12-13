@@ -246,8 +246,8 @@ function MemberHome() {
                 <Link to="/me/plans" className="btn btn-sm btn-outline mt-3">{t('home.managePlans')}</Link>
               </section>
               <section className="card p-5">
-                <h2 className="font-bold text-[18px] mb-3">{t('home.groupActivity')}</h2>
-                {d.groupsActivity.length ? (
+                <h2 className="font-bold text-[18px] mb-3">{t(d.hasGroups ? 'home.groupActivity' : d.suggestedGroups?.length ? 'home.suggestedGroups' : 'nav.community')}</h2>
+                {d.hasGroups && d.groupsActivity.length ? (
                   <ul className="flex flex-col divide-y divide-line">
                     {d.groupsActivity.map((p) => (
                       <li key={p.id} className="py-2">
@@ -257,9 +257,8 @@ function MemberHome() {
                       </li>
                     ))}
                   </ul>
-                ) : d.hasGroups === false && d.suggestedGroups?.length ? (
+                ) : !d.hasGroups && d.suggestedGroups?.length ? (
                   <div>
-                    <p className="text-[13px] font-semibold uppercase tracking-wide text-sub">{t('home.suggestedGroups')}</p>
                     <p className="text-sub text-[14px] mb-2">{t('home.suggestedGroupsHint')}</p>
                     <ul className="flex flex-col divide-y divide-line">
                       {d.suggestedGroups.map((g) => (
@@ -268,7 +267,7 @@ function MemberHome() {
                       ))}
                     </ul>
                   </div>
-                ) : <p className="text-sub text-[15px]">{t('home.noGroupActivity')}</p>}
+                ) : <p className="text-sub text-[15px]">{t(d.hasGroups ? 'home.noGroupActivity' : 'community.noMyGroups')}</p>}
                 <Link to="/community" className="btn btn-sm btn-outline mt-3">{t('nav.community')}</Link>
               </section>
               <section className="card p-5">
