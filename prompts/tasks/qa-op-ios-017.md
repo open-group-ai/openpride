@@ -1,8 +1,8 @@
 # QA OP-IOS-017
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-13T03:55:15Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T23:31:25Z
 DONE: Series dates support pagination, following, muting, resuming, removal and cancellation recovery. Changed Swift files passed focused typechecks and reached main.
 NEXT: Retain device and accessibility acceptance for the next authorized native release.
 BLOCKER: The Apple review owner still needs physical evidence. The rejected binary predates these changes.
