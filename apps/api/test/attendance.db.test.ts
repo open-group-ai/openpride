@@ -339,3 +339,48 @@ test('migrations 0025–0028 replay twice without changing data; private event b
   assert.equal(del.statusCode, 200, del.body);
   assert.equal((await pool.query('SELECT count(*)::int AS n FROM event_option_choices WHERE user_id = $1', [reader.id])).rows[0].n, 0);
 });
+
+test('remote expansion and recovery use the online price, currency and access facts together', { skip }, async () => {
+  const host = await mkUser();
+  const title = 'RemoteScope' + tag;
+  const id = await mkEvent(host.id, title, new Date(Date.now() + 86400_000).toISOString(), 'Sala', 'free');
+  const search = async (extra: string, recovery = false) => {
+    const r = await call('GET', '/api/v1/events' + (recovery ? '/recovery' : '') + '?city=Porto&q=' + title + '&' + extra, null);
+    assert.equal(r.statusCode, 200, r.body);
+    return recovery ? r.json().options.filter((o: any) => o.kind === 'online') : r.json().events;
+  };
+  const change = async (currency: string, accessibility: string[] = []) => {
+    const r = await call('PUT', '/api/v1/organize/events/' + id + '/attendance-options', host, { options: [
+      { mode: 'in_person', priceStatus: 'free', accessibility: ['step_free'], language: 'pt' },
+      { mode: 'online', priceStatus: 'paid', costMin: 5, currency, accessibility, language: 'es' },
+    ] });
+    assert.equal(r.statusCode, 200, r.body);
+  };
+  await change('USD');
+  for (const criteria of ['free=true', 'maxCost=7', 'language=pt', 'accessible=true', 'attend=in_person&free=true']) {
+    assert.deepEqual(await search('alsoOnline=true&' + criteria), []);
+    assert.deepEqual(await search(criteria, true), []);
+  }
+  await change('EUR', ['captions']);
+  const [event] = await search('alsoOnline=true&maxCost=5&language=es&accessible=true');
+  assert.equal(event.matched_mode, 'online');
+  assert.equal(event.price_status, 'paid');
+  assert.equal(event.is_free, false);
+  assert.equal(event.cost_min, 5);
+  assert.deepEqual(event.accessibility, ['captions']);
+  assert.equal((await search('maxCost=5&language=es&accessible=true', true))[0].count, 1);
+  await pool.query('UPDATE events SET stale_hidden_at=now() WHERE id=$1', [id]);
+  assert.deepEqual(await search('alsoOnline=true'), []);
+  assert.deepEqual(await search('maxCost=5', true), []);
+});
+
+test('a euro ceiling excludes a stated price in another currency, even on a legacy event', { skip }, async () => {
+  const host = await mkUser();
+  const title = 'Currency' + tag;
+  const id = await mkEvent(host.id, title, new Date(Date.now() + 86400_000).toISOString(), 'Sala', 'paid');
+  await pool.query("UPDATE events SET cost_min=1, currency='USD' WHERE id=$1", [id]);
+  for (const mode of ['', '&attend=in_person']) {
+    const r = await call('GET', '/api/v1/events?q=' + title + '&maxCost=10' + mode, null);
+    assert.deepEqual(r.json().events, []);
+  }
+});

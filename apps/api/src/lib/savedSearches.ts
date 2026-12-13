@@ -1,3 +1,4 @@
+import { listingFacts } from '@openpride/shared/src/listingFacts.ts';
 import { pool, q, tx, one, type Q } from '../db.ts';
 import { eventWhere, PUBLIC_EVENT_COLS, type EventFilters } from './discovery.ts';
 import { optionsFor, deriveFormat } from './attendance.ts';
@@ -63,9 +64,11 @@ export async function currentMatches(userId: string, id: string, offset: number,
       WHERE ${where} ORDER BY e.starts_at, e.id LIMIT 21 OFFSET $${params.length} FOR SHARE OF e`, params, c);
     const page = rows.slice(0, 20);
     const options = await optionsFor(page.map(e => e.id), c);
-    const events = page.map(e => {
+    const filters = filtersFor(s);
+    const events = page.flatMap((e: any) => {
       const attendance_options = options.get(e.id) ?? [];
-      return { ...e, format: deriveFormat(attendance_options, e.venue_name), attendance_options };
+      const result = listingFacts({ ...e, format: deriveFormat(attendance_options, e.venue_name), attendance_options }, filters);
+      return result ? [result] : [];
     });
     return { search: publicSearch(s), events, nextOffset: rows.length > 20 ? offset + 20 : null };
   });

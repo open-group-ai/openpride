@@ -81,7 +81,7 @@ export function publicRoutes(app: FastifyInstance) {
     const total = await count(base);
     const candidates: { kind: string; when: boolean; patch: Record<string, string | null>; f: EventFilters }[] = [
       { kind: 'dates', when: !!(base.from || base.to || base.toExclusive), patch: { from: null, to: null }, f: { ...base, from: undefined, to: undefined, toExclusive: undefined } },
-      { kind: 'online', when: !!base.city && !base.alsoOnline && base.attend !== 'online', patch: { alsoOnline: 'true' }, f: { ...base, alsoOnline: true } },
+      { kind: 'online', when: !!base.city && !base.alsoOnline && !base.attend, patch: { alsoOnline: 'true' }, f: { ...base, alsoOnline: true } },
       { kind: 'time', when: !!(base.startAfter || base.startBefore), patch: { startAfter: null, startBefore: null }, f: { ...base, startAfter: undefined, startBefore: undefined } },
       { kind: 'category', when: !!base.category, patch: { category: null }, f: { ...base, category: undefined } },
       { kind: 'keyword', when: !!base.q, patch: { q: null }, f: { ...base, q: undefined } },
