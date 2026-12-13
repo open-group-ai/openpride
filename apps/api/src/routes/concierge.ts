@@ -1,3 +1,4 @@
+import { pickLocale } from './auth.ts';
 import { memberAiUsage } from '../ai/gateway.ts';
 import type { FastifyInstance } from 'fastify';
 import { trackServer } from '../lib/analytics.ts';
@@ -50,7 +51,7 @@ export function conciergeRoutes(app: FastifyInstance) {
     const uid = req.user?.id ?? null;
     const ip = req.ip;
     if (!(await rateLimit(uid ? `concierge:${uid}` : `concierge-ip:${ip}`, uid ? 40 : 10, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const locale = p.data.locale ?? req.user?.locale ?? 'pt-PT';
+    const locale = p.data.locale ?? req.user?.locale ?? pickLocale(req.headers['accept-language']) ?? 'pt-PT';
     let city = p.data.city;
     if (!city && uid) city = (await one<{ city: string | null }>('SELECT city FROM users WHERE id = $1', [uid]))?.city ?? undefined;
     // A shared link ("save this for Saturday https://…") goes to the save_link workflow deterministically: the link is

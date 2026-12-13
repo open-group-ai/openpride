@@ -150,3 +150,23 @@ test('gateway fallback receipts retain actual model and usage without another up
     assert.equal(hits - baseline, 2);
   } finally { override = {}; }
 });
+
+test('assisted native suggestions preserve the requested city, dates and independent requirements', { skip }, async () => {
+  const user = await mkUser();
+  const post = async (message: string, city: string) => {
+    const r = await app.inject({ method: 'POST', url: '/api/v1/concierge', headers: user.headers,
+      payload: { message, city, locale: 'en', tz: 'Europe/Lisbon' } });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.json().ai, true);
+    return r.json().intent;
+  };
+  const l = await post('Plan my weekend in Lisbon, alcohol-free', 'Porto');
+  assert.equal(l.city, 'Lisboa');
+  assert.equal(l.alcohol_free, true);
+  assert.equal(l.free_only, false);
+  assert.equal(new Date(l.date_to).getUTCDay(), 0);
+  const p = await post('Free family events in Porto', 'Lisboa');
+  assert.equal(p.city, 'Porto');
+  assert.equal(p.free_only, true);
+  assert.equal(p.family, true);
+});
