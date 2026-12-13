@@ -1,3 +1,4 @@
+import { liveRights } from '../lib/publicCalendar.ts';
 import { allowedSeriesEvent } from '../lib/occurrenceInbox.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -51,11 +52,20 @@ export async function saveItem(userId: string, kind: string, refId: string, c: Q
   return !!(await one('SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = $2 AND ref_id = $3', [userId, kind, refId], c));
 }
 
+// A prior save grants no continuing access after withdrawal or a block.
+const calendarVisible = `e.starts_at > now() - interval '30 days'
+  AND e.status IN ('published','cancelled') AND e.visibility='public' AND e.stale_hidden_at IS NULL
+  AND o.hidden_at IS NULL ${isProd ? 'AND NOT e.is_demo AND NOT coalesce(o.is_demo,false)' : ''}
+  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.user_id=$1 AND b.blocked_id=e.created_by)
+    OR (b.user_id=e.created_by AND b.blocked_id=$1 AND b.kind='block'))
+  AND NOT EXISTS (SELECT 1 FROM graph_sources s WHERE s.id=e.graph_source_id AND s.rights_until IS NOT NULL
+    AND (NOT s.enabled OR NOT ${liveRights}))`;
+
 /** Events in a member's personal calendar (going + saved, last 30 days onward). Shared by .ics download and the subscription feed. */
 export async function memberCalendarEvents(userId: string) {
   return q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
     WHERE e.id IN (SELECT event_id FROM rsvps WHERE user_id = $1 AND status = 'going' UNION SELECT ref_id::uuid FROM saved_items WHERE user_id = $1 AND kind = 'event')
-    AND e.starts_at > now() - interval '30 days' ORDER BY e.starts_at`, [userId]);
+    AND ${calendarVisible} ORDER BY e.starts_at`, [userId]);
 }
 
 /** "Activity in your groups": posts only from groups where the member is ACTIVE (not pending/invited/banned/left), never from
@@ -330,7 +340,7 @@ export function memberRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const events = await q(`SELECT DISTINCT ON (e.id) ${PUBLIC_EVENT_COLS}, r.status AS rsvp, (s.ref_id IS NOT NULL) AS saved FROM events e LEFT JOIN organizations o ON o.id = e.org_id
       LEFT JOIN rsvps r ON r.event_id = e.id AND r.user_id = $1 LEFT JOIN saved_items s ON s.kind = 'event' AND s.ref_id = e.id::text AND s.user_id = $1
-      WHERE (r.status IN ('going','waitlist') OR s.ref_id IS NOT NULL) AND e.starts_at > now() - interval '30 days' ORDER BY e.id, e.starts_at`, [u.id]);
+      WHERE (r.status IN ('going','waitlist') OR s.ref_id IS NOT NULL) AND ${calendarVisible} ORDER BY e.id, e.starts_at`, [u.id]);
     events.sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
     return { events };
   });

@@ -265,6 +265,7 @@ export default function EventDetail() {
               {e.status === 'published' && <>
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
               <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
+              <small className="basis-full text-sub">{t('event.calendarCopy')}</small>
               </>}
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
               {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}

@@ -976,6 +976,7 @@ export const es: Messages = {
     "saved": "Guardado",
     "savedToast": "Guardado en tu lista.",
     "unsaved": "Quitado de guardados.",
+    "calendarCopy": "Las copias no se actualizan. Suscríbete en Mi vida para recibir cambios en fechas guardadas. Seguir una serie no añade fechas.",
     "addToCalendar": "Añadir al calendario",
     "addToGoogle": "Google Calendar",
     "manage": "Gestionar evento",
