@@ -77,6 +77,16 @@ A signed-in member can create an agent token at ${base()}/me/privacy after expli
 at any time from the same page, and every member-scope tool call is recorded in the member's audit log. It adds
 these read-only tools for that member's own account: ${memberMcpTools().filter((t) => t.scope !== 'public:read').map((t) => `\`${t.name}\``).join(', ')}.
 It never grants write, invite, draft, payment or moderation access.
+
+${seriesHelp}
+
+Under /api/v1/concierge, POST /series-dates with the search tool arguments (60/hour).
+POST /workflows/series_date with input equal to the returned selection and a fresh UUID idempotencyKey
+(30 starts/hour, 409 key_conflict on different input). For plan:write require explicit human approval.
+POST /runs/:id/confirm with digest equal to confirm_digest (30 confirmations/hour) or POST /runs/:id/cancel.
+On timeout or 409, GET /runs/:id before any retry. For an expired or stale proposal search again.
+Only report saved for a completed receipt with successful verification and link to the returned plan item.
+
 - Do not scrape pages when an endpoint exists. Respect \`429\` and its \`Retry-After\` header (limit: 60 MCP calls per
   minute per client address and 120 per hour per member token).
 - Do not infer anyone's identity, health status or location from community data. Do not re-share private group content.
@@ -90,6 +100,7 @@ REST errors are JSON \`{ "error": "<code>" }\` with a matching HTTP status.
 `;
 }
 
+const seriesHelp = 'Use plans.series_search and plans.series_check with member:read only. Never put needs, private plans or calendar text into prompts. Ask the member to review the exact date, time zone and plan in the app. Saving adds one plan item without booking or sending an RSVP. The following endpoints require the signed-in app session and CSRF protection for writes. MCP tokens cannot write.';
 const memberHelp = 'Anonymous public:read needs no account. For member:read, create a token in Privacy and send Authorization: Bearer opat_… to /mcp only. Invalid, expired or revoked tokens return HTTP 401 (-32001 invalid_token). No OAuth or write access.';
 
 function llmsTxt(full: boolean) {
@@ -162,6 +173,7 @@ function docsHtml(start = false) {
 <p>Discover public events, cities and resources. To start, send a JSON POST to <code>${esc(base())}/mcp</code> with <code>Content-Type: application/json</code>.</p>
 <code>{"jsonrpc":"2.0","id":1,"method":"tools/list"}</code>
 <p>${esc(memberHelp)}</p><p><a href="/me/privacy">Create or revoke a member token</a>. Never share a token in a URL or a prompt. Revoke individual tokens or all access from Privacy.</p><p>Read <a href="/AGENTS.md">Agents – Start here!</a> first. Machine-readable: <a href="/openapi.json">openapi.json</a>, <a href="/llms.txt">llms.txt</a>, <a href="/llms-full.txt">llms-full.txt</a>, <a href="/.well-known/agent-card.json">agent card</a>.</p>
+<h2>Choosing a series date</h2><p>${esc(seriesHelp)}</p>
 <h2>REST endpoints</h2><table><thead><tr><th>Method</th><th>Path</th><th>What</th></tr></thead><tbody>${rows.join('')}</tbody></table>
 <h2>MCP tools (POST /mcp)</h2><ul>${tools.map((t) => `<li><code>${esc(t.name)}</code> (${esc(t.scope)}) — ${esc(t.description)}</li>`).join('')}</ul>
 <p>Errors are JSON. Respect <code>429</code> and <code>Retry-After</code>.</p></main></body></html>`;

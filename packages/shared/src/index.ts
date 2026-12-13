@@ -1,3 +1,4 @@
+import { PRACTICAL_FIELDS } from "./practical.ts";
 import { z } from 'zod';
 import { LOCALES } from './core.ts';
 import { classifyLink } from './linkPolicy.ts';
@@ -398,7 +399,7 @@ export const decisionConfirmSchema = z.object({
 /* ------------------------------------------------------------------ */
 /* Concierge workflows                                                 */
 /* ------------------------------------------------------------------ */
-export const WORKFLOW_NAMES = ['plan_weekend', 'plan_with_friends', 'explore_city', 'organize_event', 'find_resource', 'creator_campaign', 'save_link', 'decide_plan'] as const;
+export const WORKFLOW_NAMES = ['plan_weekend', 'plan_with_friends', 'explore_city', 'organize_event', 'find_resource', 'creator_campaign', 'save_link', 'decide_plan', 'series_date'] as const;
 export type WorkflowName = (typeof WORKFLOW_NAMES)[number];
 export const WORKFLOW_STATES = ['planning', 'awaiting_confirmation', 'executing', 'verifying', 'completed', 'failed', 'cancelled'] as const;
 export type WorkflowState = (typeof WORKFLOW_STATES)[number];
@@ -434,6 +435,19 @@ export function resolveSaveLinkDate(when: SaveLinkWhen, now = new Date(), timeZo
 }
 /** Structured selection for replanning: start-time window (event-local) and events the member set aside. */
 const replanFields = { startAfter: hhmm.optional(), startBefore: hhmm.optional(), exclude: z.array(z.string().uuid()).max(30).optional() };
+const seriesContext = {
+  planId: z.string().uuid(), sourceId: z.string().uuid(),
+  timezone: z.string().max(80).refine(tz => {
+    if (tz === 'UTC') return true;
+    if (!tz.includes('/')) return false;
+    try { new Intl.DateTimeFormat('en',{timeZone:tz}); return true; } catch { return false; }
+  }),
+};
+export const seriesSearchSchema = z.object({
+  ...seriesContext, from: z.iso.date(), to: z.iso.date(), after: hhmm.optional(),
+  maxEUR: z.number().min(0).max(100000).multipleOf(0.01).optional(),
+  needs: z.array(z.enum(PRACTICAL_FIELDS)).max(PRACTICAL_FIELDS.length).default([]),
+}).strict().refine(i => i.from <= i.to && Date.parse(i.to) - Date.parse(i.from) < 90 * 86400000);
 export const workflowInputSchemas = {
   plan_weekend: z.object({
     city: z.string().trim().min(2).max(80).optional(), from: isoDate.optional(), to: isoDate.optional(),
@@ -461,6 +475,7 @@ export const workflowInputSchemas = {
     planId: z.string().uuid().optional(), title: z.string().trim().max(120).optional(),
   }),
   /** Summarize a plan's decision round (aggregates only) and, for its organizer, propose confirming one option. */
+  series_date: z.object({ ...seriesContext, eventId: z.string().uuid(), snapshot: z.string().regex(/^[0-9a-f]{64}$/) }).strict(),
   decide_plan: z.object({ planId: z.string().uuid(), optionId: z.string().uuid().optional() }),
 } as const;
 export const workflowStartSchema = z.object({

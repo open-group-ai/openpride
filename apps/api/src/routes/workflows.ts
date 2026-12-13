@@ -1,7 +1,8 @@
+import { seriesChoices } from '../lib/seriesChoices.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { WORKFLOW_NAMES, workflowConfirmSchema, workflowInputSchemas, workflowReplanSchema, workflowStartSchema } from '@openpride/shared';
-import { q } from '../db.ts';
+import { seriesSearchSchema, WORKFLOW_NAMES, workflowConfirmSchema, workflowInputSchemas, workflowReplanSchema, workflowStartSchema } from '@openpride/shared';
+import { pool, q } from '../db.ts';
 import { trackServer } from '../lib/analytics.ts';
 import { requireUser } from '../auth.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
@@ -20,6 +21,17 @@ function trackCompletion(run: any, userId: string, req: { headers: any }) {
 /** Concierge workflow API: plan → confirm → execute → verify → receipt, with resume and cancel. */
 export function workflowRoutes(app: FastifyInstance) {
   app.get('/api/v1/concierge/tools', async () => ({ tools: await toolRegistryView() }));
+  // Unlike workflow inputs, these transient Shortlist filters never enter run history.
+  app.post('/api/v1/concierge/series-dates', async (req, reply) => {
+    const user = requireUser(req, reply); if (!user) return;
+    reply.header('Cache-Control', 'private, no-store');
+    if (!(await rateLimit(`series-search:${user.id}`, 60, 3600))) return reply.code(429).send({ error:'rate_limited' });
+    const v = seriesSearchSchema.safeParse(req.body);
+    if (!v.success) return reply.code(400).send({ error:'invalid_window' });
+    const result = await seriesChoices(pool, user.id, v.data);
+    if (!result) return reply.code(404).send({ error:'unavailable' });
+    return result;
+  });
 
   app.get('/api/v1/concierge/workflows', async () => ({
     workflows: WORKFLOW_NAMES.map((name) => ({
@@ -33,7 +45,7 @@ export function workflowRoutes(app: FastifyInstance) {
     const p = workflowStartSchema.safeParse(req.body ?? {}); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`workflow:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const r = await startWorkflow((req.params as any).name, u.id, p.data.input, { locale: p.data.locale ?? u.locale ?? 'pt-PT', idempotencyKey: p.data.idempotencyKey });
-    if ('error' in r) return reply.code(r.error === 'unknown_workflow' ? 404 : 400).send(r);
+    if ('error' in r) return reply.code(r.error === 'unknown_workflow' ? 404 : r.error === 'key_conflict' ? 409 : 400).send(r);
     if (!r.replayed) trackCompletion(r.run, u.id, req);
     return reply.code(r.replayed ? 200 : 201).send(r);
   });

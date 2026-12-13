@@ -130,17 +130,16 @@ export async function startWorkflow(name: string, userId: string, rawInput: unkn
   if (!(WORKFLOW_NAMES as readonly string[]).includes(name)) return { error: 'unknown_workflow' as const };
   const parsed = (workflowInputSchemas as Record<string, z.ZodType>)[name].safeParse(rawInput);
   if (!parsed.success) return { error: 'invalid_input' as const, issues: parsed.error.issues.map((i) => i.path.join('.') || i.message) };
-  if (opts.idempotencyKey) {
-    const existing = await one<{ id: string }>(`SELECT id FROM agent_runs WHERE user_id = $1 AND idempotency_key = $2`, [userId, opts.idempotencyKey]);
-    if (existing) return { run: await getRun(existing.id, userId), replayed: true };
-  }
+  if (name === 'series_date' && !opts.idempotencyKey) return { error: 'key_required' as const };
   const def = WORKFLOWS[name as WorkflowName];
   const created = await one<{ id: string; budget: Budget }>(`INSERT INTO agent_runs(user_id, agent, status, state, workflow, input, idempotency_key, replanned_from)
     VALUES ($1,'workflow','running','planning',$2,$3,$4,$5) ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id, budget`,
     [userId, name, JSON.stringify(parsed.data), opts.idempotencyKey ?? null, opts.replannedFrom ?? null]);
   if (!created) { // concurrent duplicate start with the same key
-    const existing = await one<{ id: string }>(`SELECT id FROM agent_runs WHERE user_id = $1 AND idempotency_key = $2`, [userId, opts.idempotencyKey]);
-    return { run: await getRun(existing!.id, userId), replayed: true };
+    const existing = await one<{ id: string }>(`SELECT id FROM agent_runs WHERE user_id = $1 AND idempotency_key = $2
+      AND workflow=$3 AND (workflow <> 'series_date' OR input=$4::jsonb)`, [userId,opts.idempotencyKey,name,JSON.stringify(parsed.data)]);
+    if (!existing) return { error:'key_conflict' as const };
+    return { run: await getRun(existing.id, userId), replayed: true };
   }
   const runId = created.id;
   const usage: Usage = { aiCalls: 0, toolCalls: 0 };
@@ -232,10 +231,11 @@ async function staleSources(runId: string): Promise<{ eventId: string; reason: '
  * digest (iOS 1.0.0) still get the account, payload-integrity and expiry checks; the receipt records the method.
  */
 export async function confirmWorkflow(runId: string, userId: string, selected?: number[], digest?: string) {
-  const run = await one<{ state: WorkflowState; confirm_digest: string | null; expired: boolean }>(
-    `SELECT state, confirm_digest, (confirm_expires_at IS NOT NULL AND confirm_expires_at < now()) AS expired FROM agent_runs WHERE id = $1 AND user_id = $2 AND agent = 'workflow'`, [runId, userId]);
+  const run = await one<{ workflow: string; state: WorkflowState; confirm_digest: string | null; expired: boolean }>(
+    `SELECT workflow, state, confirm_digest, (confirm_expires_at IS NOT NULL AND confirm_expires_at < now()) AS expired FROM agent_runs WHERE id = $1 AND user_id = $2 AND agent = 'workflow'`, [runId, userId]);
   if (!run) return { error: 'not_found' as const };
   if (run.state !== 'awaiting_confirmation') return { error: 'nothing_to_confirm' as const, state: run.state };
+  if (run.workflow === "series_date" && !digest) return { error: "confirmation_mismatch" as const, state: run.state };
   if (run.expired) return { error: 'confirmation_expired' as const, state: run.state };
   const pending = await pendingWrites(runId);
   if (!run.confirm_digest || confirmDigest(runId, userId, pending) !== run.confirm_digest) return { error: 'confirmation_mismatch' as const, state: run.state };
@@ -251,7 +251,12 @@ export async function confirmWorkflow(runId: string, userId: string, selected?: 
     return { error: 'proposal_stale' as const, state: 'cancelled' as const, changed: stale };
   }
   const method = digest ? 'digest' : 'legacy_no_digest';
-  const claimed = await transition(runId, 'executing', `, confirmed_at = now(), confirm_method = $5, attempts = attempts + 1, lease_until = now() + interval '${LEASE_SECONDS} seconds'`, [method]);
+  // Only one confirmer may acquire this proposal. The general transition also
+  // allows executing → executing for lease recovery, which would race two clients.
+  const claimed = await one(`UPDATE agent_runs SET state='executing', status='running', updated_at=now(),
+    confirmed_at=now(), confirm_method=$3, attempts=attempts+1, lease_until=now()+interval '${LEASE_SECONDS} seconds'
+    WHERE id=$1 AND user_id=$2 AND state='awaiting_confirmation' AND confirm_digest=$4
+    AND cancel_requested_at IS NULL AND confirm_expires_at>clock_timestamp() RETURNING id`, [runId,userId,method,run.confirm_digest]);
   if (!claimed) return { error: 'already_confirmed' as const };
   if (selected) await pool.query(`UPDATE agent_steps SET state = 'skipped' WHERE run_id = $1 AND phase = 'execute' AND state = 'pending' AND NOT (seq = ANY($2::int[]))`, [runId, selected]);
   await audit(userId, 'workflow.confirmed', { kind: 'agent_run', id: runId }, { steps: selected ?? 'all', method }, 'user');

@@ -321,6 +321,18 @@ function optionLine(ctx: PlanCtx, o: any, showCounts: boolean): string {
   return `${name}: ${parts.join('; ')}`;
 }
 
+const seriesDate: WorkflowDef = {
+  name:'series_date', description:'Choose a result from POST /api/v1/concierge/series-dates. Confirm its digest to save to your own plan.', writes:['plans.series_save'],
+  plan: async (ctx,input) => {
+    const date = await ctx.call('plans.series_check',input);
+    if (!date) return { outcome:'no_data', findings:{}, missing:[], proposals:[],
+      reply:ctx.t('Procura de novo uma data disponível.', 'Vuelve a buscar una fecha disponible.', 'Search again for an available date.') };
+    const label = `${date.startsAt} · ${input.timezone} · ${input.planId}`;
+    return { outcome:'proposed', findings:date, missing:[], proposals:[{ tool:'plans.series_save',label,input }],
+      reply:ctx.t('Guardar no plano sem reservar?', '¿Guardar en el plan sin reservar?', 'Save to the plan without booking?') + ' ' + label };
+  },
+};
+
 const decidePlan: WorkflowDef = {
   name: 'decide_plan', description: 'Summarize a plan decision round from aggregates only and, for the plan owner, propose confirming one option. Nothing changes before exact confirmation; no inference is used.', writes: ['plans.decision_confirm'],
   plan: async (ctx, input) => {
@@ -367,5 +379,5 @@ const decidePlan: WorkflowDef = {
 
 export const WORKFLOWS: Record<WorkflowName, WorkflowDef> = {
   plan_weekend: planWeekend, plan_with_friends: planWithFriends, explore_city: exploreCity,
-  organize_event: organizeEvent, find_resource: findResource, creator_campaign: creatorCampaign, save_link: saveLink, decide_plan: decidePlan,
+  organize_event: organizeEvent, find_resource: findResource, creator_campaign: creatorCampaign, save_link: saveLink, decide_plan: decidePlan, series_date:seriesDate,
 };
