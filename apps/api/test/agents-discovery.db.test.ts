@@ -28,6 +28,7 @@ test('discovery documents use their own content types, not the SPA shell', { ski
     ['/AGENTS.md', /text\/markdown/], ['/agents.md', /text\/markdown/], ['/agents', /text\/html/],
     ['/llms.txt', /text\/plain/], ['/llms-full.txt', /text\/plain/], ['/openapi.json', /application\/json/],
     ['/api/docs', /text\/html/], ['/.well-known/agent-card.json', /application\/json/],
+    ['/.well-known/agents.json', /application\/json/],
   ];
   for (const [url, ct] of expect) {
     const r = await app.inject({ method: 'GET', url });
@@ -48,6 +49,9 @@ test('discovery documents use their own content types, not the SPA shell', { ski
   assert.equal(oa.openapi, '3.1.0');
   assert.ok(oa.paths['/mcp'].post && oa.paths['/api/v1/events'].get);
   const card = JSON.parse((await app.inject({ method: 'GET', url: '/.well-known/agent-card.json' })).body);
+  const alias = await app.inject({ method: 'GET', url: '/.well-known/agents.json' });
+  assert.deepEqual(alias.json(), card);
+  assert.ok(md.includes('/.well-known/agents.json'));
   assert.match(card.url, /\/mcp$/);
   assert.ok(card.skills.some((s: any) => s.tags.includes('public:read')));
   assert.ok(card.skills.some((s: any) => s.tags.includes('member:read')));
