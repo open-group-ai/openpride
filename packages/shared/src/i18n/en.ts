@@ -986,7 +986,7 @@ export const en: Messages = {
     "seriesFollowing": "Following series",
     "seriesFollowed": "You're following this series. Only you can see this.",
     "seriesUnfollowed": "You stopped following this series.",
-    "seriesFollowHint": "Following is private. Your saved dates stay saved if you stop following.",
+    "seriesFollowHint": "Get private in-app updates about new, moved or cancelled dates. Mute or stop following in My life. Saved dates stay in your plan.",
     "allDay": "All day",
     "priceUnknown": "Price not stated",
     "accessibilityUnknown": "Not stated by the organizer — check before you go."
@@ -1328,6 +1328,7 @@ export const en: Messages = {
       "news": "News",
       "resources": "Resources",
       "following": "Following",
+      "seriesUpdates": "Recent series updates",
       "followingHint": "Recurring series you follow. Only you can see this list.",
       "unfollow": "Unfollow",
       "mute": "Mute",
@@ -1406,6 +1407,7 @@ export const en: Messages = {
       "emptyFilteredBody": "Try another category or include read notifications."
     },
     "notif": {
+      "event_series_update": "{n} new or changed {n|date|dates} in a series you follow",
       "saved_search_match": "{n} new or changed {n|event|events} match one of your saved searches",
       "rsvp_promoted": "You're off the waitlist: you have a spot at “{title}”.",
       "plan_invited": "{from} invited you to the plan “{title}”.",

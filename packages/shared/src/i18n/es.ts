@@ -986,7 +986,7 @@ export const es: Messages = {
     "seriesFollowing": "Siguiendo la serie",
     "seriesFollowed": "Sigues esta serie. Solo tú puedes verlo.",
     "seriesUnfollowed": "Dejaste de seguir esta serie.",
-    "seriesFollowHint": "Seguir es privado. Tus fechas guardadas se mantienen si dejas de seguir.",
+    "seriesFollowHint": "Recibe avisos privados en la app sobre fechas nuevas, modificadas o canceladas. Puedes silenciar o dejar de seguir en Mi vida. Se conservan las fechas guardadas.",
     "allDay": "Todo el día",
     "priceUnknown": "Precio no indicado",
     "accessibilityUnknown": "No indicada por la organización — confírmalo antes de ir."
@@ -1328,6 +1328,7 @@ export const es: Messages = {
       "news": "Noticias",
       "resources": "Recursos",
       "following": "Siguiendo",
+      "seriesUpdates": "Cambios recientes en la serie",
       "followingHint": "Series recurrentes que sigues. Solo tú puedes ver esta lista.",
       "unfollow": "Dejar de seguir",
       "mute": "Silenciar",
@@ -1406,6 +1407,7 @@ export const es: Messages = {
       "emptyFilteredBody": "Prueba otra categoría o incluye también las leídas."
     },
     "notif": {
+      "event_series_update": "Hay {n} {n|fecha nueva o modificada|fechas nuevas o modificadas} en una serie que sigues",
       "saved_search_match": "{n} {n|evento nuevo o cambiado coincide|eventos nuevos o cambiados coinciden} con una de tus búsquedas guardadas",
       "rsvp_promoted": "Has salido de la lista de espera: tienes plaza en «{title}».",
       "plan_invited": "{from} te ha invitado al plan «{title}».",

@@ -217,3 +217,115 @@ test('worker skips locked or suspended accounts and only delivers against the co
   const inbox = (await call('GET', '/me/notifications?category=events', member)).json();
   assert.deepEqual(inbox.notifications[0].payload, { searchId: s.id, count: 1 });
 });
+
+test('overlapping searches produce one notification across workers and a late resume cannot override a newer pause', { skip }, async () => {
+  const user = await mkUser();
+  const town = 'Overlap ' + tag;
+  const create = async (extra = {}) => (await call('POST', '/me/saved-searches', user, { city: town, ...extra })).json().search;
+  const first = await create();
+  const second = await create({ free: true });
+  const event = await publish('ss-overlap', { city: town });
+  await Promise.all([deliver(), deliver()]);
+  assert.equal((await notes(user)).length, 1);
+  const rows = await pool.query('SELECT outcome FROM saved_search_deliveries WHERE search_id=ANY($1) AND event_id=$2 ORDER BY outcome', [[first.id,second.id],event]);
+  assert.deepEqual(rows.rows.map((r: any) => r.outcome), ['delivered','skipped']);
+  const path = '/me/saved-searches/' + first.id;
+  const paused = (await call('PATCH', path, user, { paused: true, revision: first.revision })).json().search;
+  assert.equal(paused.revision, first.revision + 1);
+  assert.equal((await call('PATCH', path, user, { paused: false, revision: first.revision })).statusCode, 409);
+  await call('DELETE', path, user);
+  await call('DELETE', '/me/saved-searches/' + second.id, user);
+  assert.deepEqual(await notes(user), []);
+});
+
+test('a series batches new dates, rechecks permission on open and honours cancellation, mute and unfollow', { skip }, async () => {
+  const { deliverSeriesUpdates } = await import('../src/lib/occurrenceInbox.ts');
+  const member = await mkUser(), other = await mkUser();
+  const town = 'Series ' + tag;
+  const series = (await pool.query("INSERT INTO event_series(title) VALUES ('Private follow test') RETURNING id,public_id")).rows[0];
+  const path = '/me/series-follows/' + series.public_id;
+  const opens = async (u = member) => (await call('GET',path + '/updates',u)).json().dates;
+  const inbox = async () => (await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='event.series_update' ORDER BY id",[member.id])).rows;
+  const add = (name: string) => publish('ss-follow-' + name, { city: town, series: series.id });
+  await add('before');
+  assert.equal((await call('PUT',path,member,{ alerts:'in_app' })).statusCode, 200);
+  await call('POST','/me/saved-searches',member,{ city: town });
+  const a = await add('one'); const b = await add('two');
+  const hidden = await add('hidden');
+  await pool.query("UPDATE events SET visibility='private' WHERE id=$1", [hidden]);
+  await Promise.all([deliverSeriesUpdates(), deliverSeriesUpdates(), deliver()]);
+  assert.deepEqual(await notes(member), []);
+  assert.deepEqual(await inbox(), [{ payload:{ seriesId: series.public_id, count:2 } }]);
+  assert.deepEqual((await opens()).map((e: any) => e.id).sort(), [a,b].sort());
+  assert.deepEqual(await opens(other), []);
+  await pool.query("UPDATE events SET status='cancelled' WHERE id=$1",[a]);
+  await pool.query('UPDATE events SET stale_hidden_at=now() WHERE id=$1',[b]);
+  await deliverSeriesUpdates(); await deliverSeriesUpdates();
+  assert.equal((await inbox()).length, 2);
+  assert.deepEqual((await opens()).map((e: any) => e.status), ['cancelled']);
+  await call('PATCH',path,member,{ muted:true });
+  await add('muted'); await deliverSeriesUpdates(); await deliver();
+  assert.equal((await inbox()).length, 2);
+  assert.deepEqual(await notes(member), []);
+  assert.deepEqual(await opens(), []);
+  await call('PATCH',path,member,{ muted:false });
+  await pool.query("INSERT INTO blocks(user_id,blocked_id,kind) VALUES ($1,$2,'block')",[host,member.id]);
+  await deliverSeriesUpdates();
+  assert.deepEqual(await opens(), []);
+  const current = (await call('GET','/me/series-follows',member)).json().follows[0];
+  assert.equal(current.next, null); assert.equal(current.title,'');
+  assert.equal((await inbox()).length, 2);
+  await call('DELETE',path,member);
+  await deliverSeriesUpdates();
+  assert.deepEqual(await inbox(), []);
+  assert.deepEqual(await opens(), []);
+  await pool.query('DELETE FROM event_series WHERE id=$1',[series.id]);
+});
+
+test('quiet hours defer delivery and a revoked follow cannot be delivered by a late worker', { skip }, async () => {
+  const { deliverSeriesUpdates } = await import('../src/lib/occurrenceInbox.ts');
+  const member = await mkUser();
+  const series = (await pool.query("INSERT INTO event_series(title) VALUES ('Quiet series') RETURNING id,public_id")).rows[0];
+  await pool.query("UPDATE users SET notification_prefs=$2 WHERE id=$1",[member.id,{ quietStart:'22:00', quietEnd:'08:00' }]);
+  await pool.query('INSERT INTO series_follows(user_id,series_id) VALUES ($1,$2)', [member.id,series.id]);
+  const event = await publish('ss-quiet', { series: series.id });
+  const received = async () => (await pool.query('SELECT 1 FROM occurrence_inbox WHERE user_id=$1 AND event_id=$2',[member.id,event])).rowCount;
+  await deliverSeriesUpdates(new Date('2027-03-28T00:30:00Z'));
+  assert.equal(await received(),0);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM series_follows WHERE user_id=$1',[member.id]);
+    await deliverSeriesUpdates(new Date('2027-03-28T11:00:00Z'));
+    await client.query('COMMIT');
+  } finally { await client.query('ROLLBACK'); client.release(); }
+  await deliverSeriesUpdates(new Date('2027-03-28T11:00:00Z'));
+  assert.equal(await received(),0);
+  await pool.query('DELETE FROM event_series WHERE id=$1',[series.id]);
+});
+
+test('a changed date with two subscribed plans, a search and a series has one actionable notice', { skip }, async () => {
+  const { deliverSeriesUpdates } = await import('../src/lib/occurrenceInbox.ts');
+  const { runPlanChangeAlerts } = await import('../src/lib/planContinuity.ts');
+  const member = await mkUser();
+  const series = (await pool.query("INSERT INTO event_series(title) VALUES ('Plan series') RETURNING id")).rows[0];
+  await pool.query('INSERT INTO series_follows(user_id,series_id) VALUES ($1,$2)', [member.id,series.id]);
+  const town = 'Coalesced ' + tag;
+  await call('POST','/me/saved-searches',member,{ city:town });
+  const event = await publish('ss-plan', { city:town, series:series.id });
+  for (let i=0;i<2;i++) {
+    const plan = (await pool.query("INSERT INTO plans(owner_id,title) VALUES ($1,'Stay in sync') RETURNING id",[member.id])).rows[0].id;
+    await pool.query("INSERT INTO plan_items(plan_id,kind,ref_id,ack_revision) VALUES ($1,'event',$2,1)",[plan,event]);
+    await pool.query("INSERT INTO plan_alert_subs(plan_id,user_id) VALUES ($1,$2)",[plan,member.id]);
+  }
+  await pool.query("UPDATE events SET starts_at=starts_at+interval '15 minutes' WHERE id=$1",[event]);
+  await Promise.all([deliver(),deliverSeriesUpdates()]);
+  await Promise.all([runPlanChangeAlerts(),runPlanChangeAlerts()]);
+  assert.deepEqual((await pool.query('SELECT kind FROM notifications WHERE user_id=$1',[member.id])).rows,[{kind:'plan.event_changed'}]);
+  await pool.query("UPDATE events SET status='cancelled' WHERE id=$1",[event]);
+  await Promise.all([runPlanChangeAlerts(),deliverSeriesUpdates(),deliver()]);
+  await runPlanChangeAlerts();
+  assert.deepEqual((await pool.query("SELECT payload->>'change' AS change FROM notifications WHERE user_id=$1 ORDER BY id",[member.id])).rows,
+    [{change:'changed'},{change:'cancelled'}]);
+  await pool.query('DELETE FROM event_series WHERE id=$1',[series.id]);
+});

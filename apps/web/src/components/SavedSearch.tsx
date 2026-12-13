@@ -153,7 +153,7 @@ export function SavedSearches() {
   if (selected && !list.some(s => s.id === selected)) return <p role="status">{t('watch.changed')} <button className="link" onClick={() => select(null)}>{t('common.close')}</button></p>;
   if (!list.length) return null;
   const update = async (s: Saved, body: Record<string, unknown>, key: string) => {
-    const r = await run(`${key}:${s.id}`, () => patch<{ search: Saved }>(`/me/saved-searches/${s.id}`, body));
+    const r = await run(`${key}:${s.id}`, () => patch<{ search: Saved }>(`/me/saved-searches/${s.id}`, { ...body, revision: s.revision }));
     if (!r) { q.reload(); return; }
     edit(null);
     q.setData((d) => d && ({ searches: d.searches.map((x) => (x.id === s.id ? r.search : x)) }));
@@ -177,14 +177,14 @@ export function SavedSearches() {
                 onClick={() => { edit(null); select(selected === s.id ? null : s.id); }}>{selected === s.id ? t('common.close') : t('watch.open')}</button>}
               <button type="button" className="btn btn-sm btn-ghost" aria-expanded={editing === s.id}
                 onClick={() => { select(null); edit(editing === s.id ? null : s.id); }}>{t('common.edit')}</button>
-              <button type="button" className="btn btn-sm btn-ghost" aria-pressed={s.status === 'paused'} disabled={!!pending}
-                onClick={() => update(s, { paused: s.status !== 'paused' }, 'p')}>{s.status === 'paused' ? t('watch.resume') : t('watch.pause')}</button>
+              {s.status !== 'expired' && s.status !== 'silent' && <button type="button" className="btn btn-sm btn-ghost" aria-pressed={s.status === 'paused'} disabled={!!pending}
+                onClick={() => update(s, { paused: s.status !== 'paused' }, 'p')}>{s.status === 'paused' ? t('watch.resume') : t('watch.pause')}</button>}
               <button type="button" className="btn btn-sm btn-ghost" disabled={!!pending} onClick={() => update(s, { expiresInDays: 90 }, 'e')}>{t('watch.extend')}</button>
               <button type="button" className="btn btn-sm btn-ghost text-sub" disabled={!!pending} onClick={() => remove(s)}>{t('watch.delete')}</button>
             </div>
             {selected === s.id && s.status !== 'expired' && <CurrentMatches key={s.revision} search={s} refresh={q.reload} />}
             {editing === s.id && <EditScope scope={s.scope} busy={!!pending} cancel={() => edit(null)}
-              save={scope => update(s, { ...scope, revision: s.revision }, 'edit')} />}
+              save={scope => update(s, scope, 'edit')} />}
           </li>
         ))}
       </ul>
