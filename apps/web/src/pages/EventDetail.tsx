@@ -24,7 +24,8 @@ type Detail = { event: Ev; series?: SeriesSummary | null; viewer: { rsvp: string
 
 const ACCESS_IDS = ['step_free', 'accessible_toilet', 'sign_language', 'quiet_space', 'seating', 'captions'];
 
-function RsvpBox({ d, onChange }: { d: Detail; onChange: (rsvp: string | null) => void }) {
+type RsvpResult = { status: string; going_count?: number; waitlist?: number };
+function RsvpBox({ d, onChange }: { d: Detail; onChange: (result: RsvpResult) => void }) {
   const { t, user } = useApp();
   const { run, pending } = useAction();
   // One idempotency key per intended change, so a double-tap or retry never double-books.
@@ -49,10 +50,10 @@ function RsvpBox({ d, onChange }: { d: Detail; onChange: (rsvp: string | null) =
 
   async function change(want: 'going' | 'cancelled') {
     if (!keyRef.current || keyRef.current.want !== want) keyRef.current = { want, key: uuid() };
-    const r = await run('rsvp', () => post<{ status: string }>(`/events/${e.id}/rsvp`, { status: want }, { 'Idempotency-Key': keyRef.current!.key }));
+    const r = await run('rsvp', () => post<RsvpResult>(`/events/${e.id}/rsvp`, { status: want }, { 'Idempotency-Key': keyRef.current!.key }));
     if (r) {
       keyRef.current = null;
-      onChange(r.status === 'cancelled' ? null : r.status);
+      onChange(r);
     }
   }
   const full = e.capacity != null && e.going_count >= e.capacity;
@@ -256,8 +257,15 @@ export default function EventDetail() {
               </div></div>}
             <div className="flex gap-3"><Ticket size={20} className="text-accent shrink-0 mt-0.5" aria-hidden /><p className="font-semibold">{priceLabel(e, locale, t)}</p></div>
             <div className="flex gap-3"><Users size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
-              <p className="text-[15px]">{e.capacity ? t('event.goingOfCapacity', { n: e.going_count, cap: e.capacity }) : t('event.goingCount', { n: e.going_count })}{d.waitlist > 0 ? ` · ${t('event.waitlistCount', { n: d.waitlist })}` : ''}</p></div>
-            <RsvpBox d={d} onChange={(r) => { setViewer({ rsvp: r }); q.reload(); }} />
+              <p aria-live="polite" className="text-[15px]">{e.capacity ? t('event.goingOfCapacity', { n: e.going_count, cap: e.capacity }) : t('event.goingCount', { n: e.going_count })}{d.waitlist > 0 ? ` · ${t('event.waitlistCount', { n: d.waitlist })}` : ''}</p></div>
+            <RsvpBox d={d} onChange={(r) => {
+              q.setData(x => x && x.event.id === e.id ? {
+                ...x, viewer: { ...x.viewer, rsvp: r.status === 'cancelled' ? null : r.status },
+                event: { ...x.event, going_count: r.going_count ?? x.event.going_count },
+                waitlist: r.waitlist ?? x.waitlist,
+              } : x);
+              q.reload();
+            }} />
             {e.status === 'published' && e.ticket_url && e.source_kind === 'organizer' && <a href={e.ticket_url} target="_blank" rel="noopener noreferrer" className="btn btn-outline">{t('event.tickets')}<ExternalLink size={16} aria-hidden /></a>}
             <div className="flex flex-wrap gap-2">
               {user && <button type="button" className="btn btn-sm btn-outline" aria-pressed={d.viewer.saved} disabled={pending === 'save'} onClick={toggleSave}>

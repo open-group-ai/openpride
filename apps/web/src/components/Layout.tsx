@@ -59,7 +59,7 @@ function AccountMenu() {
   const item = 'flex items-center gap-3 px-3 min-h-[44px] rounded-[12px] hover:bg-bg2 text-[15px] w-full text-left';
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className="btn btn-ghost !px-2 min-w-[44px] max-[379px]:!px-1 gap-1" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="btn btn-ghost !px-2 min-w-[44px] max-[379px]:!px-1 gap-1" aria-label={t('nav.account')} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="inline-flex w-8 h-8 rounded-full bg-accent-soft text-accent items-center justify-center font-bold text-[14px]" aria-hidden>
           {(user.chosen_name || user.display_name).slice(0, 1).toUpperCase()}
         </span>

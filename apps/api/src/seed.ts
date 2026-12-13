@@ -115,7 +115,7 @@ async function seedCityGraphDemo(db: Q, ids: { member: string; organizer: string
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL,'{pt-PT,en}',$10,$11,CASE WHEN $11 THEN now() END,CASE WHEN $11 THEN 'granted' ELSE 'not_required' END,'active','openpride','Demo data — synthetic','CC0 (synthetic)',$12,
         CASE WHEN $12 = 'source_verified' THEN now() - interval '20 days' END, now() - ($13 || ' days')::interval, now() + interval '160 days', true)
       ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, accessibility = EXCLUDED.accessibility, trust_status = EXCLUDED.trust_status WHERE places.is_demo RETURNING id`,
-      [slug(name), name, kind, 'Demonstration place for testing the City Graph. Not a real venue.', cities[c], hoods[hs], `Demo address, ${hs}`, lat + dlat, lng + dlng,
+      [slug(name), name, kind, 'Demonstration place for testing the City Graph. Not a real venue.', cities[c], hoods[hs], 'Demo address', lat + dlat, lng + dlng,
        JSON.stringify(access), queer, trust, trust === 'unverified' ? '400' : '20'])).rows[0]);
   }
   const edge = (fk: string, fid: string, rel: string, tk: string, tid: string) => db.query(`INSERT INTO graph_edges(from_kind, from_id, rel, to_kind, to_id, source, is_demo)
