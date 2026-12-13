@@ -50,3 +50,16 @@ test('explicit constraints survive conflicting inference and a different profile
     assert.equal(actual.alcohol_free, true);
   }
 });
+
+test('editable city and price refinements keep the original constraints', () => {
+  for (const suffix of ['In Braga. Up to €12.50 per person', 'Em Braga. Até 12,50 € por pessoa', 'En Braga. Hasta 12,50 € por persona']) {
+    const result = parseIntentFallback('Family-friendly alcohol-free events 2027-01-31. ' + suffix, 'Lisboa');
+    assert.equal(result.city, 'Braga');
+    assert.equal(result.family, true);
+    assert.equal(result.alcohol_free, true);
+    assert.equal(result.date_from, '2027-01-31');
+    assert.equal(result.budget_max, 12.5);
+  }
+  assert.equal(parseIntentFallback('Events under  €   10.50').budget_max, 10.5);
+  assert.equal(parseIntentFallback('Porto family events', 'Lisboa').city, 'Porto');
+});

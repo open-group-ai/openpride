@@ -7,6 +7,7 @@ import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtDateTime, fmtRelative } from '../lib/format';
 import type { ConciergeResult, ProposedAction, Receipt } from '../lib/types';
+import { WatchSearch } from '../components/SavedSearch';
 import { EventCard } from '../components/EventCard';
 import { Dialog, SignInPrompt, Spinner, Tabs } from '../components/ui';
 import { isWorkflow, WorkflowsPanel, type WorkflowName } from './concierge/Workflows';
@@ -97,9 +98,25 @@ function Actions({ m, active, onReceipt, onCancelled }: { m: Extract<Msg, { role
   );
 }
 
+// Only propose an alert where the coarse alert model can represent the city and category.
+function alertParams(r: ConciergeResult) {
+  const sp = new URLSearchParams();
+  const { city, categories, free_only, budget_max } = r.intent;
+  const attend = r.resolved?.attend;
+  if (attend === 'online' && city) return null;
+  if (typeof city === 'string') sp.set('city', city);
+  if (attend) sp.set('attend', attend);
+  if (Array.isArray(categories) && categories.length > 1) return null;
+  if (Array.isArray(categories) && typeof categories[0] === 'string') sp.set('category', categories[0]);
+  if (free_only) sp.set('free', 'true');
+  else if (typeof budget_max === 'number') sp.set('maxCost', String(budget_max));
+  return sp;
+}
+
 function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extract<Msg, { role: 'assistant' }>; active: boolean; onChip: (text: string) => void; update: (p: Partial<Extract<Msg, { role: 'assistant' }>>) => void; onWorkflow: (w: WorkflowName, city?: string, extra?: { url?: string; when?: string }) => void }) {
   const { t } = useApp();
   const r = m.result;
+  const watch = r?.signedIn && !r.events.length && r.steps.some(step => step.label === 'searched_events') ? alertParams(r) : null;
   const cities = useQuery<{ cities: { city: string }[] }>(r?.missing.includes('city') && active ? '/cities' : null);
   return (
     <div className="flex flex-col gap-3">
@@ -111,6 +128,7 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
       {active && r && !r.events.length && r.steps.some(step => step.label === 'searched_events') && (
         <Link className="btn btn-primary self-start" to="/resources">{t('footer.resources')}</Link>
       )}
+      {active && watch && <WatchSearch sp={watch} />}
       {r && r.events.length > 0 && (
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedEvents')}>
           {r.events.map((e) => <li key={e.id}><EventCard e={e} compact /></li>)}
@@ -313,7 +331,11 @@ export default function Concierge() {
             <span className="sr-only">{t('concierge.youSaid')} </span>{m.text}
           </div>
         ) : (
-          <div key={m.id} className="max-w-full"><AssistantMessage m={m} active={m.id === lastAssistant && !!m.runId} onChip={send} update={update(m.id)} onWorkflow={openWorkflow} /></div>
+          <div key={m.id} className="max-w-full"><AssistantMessage m={m} active={m.id === lastAssistant && !!m.runId} onChip={(fact) => {
+            const question = msgs.slice(0, msgs.indexOf(m)).reverse().find(x => x.role === 'user');
+            setInput([question?.text, fact].filter(Boolean).join('. '));
+            inputRef.current?.focus();
+          }} update={update(m.id)} onWorkflow={openWorkflow} /></div>
         ))}
         {busy && <Spinner label={t('concierge.thinking')} />}
         {/* Auto-scroll target keeps the newest card clear of the sticky composer (and the mobile tab bar under it). */}

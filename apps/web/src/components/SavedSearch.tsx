@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Bell } from 'lucide-react';
 import { del, patch, post } from '../lib/api';
@@ -43,44 +43,57 @@ export function WatchSearch({ sp }: { sp: URLSearchParams }) {
   const [open, setOpen] = useState(false);
   const [windowDays, setWindowDays] = useState(30);
   const [expires, setExpires] = useState(90);
-  const [done, setDone] = useState(false);
+  const heading = useId();
+  const attempt = useRef<{ body: string; key: string } | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
   const attend = ['online', 'in_person', 'hybrid'].includes(sp.get('attend') ?? '') ? sp.get('attend') : null;
   const city = attend === 'online' ? null : sp.get('city');
   if (!city && attend !== 'online') return null;
-  const maxCost = sp.get('maxCost') && Number.isFinite(Number(sp.get('maxCost'))) ? Number(sp.get('maxCost')) : null;
+  const maxCost = sp.get('free') !== 'true' && sp.get('maxCost') && Number.isFinite(Number(sp.get('maxCost'))) ? Number(sp.get('maxCost')) : null;
   const free = sp.get('free') === 'true' && maxCost == null;
   const scope: Scope = { city, windowDays, category: sp.get('category'), attend, free, maxCost };
   if (!user) {
     return <p className="mt-4 text-[14px]"><Link className="link" to={`/signin?next=${encodeURIComponent(`/discover?${sp}`)}`}><Bell size={14} className="inline mr-1" aria-hidden />{t('watch.guestCta')}</Link></p>;
   }
-  if (done) return <p role="status" className="mt-4 notice text-[14px]">{t('watch.saved')} <Link className="link" to="/me/saved">{t('watch.sectionTitle')}</Link></p>;
+  if (saved) return (
+    <div className="mt-4 notice text-[14px] flex flex-wrap gap-2 items-center">
+      <span role="status">{t('watch.saved')} {t('watch.expiresOn', { date: fmtDate(saved.expires_at, locale) })}</span>
+      <Link className="link" to="/me/saved">{t('watch.sectionTitle')}</Link>
+      <button type="button" className="btn btn-sm btn-outline" disabled={!!pending} onClick={async () => {
+        if (await run('revoke', () => del(`/me/saved-searches/${saved.id}`), t('watch.deleted'))) {
+          attempt.current = null; setSaved(null); setOpen(false);
+        }
+      }}>{t('watch.revoke')}</button>
+    </div>
+  );
   async function save() {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const r = await run('watch', () => post('/me/saved-searches', {
-      city: scope.city, windowDays, category: scope.category, attend: scope.attend, free: scope.free, maxCost: scope.maxCost,
-      expiresInDays: expires, locale, ...(tz ? { timezone: tz } : {}),
-    }));
-    if (r) setDone(true);
+    const payload = { ...scope, expiresInDays: expires, locale, ...(tz ? { timezone: tz } : {}) };
+    const body = JSON.stringify(payload);
+    if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
+    const key = attempt.current.key;
+    const r = await run('watch', () => post<{ search: Saved }>('/me/saved-searches', payload, { 'Idempotency-Key': key }));
+    if (r) setSaved(r.search);
   }
   if (!open) return <div className="mt-4"><button type="button" className="btn btn-outline btn-sm" data-testid="watch-open" onClick={() => setOpen(true)}><Bell size={16} aria-hidden />{t('watch.cta')}</button></div>;
   return (
-    <section className="mt-4 card p-4" aria-labelledby="watch-h" data-testid="watch-form">
-      <h2 id="watch-h" className="font-bold text-[15px] mb-2">{t('watch.title')}</h2>
+    <section className="mt-4 card p-4" aria-labelledby={heading} data-testid="watch-form">
+      <h2 id={heading} className="font-bold text-[15px] mb-2">{t('watch.title')}</h2>
       <p className="text-[14px] font-semibold mb-1">{t('watch.scope')}</p>
       <ScopeList s={scope} />
       <div className="flex flex-wrap gap-3 mt-3">
         <label className="text-[14px]">{t('watch.window')}{' '}
-          <select className="input !w-auto" value={windowDays} onChange={(e) => setWindowDays(Number(e.target.value))}>{[7, 14, 30, 60].map((n) => <option key={n} value={n}>{t('watch.days', { n })}</option>)}</select>
+          <select className="input !w-auto" value={windowDays} disabled={!!pending} onChange={(e) => setWindowDays(Number(e.target.value))}>{[7, 14, 30, 60].map((n) => <option key={n} value={n}>{t('watch.days', { n })}</option>)}</select>
         </label>
         <label className="text-[14px]">{t('watch.expires')}{' '}
-          <select className="input !w-auto" value={expires} onChange={(e) => setExpires(Number(e.target.value))}>{[30, 90, 180].map((n) => <option key={n} value={n}>{t('watch.days', { n })}</option>)}</select>
+          <select className="input !w-auto" value={expires} disabled={!!pending} onChange={(e) => setExpires(Number(e.target.value))}>{[30, 90, 180].map((n) => <option key={n} value={n}>{t('watch.days', { n })}</option>)}</select>
         </label>
       </div>
       <p className="hint mt-3">{t('watch.notSaved')}</p>
       <p className="hint mt-1" data-testid="watch-preview">{t('watch.preview', { text: t('me.notif.saved_search_match', { n: 2 }) })}</p>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary btn-sm" data-testid="watch-save" disabled={pending === 'watch'} onClick={save}>{t('watch.save')}</button>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>{t('common.cancel')}</button>
+        <button type="button" className="btn btn-ghost btn-sm" disabled={!!pending} onClick={() => setOpen(false)}>{t('common.cancel')}</button>
       </div>
     </section>
   );
