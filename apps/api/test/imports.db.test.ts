@@ -185,7 +185,7 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
   // Not due again until the policy interval passes.
   assert.equal(await mine(async () => ({ status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed(extra) })), undefined);
   // Same waiting count on the next run: no repeat notification. A failure marks the source failing.
-  const due = () => pool.query(`UPDATE graph_sources SET last_refresh_at=now()-interval '2 days' WHERE id=$1`, [id]);
+  const due = () => pool.query(`UPDATE graph_sources SET last_refresh=last_refresh - 'retryAt',last_refresh_at=now()-interval '2 days' WHERE id=$1`, [id]);
   await due();
   const same = await mine(async (_url: string, opts: any) => {
     assert.equal(opts.ifNoneMatch, '"v1"');
@@ -199,7 +199,7 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
     await pool.query('UPDATE graph_sources SET enabled=false, updated_at=now() WHERE id=$1', [id]);
     return { status: 200, body: feed(), contentType: 'text/calendar' };
   }), undefined);
-  await pool.query('UPDATE graph_sources SET enabled=true WHERE id=$1', [id]);
+  await pool.query('UPDATE graph_sources SET enabled=true,last_refresh=last_refresh - \'leaseUntil\' WHERE id=$1', [id]);
   await pool.query(`UPDATE graph_sources SET last_refresh_at = now() - interval '2 days' WHERE id = $1`, [id]);
   await mine(async () => ({ status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed(extra) }));
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'source.changes_pending'`, [admin.id])).rows[0].n, 1);
@@ -209,6 +209,33 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
   const src = (await call('GET', '/api/v1/admin/sources', admin)).json();
   const row = (src.sources ?? src).find((s: any) => s.id === id);
   assert.equal(row.health, 'failing'); assert.equal(row.last_refresh.ok, false); assert.ok(row.last_refresh_at);
+  assert.ok(row.last_commit && row.last_refresh.oldestPendingAt);
+  assert.equal(await mine(async () => null), undefined);
+  await due();
+  const rate = await mine(async () => ({ status: 429, body: '', retryAfter: '400' }));
+  assert.ok(Date.parse(rate.retryAt) > Date.now()+399000);
+  await due();
+  assert.equal((await mine(async () => null)).attempt, 3);
+  await due();
+  assert.equal((await mine(async () => null)).dead, true);
+  await due();
+  assert.equal(await mine(async () => null), undefined);
+  const replay = (who = admin) => call('POST', `/api/v1/admin/sources/${id}/replay`, who, {});
+  assert.equal((await replay(await mkUser('ai'))).statusCode, 403);
+  assert.equal((await replay()).statusCode, 200);
+  assert.equal((await replay()).statusCode, 409);
+  assert.equal((await mine(async () => ({ status: 403, body: '' }))).paused, true);
+  await due();
+  assert.equal(await mine(async () => null), undefined);
+  assert.equal((await replay()).statusCode, 200);
+  const changed = async () => ({ status: 200, contentType: 'text/calendar', body: feed(extra.replace('concert','festival')) });
+  const jobs = await Promise.all([mine(changed), mine(changed)]);
+  assert.equal(jobs.filter(Boolean).length, 1);
+  assert.equal(jobs.find(Boolean).confirmed, 1);
+  assert.equal((await pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id=$1 AND kind='source.changes_pending'`, [admin.id])).rows[0].n,2);
+  await due();
+  const broken = await mine(async () => ({ status: 200, contentType: 'text/calendar', body: feed(extra.replace('DTSTART:', 'BROKEN:')) }));
+  assert.equal(broken.dead, true); assert.equal(broken.error, 'invalid_snapshot');
 });
 
 test('calendar proposals require verified owners, independent review and continuing rights', { skip }, async () => {

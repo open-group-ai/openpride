@@ -363,7 +363,7 @@ export function parseAgendaLx(items: unknown, fallbackTz: string, defaultCategor
   }
   return out;
 }
-type PageFetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string } | null>;
+type PageFetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string; retryAfter?: string | null } | null>;
 /**
  * Only the empty terminal array proves the feed is complete. A partial import must
  * never confirm freshness, clear mismatches or become a committable preview.
@@ -371,12 +371,12 @@ type PageFetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; ac
 export async function fetchAgendaLx(baseUrl: string, fetcher: PageFetcher = safeGetText, opts: { maxPages?: number; delayMs?: number } = {}) {
   const { maxPages = 80, delayMs = 400 } = opts;
   const items: unknown[] = [];
-  const failed = (error: string, pages: number) => ({ ok: false as const, error, items: [] as unknown[], pages });
+  const failed = (error: string, pages: number, retryAfter?: string | null) => ({ ok: false as const, error, ...(retryAfter ? { retryAfter } : {}), items: [] as unknown[], pages });
   for (let page = 1; page <= maxPages; page++) {
     if (page > 1 && delayMs) await new Promise((r) => setTimeout(r, delayMs));
     const u = new URL(baseUrl); u.searchParams.set('page', String(page));
     const res = await fetcher(u.toString(), { maxBytes: 2_000_000, timeoutMs: 15_000, accept: 'application/json' }).catch(() => null);
-    if (!res || res.status !== 200) return failed(res ? `HTTP ${res.status}` : 'fetch_failed', page - 1);
+    if (!res || res.status !== 200) return failed(res ? `HTTP ${res.status}` : 'fetch_failed', page - 1, res?.retryAfter);
     let arr: unknown;
     try { arr = JSON.parse(res.body); } catch { return failed('invalid_json', page - 1); }
     if (!Array.isArray(arr)) return failed('invalid_page', page - 1);
@@ -689,7 +689,20 @@ export async function recentBatches(sourceId: string) {
 }
 
 /* ------------------------------ scheduled refresh ------------------------------ */
-const REFRESH_DUE = `coalesce(s.last_refresh_at, '-infinity'::timestamptz) < now() - make_interval(days => CASE s.refresh_policy WHEN 'daily' THEN 1 WHEN 'weekly' THEN 7 ELSE 30 END)`;
+function retryState(error: string, attempt: number, header?: string | null) {
+  if (['HTTP 401', 'HTTP 403'].includes(error)) return { paused: true };
+  if (attempt >= 4 || !/^(fetch_failed|HTTP (408|429|5\d\d))$/.test(error)) return { dead: true };
+  const now = Date.now();
+  const wait = !header ? 0 : /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - now;
+  if (wait > 30 * 86400000) return { dead: true };
+  const delay = Math.max(wait || 0, 60000 * 2 ** (attempt - 1)) + Math.ceil(Math.random() * 30000);
+  return { retryAt: new Date(now + delay).toISOString() };
+}
+
+const REFRESH_DUE = `NOT coalesce(s.last_refresh ?| array['paused','dead'],false)
+  AND coalesce((s.last_refresh->>'leaseUntil')::timestamptz, '-infinity') <= now()
+  AND CASE WHEN s.last_refresh ? 'retryAt' THEN (s.last_refresh->>'retryAt')::timestamptz <= now()
+  ELSE coalesce(s.last_refresh_at, '-infinity'::timestamptz) < now() - make_interval(days => CASE s.refresh_policy WHEN 'daily' THEN 1 WHEN 'weekly' THEN 7 ELSE 30 END) END`;
 
 /**
  * Scheduled refresh (§2.1 refresh policy). For enabled, terms-reviewed sources with a daily/weekly/monthly policy
@@ -707,39 +720,61 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
     ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit]);
   const out: Record<string, unknown>[] = [];
   for (const src of due) {
+    // Reserve just before fetching. Version guards fence late writes after edits or takeover.
+    const claim = await one<{ version: string }>(`UPDATE graph_sources s SET updated_at=clock_timestamp(),
+      last_refresh=coalesce(last_refresh,'{}'::jsonb) || jsonb_build_object('leaseUntil',now()+interval '30 minutes')
+      WHERE id=$1 AND updated_at=$2 AND enabled AND ${liveRights} AND ${REFRESH_DUE}
+      RETURNING updated_at::text AS version`, [src.id, src.version]);
+    if (!claim) continue;
+    src.version = claim.version;
+    const fail = async (error: string, header?: string | null) => {
+      const attempt = (src.last_refresh?.attempt ?? 0) + 1;
+      const state = { ok: false, error, attempt, ...retryState(error, attempt, header) };
+      const failure = await pool.query(`UPDATE graph_sources s SET health='failing', calendar_etag=NULL, last_error=$2,
+        last_refresh_at=now(), last_refresh=(last_refresh - 'leaseUntil' - 'retryAt') || $3::jsonb, updated_at=now()
+        WHERE id=$1 AND updated_at=$4 AND enabled AND ${liveRights}`, [src.id,error,JSON.stringify(state),src.version]);
+      if (!failure.rowCount) return;
+      await audit(null, 'import.auto_refresh_failed', { kind: 'graph_source', id: src.id }, state, 'system');
+      out.push({ sourceId: src.id, ...state });
+    };
     let agx: Awaited<ReturnType<typeof fetchAgendaLx>> | null = null;
     const res = src.input_kind === 'agendalx' ? null
       : src.input_kind === 'ics' ? await fetchPublicCalendar(src.canonical_url, fetcher, src.calendar_etag)
       : await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
-    if (src.input_kind === 'agendalx') agx = await fetchAgendaLx(src.canonical_url, fetcher);
+    if (src.input_kind === 'agendalx') agx = await fetchAgendaLx(src.canonical_url, fetcher)
+      .catch(() => ({ ok: false as const, error: 'invalid_feed', pages: 0, items: [] }));
     // Force a complete check on the next cycle. A 304 never renews individual records.
     if (src.input_kind === 'ics' && src.calendar_etag && res?.status === 304) {
-      const r = await pool.query(`UPDATE graph_sources s SET calendar_etag=NULL, last_refresh_at=now(), updated_at=now()
+      const r = await pool.query(`UPDATE graph_sources s SET calendar_etag=NULL, last_refresh=last_refresh - 'leaseUntil' - 'retryAt', last_refresh_at=now(), updated_at=now()
         WHERE id=$1 AND updated_at=$2 AND enabled AND ${liveRights}`, [src.id, src.version]);
       if (r.rowCount) out.push({ sourceId: src.id, ok: true, notModified: true });
       continue;
     }
     if (agx ? !agx.ok : (!res || res.status !== 200 || !res.body.trim())) {
       const error = agx ? (agx.ok ? '' : agx.error) : res ? (res.status !== 200 ? `HTTP ${res.status}` : 'empty') : 'fetch_failed';
-      const failure = await pool.query(`UPDATE graph_sources s SET health = 'failing', calendar_etag=NULL, last_error = $2,
-        last_refresh_at = now(), last_refresh = coalesce(last_refresh, '{}'::jsonb) || $3::jsonb, updated_at = now() WHERE id=$1 AND updated_at=$4 AND enabled AND ${liveRights}`,
-        [src.id, error, JSON.stringify({ ok: false, error }), src.version]);
-      if (!failure.rowCount) continue;
-      await audit(null, 'import.auto_refresh_failed', { kind: 'graph_source', id: src.id }, { error }, 'system');
-      out.push({ sourceId: src.id, ok: false, error }); continue;
+      await fail(error, agx && !agx.ok ? agx.retryAfter : res?.retryAfter);
+      continue;
     }
-    const rows = holdRows(agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics' ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows);
-    const planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
+    let planned: PlannedRow[];
+    try {
+      const rows = holdRows(agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics'
+        ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows);
+      planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
+    } catch { await fail('fetch_failed'); continue; }
+    // An undated municipal listing is intentionally held for review even in a complete snapshot.
+    const malformed = planned.some(r => r.action === 'invalid' &&
+      !(agx && r.reasons.length === 1 && r.reasons[0] === 'time_not_stated'));
+    if (!planned.length || malformed) { await fail('invalid_snapshot'); continue; }
     const confirm = planned.filter((r) => r.action === 'unchanged' && r.matchId);
     const s = summarize(planned);
     const pending = s.create + s.update + s.duplicate;
     const summary = { ok: true, confirmed: confirm.length, pending: { create: s.create, update: s.update, duplicate: s.duplicate }, expired: s.expired, invalid: s.invalid, inputKind: src.input_kind };
     // Fingerprint the waiting changes so a different change with the same count still reaches review.
     const fingerprint = createHash('sha256').update(JSON.stringify(planned.filter((r) => ['create', 'update', 'duplicate'].includes(r.action))
-      .map((r) => [r.sourceRecordId, r.action, r.startsAt, [...r.reasons].sort()]))).digest('hex').slice(0, 16);
+      .map((r) => JSON.stringify(r)).sort())).digest('hex').slice(0, 16);
     const before = src.last_refresh?.pending ? src.last_refresh.pending.create + src.last_refresh.pending.update + src.last_refresh.pending.duplicate : 0;
     const beforeFp = src.last_refresh?.fingerprint ?? null;
-    (summary as any).fingerprint = fingerprint;
+    Object.assign(summary, { fingerprint, oldestPendingAt: pending ? src.last_refresh?.oldestPendingAt ?? new Date().toISOString() : null });
     const etag = src.input_kind === 'ics' && res?.etag && /^(?:W\/)?"[!#-~]{1,200}"$/.test(res.etag) ? res.etag : null;
     const c = await pool.connect();
     try {

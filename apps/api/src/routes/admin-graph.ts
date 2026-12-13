@@ -174,7 +174,9 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   const SOURCE_COLS = `s.id, s.withdrawal_url, s.rights_until, s.withdrawn_at, ${liveRights} AS live_rights, s.city_id, c.slug AS city_slug, s.name, s.kind, s.owner, s.owner_org_id, s.canonical_url, s.geography, s.language, s.allowed_fields,
     s.license, s.license_url, s.terms_reviewed_at, s.refresh_policy, s.retention_days, s.attribution, s.enabled, s.disabled_reason, s.health,
-    s.last_success_at, s.last_error, s.last_refresh_at, s.last_refresh, s.is_demo, s.created_at, s.updated_at`;
+    s.last_success_at, s.last_error, s.last_refresh_at, s.last_refresh,
+    (SELECT max(b.committed_at) FROM import_batches b WHERE b.source_id=s.id AND b.status='committed') AS last_commit,
+    s.is_demo, s.created_at, s.updated_at`;
   const cityIdFor = async (slug: string | null | undefined) => slug ? (await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [slug]))?.id ?? false : null;
 
   app.get('/api/v1/admin/sources', async (req, reply) => {
@@ -239,6 +241,19 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (!r) return reply.code(409).send({ error: 'license_required' });
     await audit(a.id, 'source.terms_reviewed', { kind: 'graph_source', id }, { evidence: p.data.evidence.slice(0, 500) }, 'admin');
     return { source: r };
+  });
+
+  app.post('/api/v1/admin/sources/:id/replay', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const r = await one(`UPDATE graph_sources s SET updated_at=now(),
+      last_refresh=(last_refresh - 'dead' - 'paused' - 'attempt' - 'leaseUntil') || jsonb_build_object('retryAt',now())
+      WHERE id=$1 AND enabled AND NOT is_demo AND terms_reviewed_at IS NOT NULL AND ${liveRights}
+      AND refresh_policy <> 'manual' AND last_refresh ?| array['dead','paused']
+      AND coalesce((last_refresh->>'leaseUntil')::timestamptz,'-infinity') <= now() RETURNING id`, [id]);
+    if (!r) return reply.code(409).send({ error: 'replay_unavailable' });
+    await audit(a.id, 'source.refresh_replayed', { kind: 'graph_source', id }, {}, 'admin');
+    return { queued: true };
   });
 
   /* Source imports: preview → human commit → rollback */
@@ -370,7 +385,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
       const counts = results.reduce((m: any, r: any) => ({ ...m, [r.action]: (m[r.action] ?? 0) + 1 }), {});
       await cx.query(`UPDATE import_batches SET status = 'committed', results = $2, summary = summary || $3::jsonb, committed_by = $4, committed_at = now() WHERE id = $1`,
         [id, JSON.stringify(results), JSON.stringify({ committed: counts }), a.id]);
-      await cx.query(`UPDATE graph_sources SET calendar_etag=NULL, last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
+      await cx.query(`UPDATE graph_sources SET calendar_etag=NULL, last_refresh=NULL, last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
       // Incremental feeds: the cursor moves only with a committed, complete batch.
       if (b.input_kind === 'google_calendar' && b.sync_cursor) await cx.query(`UPDATE graph_sources SET sync_cursor = $2 WHERE id = $1`, [src.id, b.sync_cursor]);
       return { code: 200, counts, sourceId: src.id };

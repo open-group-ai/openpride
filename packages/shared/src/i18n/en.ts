@@ -2508,6 +2508,13 @@ export const en: Messages = {
       },
       "gateBlocked": "The readiness gate is not met. Open City launch to see what is missing.",
       "auto": {
+        "commit": "Last completed import {t}",
+        "oldest": "Oldest pending change {t}",
+        "retry": "Next retry {t}",
+        "paused": "Access paused",
+        "dead": "Failed · needs review",
+        "replay": "Retry refresh",
+        "queued": "Refresh queued",
         "daily": "Automatic refresh: daily",
         "weekly": "Automatic refresh: weekly",
         "monthly": "Automatic refresh: monthly",

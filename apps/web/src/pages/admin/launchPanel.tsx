@@ -16,7 +16,7 @@ type Source = {
   rights_until: string | null; withdrawal_url: string; live_rights: boolean; geography: string; allowed_fields: string[]; attribution: string;
   id: string; city_slug: string | null; name: string; kind: string; owner: string; canonical_url: string; license: string; license_url: string | null;
   terms_reviewed_at: string | null; refresh_policy: string; enabled: boolean; disabled_reason: string | null; health: string; last_success_at: string | null;
-  last_refresh_at?: string | null; last_refresh?: { ok: boolean; error?: string; confirmed?: number; pending?: { create: number; update: number; duplicate: number } } | null;
+  last_commit?: string | null; last_refresh_at?: string | null; last_refresh?: { ok: boolean; paused?: boolean; dead?: boolean; oldestPendingAt?: string; retryAt?: string; error?: string; confirmed?: number; pending?: { create: number; update: number; duplicate: number } } | null;
 };
 type Steward = { id: string; role: string; note: string; appointed_at: string; revoked_at: string | null; display_name: string; org_name: string | null };
 
@@ -122,16 +122,25 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
                     <span className={`badge ${s.enabled ? '' : 'badge-danger'}`}>{s.enabled ? t('admin.launch.s.enabled') : t('admin.launch.s.disabled')}</span>
                   </p>
                   {!s.enabled && s.disabled_reason && <p className="text-sub text-[13px] mt-1 break-words">{t('admin.launch.s.reason')}: {s.disabled_reason}</p>}
+                  {s.last_commit && <p className="text-sub text-[13px]">{t('admin.launch.auto.commit', { t: fmtRelative(s.last_commit, locale) })}</p>}
                   {s.refresh_policy !== 'manual' && (
                     <p className="text-sub text-[13px] mt-1 break-words">
                       {t(`admin.launch.auto.${s.refresh_policy}`)} · {!s.last_refresh_at ? t('admin.launch.auto.never')
                         : s.last_refresh?.ok === false ? <span className="text-danger">{t('admin.launch.auto.failed', { t: fmtRelative(s.last_refresh_at, locale), error: s.last_refresh.error ?? '' })}</span>
                         : t('admin.launch.auto.ok', { t: fmtRelative(s.last_refresh_at, locale), n: s.last_refresh?.confirmed ?? 0 })}
+                      {s.last_refresh?.oldestPendingAt && <> · {t('admin.launch.auto.oldest', { t: fmtRelative(s.last_refresh.oldestPendingAt, locale) })}</>}
+                      {s.last_refresh?.retryAt && <> · {t('admin.launch.auto.retry', { t: fmtRelative(s.last_refresh.retryAt, locale) })}</>}
+                      {(s.last_refresh?.paused || s.last_refresh?.dead) && <span className="badge badge-danger ml-2">{t(s.last_refresh.paused ? 'admin.launch.auto.paused' : 'admin.launch.auto.dead')}</span>}
                       {(() => { const p = s.last_refresh?.pending; const n = p ? p.create + p.update + p.duplicate : 0; return n > 0 ? <span className="badge badge-warn ml-2">{t('admin.launch.auto.pending', { n })}</span> : null; })()}
                     </p>
                   )}
                 </div>
                 {canEdit && <div className="flex flex-wrap gap-2 shrink-0">
+                  {s.enabled && s.live_rights && s.terms_reviewed_at && s.refresh_policy !== 'manual' && (s.last_refresh?.paused || s.last_refresh?.dead) &&
+                    <button type="button" className="btn btn-sm btn-outline" onClick={async () => {
+                      try { await post(`/admin/sources/${s.id}/replay`, {}); done(t('admin.launch.auto.queued')); }
+                      catch (e) { toast(humanErr(e, t, errorText), 'error'); }
+                    }}>{t('admin.launch.auto.replay')}</button>}
                   {s.city_slug && s.enabled && s.live_rights && <button type="button" className="btn btn-sm btn-primary" onClick={() => setImp(s)}>{t('admin.launch.imp.open')}</button>}
                   {s.live_rights && !s.terms_reviewed_at && <button type="button" className="btn btn-sm btn-outline" onClick={() => s.license ? setReview(s) : toast(t('admin.launch.s.needLicense'), 'error')}>{t('admin.launch.s.review')}</button>}
                   {s.enabled
