@@ -4,7 +4,7 @@ import { EVENT_CATEGORIES } from '@openpride/shared';
 import { one, q, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { rateLimit, isUuid, sha256 } from '../lib/security.ts';
-import { SAVED_SEARCH_LIMIT, previewCount, publicSearch, type SavedSearchRow } from '../lib/savedSearches.ts';
+import { SAVED_SEARCH_LIMIT, currentMatches, previewCount, publicSearch, type SavedSearchRow } from '../lib/savedSearches.ts';
 
 const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 // .strict(): any other key (free text, identity, location, needs, notes) is rejected rather than silently dropped.
@@ -23,7 +23,7 @@ const createSchema = z.object({
   locale: z.enum(['en', 'pt-PT', 'es']).optional(),
   timezone: z.string().max(64).refine(validTz).optional(),
 }).strict();
-const patchSchema = z.object({ ...scope, expiresInDays: z.number().int().min(1).max(180).optional(), alerts: z.enum(['in_app', 'none']).optional(), paused: z.boolean().optional() }).strict();
+const patchSchema = z.object({ ...scope, revision: z.number().int().positive().optional(), expiresInDays: z.number().int().min(1).max(180).optional(), alerts: z.enum(['in_app', 'none']).optional(), paused: z.boolean().optional() }).strict();
 
 const shapeError = (city: string | null | undefined, attend: string | null | undefined, free: boolean | undefined, maxCost: number | null | undefined) =>
   !city && attend !== 'online' ? 'city_required' : free && maxCost != null ? 'free_or_budget' : null;
@@ -34,6 +34,21 @@ export function savedSearchRoutes(app: FastifyInstance) {
     const rows = await q<SavedSearchRow>('SELECT * FROM saved_searches WHERE user_id = $1 ORDER BY created_at DESC', [u.id]);
     reply.header('cache-control', 'no-store');
     return { searches: await Promise.all(rows.map(async (s) => ({ ...publicSearch(s), matches: await previewCount(s) }))) };
+  });
+
+  app.get('/api/v1/me/saved-searches/:id/matches', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const query = z.object({
+      offset: z.coerce.number().int().min(0).max(100000).default(0),
+      revision: z.coerce.number().int().positive().optional(),
+    }).strict().safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: 'invalid' });
+    const result = await currentMatches(u.id, id, query.data.offset, query.data.revision);
+    if ('error' in result) return reply.code(result.error === 'expired' ? 410 : result.error === 'search_changed' ? 409 : 404).send(result);
+    return result;
   });
 
   app.post('/api/v1/me/saved-searches', async (req, reply) => {
@@ -80,25 +95,31 @@ export function savedSearchRoutes(app: FastifyInstance) {
     if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = patchSchema.safeParse(req.body ?? {});
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const cur = await one<SavedSearchRow>('SELECT * FROM saved_searches WHERE id = $1 AND user_id = $2', [id, u.id]);
-    if (!cur) return reply.code(404).send({ error: 'not_found' });
-    const d = p.data;
-    const has = (k: keyof typeof d) => Object.prototype.hasOwnProperty.call(d, k);
-    const next = {
-      city: has('city') ? d.city ?? null : cur.city, window_days: d.windowDays ?? cur.window_days, category: has('category') ? d.category ?? null : cur.category,
-      attend: has('attend') ? d.attend ?? null : cur.attend, free: d.free ?? cur.free,
-      max_cost: has('maxCost') ? d.maxCost ?? null : cur.max_cost == null ? null : Number(cur.max_cost),
-    };
-    if (next.attend === 'online') next.city = null;
-    const bad = shapeError(next.city, next.attend, next.free, next.max_cost);
-    if (bad) return reply.code(400).send({ error: bad });
-    const scopeChanged = (['city', 'windowDays', 'category', 'attend', 'free', 'maxCost'] as const).some((k) => has(k));
-    const s = (await one<SavedSearchRow>(`UPDATE saved_searches SET city = $3, window_days = $4, category = $5, attend = $6, free = $7, max_cost = $8,
-        alerts = coalesce($9, alerts), expires_at = CASE WHEN $10::int IS NULL THEN expires_at ELSE now() + make_interval(days => $10::int) END,
-        paused_at = CASE WHEN $11::boolean IS NULL THEN paused_at WHEN $11 THEN coalesce(paused_at, now()) ELSE NULL END,
-        revision = revision + CASE WHEN $12 THEN 1 ELSE 0 END, updated_at = now()
-      WHERE id = $1 AND user_id = $2 RETURNING *`,
-      [id, u.id, next.city, next.window_days, next.category, next.attend, next.free, next.max_cost, d.alerts ?? null, d.expiresInDays ?? null, d.paused ?? null, scopeChanged]))!;
+    const result = await tx(async c => {
+      const cur = await one<SavedSearchRow>('SELECT * FROM saved_searches WHERE id = $1 AND user_id = $2 FOR UPDATE', [id, u.id], c);
+      if (!cur) return { error: 'not_found' };
+      const d = p.data;
+      if (d.revision !== undefined && d.revision !== cur.revision) return { error: 'search_changed' };
+      const has = (k: keyof typeof d) => Object.prototype.hasOwnProperty.call(d, k);
+      const next = {
+        city: has('city') ? d.city ?? null : cur.city, window_days: d.windowDays ?? cur.window_days, category: has('category') ? d.category ?? null : cur.category,
+        attend: has('attend') ? d.attend ?? null : cur.attend, free: d.free ?? cur.free,
+        max_cost: has('maxCost') ? d.maxCost ?? null : cur.max_cost == null ? null : Number(cur.max_cost),
+      };
+      if (next.attend === 'online') next.city = null;
+      const bad = shapeError(next.city, next.attend, next.free, next.max_cost);
+      if (bad) return { error: bad };
+      const scopeChanged = (['city', 'windowDays', 'category', 'attend', 'free', 'maxCost'] as const).some((k) => has(k));
+      const s = (await one<SavedSearchRow>(`UPDATE saved_searches SET city = $3, window_days = $4, category = $5, attend = $6, free = $7, max_cost = $8,
+          alerts = coalesce($9, alerts), expires_at = CASE WHEN $10::int IS NULL THEN expires_at ELSE now() + make_interval(days => $10::int) END,
+          paused_at = CASE WHEN $11::boolean IS NULL THEN paused_at WHEN $11 THEN coalesce(paused_at, now()) ELSE NULL END,
+          revision = revision + CASE WHEN $12 THEN 1 ELSE 0 END, updated_at = now()
+        WHERE id = $1 AND user_id = $2 RETURNING *`,
+        [id, u.id, next.city, next.window_days, next.category, next.attend, next.free, next.max_cost, d.alerts ?? null, d.expiresInDays ?? null, d.paused ?? null, scopeChanged], c))!;
+      return { search: s };
+    });
+    if (!result.search) return reply.code(result.error === 'not_found' ? 404 : result.error === 'search_changed' ? 409 : 400).send({ error: result.error });
+    const s = result.search;
     reply.header('cache-control', 'no-store');
     return { search: { ...publicSearch(s), matches: await previewCount(s) } };
   });

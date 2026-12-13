@@ -287,9 +287,9 @@ function Calendar() {
 
 function notificationLink(n: Notification): string | null {
   const p = n.payload ?? {};
+  if (n.kind === 'saved_search.match') return '/me/saved';
   if (p.eventId) return `/events/${p.eventId}`;
   if (p.planId) return `/me/plans/${p.planId}`;
-  if (n.kind === 'saved_search.match') return '/me/saved';
   if (n.kind === 'moderation.overdue') return '/admin/moderation';
   if (n.kind.startsWith('moderation') || n.kind.startsWith('appeal')) return '/me/moderation';
   if (p.orgId) return '/organize';
@@ -349,7 +349,7 @@ function Notifications() {
                   <Bell size={18} className={`mt-1 shrink-0 ${n.read_at ? 'text-sub' : 'text-accent'}`} aria-hidden />
                   <div className="min-w-0 flex-1">
                     {!n.read_at && <span className="sr-only">{t('me.notifications.new')}: </span>}
-                    {link ? <Link to={link} className="hover:underline">{text}</Link> : <span>{text}</span>}
+                    {link ? <Link to={link} state={n.kind === 'saved_search.match' ? { searchId: n.payload?.searchId } : undefined} className="hover:underline">{text}</Link> : <span>{text}</span>}
                     <p className="text-[13px] text-sub mt-0.5"><time dateTime={n.created_at}>{fmtRelative(n.created_at, locale)}</time></p>
                   </div>
                 </li>

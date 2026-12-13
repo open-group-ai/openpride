@@ -1,6 +1,6 @@
-import { pool, q, type Q } from '../db.ts';
-import { eventWhere, type EventFilters } from './discovery.ts';
-import { notify } from './audit.ts';
+import { pool, q, tx, one, type Q } from '../db.ts';
+import { eventWhere, PUBLIC_EVENT_COLS, type EventFilters } from './discovery.ts';
+import { optionsFor, deriveFormat } from './attendance.ts';
 
 /**
  * §3.2 Private saved searches. A search stores only coarse structured filters (city, window, category, attendance mode,
@@ -48,53 +48,68 @@ export function publicSearch(s: SavedSearchRow) {
   };
 }
 
-/**
- * Delivery job. For each active search, an occurrence published after the search was created (or a later revision of
- * one already delivered) produces one delivery row keyed by search, occurrence and revision. Rows are inserted with
- * ON CONFLICT DO NOTHING, so retries and concurrent workers deliver at most once, and one in-app notification per search
- * per run coalesces all new rows. Occurrences of a series the member already follows are recorded as skipped (the series
- * follow covers them). Eligibility is rechecked here, immediately before delivery.
- */
+// Never reconstruct this from URL parameters. The stored scope, time window and the
+// member's current permissions are authoritative on every page, including manual opens.
+export async function currentMatches(userId: string, id: string, offset: number, revision?: number) {
+  return tx(async c => {
+    const s = await one<SavedSearchRow>('SELECT * FROM saved_searches WHERE user_id = $1 AND id = $2 FOR SHARE', [userId, id], c);
+    if (!s) return { error: 'not_found' } as const;
+    if (revision !== undefined && s.revision !== revision) return { error: 'search_changed' } as const;
+    if (new Date(s.expires_at) <= new Date()) return { error: 'expired' } as const;
+    const params: unknown[] = [];
+    const where = eligibleSql(s, params, new Date());
+    params.push(offset);
+    const rows = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+      WHERE ${where} ORDER BY e.starts_at, e.id LIMIT 21 OFFSET $${params.length} FOR SHARE OF e`, params, c);
+    const page = rows.slice(0, 20);
+    const options = await optionsFor(page.map(e => e.id), c);
+    const events = page.map(e => {
+      const attendance_options = options.get(e.id) ?? [];
+      return { ...e, format: deriveFormat(attendance_options, e.venue_name), attendance_options };
+    });
+    return { search: publicSearch(s), events, nextOffset: rows.length > 20 ? offset + 20 : null };
+  });
+}
+
+/** Lock the current search before evaluating any event. One in-app notification per batch.
+ * A generic push subscription never enlarges consent for these private searches. */
 export async function deliverSavedSearches(now = new Date()) {
   await pool.query(`DELETE FROM saved_searches WHERE expires_at < now() - interval '30 days'`);
-  const searches = await q<SavedSearchRow>(`SELECT * FROM saved_searches WHERE paused_at IS NULL AND alerts = 'in_app' AND expires_at > now() ORDER BY id LIMIT 2000`);
-  let delivered = 0;
-  for (const s of searches) {
-    const params: unknown[] = [];
-    const where = eligibleSql(s, params, now);
-    params.push(s.created_at, s.id);
-    const rows = await q<{ id: string; revision: number; title: string; series_followed: boolean }>(`SELECT e.id, e.revision, e.title,
-        EXISTS (SELECT 1 FROM series_follows f WHERE f.user_id = $${params.length - 2} AND f.series_id = e.series_id) AS series_followed
-      FROM events e LEFT JOIN organizations o ON o.id = e.org_id
-      WHERE ${where} AND COALESCE(e.published_at, e.created_at) >= $${params.length - 1}::timestamptz
-        AND NOT EXISTS (SELECT 1 FROM saved_search_deliveries d WHERE d.search_id = $${params.length} AND d.event_id = e.id AND d.event_revision >= e.revision)
-      ORDER BY e.starts_at LIMIT 50`, params);
-    if (!rows.length) continue;
-    const c = await pool.connect();
-    try {
-      await c.query('BEGIN');
-      // The search may have been paused, deleted or expired since it was read: recheck under a row lock.
-      const live = (await c.query(`SELECT 1 FROM saved_searches WHERE id = $1 AND paused_at IS NULL AND alerts = 'in_app' AND expires_at > now() FOR UPDATE`, [s.id])).rowCount;
-      if (!live) { await c.query('ROLLBACK'); continue; }
-      const fresh: { id: string; title: string; changed: boolean }[] = [];
-      for (const e of rows) {
-        const prior = (await c.query(`SELECT 1 FROM saved_search_deliveries WHERE search_id = $1 AND event_id = $2 AND outcome = 'delivered' LIMIT 1`, [s.id, e.id])).rowCount;
-        const ins = await c.query(`INSERT INTO saved_search_deliveries(delivery_key, search_id, event_id, event_revision, outcome, reason)
-          VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (delivery_key) DO NOTHING RETURNING 1`,
-          [`${s.id}:${e.id}:${e.revision}`, s.id, e.id, e.revision, e.series_followed ? 'skipped' : 'delivered', e.series_followed ? 'series_follow' : prior ? 'changed' : 'new']);
-        if (ins.rowCount && !e.series_followed) fresh.push({ id: e.id, title: e.title, changed: !!prior });
-      }
-      if (fresh.length) {
-        await notify(s.user_id, 'saved_search.match', {
-          searchId: s.id, count: fresh.length, ...(fresh.length === 1 ? { eventId: fresh[0].id, title: fresh[0].title } : {}),
-        }, c);
-        delivered += fresh.length;
-      }
-      await c.query('COMMIT');
-    } catch (e) {
-      await c.query('ROLLBACK').catch(() => {});
-      throw e;
-    } finally { c.release(); }
+  let cursor: string | null = null;
+  let searches = 0, delivered = 0;
+  while (true) {
+    const batch: { id: string }[] = await q(`SELECT id FROM saved_searches WHERE paused_at IS NULL AND alerts = 'in_app'
+      AND expires_at > now() AND ($1::uuid IS NULL OR id > $1) ORDER BY id LIMIT 200`, [cursor]);
+    for (const { id } of batch) {
+      delivered += await tx(async c => {
+        const s = await one<SavedSearchRow>(`SELECT s.* FROM saved_searches s JOIN users u ON u.id = s.user_id
+          WHERE s.id = $1 AND u.suspended_at IS NULL AND s.paused_at IS NULL AND s.alerts = 'in_app'
+            AND s.expires_at > clock_timestamp() FOR UPDATE OF s SKIP LOCKED`, [id], c);
+        if (!s) return 0;
+        const params: unknown[] = [];
+        const where = eligibleSql(s, params, now);
+        params.push(s.created_at, s.id);
+        const rows = await q<{ id: string; revision: number; series_followed: boolean; prior: boolean }>(`SELECT e.id, e.revision,
+            EXISTS (SELECT 1 FROM series_follows f WHERE f.user_id = $${params.length - 2} AND f.series_id = e.series_id) AS series_followed,
+            EXISTS (SELECT 1 FROM saved_search_deliveries d WHERE d.search_id = $${params.length} AND d.event_id = e.id AND d.outcome = 'delivered') AS prior
+          FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+          WHERE ${where} AND COALESCE(e.published_at, e.created_at) >= $${params.length - 1}::timestamptz
+            AND NOT EXISTS (SELECT 1 FROM saved_search_deliveries d WHERE d.search_id = $${params.length} AND d.event_id = e.id AND d.event_revision >= e.revision)
+          ORDER BY e.starts_at, e.id LIMIT 50 FOR SHARE OF e SKIP LOCKED`, params, c);
+        let count = 0;
+        for (const e of rows) {
+          const ins = await c.query(`INSERT INTO saved_search_deliveries(delivery_key, search_id, event_id, event_revision, outcome, reason)
+            VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (delivery_key) DO NOTHING RETURNING 1`,
+            [`${s.id}:${e.id}:${e.revision}`, s.id, e.id, e.revision, e.series_followed ? 'skipped' : 'delivered', e.series_followed ? 'series_follow' : e.prior ? 'changed' : 'new']);
+          if (ins.rowCount && !e.series_followed) count++;
+        }
+        if (count) await c.query(`INSERT INTO notifications(user_id, kind, payload) VALUES ($1,'saved_search.match',$2)`, [s.user_id, { searchId: s.id, count }]);
+        return count;
+      });
+      cursor = id;
+      searches++;
+    }
+    if (batch.length < 200) break;
   }
-  return { searches: searches.length, delivered };
+  return { searches, delivered };
 }
