@@ -71,6 +71,12 @@ test('per-user daily cap, deterministic fallback, kill switch (global and per pu
   // The Concierge stays useful: deterministic reply, ai=false, still no upstream call.
   const r = await agents.runConcierge('events this weekend', { locale: 'en', userId: a.id });
   assert.equal(r.ai, false); assert.ok(r.reply.length > 0); assert.equal(hits, 3);
+  const usage = (headers?: Record<string, string>) => app.inject({ method: 'GET', url: '/api/v1/me/ai-usage', headers });
+  assert.equal((await usage()).statusCode, 401);
+  const mine = await usage(a.headers);
+  assert.match(mine.headers['cache-control'], /no-store/);
+  assert.deepEqual(mine.json(), { used: 3, limit: 3, remaining: 0, windowHours: 24 });
+  assert.deepEqual((await usage(b.headers)).json(), { used: 0, limit: 3, remaining: 3, windowHours: 24 });
   // Other members and system jobs are unaffected.
   assert.equal(await gw.infer('concierge.explain', 'sys', 'p', { userId: b.id }), 'ok');
   assert.equal(await gw.infer('news.summarize', 'sys', 'p'), 'ok');
@@ -108,4 +114,9 @@ test('per-user daily cap, deterministic fallback, kill switch (global and per pu
   await app.inject({ method: 'PUT', url: '/api/v1/admin/flags/inference', headers: admin.headers, payload: { enabled: true } });
   assert.equal(await gw.infer('news.summarize', 'sys', 'p'), 'ok');
   assert.equal(hits, 7);
+  // Prior refusal records remain available for operators, but they cannot strand the member after the window moves.
+  await pool.query("UPDATE ai_usage SET created_at = now() - interval '25 hours' WHERE user_id = $1 AND provider <> 'none'", [a.id]);
+  assert.equal((await usage(a.headers)).json().remaining, 3);
+  assert.equal(await gw.infer('concierge.explain', 'sys', 'p', { userId: a.id }), 'ok');
+  assert.equal((await usage(a.headers)).json().used, 1);
 });

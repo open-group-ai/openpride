@@ -39,9 +39,14 @@ export async function inferenceDisabled(purpose?: Purpose) {
   const off = await disabledKeys();
   return off.has('inference') || (!!purpose && off.has(`inference.${purpose}`));
 }
-async function overUserBudget(userId: string) {
-  const r = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_usage WHERE user_id = $1 AND created_at > now() - interval '24 hours'`, [userId]);
-  return (r.rows[0]?.n ?? 0) >= config.inference.userDailyCalls;
+/** Same rolling window as the admin counter. Local refusals never extend an exhausted budget. */
+export async function memberAiUsage(userId: string) {
+  const r = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_usage
+    WHERE user_id = $1 AND provider <> 'none' AND created_at > now() - interval '24 hours'`, [userId]);
+  const used = r.rows[0]?.n ?? 0;
+  const configured = config.inference.userDailyCalls;
+  const limit = Number.isSafeInteger(configured) && configured > 0 ? configured : 0;
+  return { used, limit, remaining: Math.max(0, limit - used), windowHours: 24 };
 }
 /** Refusals that happen before any gateway call are recorded (no provider, no content) so operators can see them. */
 async function recordRefusal(purpose: Purpose, userId: string | null | undefined, reason: string) {
@@ -51,7 +56,7 @@ async function recordRefusal(purpose: Purpose, userId: string | null | undefined
 export async function infer(purpose: Purpose, system: string, prompt: string, opts: InferOpts = {}): Promise<string> {
   if (!config.inference.token) throw new AiUnavailable('not_configured');
   if (await inferenceDisabled(purpose)) { await recordRefusal(purpose, opts.userId, 'disabled'); throw new AiUnavailable('disabled'); }
-  if (opts.userId && (await overUserBudget(opts.userId))) { await recordRefusal(purpose, opts.userId, 'user_budget'); throw new AiUnavailable('user_budget'); }
+  if (opts.userId && (await memberAiUsage(opts.userId)).remaining === 0) { await recordRefusal(purpose, opts.userId, 'user_budget'); throw new AiUnavailable('user_budget'); }
   const started = Date.now();
   let ok = false; let model = 'unknown'; let provider = 'unknown'; let tin = 0; let tout = 0; let fallback = false; let err: string | null = null;
   try {
