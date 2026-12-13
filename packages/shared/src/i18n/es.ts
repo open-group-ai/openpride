@@ -342,7 +342,7 @@ export const es: Messages = {
     "passwordRequired": "Introduce la contraseña.",
     "passwordTooShort": "La contraseña necesita al menos 10 caracteres.",
     "displayNameRequired": "Introduce un nombre visible.",
-    "demoNote": "Entorno de pruebas: puedes explorar como el Miembro Demo compartido y claramente etiquetado. Lo que hagas es visible para otras personas que prueban y se restablece.",
+    "demoNote": "Esta cuenta de demostración es compartida. Otras personas pueden ver tus cambios. Usa solo datos ficticios.",
     "demoCta": "Continuar como Miembro Demo",
     "otherMethodsNote": "Google, Apple, passkeys y WhatsApp solo se activarán cuando se haya verificado la configuración oficial de cada proveedor.",
     "forgotTitle": "Recuperar contraseña",
