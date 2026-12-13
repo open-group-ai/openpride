@@ -1026,6 +1026,7 @@ export const en: Messages = {
     "seriesTitle": "More dates",
     "seriesUpcoming": "{n} upcoming {n|date|dates}",
     "seriesNearest": "This date is cancelled. The nearest other date is {date}.",
+    "allMatchingDates": "Show every matching date",
     "seriesListed": "Series · View listed dates",
     "seriesMore": "Show more dates",
     "seriesFollow": "Follow series",

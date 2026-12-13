@@ -76,7 +76,7 @@ function HeroSearch() {
 function Landing() {
   const { t } = useApp();
   useDocumentTitle(t('home.landingTitle'));
-  const events = useQuery<{ events: EventItem[] }>('/events?limit=6');
+  const events = useQuery<{ events: EventItem[] }>('/events?dates=first&limit=6');
   const promises = [
     { icon: ShieldCheck, k: 'p1' }, { icon: EyeOff, k: 'p2' }, { icon: Lock, k: 'p3' }, { icon: HeartHandshake, k: 'p4' },
   ];
@@ -200,7 +200,7 @@ function MemberHome() {
   const { t, user, locale } = useApp();
   useDocumentTitle(t('nav.home'));
   const home = useQuery<HomeData>('/me/home');
-  const nearby = useQuery<{ events: EventItem[] }>(home.data ? `/events?limit=6${home.data.city ? `&city=${encodeURIComponent(home.data.city)}` : ''}` : null);
+  const nearby = useQuery<{ events: EventItem[] }>(home.data ? `/events?dates=first&limit=6${home.data.city ? `&city=${encodeURIComponent(home.data.city)}` : ''}` : null);
   return (
     <div className="container-op">
       <header className="pt-6 pb-2 sm:pt-10">

@@ -193,6 +193,10 @@ export default function Discover() {
               <div className="field"><label className="hint" htmlFor="f-to">{t('discover.to')}</label>
                 <input id="f-to" type="date" className="input !px-2" value={to ?? ''} min={from ?? undefined} onChange={(e) => set('to', e.target.value || null)} /></div>
             </fieldset>
+            <label className="flex gap-2 py-2 items-center">
+              <input type="checkbox" checked={sp.get('dates') === 'all'} onChange={e => set('dates', e.target.checked ? 'all' : null)} />
+              {t('event.allMatchingDates')}
+            </label>
             {/* Format sits next to the date (§5): one compact, reversible radio group; "Any" clears it. */}
             <fieldset data-testid="format-control">
               <legend className="label mb-1.5">{t('attend.filter')}</legend>
