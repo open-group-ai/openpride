@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-AND-20261211-02
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-13T03:55:15Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T14:25:11Z
 DONE: The share flow rejects restricted destinations before handoff. Android main passed self-hosted unit checks. The production upload bundle was signed and validated.
 NEXT: Keep the original device acceptance criteria open through the shared Play release.
 BLOCKER: Publisher API returned package not found. The Console record, Play signing fingerprint and distribution remain unverified.
