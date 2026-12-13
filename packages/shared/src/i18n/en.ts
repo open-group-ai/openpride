@@ -50,6 +50,7 @@ export const en: Messages = {
     "next": "Next",
     "search": "Search",
     "filters": "Filters",
+    "applyFilters": "Apply filters",
     "clearFilters": "Clear filters",
     "apply": "Apply",
     "all": "All",

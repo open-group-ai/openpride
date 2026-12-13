@@ -35,6 +35,16 @@ export default function Discover() {
   const qText = sp.get('q') ?? '';
   const debouncedQ = useDebounced(qText, 350);
   useEffect(() => { if (debouncedQ.trim()) track('search_performed'); }, [debouncedQ]);
+  const filterToggle = useRef<HTMLButtonElement>(null);
+  const results = useRef<HTMLElement>(null);
+  const dismissFilters = (apply: boolean) => {
+    setShowFilters(false);
+    requestAnimationFrame(() => {
+      const target = apply ? results.current : filterToggle.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'start' });
+    });
+  };
   const [showFilters, setShowFilters] = useState(false);
   const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities');
 
@@ -166,14 +176,17 @@ export default function Discover() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label htmlFor="disc-q" className="sr-only">{t('discover.search')}</label>
         <input id="disc-q" type="search" maxLength={80} autoComplete="off" aria-describedby="disc-private" className="input sm:max-w-md" placeholder={t('discover.searchPlaceholder')} value={qText} onChange={(e) => set('q', e.target.value)} />
-        <button type="button" className="btn btn-outline min-[900px]:hidden" aria-expanded={showFilters} aria-controls="disc-filters" onClick={() => setShowFilters((s) => !s)}>
+        <button type="button" ref={filterToggle} className="btn btn-outline scroll-mt-24 min-[900px]:hidden" aria-expanded={showFilters} aria-controls="disc-filters" onClick={() => setShowFilters((s) => !s)}>
           <SlidersHorizontal size={18} aria-hidden />{t('common.filters')}{activeCount > 0 && <span className="badge badge-accent">{activeCount}</span>}
         </button>
       </div>
       <p id="disc-private" className="hint mt-2">{t('discover.onDevice')}</p>
       <div className="grid gap-6 min-[900px]:grid-cols-[280px_minmax(0,1fr)] mt-5">
         <aside id="disc-filters" className={`${showFilters ? 'block' : 'hidden'} min-[900px]:block`} aria-label={t('common.filters')}>
-          <form className="card p-4 flex flex-col gap-4 min-[900px]:sticky min-[900px]:top-24 min-[900px]:max-h-[calc(100dvh-7rem)] min-[900px]:overflow-y-auto" onSubmit={(e) => e.preventDefault()}>
+          <form className="card p-4 flex flex-col gap-4 min-[900px]:sticky min-[900px]:top-24 min-[900px]:max-h-[calc(100dvh-7rem)] min-[900px]:overflow-y-auto" onSubmit={(e) => { e.preventDefault(); if (filterToggle.current?.offsetWidth) dismissFilters(true); }}>
+            <button type="button" className="btn btn-outline self-end min-[900px]:hidden" onClick={() => dismissFilters(false)}>
+              <X size={18} aria-hidden />{t('common.close')}
+            </button>
             <div className="field">
               <label className="label" htmlFor="f-city">{t('common.city')}</label>
               <input id="f-city" className="input" list="city-list" maxLength={80} value={sp.get('city') ?? ''} onChange={(e) => set('city', e.target.value || null)} placeholder={t('discover.anyCity')} />
@@ -244,9 +257,10 @@ export default function Discover() {
               ))}
             </fieldset>
             {activeCount > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>{t('common.clearFilters')}</button>}
+            <button type="submit" className="btn btn-primary min-[900px]:hidden">{t('common.applyFilters')}</button>
           </form>
         </aside>
-        <section aria-busy={loading || paging}>
+        <section ref={results} tabIndex={-1} className="scroll-mt-24" aria-busy={loading || paging}>
           {chips.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 mb-3" data-testid="filter-chips">
               <ul className="contents" aria-label={t('discover.activeFilters')}>

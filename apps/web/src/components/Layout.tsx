@@ -2,7 +2,7 @@ import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { isExplorePath } from './ExploreNav';
-import { Bell, Building2, ChevronDown, Compass, Home, LogIn, LogOut, Monitor, Moon, Newspaper, Settings, Shield, Sparkles, Sun, User, Users, CalendarHeart } from 'lucide-react';
+import { Bell, Building2, ChevronDown, Compass, Home, LogIn, LogOut, Monitor, Moon, Newspaper, Settings, Shield, Sparkles, Sun, User, UserPlus, Users, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
@@ -24,7 +24,7 @@ const LOCALE_LABEL: Record<Locale, string> = { 'pt-PT': 'Português', en: 'Engli
 export function LocaleSelect({ id = 'locale-select', className = '', labelledExternally = false }: { id?: string; className?: string; labelledExternally?: boolean }) {
   const { locale, setLocale, t } = useApp();
   const select = (
-    <select id={id} className="input !min-h-[40px] !py-1 !w-auto !text-[14px]" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
+    <select id={id} className="input !min-h-[44px] !py-1 !w-auto !text-[14px]" value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
       {LOCALES.map((l) => <option key={l} value={l} lang={l}>{LOCALE_LABEL[l]}</option>)}
     </select>
   );
@@ -59,12 +59,12 @@ function AccountMenu() {
   const item = 'flex items-center gap-3 px-3 min-h-[44px] rounded-[12px] hover:bg-bg2 text-[15px] w-full text-left';
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className="btn btn-ghost !px-2 max-[360px]:!px-1 gap-1" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="btn btn-ghost !px-2 min-w-[44px] max-[379px]:!px-1 gap-1" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <span className="inline-flex w-8 h-8 rounded-full bg-accent-soft text-accent items-center justify-center font-bold text-[14px]" aria-hidden>
           {(user.chosen_name || user.display_name).slice(0, 1).toUpperCase()}
         </span>
         <span className="sr-only">{t('nav.account')}</span>
-        <ChevronDown size={16} aria-hidden className="max-[360px]:hidden" />
+        <ChevronDown size={16} aria-hidden className="max-[379px]:hidden" />
       </button>
       {open && (
         <div role="menu" className="absolute right-0 mt-2 w-64 card card-shadow p-2 z-50" onClick={() => setOpen(false)}>
@@ -103,7 +103,7 @@ function Header() {
     <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-md border-b border-line">
       <div className="pride-bar" aria-hidden />
       <div className="container-op h-16 flex items-center gap-2 sm:gap-3 min-[900px]:max-[1199px]:gap-1">
-        <Link to="/" className="shrink-0 rounded-lg" aria-label={t('nav.homeAria')}><Logo /></Link>
+        <Link to="/" className="shrink-0 rounded-lg inline-flex items-center min-h-[44px] max-[379px]:[&_.pride-ring]:hidden max-[379px]:[&>span]:!text-[16px]" aria-label={t('nav.homeAria')}><Logo /></Link>
         <nav aria-label={t('nav.primary')} className="hidden min-[900px]:flex items-center gap-0.5 min-[1200px]:gap-1 ml-1 min-[1200px]:ml-4">
           {PRIMARY.map((n) => (
             <NavLink key={n.to} to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `${n.key === 'home' ? 'max-[1199px]:hidden ' : ''}px-2 min-[1200px]:px-3 min-h-[44px] inline-flex items-center rounded-full text-[14px] min-[1200px]:text-[15px] font-semibold whitespace-nowrap ${navActive(n.key, isActive, pathname) ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
@@ -111,11 +111,11 @@ function Header() {
             </NavLink>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1 max-[360px]:gap-0 min-w-0">
-          <Link to="/concierge" className="btn btn-primary btn-sm !min-h-[40px] max-[420px]:!px-3">
-            <Sparkles size={16} aria-hidden /><span className="max-[420px]:sr-only min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span>
+        <div className="ml-auto flex items-center gap-1 max-[379px]:gap-0 min-w-0">
+          <Link to="/concierge" className="btn btn-primary btn-sm !min-h-[44px] max-[539px]:!px-3">
+            <Sparkles size={16} aria-hidden /><span className="max-[539px]:sr-only min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span>
           </Link>
-          <div className="hidden min-[380px]:block"><ThemeToggle /></div>
+          <div className="shrink-0"><ThemeToggle /></div>
           {user && (
             <Link to="/me/notifications" className="btn btn-ghost btn-icon relative" aria-label={unread ? t('nav.notificationsUnread', { n: unread }) : t('nav.notifications')}>
               <Bell size={20} aria-hidden />
@@ -124,10 +124,12 @@ function Header() {
           )}
           {ready && !user && (
             <>
-              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[40px] max-[380px]:!px-2.5 max-[360px]:!min-w-[40px] min-[900px]:max-[1199px]:!px-2.5">
-                <LogIn size={18} aria-hidden className="hidden max-[360px]:inline" /><span className="max-[360px]:sr-only">{t('nav.signIn')}</span>
+              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[44px] max-[459px]:!px-2.5 min-[900px]:max-[1199px]:!px-2.5">
+                <LogIn size={18} aria-hidden className="hidden max-[459px]:inline" /><span className="max-[459px]:sr-only">{t('nav.signIn')}</span>
               </Link>
-              <Link to="/signup" className="btn btn-dark btn-sm !min-h-[40px] hidden sm:inline-flex whitespace-nowrap min-[900px]:max-[1199px]:!px-3">{t('nav.signUp')}</Link>
+              <Link to="/signup" className="btn btn-dark btn-sm !min-h-[44px] max-sm:!px-2 whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
+                <UserPlus size={18} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">{t('nav.signUp')}</span>
+              </Link>
             </>
           )}
           <AccountMenu />
@@ -159,7 +161,7 @@ function Footer() {
   const { t } = useApp();
   const links = [['/about', 'about'], ['/support', 'support'], ['/safety', 'safety'], ['/resources', 'resources'], ['/organizations', 'organizations'], ['/news/sources', 'newsSources'], ['/pricing', 'pricing'], ['/privacy', 'privacy'], ['/terms', 'terms']];
   return (
-    <footer className="mt-20 border-t border-line bg-bg2 pb-28 min-[900px]:pb-0">
+    <footer className="mt-20 border-t border-line bg-bg2 site-footer">
       <div className="container-op py-10 flex flex-col gap-6 md:flex-row md:justify-between">
         <div className="max-w-sm flex flex-col gap-3">
           <Logo />
@@ -169,15 +171,15 @@ function Footer() {
           <nav aria-label={t('footer.siblingsLabel')} className="text-[14px]">
             <p className="text-sub">{t('footer.siblingsLabel')}</p>
             <ul className="flex flex-wrap gap-x-4">
-              <li><a href="https://openparty.run/" rel="noopener" className="link inline-flex min-h-[40px] items-center">OpenParty<span className="text-sub ml-1">· {t('footer.siblingOpenParty')}</span></a></li>
-              <li><a href="https://openmedia.run/" rel="noopener" className="link inline-flex min-h-[40px] items-center">OpenMedia<span className="text-sub ml-1">· {t('footer.siblingOpenMedia')}</span></a></li>
+              <li><a href="https://openparty.run/" rel="noopener" className="link inline-flex min-h-[44px] items-center">OpenParty<span className="text-sub ml-1">· {t('footer.siblingOpenParty')}</span></a></li>
+              <li><a href="https://openmedia.run/" rel="noopener" className="link inline-flex min-h-[44px] items-center">OpenMedia<span className="text-sub ml-1">· {t('footer.siblingOpenMedia')}</span></a></li>
             </ul>
           </nav>
           <div className="flex items-center gap-2"><LocaleSelect id="footer-locale" /><ThemeToggle /></div>
         </div>
         <nav aria-label={t('footer.nav')}>
           <ul className="grid grid-cols-2 gap-x-10 gap-y-1">
-            {links.map(([to, k]) => <li key={to}><Link to={to} className="inline-flex min-h-[40px] items-center text-[15px] text-sub hover:text-ink">{t(`footer.${k}`)}</Link></li>)}
+            {links.map(([to, k]) => <li key={to}><Link to={to} className="inline-flex min-h-[44px] items-center text-[15px] text-sub hover:text-ink">{t(`footer.${k}`)}</Link></li>)}
           </ul>
         </nav>
       </div>
