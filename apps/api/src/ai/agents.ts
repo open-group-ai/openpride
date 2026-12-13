@@ -99,7 +99,7 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
   const statedCity = cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1]
     ?? msg.match(/^(porto|oporto|lisboa|lisbon)\b/i)?.[1];
   return {
-    intent, city: statedCity ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1].replace(',', '.')) : null,
+    intent, city: statedCity?.toLowerCase() === 'oporto' ? 'Porto' : statedCity ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1].replace(',', '.')) : null,
     free_only: mentionsFreePrice(msg), family: mentionsFamily(msg), alcohol_free: mentionsAlcoholFree(msg),
     accessible: /\b(?:accessible|accessibility|acessível|acessibilidade|accesible|accesibilidad)\b/i.test(m),
     date_from: dates?.[0] ?? null, date_to: dates?.[1] ?? dates?.[0] ?? null, keywords: null, group_size: null, resource_category: null,

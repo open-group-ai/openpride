@@ -1,3 +1,4 @@
+import { prepareQuestion } from '../lib/conciergeHandoff';
 import { useState } from 'react';
 import { put } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
@@ -11,11 +12,11 @@ import { fmtDate, fmtRelative, presetRange } from '../lib/format';
 import { notificationText } from '../lib/notifications';
 
 function ConciergeBox({ big }: { big?: boolean }) {
-  const { t } = useApp();
+  const { t, user } = useApp();
   const nav = useNavigate();
   const [msg, setMsg] = useState('');
   const examples = ['home.conciergeEx1', 'home.conciergeEx2', 'home.conciergeEx3'];
-  const go = (m: string) => nav(`/concierge?q=${encodeURIComponent(m)}`);
+  const go = (m: string) => nav('/concierge', { state: prepareQuestion(m, user?.id ?? null) });
   return (
     <div className={`card card-shadow ${big ? 'p-5 sm:p-7' : 'p-5'} relative overflow-hidden`}>
       <div className="pride-bar absolute inset-x-0 top-0" aria-hidden />

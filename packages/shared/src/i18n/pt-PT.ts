@@ -1269,6 +1269,7 @@ export const pt = {
     "clearConfirm": "Apagar todo o histórico do Concierge? Esta ação não pode ser desfeita.",
     "cleared": "Histórico apagado.",
     "msgCount": "{n} {n|mensagem|mensagens}",
+    "editSearch": "Editar pesquisa",
     "newChat": "Nova conversa",
     "status": {
       "awaiting_confirmation": "À espera de confirmação",
