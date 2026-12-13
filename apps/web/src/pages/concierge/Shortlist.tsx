@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Bookmark, BookmarkCheck, ListChecks } from 'lucide-react';
 import type { PracticalField, PracticalSummary } from '@openpride/shared/src/practical.ts';
 import { post, put } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction } from '../../lib/hooks';
-import { fmtRange } from '../../lib/format';
+import { fmtRange, presetRange } from '../../lib/format';
 import { track } from '../../lib/analytics';
 import type { EventItem } from '../../lib/types';
 import { priceLabel } from '../../components/EventCard';
@@ -16,8 +16,11 @@ import { Spinner } from '../../components/ui';
 type Match = { event: EventItem & { practical: PracticalSummary }; criteria: { field: PracticalField; status: PracticalSummary['fields'][number]['status']; match: 'match' | 'uncertain' }[]; matched: number; uncertain: number };
 type Result = { source: 'rules'; considered: number; excluded: number; matches: Match[] };
 
-const today = () => new Date().toISOString().slice(0, 10);
-const plus = (d: number) => new Date(Date.now() + d * 86400_000).toISOString().slice(0, 10);
+function dayAfter(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return presetRange('today', date).from!;
+}
 
 /**
  * "Find options I can attend": rules-based shortlist over published events. Needs are kept in component state and sent
@@ -27,22 +30,37 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
   const { t, locale, user, errorText } = useApp();
   const [needs, setNeeds] = useState<PracticalField[]>([]);
   const [city, setCity] = useState(initialCity ?? '');
-  const [from, setFrom] = useState(today());
-  const [to, setTo] = useState(plus(30));
+  const [from, setFrom] = useState(() => dayAfter(0));
+  const [to, setTo] = useState(() => dayAfter(30));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [res, setRes] = useState<Result | null>(null);
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const { run, pending } = useAction();
 
+  // A response only describes the criteria present when the request started.
+  const request = useRef(0);
+  function invalidate() {
+    request.current++;
+    setBusy(false);
+    setErr(null);
+    setRes(null);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!needs.length) { setErr(t('practical.shortlistNeedOne')); return; }
-    setBusy(true); setErr(null);
+    const id = ++request.current;
+    setBusy(true); setErr(null); setRes(null);
     try {
       const r = await post<Result>('/discover/shortlist', { needs, ...(city.trim() ? { city: city.trim() } : {}), from, to });
+      if (request.current !== id) return;
       setRes(r); track('shortlist_shown');
-    } catch (x: any) { setErr(x?.status === 404 ? t('practical.unavailable') : errorText(x)); setRes(null); } finally { setBusy(false); }
+    } catch (x: any) {
+      if (request.current === id) setErr(x?.status === 404 ? t('practical.unavailable') : errorText(x));
+    } finally {
+      if (request.current === id) setBusy(false);
+    }
   }
   async function save(id: string) {
     if (await run(id, () => put(`/me/saved/event/${id}`), t('event.savedToast'))) { setSaved((s) => new Set(s).add(id)); track('shortlist_saved'); }
@@ -53,11 +71,11 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
       <h2 id="sl-h" className="text-[20px] font-bold flex items-center gap-2"><ListChecks size={20} className="text-accent" aria-hidden />{t('practical.shortlistTitle')}</h2>
       <p className="text-[14px] text-sub mt-1">{t('practical.shortlistIntro')}</p>
       <form className="mt-4 flex flex-col gap-4" onSubmit={submit} noValidate>
-        <NeedsPicker value={needs} onChange={(v) => { setNeeds(v); setErr(null); }} legend={t('practical.whatMatters')} />
+        <NeedsPicker value={needs} onChange={(v) => { invalidate(); setNeeds(v); }} legend={t('practical.whatMatters')} />
         <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-          <div><label htmlFor="sl-city" className="label">{t('practical.shortlistCity')}</label><input id="sl-city" className="input" maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} autoComplete="address-level2" /></div>
-          <div><label htmlFor="sl-from" className="label">{t('practical.shortlistFrom')}</label><input id="sl-from" type="date" className="input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
-          <div><label htmlFor="sl-to" className="label">{t('practical.shortlistTo')}</label><input id="sl-to" type="date" className="input" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></div>
+          <div><label htmlFor="sl-city" className="label">{t('practical.shortlistCity')}</label><input id="sl-city" className="input" maxLength={80} value={city} onChange={(e) => { invalidate(); setCity(e.target.value); }} autoComplete="address-level2" /></div>
+          <div><label htmlFor="sl-from" className="label">{t('practical.shortlistFrom')}</label><input id="sl-from" type="date" className="input" value={from} onChange={(e) => { invalidate(); setFrom(e.target.value); }} /></div>
+          <div><label htmlFor="sl-to" className="label">{t('practical.shortlistTo')}</label><input id="sl-to" type="date" className="input" value={to} min={from} onChange={(e) => { invalidate(); setTo(e.target.value); }} /></div>
         </div>
         {err && <p className="notice notice-danger" role="alert">{err}</p>}
         <button className="btn btn-primary self-start" disabled={busy}>{busy ? <Spinner label={t('common.loading')} /> : t('practical.shortlistRun')}</button>

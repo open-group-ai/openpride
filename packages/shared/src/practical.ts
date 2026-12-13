@@ -127,7 +127,7 @@ const factEntry = z.object({
 export const practicalFactsInputSchema = z.object({ facts: z.array(factEntry).min(1).max(PRACTICAL_FIELDS.length) }).strict()
   .refine((v) => new Set(v.facts.map((f) => f.field)).size === v.facts.length, { message: 'duplicate_field', path: ['facts'] });
 export const practicalReviewSchema = z.object({ reviewState: z.enum(['approved', 'disputed', 'withdrawn']), reason: z.string().trim().min(3).max(300) }).strict();
-const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoDay = z.iso.date().refine((day) => !day.startsWith('0000-'));
 /** Needs live only in this request body: never in URLs, logs, analytics, notifications or model prompts. */
 export const shortlistInputSchema = z.object({
   needs: z.array(z.enum(PRACTICAL_FIELDS)).min(1).max(PRACTICAL_FIELDS.length),
