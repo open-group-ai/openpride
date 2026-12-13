@@ -1,12 +1,12 @@
 # OpenPride — Day-of companion, offline plans and transit context
 
-STATUS: active
-OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
-UPDATED: 2026-12-13T21:22:37Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: Read the latest retained handoff, then resume the outstanding requirements.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-08-openpride-day-of-companion-offline-transit.md
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-13T21:38:14Z
+DONE: Released opt-in tab-only offline plans, private calendar filtering and Metro operator controls at db1af23f2b1b. Verified 19 planning and four station checks, bundled digest, both type checks, production revision and service health. Compared public Meetup, Partiful and Citymapper guidance.
+NEXT: Resume after the privacy owner reviews native retention, provider owners grant push access and a Lisbon steward supplies eligible venues and consented participants. Verify authorized signed builds and distribution.
+BLOCKER: No reachable physical devices, approved live alert coverage, APNs or FCM grants, shared extension publication or qualifying pilot cohort.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-08-openpride-day-of-companion-offline-transit.md https://github.com/open-group-ai/openpride/pull/294 https://github.com/open-group-ai/openpride/pull/296 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-day.md
 
 ## Requirements and retained context
 

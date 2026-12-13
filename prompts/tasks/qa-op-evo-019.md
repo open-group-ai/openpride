@@ -1,12 +1,12 @@
 # QA OP-EVO-019
 
-STATUS: pending
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-11T10:48:08Z
-DONE: Recorded the unresolved finding with its original evidence.
-NEXT: Read the report, confirm what remains, and resolve it through the app’s delivery gates.
-BLOCKER: none
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/web.md#L27
+UPDATED: 2026-12-13T21:44:35Z
+DONE: Resolved as superseded by current Open Group instructions. Confirmed prod-n-r timer disabled and both units inactive. Removed installer, timer, service and runner from deploy sources. Checked deployment and CI for remaining invocations. Preserved historical reports. No QA was run or scheduled.
+NEXT: Use required CI and external gates. Record Miguel’s findings in permanent task files. Revisit scheduling only if central instructions change.
+BLOCKER: None under current policy. The historical exploratory request is retired without claiming an execution pass.
+REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/web.md#L27 https://github.com/open-group-ai/openpride/pull/299 https://github.com/open-group-ai/prompts/blob/main/AGENTS.md https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md
 
 Finding ID `OP-EVO-019` · openpride.run · web
 

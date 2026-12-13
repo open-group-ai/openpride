@@ -1,8 +1,8 @@
 # OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-11T09:53:44Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T21:44:35Z
 DONE: Prior work and original requirements retained below; execution state preserved during migration.
 NEXT: resolve 1 with the release owner; resume follow-on OP-EVO-2026-12-05-01 for 2–5. Do not repeat the App Store attempt without the App ID/profile.
 BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
