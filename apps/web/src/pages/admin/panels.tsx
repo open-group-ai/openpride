@@ -431,15 +431,16 @@ export function NewsPanel() {
 
 /* ------------------------------ Integrations ------------------------------ */
 export function IntegrationsPanel() {
+  type Snapshot = { integrations: Integration[]; metro?: { active: boolean; stations: number; version: string; validUntil: string } };
   const { t } = useApp();
-  const q = useQuery<{ integrations: Integration[] }>('/admin/integrations');
+  const q = useQuery<Snapshot>('/admin/integrations');
   const { pending, run } = useAction();
   const [sync, setSync] = useState<unknown>(null);
   return (
     <>
       <div className="flex flex-wrap gap-2 mb-4">
         <button type="button" className="btn btn-outline" disabled={pending === 'check'}
-          onClick={async () => { const r = await run('check', () => post<{ integrations: Integration[] }>('/admin/integrations/check'), t('admin.integrations.checked')); if (r) q.setData(r); }}>
+          onClick={async () => { const r = await run('check', () => post<Snapshot>('/admin/integrations/check'), t('admin.integrations.checked')); if (r) q.setData(r); }}>
           {pending === 'check' ? t('common.loading') : t('admin.integrations.checkNow')}
         </button>
         <button type="button" className="btn btn-outline" disabled={pending === 'sync'}
@@ -453,6 +454,11 @@ export function IntegrationsPanel() {
           <Json v={sync} />
         </div>
       )}
+      {q.data?.metro && <section className="card p-4 mb-4">
+        <h3 className="font-semibold">Metropolitano de Lisboa · GTFS {q.data.metro.version}</h3>
+        <p className="hint">{t('metro.snapshot', { count: q.data.metro.stations, date: q.data.metro.validUntil })}</p>
+        {!q.data.metro.active && <p className="notice" role="status">{t('metro.refresh')}</p>}
+      </section>}
       <Async q={q}>{(d) => <IntegrationsList items={d.integrations} />}</Async>
     </>
   );

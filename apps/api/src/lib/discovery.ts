@@ -7,6 +7,7 @@ export type EventFilters = {
   accessible?: boolean; alcoholFree?: boolean; family?: boolean; age?: string; language?: string;
   /** Wall-clock start window in each event's own time zone (HH:MM). A window past midnight (22:00–02:00) wraps. */
   startAfter?: string; startBefore?: string;
+  calendar?: { first: string; last: string };
   bbox?: [number, number, number, number]; limit?: number; offset?: number; ids?: string[];
   /** Ways to attend (section 3): every option-level filter (price, language, accessibility) applies to the SAME option. */
   attend?: 'online' | 'in_person' | 'hybrid';
@@ -44,6 +45,10 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
     ? `(lower(e.city) = lower(${p(f.city)}) OR EXISTS (SELECT 1 FROM event_attendance_options ao WHERE ao.event_id = e.id AND ao.mode = 'online' AND ao.status <> 'cancelled'))`
     : `lower(e.city) = lower(${p(f.city)})`);
   if (f.category) w.push(`e.category = ${p(f.category)}`);
+  if (f.calendar) {
+    const zone = f.viewerTz ? p(f.viewerTz) : 'e.timezone';
+    w.push(`(e.starts_at AT TIME ZONE ${zone})::date BETWEEN ${p(f.calendar.first)}::date AND ${p(f.calendar.last)}::date`);
+  }
   if (f.from) w.push(`e.starts_at >= ${p(f.from)}::timestamptz`);
   if (f.to) w.push(`e.starts_at <= ${p(f.to)}::timestamptz`);
   if (f.toExclusive) w.push(`e.starts_at < ${p(f.toExclusive)}::timestamptz`);

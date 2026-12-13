@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { EVENT_CATEGORIES } from '@openpride/shared';
-import { one, q } from '../db.ts';
+import { one, q, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
-import { rateLimit, isUuid } from '../lib/security.ts';
+import { rateLimit, isUuid, sha256 } from '../lib/security.ts';
 import { SAVED_SEARCH_LIMIT, previewCount, publicSearch, type SavedSearchRow } from '../lib/savedSearches.ts';
 
 const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
@@ -44,14 +44,34 @@ export function savedSearchRoutes(app: FastifyInstance) {
     const bad = shapeError(d.city, d.attend, d.free, d.maxCost);
     if (bad) return reply.code(400).send({ error: bad });
     if (!(await rateLimit(`saved-search:${u.id}`, 30, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const n = (await one<{ n: number }>('SELECT count(*)::int AS n FROM saved_searches WHERE user_id = $1', [u.id]))!.n;
-    if (n >= SAVED_SEARCH_LIMIT) return reply.code(409).send({ error: 'saved_search_limit', limit: SAVED_SEARCH_LIMIT });
-    const s = (await one<SavedSearchRow>(`INSERT INTO saved_searches(user_id, city, window_days, category, attend, free, max_cost, locale, timezone, alerts, expires_at)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + make_interval(days => $11)) RETURNING *`,
-      [u.id, d.attend === 'online' ? null : d.city ?? null, d.windowDays ?? 30, d.category ?? null, d.attend ?? null, !!d.free, d.maxCost ?? null,
-        d.locale ?? 'en', d.timezone ?? 'Europe/Lisbon', d.alerts ?? 'in_app', d.expiresInDays ?? 90]))!;
+    const key = req.headers['idempotency-key'];
+    if (key !== undefined && (typeof key !== 'string' || !isUuid(key))) return reply.code(400).send({ error: 'invalid' });
+    const result = await tx(async c => {
+      // Serialize the per-account limit and the receipt. Keep only an opaque ID and payload digest in the retry cache.
+      await c.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [u.id]);
+      const digest = sha256(JSON.stringify(d));
+      if (key) {
+        const previous = await one('SELECT response FROM idempotency_keys WHERE user_id = $1 AND key = $2', [u.id, `watch:${key}`], c);
+        if (previous) {
+          if (previous.response.digest !== digest) return { error: 'invalid' };
+          const search = await one<SavedSearchRow>('SELECT * FROM saved_searches WHERE user_id = $1 AND id = $2', [u.id, previous.response.id], c);
+          // A delayed retry can never restore revoked consent.
+          return search ? { search, replayed: true } : { error: 'not_found' };
+        }
+      }
+      const n = (await one('SELECT count(*)::int AS n FROM saved_searches WHERE user_id = $1', [u.id], c))!.n;
+      if (n >= SAVED_SEARCH_LIMIT) return { error: 'saved_search_limit' };
+      const search = (await one<SavedSearchRow>(`INSERT INTO saved_searches(user_id, city, window_days, category, attend, free, max_cost, locale, timezone, alerts, expires_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + make_interval(days => $11)) RETURNING *`,
+        [u.id, d.attend === 'online' ? null : d.city ?? null, d.windowDays ?? 30, d.category ?? null, d.attend ?? null, !!d.free, d.maxCost ?? null,
+          d.locale ?? 'en', d.timezone ?? 'Europe/Lisbon', d.alerts ?? 'in_app', d.expiresInDays ?? 90], c))!;
+      if (key) await c.query('INSERT INTO idempotency_keys(user_id, key, response) VALUES ($1,$2,$3)', [u.id, `watch:${key}`, { id: search.id, digest }]);
+      return { search, replayed: false };
+    });
     reply.header('cache-control', 'no-store');
-    return reply.code(201).send({ search: { ...publicSearch(s), matches: await previewCount(s) } });
+    if (!result.search) return reply.code(result.error === 'not_found' ? 410 : 409).send({ error: result.error,
+      ...(result.error === 'saved_search_limit' ? { limit: SAVED_SEARCH_LIMIT } : {}) });
+    return reply.code(result.replayed ? 200 : 201).send({ search: { ...publicSearch(result.search), matches: await previewCount(result.search) } });
   });
 
   app.patch('/api/v1/me/saved-searches/:id', async (req, reply) => {

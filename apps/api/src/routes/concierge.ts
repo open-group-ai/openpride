@@ -1,3 +1,4 @@
+import { memberAiUsage } from '../ai/gateway.ts';
 import type { FastifyInstance } from 'fastify';
 import { trackServer } from '../lib/analytics.ts';
 import { z } from 'zod';
@@ -142,6 +143,12 @@ export function conciergeRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const r = await one(`UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE id = $1 AND user_id = $2 AND agent = 'concierge' AND workflow IS NULL AND status = 'awaiting_confirmation' RETURNING id`, [(req.params as any).runId, u.id]);
     return { ok: !!r };
+  });
+
+  app.get('/api/v1/me/ai-usage', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    reply.header('Cache-Control', 'private, no-store');
+    return memberAiUsage(u.id);
   });
 
   app.get('/api/v1/concierge/history', async (req, reply) => {

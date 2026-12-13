@@ -777,6 +777,11 @@ export const en: Messages = {
     "recoveryApplied": "Changed one condition: {label}.",
     "recoveryUndo": "Undo"
   },
+  "allowance": {
+    "count": "AI requests in the last 24 hours · {used} of {limit}",
+    "detail": "OpenPride covers the processing cost. One question can use several requests. Attempts sent to the AI service count, including failed attempts. Requests blocked before sending do not count. You will not be charged.",
+    "basic": "Basic search remains available. Capacity returns as earlier requests leave the 24-hour window."
+  },
   "watch": {
     "cta": "Get a private alert for this search",
     "guestCta": "Sign in to get a private alert for this search",
@@ -793,7 +798,8 @@ export const en: Messages = {
     "window": "Look ahead",
     "days": "{n} days",
     "expires": "Stop after",
-    "notSaved": "Search words and personal filters (accessibility, alcohol-free, family, age, language) stay on this device and are not saved.",
+    "revoke": "Delete this alert",
+    "notSaved": "Only the scope above is saved for alerts. Exact dates and times, your words, access needs, alcohol-free and family filters are excluded. Other events may match.",
     "preview": "In-app only. You will see: “{text}” Email or push only if you turned them on separately.",
     "save": "Save private alert",
     "saved": "Private alert saved. Manage it in My life → Saved.",
@@ -885,6 +891,12 @@ export const en: Messages = {
     "any": "Any",
     "basisViewer": "Times shown in your zone",
     "basisLocal": "Times shown in each event's local time",
+  },
+  "metro": {
+    "title": "Metro near the event area",
+    "note": "Station suggested from the approximate public location and adapted timetable data through {date}. Check current service and access with the operator.",
+    "snapshot": "{count} stations in the published timetable through {date}. This is a static snapshot.",
+    "refresh": "Suggestions are off. Review the latest licence, service dates and station coverage before refreshing the snapshot."
   },
   "event": {
     "free": "Free",

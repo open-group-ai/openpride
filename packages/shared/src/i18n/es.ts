@@ -777,6 +777,11 @@ export const es: Messages = {
     "recoveryApplied": "Cambiaste una condición: {label}.",
     "recoveryUndo": "Deshacer"
   },
+  "allowance": {
+    "count": "Solicitudes de IA en las últimas 24 horas · {used} de {limit}",
+    "detail": "OpenPride cubre el coste de procesamiento. Una pregunta puede generar varias solicitudes. Se cuentan los intentos enviados al servicio de IA, aunque fallen. Se excluyen los bloqueados antes del envío. No se te cobrará nada.",
+    "basic": "La búsqueda básica sigue disponible. Recuperas capacidad cuando las solicitudes anteriores cumplen 24 horas."
+  },
   "watch": {
     "cta": "Recibir una alerta privada para esta búsqueda",
     "guestCta": "Inicia sesión para recibir una alerta privada para esta búsqueda",
@@ -793,7 +798,8 @@ export const es: Messages = {
     "window": "Buscar en los próximos",
     "days": "{n} días",
     "expires": "Parar tras",
-    "notSaved": "Las palabras de búsqueda y los filtros personales (accesibilidad, sin alcohol, familia, edad, idioma) se quedan en este dispositivo y no se guardan.",
+    "revoke": "Eliminar esta alerta",
+    "notSaved": "Solo se guardan los criterios anteriores para las alertas. Se excluyen fechas y horas exactas, texto, accesibilidad y filtros para familias y sin alcohol. Puedes recibir otros resultados.",
     "preview": "Solo en la app. Verás: «{text}» Email o push solo si los activaste por separado.",
     "save": "Guardar alerta privada",
     "saved": "Alerta privada guardada. Gestiónala en Mi vida → Guardados.",
@@ -885,6 +891,12 @@ export const es: Messages = {
     "any": "Cualquiera",
     "basisViewer": "Horas en tu zona",
     "basisLocal": "Hora local de cada evento",
+  },
+  "metro": {
+    "title": "Metro en la zona del evento",
+    "note": "Estación sugerida según la ubicación pública aproximada y los horarios adaptados hasta {date}. Confirma el servicio y los accesos con el operador.",
+    "snapshot": "{count} estaciones en los horarios publicados hasta {date}. Datos estáticos.",
+    "refresh": "Sugerencias desactivadas. Revisa la licencia, las fechas de servicio y las estaciones antes de actualizar los datos."
   },
   "event": {
     "free": "Gratis",

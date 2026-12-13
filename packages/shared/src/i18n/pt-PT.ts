@@ -775,6 +775,11 @@ export const pt = {
     "recoveryApplied": "Alteraste uma condição: {label}.",
     "recoveryUndo": "Anular"
   },
+  "allowance": {
+    "count": "Pedidos de IA nas últimas 24 horas · {used} de {limit}",
+    "detail": "A OpenPride cobre o custo de processamento. Uma pergunta pode gerar vários pedidos. As tentativas enviadas ao serviço de IA contam, mesmo que falhem. As bloqueadas antes do envio ficam de fora. Não pagas nada.",
+    "basic": "A pesquisa básica continua disponível. Recuperas capacidade à medida que os pedidos anteriores completam 24 horas."
+  },
   "watch": {
     "cta": "Receber um alerta privado para esta pesquisa",
     "guestCta": "Inicia sessão para receber um alerta privado para esta pesquisa",
@@ -791,7 +796,8 @@ export const pt = {
     "window": "Procurar nos próximos",
     "days": "{n} dias",
     "expires": "Parar após",
-    "notSaved": "As palavras de pesquisa e os filtros pessoais (acessibilidade, sem álcool, família, idade, idioma) ficam neste dispositivo e não são guardados.",
+    "revoke": "Eliminar este alerta",
+    "notSaved": "Só os critérios acima são guardados para alertas. Excluímos datas e horas exatas, texto, acessibilidade e filtros para famílias e sem álcool. Poderás receber outros resultados.",
     "preview": "Só na aplicação. Verás: «{text}» Email ou push apenas se os tiveres ativado à parte.",
     "save": "Guardar alerta privado",
     "saved": "Alerta privado guardado. Gira-o em A minha vida → Guardados.",
@@ -883,6 +889,12 @@ export const pt = {
     "any": "Qualquer",
     "basisViewer": "Horas na tua zona",
     "basisLocal": "Horas locais de cada evento",
+  },
+  "metro": {
+    "title": "Metro na zona do evento",
+    "note": "Estação sugerida a partir da localização pública aproximada e dos horários adaptados até {date}. Confirma o serviço e os acessos com o operador.",
+    "snapshot": "{count} estações nos horários publicados até {date}. Dados estáticos.",
+    "refresh": "Sugestões desativadas. Verifica a licença, as datas de serviço e as estações antes de atualizar os dados."
   },
   "event": {
     "free": "Gratuito",
