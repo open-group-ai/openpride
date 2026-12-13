@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { one, tx } from '../db.ts';
@@ -81,16 +82,42 @@ export function partnerRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const { id } = req.params as { id: string }; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
-    const p = z.object({ interval: z.enum(['weekly', 'biweekly', 'monthly']), count: z.number().int().min(1).max(12) }).safeParse(req.body);
+    const p = z.object({ interval: z.enum(['weekly', 'biweekly', 'monthly']), count: z.number().int().min(1).max(12),
+      preview: z.boolean().optional(), digest: z.string().length(64).optional(),
+      exclude: z.array(z.number().int().min(1).max(12)).max(12).default([]) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`repeat:${u.id}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const src = await one<{ title: string; status: string; series_id: string | null }>('SELECT title, status, series_id FROM events WHERE id = $1', [id]);
-    if (!src || src.status === 'cancelled') return reply.code(409).send({ error: 'event_cancelled' });
     const step = REPEAT_INTERVALS[p.data.interval];
-    const created = await tx(async (c) => {
-      // Series row first; the event row is locked so concurrent repeats serialize.
-      const cur = (await c.query<{ series_id: string | null; starts_at: string }>('SELECT series_id, starts_at FROM events WHERE id = $1 FOR UPDATE', [id])).rows[0];
-      let series = cur?.series_id ?? null;
+    const result = await tx(async (c) => {
+      const src = (await c.query(`SELECT title, status, series_id, org_id, created_by, source_kind, timezone,
+        md5(to_jsonb(e)::text) AS version FROM events e WHERE id=$1 FOR UPDATE`, [id])).rows[0];
+      if (!src || src.source_kind !== 'organizer') return { error: 'not_found' };
+      if (!u.roles.includes('admin')) {
+        const allowed = src.org_id ? (await c.query('SELECT 1 FROM org_members WHERE org_id=$1 AND user_id=$2 AND role=ANY($3) FOR SHARE',
+          [src.org_id, u.id, ORG_EDIT])).rowCount : src.created_by === u.id;
+        if (!allowed) return { error: 'not_found' };
+      }
+      if (src.status === 'cancelled') return { error: 'event_cancelled' };
+      let series = src.series_id;
+      if (series) await c.query('SELECT id FROM event_series WHERE id=$1 FOR UPDATE', [series]);
+      // Check both the current and original slot. Moving or cancelling a draft reserves its exception.
+      const slots = (await c.query<{ n: number; starts_at: Date; existing: boolean; invalid: boolean }>(`
+        WITH dates AS (
+          SELECT n, timezone AS zone, (starts_at AT TIME ZONE timezone) + $2::interval*n AS local_start,
+            (ends_at AT TIME ZONE timezone) + $2::interval*n AS local_end
+          FROM events CROSS JOIN generate_series(1,$3::int) n WHERE id=$1
+        ), proposed AS (
+          SELECT *, local_start AT TIME ZONE zone AS proposed_start, local_end AT TIME ZONE zone AS proposed_end FROM dates
+        )
+        SELECT n, proposed_start AS starts_at,
+          (proposed_start AT TIME ZONE zone <> local_start OR coalesce(proposed_end <= proposed_start OR proposed_end AT TIME ZONE zone <> local_end,false)) AS invalid,
+          EXISTS(SELECT 1 FROM events x WHERE x.series_id=$4 AND proposed_start IN (x.starts_at,x.original_start)) AS existing
+        FROM proposed ORDER BY n`, [id, step, p.data.count, series])).rows;
+      const digest = createHash('sha256').update(JSON.stringify([src.version, step, slots])).digest('hex');
+      if (p.data.preview) return { slots, digest, timezone: src.timezone };
+      if (p.data.digest && p.data.digest !== digest) return { error: 'stale_preview' };
+      const selected = slots.filter(x => !x.existing && !x.invalid && !p.data.exclude.includes(x.n));
+      if (!selected.length) return { created: [], skipped: slots.length };
       if (!series) {
         // Internal id keeps the existing draft contract (series id = first event id); the public id is separate and opaque.
         series = (await c.query<{ id: string }>(`INSERT INTO event_series(id, org_id, title, timezone) SELECT id, org_id, title, timezone FROM events WHERE id = $1
@@ -98,25 +125,25 @@ export function partnerRoutes(app: FastifyInstance) {
         await c.query('UPDATE events SET series_id = $2, original_start = coalesce(original_start, starts_at) WHERE id = $1', [id, series]);
       }
       const out: { id: string; slug: string; starts_at: string }[] = [];
-      for (let i = 1; i <= p.data.count; i++) {
+      for (const { n: i } of selected) {
         const r = await c.query(`
           INSERT INTO events(slug, org_id, created_by, title, summary, description, category, starts_at, ends_at, timezone, venue_name, city, country, lat, lng,
             address_private, visibility, status, accessibility, age_suitability, is_free, cost_min, cost_max, currency, alcohol_free, family_friendly, languages,
-            capacity, ticket_url, source_url, image_url, image_alt, city_id, place_id, series_id, price_status, original_start)
+            capacity, ticket_url, source_url, image_url, image_alt, city_id, place_id, series_id, price_status, all_day, original_start)
           SELECT $2, e.org_id, $3, e.title, e.summary, e.description, e.category,
             ((e.starts_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone,
             CASE WHEN e.ends_at IS NULL THEN NULL ELSE ((e.ends_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone END,
             e.timezone, e.venue_name, e.city, e.country, e.lat, e.lng, e.address_private, e.visibility, 'draft', e.accessibility, e.age_suitability, e.is_free,
             e.cost_min, e.cost_max, e.currency, e.alcohol_free, e.family_friendly, e.languages, e.capacity, e.ticket_url, e.source_url, e.image_url, e.image_alt,
-            e.city_id, e.place_id, $6, e.price_status, ((e.starts_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone
+            e.city_id, e.place_id, $6, e.price_status, e.all_day, ((e.starts_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone
           FROM events e WHERE e.id = $1
             AND NOT EXISTS (SELECT 1 FROM events x WHERE x.series_id = $6 AND x.starts_at = ((e.starts_at AT TIME ZONE e.timezone) + $4::interval * $5) AT TIME ZONE e.timezone)
           RETURNING id, slug, starts_at`, [id, uniqueSlug(src.title), u.id, step, i, series]);
         if (r.rows[0]) out.push(r.rows[0]);
       }
-      return out;
+      await audit(u.id, 'event.repeated', { kind: 'event', id }, { interval: p.data.interval, created: out.length, digest }, 'user', c);
+      return { created: out, skipped: slots.length - out.length };
     });
-    await audit(u.id, 'event.repeated', { kind: 'event', id }, { interval: p.data.interval, created: created.length });
-    return { created, skipped: p.data.count - created.length };
+    return 'error' in result ? reply.code(result.error === 'not_found' ? 404 : 409).send(result) : result;
   });
 }
