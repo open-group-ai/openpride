@@ -1,7 +1,7 @@
 import { listingFacts } from '@openpride/shared/src/listingFacts.ts';
 import { isProd } from '../config.ts';
 import { q } from '../db.ts';
-import { attendWhere, deriveFormat, optionsFor } from './attendance.ts';
+import { attendWhere, deriveFormat, OPTION_COLS, optionsFor } from './attendance.ts';
 
 export type EventFilters = {
   q?: string; city?: string; category?: string; from?: string; to?: string; free?: boolean; maxCost?: number;
@@ -20,6 +20,7 @@ export type EventFilters = {
   /** Include online-only occurrences (no city). Off for clients that assume a venue; see geoOptional(). */
   geoOptional?: boolean;
   publishedOnly?: boolean;
+  dateSelection?: 'first' | 'all';
   /** Explicit "Also look online" widening: a city search also returns events elsewhere that offer an online option,
    * labelled `remote` (never given a place, pin or travel reason from host geography). */
   alsoOnline?: boolean;
@@ -38,6 +39,7 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   const w = [`e.stale_hidden_at IS NULL`, `e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
   if (isProd) w.push('e.is_demo = false');
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  if (f.dateSelection) w.push("e.status = 'published' AND coalesce(e.ends_at, e.starts_at) >= now()");
   if (f.publishedOnly) w.push("e.status = 'published'");
   if (!f.geoOptional) w.push('e.city IS NOT NULL');
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
@@ -83,13 +85,29 @@ export async function searchEvents(f: EventFilters) {
   const params: unknown[] = [];
   const where = eventWhere(f, params);
   params.push(Math.min(f.limit ?? 24, 100), f.offset ?? 0);
-  const rows = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+  // Pick the first *matching* date before the page boundary. Project option and RSVP facts only for this page.
+  const page = `ORDER BY starts_at, id LIMIT $${params.length - 1} OFFSET $${params.length}`;
+  const rows = await q(f.dateSelection === 'first' ? `
+    WITH page AS (
+      SELECT id FROM (
+        SELECT DISTINCT ON (e.series_id, CASE WHEN e.series_id IS NULL THEN e.id END) e.id, e.starts_at
+        FROM events e WHERE ${where}
+        ORDER BY e.series_id, CASE WHEN e.series_id IS NULL THEN e.id END, e.starts_at, e.id
+      ) matches ${page}
+    ), options AS (
+      SELECT event_id, json_agg(to_jsonb(a) - 'event_id' ORDER BY mode) AS facts FROM (
+        SELECT event_id, ${OPTION_COLS} FROM event_attendance_options WHERE event_id IN (SELECT id FROM page)
+      ) a GROUP BY event_id
+    )
+    SELECT ${PUBLIC_EVENT_COLS}, options.facts FROM page JOIN events e USING (id)
+    LEFT JOIN organizations o ON o.id = e.org_id LEFT JOIN options ON options.event_id = e.id ORDER BY e.starts_at, e.id`
+    : `SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
             WHERE ${where} ORDER BY e.starts_at ASC, e.id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   // Every listing carries its derived format and public option facts, so list, map, Compare and Concierge agree.
-  const opts = await optionsFor(rows.map((r: any) => r.id));
+  const opts = f.dateSelection === 'first' ? null : await optionsFor(rows.map((r: any) => r.id));
   const here = f.alsoOnline && f.city ? f.city.toLowerCase() : null;
-  return rows.flatMap((r: any) => {
-    const options = opts.get(r.id) ?? [];
+  return rows.flatMap(({ facts, ...r }: any) => {
+    const options = opts?.get(r.id) ?? facts ?? [];
     const result = listingFacts({ ...r, format: deriveFormat(options, r.venue_name), attendance_options: options,
       ...(here ? { remote: (r.city ?? '').toLowerCase() !== here } : {}) }, f);
     return result ? [result] : [];

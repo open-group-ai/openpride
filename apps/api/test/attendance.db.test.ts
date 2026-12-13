@@ -81,6 +81,8 @@ test('Bangkok reader, Lisbon book club: options, attend filter, viewer-zone basi
   // attend filter: every option-level filter applies to the SAME option.
   const ids = async (qs: string) => (await call('GET', `/api/v1/events?q=${tag}&${qs}`, null)).json().events.map((e: any) => e.id).sort();
   assert.deepEqual(await ids('attend=online'), [club, online].sort());
+  assert.deepEqual(await ids('dates=first&attend=online'), [club, online].sort());
+  assert.deepEqual(await ids('dates=first&attend=online&free=true'), [club]);
   assert.deepEqual(await ids('attend=in_person'), [club, legacy].sort());
   assert.deepEqual(await ids('attend=hybrid'), [club]);
   assert.deepEqual(await ids('attend=online&free=true'), [club]);
@@ -125,6 +127,8 @@ test('Bangkok reader, Lisbon book club: options, attend filter, viewer-zone basi
   assert.deepEqual(after.changes, [{ field: 'status', from: 'scheduled', to: 'cancelled' }]);
   assert.equal((await call('GET', `/api/v1/events/${club}`, null)).json().event.format, 'in_person');
   assert.deepEqual(await ids('attend=online'), [online]);
+  assert.deepEqual(await ids('dates=first&attend=online'), [online]);
+  assert.deepEqual(await ids('dates=first&attend=online&free=true'), []);
   assert.equal((await call('PUT', `/api/v1/me/event-options/${club}`, reader, { mode: 'online', revision: after.revision })).json().error, 'option_cancelled');
 
   // Export and deletion include the choice.

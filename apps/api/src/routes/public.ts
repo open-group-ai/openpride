@@ -64,7 +64,8 @@ export function projectProfile(u: any, viewer: { id: string } | null, isSelf: bo
 
 export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/events', async (req) => {
-    const f = { ...filtersFrom(req.query), geoOptional: geoOptional(req.headers) };
+    const dates = (req.query as { dates?: string }).dates;
+    const f: EventFilters = { ...filtersFrom(req.query), dateSelection: dates === 'first' || dates === 'all' ? dates : undefined, geoOptional: geoOptional(req.headers) };
     return { events: await searchEvents(f), time_basis: f.viewerTz ? 'viewer' : 'event_local' };
   });
 
@@ -75,8 +76,8 @@ export function publicRoutes(app: FastifyInstance) {
    */
   app.get('/api/v1/events/recovery', async (req) => {
     const qs = req.query as any;
-    const base: EventFilters = { ...filtersFrom(qs), geoOptional: geoOptional(req.headers), limit: undefined, offset: undefined, bbox: undefined };
-    const count = async (f: EventFilters) => { const params: unknown[] = []; return (await one<{ n: number }>(`SELECT count(*)::int AS n FROM events e WHERE ${eventWhere(f, params)} AND e.status = 'published'`, params))!.n; };
+    const base: EventFilters = { ...filtersFrom(qs), dateSelection: qs.dates === 'first' ? 'first' : undefined, geoOptional: geoOptional(req.headers), limit: undefined, offset: undefined, bbox: undefined };
+    const count = async (f: EventFilters) => { const params: unknown[] = []; return (await one<{ n: number }>(`SELECT count(${f.dateSelection ? 'DISTINCT (e.series_id, CASE WHEN e.series_id IS NULL THEN e.id END)' : '*'})::int AS n FROM events e WHERE ${eventWhere(f, params)} AND e.status = 'published'`, params))!.n; };
     // Cancelled occurrences never count as a way out of an empty search.
     const total = await count(base);
     const candidates: { kind: string; when: boolean; patch: Record<string, string | null>; f: EventFilters }[] = [
@@ -143,6 +144,7 @@ export function publicRoutes(app: FastifyInstance) {
     const s = await seriesByPublicId(publicId);
     if (!s) return reply.code(404).send({ error: 'unavailable' });
     const qs = req.query as { cursor?: string; limit?: string };
+    if (qs.limit !== undefined && !/^[1-9]\d?$/.test(qs.limit)) return reply.code(400).send({ error: 'invalid_limit' });
     const cursor = qs.cursor ? decodeCursor(qs.cursor) : null;
     if (qs.cursor && !cursor) return reply.code(400).send({ error: 'invalid_cursor' });
     reply.header('cache-control', 'public, max-age=60');
