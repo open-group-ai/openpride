@@ -32,6 +32,7 @@ before(async () => {
 after(async () => {
   if (!enabled) return;
   await pool.query(`DELETE FROM events WHERE slug LIKE $1`, [`od-%-${tag}`]);
+  await pool.query('DELETE FROM idempotency_keys WHERE user_id = ANY($1::uuid[])', [users]);
   await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [users]);
   await app?.close();
 });
@@ -58,4 +59,87 @@ test('duplicate candidates: folded title or same link near the start; foreign dr
   // Excluding the event being edited.
   const ex = (await check(me, { title: `Noite de Poesia Queer ${tag}`, startsAt: at(0), excludeId: myDraft })).json().candidates;
   assert.ok(!ex.some((x: any) => x.id === myDraft));
+});
+
+const publication = (user: any, id: string, payload?: object) => app.inject({
+  method: 'POST', url: `/api/v1/organize/events/${id}/${payload ? 'publish' : 'publication-review'}`,
+  headers: user.headers, ...(payload ? { payload } : {}),
+});
+const verified = async () => {
+  const u = await mkUser();
+  await pool.query('UPDATE users SET email_verified_at=now() WHERE id=$1', [u.id]);
+  return u;
+};
+
+test('publication requires a reviewed draft, rights and the authorized editor, with one receipt across retries', { skip }, async () => {
+  const me = await mkUser(), other = await verified();
+  const id = await mkEvent(me.id, 'Organizer review ' + tag, { status: 'draft', source: 'https://example.org/listing' });
+  await pool.query("UPDATE events SET address_private='Never disclose', lat=38.7, lng=-9.2 WHERE id=$1", [id]);
+  assert.equal((await publication(me, id)).statusCode, 403);
+  await pool.query('UPDATE users SET email_verified_at=now() WHERE id=$1', [me.id]);
+  assert.equal((await publication(other, id)).statusCode, 404);
+  const r = await publication(me, id);
+  assert.equal(r.statusCode, 200, r.body);
+  assert.equal(r.headers['cache-control'], 'no-store');
+  assert.ok(!r.body.includes('Never disclose') && !('lat' in r.json().event));
+  const review = r.json().review;
+  assert.equal((await publication(me, id, {})).statusCode, 400);
+  assert.equal((await publication(me, id, { review, rightsConfirmed: false })).statusCode, 400);
+  const decision = { review, rightsConfirmed: true };
+  assert.equal((await publication(other, id, decision)).statusCode, 404);
+  const results = await Promise.all([publication(me, id, decision), publication(me, id, decision)]);
+  assert.deepEqual(results.map(r => r.statusCode), [200, 200]);
+  assert.equal(results.filter(r => r.json().replayed).length, 1);
+  assert.ok(results.every(r => r.json().status === 'published'));
+  const audit = (await pool.query("SELECT meta FROM audit_events WHERE target_id=$1 AND action='event.published'", [id])).rows;
+  assert.equal(audit.length, 1);
+  assert.equal(audit[0].meta.rightsConfirmed, true);
+  assert.ok(!JSON.stringify(audit).includes('example.org'));
+  await pool.query("UPDATE events SET status='cancelled' WHERE id=$1", [id]);
+  assert.equal((await publication(me, id, decision)).statusCode, 409);
+});
+
+test('a stale source, a changed option, a new duplicate or expiry requires a fresh review', { skip }, async () => {
+  const me = await verified();
+  const title = 'Specific draft ' + tag;
+  const id = await mkEvent(me.id, title, { status: 'draft' });
+  const review = async () => {
+    const p = await publication(me, id);
+    assert.equal(p.statusCode, 200, p.body);
+    return { review: p.json().review, rightsConfirmed: true };
+  };
+  let body = await review();
+  await pool.query("UPDATE events SET source_url='https://example.org/new' WHERE id=$1", [id]);
+  assert.equal((await publication(me, id, body)).json().error, 'draft_changed');
+  body = await review();
+  await pool.query("INSERT INTO event_attendance_options(event_id, mode, source) VALUES ($1,'online','organizer')", [id]);
+  assert.equal((await publication(me, id, body)).json().error, 'draft_changed');
+  body = await review();
+  await mkEvent(me.id, title);
+  assert.equal((await publication(me, id, body)).json().error, 'draft_changed');
+  body = await review();
+  await pool.query("UPDATE idempotency_keys SET response=jsonb_set(response,'{expiresAt}',to_jsonb(now()-interval '1 day')) WHERE user_id=$1", [me.id]);
+  assert.equal((await publication(me, id, body)).json().error, 'draft_changed');
+  body = await review();
+  await pool.query('UPDATE events SET created_by=$1 WHERE id=$2', [(await verified()).id, id]);
+  assert.equal((await publication(me, id, body)).statusCode, 404);
+  assert.equal((await pool.query('SELECT status FROM events WHERE id=$1', [id])).rows[0].status, 'draft');
+});
+
+test('revoked organization editors lose review and duplicate access, and old private links cannot be published', { skip }, async () => {
+  const me = await verified();
+  const title = 'Team listing ' + tag;
+  const id = await mkEvent(me.id, title, { status: 'draft' });
+  const org = (await pool.query("INSERT INTO organizations(slug, name, kind, created_by) VALUES ($1,'Test team','community',$2) RETURNING id", ['od-team-' + tag, me.id])).rows[0].id;
+  try {
+    await pool.query('UPDATE events SET org_id=$1 WHERE id=$2', [org, id]);
+    await pool.query("INSERT INTO org_members(org_id,user_id,role) VALUES ($1,$2,'editor')", [org, me.id]);
+    const review = await publication(me, id);
+    assert.equal(review.json().event.org_name, 'Test team');
+    await pool.query('DELETE FROM org_members WHERE org_id=$1 AND user_id=$2', [org, me.id]);
+    assert.equal((await publication(me, id, { review: review.json().review, rightsConfirmed: true })).statusCode, 404);
+    assert.deepEqual((await check(me, { title, startsAt: at(0) })).json().candidates, []);
+    await pool.query("UPDATE events SET org_id=NULL,source_url='https://localhost/event' WHERE id=$1", [id]);
+    assert.equal((await publication(me, id)).statusCode, 422);
+  } finally { await pool.query('DELETE FROM organizations WHERE id=$1', [org]); }
 });
