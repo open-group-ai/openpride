@@ -125,3 +125,66 @@ test('moderation-hidden group disappears everywhere except for its moderators; r
   assert.ok(bodies(await home(m)).includes(`hidden-post ${tag}`));
   assert.equal((await call('GET', `/api/v1/groups/gm-hidden-${tag}`, m)).statusCode, 200);
 });
+
+test('hidden group rosters and comments stay restricted through restoration, including direct links', { skip }, async () => {
+  const g = await mkGroup('review', 'public');
+  const mod = await mkUser('Owner'), viewer = await mkUser('Viewer'), outsider = await mkUser('Other');
+  await member(g, mod.id, 'active', 'owner'); await member(g, viewer.id);
+  const p = await post(g, mod.id, 'Under review');
+  const path = `/api/v1/posts/${p}/comments`;
+  const group = `/api/v1/groups/${g}`;
+  await call('POST', path, viewer, { body: 'Visible after restoration' });
+  await pool.query('UPDATE groups SET hidden_at=now() WHERE id=$1', [g]);
+  for (const u of [viewer, outsider, null]) {
+    assert.equal((await call('GET', path, u)).statusCode, 404);
+  }
+  assert.equal((await call('GET', group + '/members', viewer)).statusCode, 404);
+  assert.equal((await call('GET', group + '/members', mod)).statusCode, 200);
+  assert.equal((await call('GET', path, mod)).json().comments.length, 1);
+  assert.equal((await call('POST', path, mod, { body: 'Hold' })).statusCode, 403);
+  assert.equal((await call('POST', group + '/join', outsider)).statusCode, 404);
+  await pool.query('UPDATE groups SET hidden_at=NULL WHERE id=$1', [g]);
+  assert.equal((await call('GET', path, viewer)).json().comments.length, 1);
+  assert.equal((await call('GET', group + '/members', viewer)).statusCode, 200);
+});
+
+test('block and mute rules apply to feed, group detail and comments', { skip }, async () => {
+  const g = await mkGroup('audience', 'public');
+  const poster = await mkUser('Poster'), viewer = await mkUser('Viewer'), commenter = await mkUser('Commenter');
+  for (const u of [poster, viewer, commenter]) await member(g, u.id);
+  const p = await post(g, poster.id, 'Audience');
+  const path = `/api/v1/posts/${p}/comments`;
+  const detail = `/api/v1/groups/gm-audience-${tag}`;
+  assert.equal((await call('POST', path, commenter, { body: 'Comment' })).statusCode, 200);
+  assert.equal((await call('GET', path, viewer)).json().comments.length, 1);
+  await pool.query('INSERT INTO blocks(user_id, blocked_id) VALUES ($1,$2)', [commenter.id, viewer.id]);
+  assert.deepEqual((await call('GET', path, viewer)).json().comments, []);
+  await pool.query("INSERT INTO blocks(user_id, blocked_id, kind) VALUES ($1,$2,'mute')", [poster.id, viewer.id]);
+  assert.equal((await call('GET', detail, viewer)).json().posts.length, 1);
+  await pool.query("UPDATE blocks SET kind='block' WHERE user_id=$1 AND blocked_id=$2", [poster.id, viewer.id]);
+  assert.equal((await call('GET', path, viewer)).statusCode, 404);
+  assert.deepEqual((await call('GET', detail, viewer)).json().posts, []);
+  assert.ok(!(await call('GET', '/api/v1/feed', viewer)).json().posts.some((x: any) => x.id === p));
+  assert.equal((await call('POST', path, viewer, { body: 'No' })).statusCode, 403);
+});
+
+test('joining is idempotent, removing membership keeps a ban, and invitations need acceptance', { skip }, async () => {
+  const g = await mkGroup('pending', 'private');
+  const mod = await mkUser('Owner'), viewer = await mkUser('Viewer');
+  await member(g, mod.id, 'active', 'owner');
+  const path = `/api/v1/groups/${g}`;
+  const join = () => call('POST', path + '/join', viewer);
+  const moderate = (action: string) => call('POST', path + '/members/' + viewer.id, mod, { action });
+  const results = await Promise.all([join(), join()]);
+  assert.ok(results.every(r => r.json().status === 'pending'));
+  const notices = await pool.query("SELECT id FROM notifications WHERE user_id=$1 AND kind='group.join_request'", [mod.id]);
+  assert.equal(notices.rowCount, 1);
+  assert.equal((await moderate('approve')).statusCode, 200);
+  assert.equal((await join()).json().status, 'active');
+  assert.equal((await moderate('ban')).statusCode, 200);
+  await call('POST', path + '/leave', viewer);
+  assert.equal((await join()).statusCode, 403);
+  await member(g, viewer.id, 'invited');
+  assert.equal((await moderate('approve')).statusCode, 409);
+  assert.equal((await join()).json().status, 'active');
+});
