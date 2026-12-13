@@ -285,12 +285,20 @@ export function memberRoutes(app: FastifyInstance) {
       const prev = await one<{ response: any }>('SELECT response FROM idempotency_keys WHERE user_id = $1 AND key = $2', [u.id, `rsvp:${idem}`]);
       if (prev) return prev.response;
     }
-    const r = await rsvp(u.id, id, p.data.status);
-    if ('error' in r) return reply.code(409).send(r);
-    const out = { status: r.status };
+    const out = await tx(async c => {
+      const r = await rsvp(u.id, id, p.data.status, c);
+      if ('error' in r) return r;
+      // Read both totals under the same event lock, after any waitlist promotion.
+      const { going_count, waitlist } = (await c.query(`SELECT
+        (count(*) FILTER (WHERE status = 'going'))::int AS going_count,
+        (count(*) FILTER (WHERE status = 'waitlist'))::int AS waitlist
+        FROM rsvps WHERE event_id = $1`, [id])).rows[0];
+      return { status: r.status, going_count, waitlist };
+    });
+    if ('error' in out) return reply.code(409).send(out);
     if (typeof idem === 'string' && idem.length <= 80) await pool.query('INSERT INTO idempotency_keys(user_id, key, response) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [u.id, `rsvp:${idem}`, out]);
-    await audit(u.id, `rsvp.${r.status}`, { kind: 'event', id });
-    if (r.status !== 'cancelled') trackServer('rsvp_submitted', u.id, req);
+    await audit(u.id, `rsvp.${out.status}`, { kind: 'event', id });
+    if (out.status !== 'cancelled') trackServer('rsvp_submitted', u.id, req);
     return out;
   });
 
