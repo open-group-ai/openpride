@@ -227,6 +227,7 @@ export function authRoutes(app: FastifyInstance) {
       await c.query('DELETE FROM series_follows WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM saved_searches WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM event_option_choices WHERE user_id = $1', [u.id]);
+      await c.query('DELETE FROM idempotency_keys WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM users WHERE id = $1', [u.id]);
     });
     reply.clearCookie('__Host-op_session', { path: '/' }); reply.clearCookie('op_session', { path: '/' });

@@ -27,6 +27,13 @@ test('Concierge binds each turn to the reviewed events and replays one durable, 
       return r.json().runId;
     };
     const confirm = (id: string) => post('/' + id + '/confirm', { actions: [1, 1] });
+    const { searchEvents } = await import('../src/lib/discovery.ts');
+    const day = event.starts_at.toISOString().slice(0, 10);
+    const calendar = { first: day, last: day };
+    await pool.query("UPDATE events SET timezone = 'Pacific/Kiritimati' WHERE id = $1", [event.id]);
+    assert.equal((await searchEvents({ city, calendar })).length, 0);
+    assert.equal((await searchEvents({ city, calendar, viewerTz: 'UTC' })).length, 1);
+    await pool.query("UPDATE events SET timezone = 'UTC' WHERE id = $1", [event.id]);
     const old = await propose();
     const stale = await propose(old);
     assert.notEqual(stale, old);

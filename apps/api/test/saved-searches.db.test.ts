@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 // §3.2 Private saved searches: structured scope only, owner-only, one private update per matching publication across
 // retries, and no delivery for wrong city, unstated price under a cap, cancellation, blocks, pause or deletion.
 const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
@@ -34,6 +34,7 @@ before(async () => {
 });
 after(async () => {
   if (!enabled) return;
+  await pool.query('DELETE FROM idempotency_keys WHERE user_id = ANY($1::uuid[])', [users]);
   await pool.query('DELETE FROM users WHERE id = ANY($1::uuid[])', [users]);
   await app?.close();
 });
@@ -134,4 +135,18 @@ test('a member can keep at most ten saved searches', { skip }, async () => {
   for (let i = 0; i < 10; i++) assert.equal((await call('POST', '/me/saved-searches', u, { city: `${city} ${i}` })).statusCode, 201);
   const r = await call('POST', '/me/saved-searches', u, { city });
   assert.equal(r.statusCode, 409); assert.equal(r.json().error, 'saved_search_limit');
+});
+
+test('simultaneous alert saves return one search and retries cannot revive a deletion', { skip }, async () => {
+  const member = await mkUser();
+  const request = { ...member, headers: { ...member.headers, 'idempotency-key': randomUUID() } };
+  const save = () => call('POST', '/me/saved-searches', request, { city, free: true });
+  const [a, b] = await Promise.all([save(), save()]);
+  assert.deepEqual([a.statusCode, b.statusCode].sort(), [200, 201]);
+  assert.equal(a.json().search.id, b.json().search.id);
+  assert.equal((await call('POST', '/me/saved-searches', request, { city, free: false })).statusCode, 409);
+  assert.equal((await call('GET', '/me/saved-searches', member)).json().searches.length, 1);
+  await call('DELETE', '/me/saved-searches/' + a.json().search.id, member);
+  assert.equal((await save()).statusCode, 410);
+  assert.equal((await call('GET', '/me/saved-searches', member)).json().searches.length, 0);
 });

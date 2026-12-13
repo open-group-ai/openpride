@@ -72,6 +72,7 @@ export type ProposedAction =
 export type ConciergeResult = {
   runId: string | null; reply: string; ai: boolean; signedIn: boolean; intent: Record<string, unknown>;
   events: EventItem[]; resources: Resource[]; news: NewsItem[]; proposedActions: ProposedAction[]; missing: string[]; steps: { label: string; ok: boolean }[];
+  resolved?: { attend: string | null; start_after: string | null; time_basis: string };
   suggestedWorkflow?: string | null;
   /** Prefill for the suggested workflow (save_link: the detected link and day word). */
   suggestedInput?: { url: string; when?: string } | null;

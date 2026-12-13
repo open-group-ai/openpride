@@ -89,11 +89,14 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
     : createsEvent(m) ? 'create_event'
     : 'discover_events';
   const cats = EVENT_CATEGORIES.filter(c => c !== 'family' && m.split(/[^a-z]+/).includes(c));
-  const cityM = msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
+  const cityM = msg.match(/\b(?:[Ii]n|[Ee]m|[Ee]n|[Nn]o|[Nn]a|[Nn]ear|[Pp]erto de|[Cc]erca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
   const dates = msg.match(/\b\d{4}-\d{2}-\d{2}\b/g)?.filter(d => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d));
-  const budget = m.match(/(?:€|eur\s?|under\s|até\s|hasta\s)(\d{1,4})/);
+  const budget = m.match(/(?:€|\beur\s?|\bunder\s|\bup to\s|\baté\s|\bhasta\s)\s*€?\s*(\d{1,4}(?:[.,]\d{1,2})?)(?!\d)/)
+    ?? m.match(/\b(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:€|eur\b)/);
+  const statedCity = cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1]
+    ?? msg.match(/^(porto|oporto|lisboa|lisbon)\b/i)?.[1];
   return {
-    intent, city: cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1] ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1]) : null,
+    intent, city: statedCity ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1].replace(',', '.')) : null,
     free_only: mentionsFreePrice(msg), family: mentionsFamily(msg), alcohol_free: mentionsAlcoholFree(msg),
     accessible: /\b(?:accessible|accessibility|acessível|acessibilidade|accesible|accesibilidad)\b/i.test(m),
     date_from: dates?.[0] ?? null, date_to: dates?.[1] ?? dates?.[0] ?? null, keywords: null, group_size: null, resource_category: null,
@@ -103,6 +106,7 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
 function resolveDates(intent: Intent, now = new Date()): { from: string; to: string } {
   const valid = (s?: string | null) => (s && !Number.isNaN(Date.parse(s)) ? new Date(s) : null);
   let from = valid(intent.date_from); let to = valid(intent.date_to);
+  if (from && !to && intent.date_from?.length === 10) { to = new Date(from); to.setUTCHours(23, 59, 59, 999); }
   if (to && intent.date_to?.length === 10) to.setUTCHours(23, 59, 59, 999);
   if (!from && intent.intent === 'plan') {
     // Default "weekend": next Friday 17:00 → Sunday 23:59 (server-side deterministic calculation).
@@ -111,7 +115,7 @@ function resolveDates(intent: Intent, now = new Date()): { from: string; to: str
     to = new Date(from.getTime() + 2.4 * 86400_000);
   }
   if (!from) from = now;
-  if (!to || to < from) to = new Date(from.getTime() + 60 * 86400_000);
+  if (!to) to = new Date(from.getTime() + 60 * 86400_000);
   return { from: from.toISOString(), to: to.toISOString() };
 }
 
@@ -161,7 +165,11 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   let events: any[] = []; let resources: any[] = []; let news: any[] = [];
   if (['plan', 'discover_events', 'other'].includes(intent.intent)) {
     const cats = (intent.categories ?? []).filter((c) => (EVENT_CATEGORIES as readonly string[]).includes(c));
-    const base = { city: intent.city ?? undefined, accessible: intent.accessible, publishedOnly: true, from, to, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
+    // Calendar-day requests follow each event's wall clock, or the explicitly selected viewer basis.
+    const calendar = intent.date_from?.length === 10 && (!intent.date_to || intent.date_to.length === 10)
+      ? { first: from.slice(0, 10), last: to.slice(0, 10) } : undefined;
+    const base = { city: intent.city ?? undefined, accessible: intent.accessible, publishedOnly: true,
+      from: calendar ? undefined : from, to: calendar ? undefined : to, calendar, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
       family: intent.family, alcoholFree: intent.alcohol_free, limit: 6, geoOptional: true, attend: hints.attend ?? undefined,
       startAfter: hints.startAfter ?? undefined, viewerTz: viewer ? tz : undefined };
     const run = (b: typeof base) => (cats.length ? Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...b, category }))).then((r) => r.flat()) : searchEvents(b));
@@ -242,6 +250,10 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
   }
   if (intent.city && ['plan', 'discover_events', 'other'].includes(intent.intent)) {
     parts.push(t('Cidade', 'Ciudad', 'City') + ' · ' + intent.city + '.');
+  }
+  if (intent.date_from && /^\d{4}-\d{2}-\d{2}$/.test(intent.date_from)) {
+    const range = intent.date_to && intent.date_to !== intent.date_from && /^\d{4}-\d{2}-\d{2}$/.test(intent.date_to);
+    parts.push(t('Datas', 'Fechas', 'Dates') + ' · ' + intent.date_from + (range ? ' – ' + intent.date_to : '') + '.');
   }
   if (events.length === 1) parts.push(t('Encontrei 1 evento que corresponde.', 'Encontré 1 evento que coincide.', 'I found 1 matching event.'));
   else if (events.length) parts.push(t(`Encontrei ${events.length} eventos que correspondem.`, `Encontré ${events.length} eventos que coinciden.`, `I found ${events.length} matching events.`));
