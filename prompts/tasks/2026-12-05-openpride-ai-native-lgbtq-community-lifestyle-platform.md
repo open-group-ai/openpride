@@ -1,12 +1,12 @@
 # OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
 
-STATUS: active
-OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
-UPDATED: 2026-12-13T21:44:35Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: resolve 1 with the release owner; resume follow-on OP-EVO-2026-12-05-01 for 2–5. Do not repeat the App Store attempt without the App ID/profile.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-13T22:04:49Z
+DONE: Released affected-only promotion, member-only registration, sign-in confirmation and consented email link signup. Verified isolated tests, archive integrity, backups, services and revision. Rechecked production, Apple, vault metadata and integration sources.
+NEXT: Resume each integration on scoped OpenParty write and OpenMedia account grants, login provider registrations, approved sandbox billing and support terms, or a routed development host. Enable pilots after verified inventory and stewards arrive.
+BLOCKER: Both cities still have zero qualifying upcoming events. Provider prerequisites remain unavailable. Apple rejected build 202612060001 and requires physical evidence. Neither Mac had an available device. Coordinate resubmission with the active owner.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md https://github.com/open-group-ai/openpride/pull/301 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-registration.md https://github.com/open-group-ai/openpride/pull/307
 
 ## Requirements and retained context
 

@@ -48,6 +48,7 @@ export const pt = {
     "next": "Seguinte",
     "search": "Pesquisar",
     "filters": "Filtros",
+    "applyFilters": "Aplicar filtros",
     "clearFilters": "Limpar filtros",
     "apply": "Aplicar",
     "all": "Todos",
