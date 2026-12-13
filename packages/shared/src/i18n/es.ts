@@ -2474,7 +2474,7 @@ export const es: Messages = {
     },
     "capabilities": {
       "runCheck": "Comprobar ahora",
-      "hint": "Estado real de cada capacidad de integración; el último éxito solo cambia cuando la capacidad funciona de verdad.",
+      "hint": "La búsqueda de OpenParty comprueba la lista pública. El detalle también comprueba que el enlace abre el evento indicado. Ninguna de las dos comprobaciones confirma que haya entradas.",
       "app": "App",
       "capability": "Capacidad",
       "status": "Estado",

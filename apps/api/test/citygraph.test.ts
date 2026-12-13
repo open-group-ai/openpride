@@ -5,7 +5,7 @@ import { hashLinkToken, inviteExpiry, inviteState, isLinkToken, newLinkToken } f
 import { TOOLS, TOOL_REGISTRY, extractDraftFallback } from '../src/ai/tools.ts';
 import { TRANSITIONS, canTransition, resolveRefs, backoffMs, legacyStatus } from '../src/ai/workflows.ts';
 import { WORKFLOWS, buildItinerary, weekendWindow } from '../src/ai/workflowDefs.ts';
-import { openMediaCapabilities, openPartyCapabilities } from '../src/lib/integrations.ts';
+import { openMediaCapabilities, openPartyCapabilities, probeOpenParty } from '../src/lib/integrations.ts';
 import { icsForPlan } from '../src/lib/ics.ts';
 import { WORKFLOW_NAMES, WORKFLOW_STATES, passportEntryInputSchema, planItemInputSchema, workflowInputSchemas, correctionInputSchema } from '@openpride/shared';
 
@@ -136,4 +136,30 @@ test('plan ICS includes only timed items', () => {
     { id: 'b', title: 'Untimed place', starts_at: null, ends_at: null },
   ]);
   assert.match(ics, /UID:plan-p-a@openpride.run/); assert.doesNotMatch(ics, /Untimed/); assert.match(ics, /DTEND:20261211T140000Z/);
+});
+
+test('OpenParty hand-off needs a published sample and its canonical HTML page', async () => {
+  const health = { ok: true, status: 200, body: { status: 'ok' } };
+  const event = { id: '1', title: 'Market', slug: 'market', status: 'published', is_demo: 0 };
+  const list = (items: unknown[]) => ({ ok: true, status: 200, body: { items } });
+  const noRead = async () => assert.fail('unexpected event fetch');
+  for (const response of [health, list([null]), list([{ ...event, slug: '../' }]), list([{ ...event, is_demo: 1 }])]) {
+    assert.equal((await probeOpenParty(health, response, noRead)).rows[0].status, 'degraded');
+  }
+  assert.equal((await probeOpenParty({ ...health, body: null }, list([event]), noRead)).status, 'unavailable');
+  const empty = await probeOpenParty(health, list([]), noRead);
+  assert.equal(empty.rows[0].status, 'available');
+  assert.equal(empty.rows[1].status, 'degraded');
+  for (const page of [null, { status: 200, contentType: 'text/html', body: '<link rel="canonical" href="https://example.org/">' }]) {
+    const result = await probeOpenParty(health, list([event]), async () => page);
+    assert.equal(result.rows[1].status, 'degraded');
+    assert.equal(result.status, 'degraded');
+  }
+  const result = await probeOpenParty(health, list([event]), async (url, opts) => {
+    assert.equal(opts?.maxRedirects, 0);
+    assert.ok(url.endsWith('/events/market'));
+    return { status: 200, contentType: 'text/html; charset=utf-8', body: `<link rel="canonical" href="${url}">` };
+  });
+  assert.equal(result.rows[1].status, 'available');
+  assert.equal(result.status, 'partial');
 });

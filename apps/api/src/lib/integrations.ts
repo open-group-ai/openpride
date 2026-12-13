@@ -2,7 +2,7 @@ import { config } from '../config.ts';
 import { pool, q } from '../db.ts';
 import { aiConfigured, inferenceDisabled } from '../ai/gateway.ts';
 import { pushConfigured } from './push.ts';
-import { uniqueSlug } from './security.ts';
+import { safeGetText } from './safeFetch.ts';
 import { eventbriteCapability } from './eventbrite.ts';
 import { googleCalendarCapability } from './googleCalendar.ts';
 
@@ -13,7 +13,7 @@ import { googleCalendarCapability } from './googleCalendar.ts';
 async function getJson(url: string, ms = 8000) {
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), ms);
   try {
-    const r = await fetch(url, { signal: ctrl.signal, headers: { accept: 'application/json', 'user-agent': 'OpenPride/1.0' } });
+    const r = await fetch(url, { signal: ctrl.signal, redirect: 'error', headers: { accept: 'application/json', 'user-agent': 'OpenPride/1.0' } });
     return { ok: r.ok, status: r.status, body: r.ok ? await r.json().catch(() => null) : null };
   } catch { return { ok: false, status: 0, body: null }; } finally { clearTimeout(t); }
 }
@@ -42,21 +42,43 @@ async function writeApp(app: string, status: string, rows: CapabilityRow[], deta
   await setStatus(app, status, Object.fromEntries(rows.map((r) => [r.capability, r.status])), detail);
 }
 
+type Probe = { ok: boolean; status: number; body?: any };
+
+export async function probeOpenParty(health: Probe, events: Probe, read = safeGetText) {
+  const healthy = { ...health, ok: health.ok && health.body?.status === 'ok' };
+  const items = events.body?.items;
+  const sample = Array.isArray(items) ? items[0] : null;
+  const listed = events.ok && Array.isArray(items) && (items.length === 0 ||
+    (typeof sample?.id === 'string' && !!sample.id && typeof sample.title === 'string' && !!sample.title.trim() &&
+      typeof sample.slug === 'string' && /^[a-zA-Z0-9_-]{1,255}$/.test(sample.slug) &&
+      sample.status === 'published' && (sample.is_demo === 0 || sample.is_demo === false)));
+  let evidence = 'no_public_sample';
+  if (healthy.ok && listed && sample) {
+    const url = `${config.openparty.webUrl}/events/${sample.slug}`;
+    const page = await read(url, { httpsOnly: true, maxRedirects: 0, timeoutMs: 5000, maxBytes: 512_000 });
+    // A successful generic SPA shell, redirect or wrong event is not an event hand-off.
+    evidence = page?.status === 200 && page.contentType.split(';')[0].trim() === 'text/html' &&
+      page.body.includes(`<link rel="canonical" href="${url}"`) ? 'verified' : `event_page_unverified_${page?.status ?? 0}`;
+  }
+  return openPartyCapabilities(healthy, { ok: listed, status: events.status }, evidence);
+}
+
 /** Pure mapping from live checks to OpenParty capability rows (unit-tested). */
-export function openPartyCapabilities(health: { ok: boolean; status: number }, events: { ok: boolean; status: number }): { status: string; rows: CapabilityRow[] } {
+export function openPartyCapabilities(health: Probe, events: Probe, evidence = 'no_public_sample'): { status: string; rows: CapabilityRow[] } {
   const contract = `${config.openparty.baseUrl}/events`;
   const discovery: CapabilityStatus = health.ok && events.ok ? 'available' : health.ok ? 'degraded' : 'unavailable';
+  const verified = discovery === 'available' && evidence === 'verified';
   const noContract = 'No authenticated service-to-service contract (auth, scopes, idempotency, webhooks, fixtures) is documented yet.';
   const rows: CapabilityRow[] = [
     { capability: 'event_discovery', status: discovery, detail: 'Public read-only event list.', error: discovery === 'available' ? null : `health_${health.status}_events_${events.status}`, contractUrl: contract },
-    { capability: 'event_detail', status: health.ok ? 'available' : 'unavailable', detail: 'Public event pages via provider hand-off links.', error: health.ok ? null : `health_${health.status}` },
+    { capability: 'event_detail', status: verified ? 'available' : health.ok ? 'degraded' : 'unavailable', detail: 'Public hand-off checked against the listed event’s canonical page.', error: verified ? null : evidence },
     { capability: 'rsvp', status: 'unavailable', detail: noContract },
     { capability: 'tickets', status: 'unavailable', detail: noContract },
     { capability: 'waitlist', status: 'unavailable', detail: noContract },
     { capability: 'webhooks', status: 'unavailable', detail: noContract },
     { capability: 'organizer_publish', status: 'unavailable', detail: noContract },
   ];
-  return { status: discovery === 'available' ? 'partial' : discovery === 'degraded' ? 'degraded' : 'unavailable', rows };
+  return { status: verified ? 'partial' : health.ok ? 'degraded' : 'unavailable', rows };
 }
 
 /** OpenMedia: only health is checked; a healthy app does not mean any member is connected. */
@@ -89,12 +111,12 @@ export function connectorCapabilities(vapidConfigured: boolean): { status: strin
 export async function checkIntegrations() {
   const op = await getJson(`${config.openparty.baseUrl}/health`);
   const opEvents = op.ok ? await getJson(`${config.openparty.baseUrl}/events?limit=1`) : { ok: false, status: 0 };
-  const opc = openPartyCapabilities(op, opEvents);
+  const opc = await probeOpenParty(op, opEvents);
   await writeApp('openparty', opc.status, opc.rows,
     'Public read-only event API. RSVP/tickets/waitlist/webhooks require an OpenParty contract that does not exist yet; external events hand off to OpenParty.');
 
   const om = await getJson(`${config.openmedia.baseUrl}/health`);
-  const omc = openMediaCapabilities(om);
+  const omc = openMediaCapabilities({ ok: om.ok && om.body?.data?.status === 'ok', status: om.status });
   await writeApp('openmedia', omc.status, omc.rows,
     'OpenMedia health is checked only. Account linking, profiles and campaigns are not configured; nothing is sent, published or paid from OpenPride.');
 
@@ -203,4 +225,3 @@ export async function listCapabilities(opts: { includeErrors?: boolean } = {}) {
   if (!(await inferenceDisabled())) return rows;
   return rows.map((r) => r.app !== 'inference' || r.status === 'not_configured' ? r : { ...r, status: 'unavailable', detail: r.detail.includes('kill switch') ? r.detail : r.detail + OFF_NOTE });
 }
-void uniqueSlug;
