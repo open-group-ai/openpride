@@ -158,7 +158,7 @@ test('AgendaLX import: preview, merge into an organizer event with mismatches, o
     ? pagesFor(url) : { status: 503, body: '' }, 100)).sources.find((s: any) => s.sourceId === id) as any;
   assert.equal(failed.ok, false);
   assert.equal((await reviewQueue(org)).sourceMismatches.length, 1);
-  await pool.query('UPDATE graph_sources SET last_refresh_at = NULL WHERE id = $1', [id]);
+  await pool.query("UPDATE graph_sources SET last_refresh_at = NULL, last_refresh=last_refresh - 'retryAt' WHERE id = $1", [id]);
   const ref = (await scheduledRefresh(async (u) => pagesFor(u), 100)).sources.find((s: any) => s.sourceId === id) as any;
   assert.equal(ref.ok, true); assert.equal(ref.inputKind, 'agendalx'); assert.equal(ref.confirmed, 3);
   assert.deepEqual((await pool.query(`SELECT mismatch FROM event_source_links WHERE graph_source_id = $1`, [id])).rows[0].mismatch, []);

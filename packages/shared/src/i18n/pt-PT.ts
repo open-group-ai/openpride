@@ -2506,6 +2506,13 @@ export const pt = {
       },
       "gateBlocked": "Os critérios de lançamento não estão cumpridos. Abre Lançamento de cidades para ver o que falta.",
       "auto": {
+        "commit": "Última importação completa {t}",
+        "oldest": "Alteração pendente mais antiga {t}",
+        "retry": "Próxima tentativa {t}",
+        "paused": "Acesso em pausa",
+        "dead": "Erro · requer revisão",
+        "replay": "Tentar atualizar novamente",
+        "queued": "Atualização em fila",
         "daily": "Atualização automática diária",
         "weekly": "Atualização automática semanal",
         "monthly": "Atualização automática mensal",
