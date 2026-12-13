@@ -49,7 +49,7 @@ export function authRoutes(app: FastifyInstance) {
     if (reservedDemoEmail(p.data.email)) return reply.code(400).send({ error: 'invalid', issues: ['email'] });
     const exists = await one('SELECT 1 FROM users WHERE email = $1', [p.data.email]);
     if (exists) return reply.code(409).send({ error: 'email_in_use' });
-    const roles = config.admins.includes(p.data.email) ? ['member', 'admin'] : ['member'];
+    const roles = ['member']; // Privileged roles require a separate operator grant.
     const accountType = /@(example\.(com|org)|test\.openpride\.run)$/.test(p.data.email) ? 'test' : 'real';
     const user = await tx(async (c) => {
       const u = (await c.query(`INSERT INTO users(email, password_hash, display_name, roles, account_type, locale) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
