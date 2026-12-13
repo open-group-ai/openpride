@@ -98,10 +98,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setToasts((x) => x.filter((y) => y.id !== id)), 5000);
   }, []);
 
+  const authVersion = useRef(0);
   const refreshMe = useCallback(async () => {
+    const version = ++authVersion.current;
     try {
       const r = await get<{ user: Me | null; csrf: string | null }>('/me');
-      setCsrf(r.csrf);
+      if (version !== authVersion.current) return;
+      setCsrf(r.csrf, r.user?.id ?? null);
       setUser(r.user);
     } catch { /* offline: stay signed-out view */ }
     finally { setReady(true); }
@@ -109,7 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void refreshMe(); }, [refreshMe]);
   useEffect(() => { if (ready) { if (user) store.set('op.member', '1'); else store.del('op.member'); } }, [ready, user]);
-  useEffect(() => onAuthLost(() => { setUser(null); setCsrf(null); }), []);
+  useEffect(() => onAuthLost(() => { authVersion.current++; setUser(null); }), []);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -151,15 +154,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback((p: ThemePref) => { setThemeState(p); store.set('op.theme', p); }, []);
 
   const signedIn = useCallback((u: Me, csrf: string) => {
-    setCsrf(csrf);
+    authVersion.current++;
+    setCsrf(csrf, u.id);
     setUser(u);
     // Keep an explicit on-device choice; otherwise adopt the account's language.
     if (explicitLocale.current) { if (u.locale !== locale) patch('/me', { locale }).catch(() => {}); }
   }, [locale]);
 
   const signOut = useCallback(async () => {
+    const version = ++authVersion.current;
     try { await post('/auth/logout'); } catch { /* cookie may already be gone */ }
-    setCsrf(null);
+    if (version !== authVersion.current) return;
+    setCsrf(null, null);
     setUser(null);
   }, []);
 
