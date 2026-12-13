@@ -1,7 +1,9 @@
+import { publicFeedUrl } from '../lib/publicCalendar.ts';
+import { staleSweep } from '../lib/sourceImport.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { eventInputSchema, orgInputSchema, publicUrl, type EventInput } from '@openpride/shared';
-import { config } from '../config.ts';
+import { config, isProd } from '../config.ts';
 import { one, pool, q, tx, type Q } from '../db.ts';
 import { requireUser, type SessionUser } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
@@ -142,6 +144,56 @@ export function organizeRoutes(app: FastifyInstance) {
     if (sets.length) await pool.query(`UPDATE organizations SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, vals);
     await audit(u.id, 'org.updated', { kind: 'organization', id });
     return { ok: true };
+  });
+  // Organizer calendar proposals
+  const calendarPath = '/api/v1/orgs/:id/calendars';
+  const proposal = z.object({
+    citySlug: z.string().min(1).max(100), name: z.string().trim().min(2).max(120),
+    feed: publicUrl().refine(publicFeedUrl), license: z.string().trim().min(3).max(500),
+    evidence: publicUrl().refine(publicFeedUrl), withdrawal: publicUrl().refine(publicFeedUrl),
+    attribution: z.string().trim().min(2).max(240), until: z.string().datetime(), publicSchedule: z.literal(true),
+  }).strict();
+  app.get(calendarPath, async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any;
+    if (!isUuid(id) || !['owner','admin'].includes(await orgRole(id, u.id) ?? '')) return reply.code(403).send({ error: 'forbidden' });
+    return { calendars: await q(`SELECT id, name, rights_until, withdrawn_at, enabled, terms_reviewed_at
+      FROM graph_sources WHERE owner_org_id=$1 AND rights_until IS NOT NULL ORDER BY created_at DESC`, [id]) };
+  });
+  app.post(calendarPath, async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any;
+    const p = proposal.safeParse(req.body);
+    if (!isUuid(id) || !p.success || Date.parse(p.data.until) <= Date.now()) return reply.code(400).send({ error: 'invalid' });
+    if (!await rateLimit(`calendar:${u.id}`, 10, 86400)) return reply.code(429).send({ error: 'rate_limited' });
+    const d = p.data;
+    const r = await one<{ id: string }>(`INSERT INTO graph_sources(owner_org_id, owner, city_id, geography, name, kind,
+        canonical_url, license, license_url, withdrawal_url, rights_until, attribution, created_by, allowed_fields,
+        refresh_policy, enabled, disabled_reason)
+      SELECT o.id, o.name, c.id, c.name || ', ' || c.country, $4, 'ics', $5, $6, $7, $8, $9, $10, m.user_id,
+        '{title,start,end,venue,url}', 'daily', false, 'Pending calendar review'
+      FROM organizations o JOIN org_members m ON m.org_id=o.id JOIN cities c ON c.slug=$3 AND NOT c.is_demo AND ($11 OR c.launch_status IN ('pilot','live'))
+      WHERE o.id=$1 AND m.user_id=$2 AND m.role IN ('owner','admin') AND o.verification='verified'
+        AND NOT o.is_demo AND o.hidden_at IS NULL
+      ON CONFLICT DO NOTHING RETURNING id`, [id, u.id, d.citySlug, d.name, new URL(d.feed).href,
+        d.license, d.evidence, d.withdrawal, d.until, d.attribution, !isProd]);
+    if (!r) return reply.code(409).send({ error: 'proposal_unavailable' });
+    await audit(u.id, 'calendar.proposed', { kind: 'graph_source', id: r.id });
+    return reply.code(201).send({ id: r.id });
+  });
+  app.post(calendarPath + '/:source/withdraw', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, source } = req.params as any;
+    if (!isUuid(id) || !isUuid(source)) return reply.code(404).send({ error: 'not_found' });
+    const r = await one(`UPDATE graph_sources SET enabled=false, withdrawn_at=coalesce(withdrawn_at,now()),
+        updated_at=now(), calendar_etag=NULL, disabled_reason='Organizer withdrawal'
+      WHERE id=$1 AND owner_org_id=$2 AND rights_until IS NOT NULL
+        AND EXISTS (SELECT 1 FROM org_members WHERE org_id=$2 AND user_id=$3 AND role IN ('owner','admin'))
+      RETURNING id`, [source, id, u.id]);
+    if (!r) return reply.code(404).send({ error: 'not_found' });
+    await staleSweep();
+    await audit(u.id, 'calendar.withdrawn', { kind: 'graph_source', id: source });
+    return { withdrawn: true };
   });
   app.get('/api/v1/me/orgs', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;

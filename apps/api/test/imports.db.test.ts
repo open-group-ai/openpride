@@ -163,7 +163,7 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
   await call('POST', `/api/v1/admin/sources/${id}/terms-review`, admin, { evidence: 'Signed' });
   const mine = async (fetcher: any) => (await scheduledRefresh(fetcher, 100)).sources.find((s: any) => s.sourceId === id) as any;
   // Never refreshed before a human-committed import.
-  assert.equal(await mine(async () => ({ status: 200, body: feed() })), undefined);
+  assert.equal(await mine(async () => ({ status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed() })), undefined);
   const b = (await call('POST', `/api/v1/admin/sources/${id}/imports`, admin, { inputKind: 'ics', text: feed() })).json().batch;
   assert.equal((await call('POST', `/api/v1/admin/imports/${b.id}/commit`, admin)).statusCode, 200);
   const evId = (await pool.query('SELECT id FROM events WHERE graph_source_id = $1', [id])).rows[0].id;
@@ -173,7 +173,7 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
 
   const extra = `\r\nBEGIN:VEVENT\r\nUID:r-2@feed\r\nSUMMARY:Choir concert\r\nDTSTART:${y}0920T190000Z\r\nEND:VEVENT`;
   let urlSeen = '';
-  const r1 = await mine(async (url: string) => { urlSeen = url; return { status: 200, body: feed(extra) }; });
+  const r1 = await mine(async (url: string) => { urlSeen = url; return { status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed(extra) }; });
   assert.equal(urlSeen, 'https://choir.example.org/cal.ics');
   assert.equal(r1.confirmed, 1); assert.deepEqual(r1.pending, { create: 1, update: 0, duplicate: 0 });
   const ev = (await pool.query('SELECT visibility, stale_hidden_at, last_verified_at > now() - interval \'1 minute\' AS fresh FROM events WHERE id = $1', [evId])).rows[0];
@@ -183,10 +183,25 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
   const notes = (await pool.query(`SELECT payload FROM notifications WHERE user_id = $1 AND kind = 'source.changes_pending'`, [admin.id])).rows;
   assert.equal(notes.length, 1); assert.equal(notes[0].payload.count, 1); assert.equal(notes[0].payload.title, 'Choir feed');
   // Not due again until the policy interval passes.
-  assert.equal(await mine(async () => ({ status: 200, body: feed(extra) })), undefined);
+  assert.equal(await mine(async () => ({ status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed(extra) })), undefined);
   // Same waiting count on the next run: no repeat notification. A failure marks the source failing.
+  const due = () => pool.query(`UPDATE graph_sources SET last_refresh_at=now()-interval '2 days' WHERE id=$1`, [id]);
+  await due();
+  const same = await mine(async (_url: string, opts: any) => {
+    assert.equal(opts.ifNoneMatch, '"v1"');
+    return { status: 304, body: '' };
+  });
+  assert.equal(same.notModified, true);
+  await due();
+  assert.equal((await mine(async () => ({ status: 200, body: feed(), contentType: 'text/html' }))).ok, false);
+  await due();
+  assert.equal(await mine(async () => {
+    await pool.query('UPDATE graph_sources SET enabled=false, updated_at=now() WHERE id=$1', [id]);
+    return { status: 200, body: feed(), contentType: 'text/calendar' };
+  }), undefined);
+  await pool.query('UPDATE graph_sources SET enabled=true WHERE id=$1', [id]);
   await pool.query(`UPDATE graph_sources SET last_refresh_at = now() - interval '2 days' WHERE id = $1`, [id]);
-  await mine(async () => ({ status: 200, body: feed(extra) }));
+  await mine(async () => ({ status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed(extra) }));
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'source.changes_pending'`, [admin.id])).rows[0].n, 1);
   await pool.query(`UPDATE graph_sources SET last_refresh_at = now() - interval '2 days' WHERE id = $1`, [id]);
   const r3 = await mine(async () => ({ status: 503, body: '' }));
@@ -194,4 +209,42 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
   const src = (await call('GET', '/api/v1/admin/sources', admin)).json();
   const row = (src.sources ?? src).find((s: any) => s.id === id);
   assert.equal(row.health, 'failing'); assert.equal(row.last_refresh.ok, false); assert.ok(row.last_refresh_at);
+});
+
+test('calendar proposals require verified owners, independent review and continuing rights', { skip }, async () => {
+  const owner = await mkUser('real'), staff = await mkUser('internal');
+  const org = (await pool.query(`INSERT INTO organizations(slug,name,kind,created_by)
+    VALUES ($1,'Test choir','community',$2) RETURNING id`, [slug,owner.id])).rows[0].id;
+  try {
+    const root = '/api/v1/orgs/' + org + '/calendars';
+    const data = { citySlug: slug, name: 'Test choir', feed: 'https://choir.example.org/events.ics',
+      license: 'Public listings', evidence: 'https://choir.example.org/terms', withdrawal: 'https://choir.example.org/contact',
+      attribution: 'Test choir', publicSchedule: true, until: new Date(Date.now()+86400000).toISOString() };
+    await pool.query("INSERT INTO org_members(org_id,user_id,role) VALUES ($1,$2,'owner')", [org,owner.id]);
+    assert.equal((await call('POST', root, owner, data)).statusCode,409);
+    await pool.query("UPDATE organizations SET verification='verified' WHERE id=$1", [org]);
+    for (const feed of ['http://example.org/a','https://localhost/secret','https://127.0.0.1/a','https://feed.org/cal?token=a','https://feed.org/private/a.ics'])
+      assert.equal((await call('POST', root, owner, { ...data, feed })).statusCode,400,feed);
+    assert.equal((await call('POST', root, staff, data)).statusCode,409);
+    const submitted = await call('POST', root, owner, data);
+    assert.equal(submitted.statusCode,201,submitted.body);
+    const { id } = submitted.json();
+    const path = '/api/v1/admin/sources/' + id;
+    const enable = () => call('PATCH',path,staff,{enabled:true});
+    const review = (u: any) => call('POST',path+'/terms-review',u,{evidence:'Public license valid'});
+    assert.equal((await call('GET',root,owner)).json().calendars[0].enabled,false);
+    assert.equal((await enable()).statusCode,409);
+    assert.equal((await review(owner)).statusCode,409);
+    assert.equal((await review(staff)).statusCode,200);
+    assert.equal((await enable()).statusCode,200);
+    assert.equal((await call('PATCH',path,staff,{name:'Renamed'})).statusCode,409);
+    assert.equal((await call('POST',path+'/imports',staff,{inputKind:'ics',text:ICS})).statusCode,409);
+    await pool.query("UPDATE graph_sources SET rights_until=now()-interval '1 day' WHERE id=$1",[id]);
+    await (await import('../src/lib/sourceImport.ts')).staleSweep();
+    assert.equal((await enable()).statusCode,409);
+    await pool.query("UPDATE graph_sources SET rights_until=now()+interval '1 day' WHERE id=$1",[id]);
+    assert.equal((await call('POST',root+'/'+id+'/withdraw',staff)).statusCode,404);
+    assert.equal((await call('POST',root+'/'+id+'/withdraw',owner)).statusCode,200);
+    assert.equal((await enable()).statusCode,409);
+  } finally { await pool.query('DELETE FROM organizations WHERE id=$1',[org]); }
 });

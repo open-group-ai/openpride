@@ -1,3 +1,4 @@
+import { liveRights, publicFeedUrl, fetchPublicCalendar } from '../lib/publicCalendar.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { cityLaunchSchema, correctionResolveSchema, graphEdgeInputSchema, graphSourceInputSchema, graphSourcePatchSchema, placeInputSchema, placeVerifySchema, stewardInputSchema } from '@openpride/shared';
 import { z } from 'zod';
@@ -171,7 +172,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
     return { readiness: await cityReadiness(c.id) };
   });
 
-  const SOURCE_COLS = `s.id, s.city_id, c.slug AS city_slug, s.name, s.kind, s.owner, s.owner_org_id, s.canonical_url, s.geography, s.language, s.allowed_fields,
+  const SOURCE_COLS = `s.id, s.withdrawal_url, s.rights_until, s.withdrawn_at, ${liveRights} AS live_rights, s.city_id, c.slug AS city_slug, s.name, s.kind, s.owner, s.owner_org_id, s.canonical_url, s.geography, s.language, s.allowed_fields,
     s.license, s.license_url, s.terms_reviewed_at, s.refresh_policy, s.retention_days, s.attribution, s.enabled, s.disabled_reason, s.health,
     s.last_success_at, s.last_error, s.last_refresh_at, s.last_refresh, s.is_demo, s.created_at, s.updated_at`;
   const cityIdFor = async (slug: string | null | undefined) => slug ? (await one<{ id: string }>('SELECT id FROM cities WHERE slug = $1', [slug]))?.id ?? false : null;
@@ -187,6 +188,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const p = graphSourceInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
     const cityId = await cityIdFor(p.data.citySlug); if (cityId === false) return reply.code(400).send({ error: 'unknown_city' });
     const d = p.data;
+    if (d.kind === 'ics' && !publicFeedUrl(d.canonicalUrl)) return reply.code(400).send({ error: 'invalid_feed' });
     const r = await one(`INSERT INTO graph_sources(city_id, name, kind, owner, canonical_url, geography, language, allowed_fields, license, license_url,
         refresh_policy, retention_days, attribution, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
       [cityId, d.name, d.kind, d.owner, d.canonicalUrl, d.geography, d.language, d.allowedFields, d.license, d.licenseUrl ?? null, d.refreshPolicy, d.retentionDays, d.attribution, a.id]);
@@ -198,6 +200,12 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = graphSourcePatchSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const d = p.data;
+    const current = await one<any>(`SELECT kind, canonical_url, rights_until, updated_at::text AS version FROM graph_sources WHERE id=$1`, [id]);
+    if (!current) return reply.code(404).send({ error: 'not_found' });
+    if (current.rights_until && Object.keys(d).some(k => !['enabled','disabledReason','refreshPolicy'].includes(k)))
+      return reply.code(409).send({ error: 'immutable_proposal' });
+    if ((d.canonicalUrl || d.kind || d.enabled) && (d.kind ?? current.kind) === 'ics' && !publicFeedUrl(d.canonicalUrl ?? current.canonical_url))
+      return reply.code(400).send({ error: 'invalid_feed' });
     if (d.enabled === false && !d.disabledReason) return reply.code(400).send({ error: 'reason_required' });
     const cityId = d.citySlug === undefined ? undefined : await cityIdFor(d.citySlug); if (cityId === false) return reply.code(400).send({ error: 'unknown_city' });
     const map: Record<string, unknown> = {
@@ -209,10 +217,13 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const material = ['canonical_url', 'license', 'license_url', 'allowed_fields', 'owner', 'kind'].some((k) => map[k] !== undefined);
     const sets: string[] = []; const vals: unknown[] = [id];
     for (const [k, v] of Object.entries(map)) if (v !== undefined) { vals.push(v); sets.push(`${k} = $${vals.length}`); }
-    if (material) sets.push('terms_reviewed_at = NULL, terms_reviewed_by = NULL');
+    if (material) sets.push('terms_reviewed_at = NULL, terms_reviewed_by = NULL, calendar_etag=NULL');
     if (!sets.length) return reply.code(400).send({ error: 'nothing_to_update' });
-    const r = await one(`UPDATE graph_sources SET ${sets.join(', ')}, updated_at = now() WHERE id = $1 RETURNING id, enabled, terms_reviewed_at`, vals);
-    if (!r) return reply.code(404).send({ error: 'not_found' });
+    vals.push(current.version);
+    const enableGate = d.enabled ? `AND (s.rights_until IS NULL OR (s.terms_reviewed_at IS NOT NULL AND ${liveRights}))` : '';
+    const r = await one(`UPDATE graph_sources s SET ${sets.join(', ')}, updated_at = now()
+      WHERE id=$1 AND updated_at=$${vals.length} ${enableGate} RETURNING id, enabled, terms_reviewed_at`, vals);
+    if (!r) return reply.code(409).send({ error: 'review_required' });
     // The kill switch takes effect at once: unlist (or relist) that source's upcoming events now, not at the next sweep.
     if (d.enabled !== undefined) await staleSweep();
     await audit(a.id, d.enabled === false ? 'source.disabled' : d.enabled === true ? 'source.enabled' : 'source.updated', { kind: 'graph_source', id }, { fields: Object.keys(map).filter((k) => map[k] !== undefined), reason: d.disabledReason ?? null }, 'admin');
@@ -222,7 +233,9 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const a = requireHumanAdmin(req, reply); if (!a) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = z.object({ evidence: z.string().trim().min(3).max(1000) }).safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const r = await one(`UPDATE graph_sources SET terms_reviewed_at = now(), terms_reviewed_by = $2, updated_at = now() WHERE id = $1 AND license <> '' RETURNING id, terms_reviewed_at`, [id, a.id]);
+    const r = await one(`UPDATE graph_sources s SET terms_reviewed_at = now(), terms_reviewed_by = $2, updated_at = now()
+      WHERE id = $1 AND license <> '' AND ${liveRights} AND (s.rights_until IS NULL OR (s.created_by IS DISTINCT FROM $2
+        AND NOT EXISTS (SELECT 1 FROM org_members m WHERE m.org_id=s.owner_org_id AND m.user_id=$2))) RETURNING id, terms_reviewed_at`, [id, a.id]);
     if (!r) return reply.code(409).send({ error: 'license_required' });
     await audit(a.id, 'source.terms_reviewed', { kind: 'graph_source', id }, { evidence: p.data.evidence.slice(0, 500) }, 'admin');
     return { source: r };
@@ -242,9 +255,11 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const a = requireHumanAdmin(req, reply); if (!a) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = importSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const src = await one<any>(`SELECT s.*, c.timezone AS city_tz FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id WHERE s.id = $1`, [id]);
+    const src = await one<any>(`SELECT s.*, ${liveRights} AS live_rights, c.timezone AS city_tz FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id WHERE s.id = $1`, [id]);
     if (!src) return reply.code(404).send({ error: 'not_found' });
     if (!src.city_id) return reply.code(422).send({ error: 'city_required' });
+    if (src.rights_until && (!src.live_rights || !src.terms_reviewed_at || !p.data.fetch || p.data.text || p.data.inputKind !== 'ics'))
+      return reply.code(409).send({ error: 'reviewed_feed_required' });
     if (!src.enabled) return reply.code(409).send({ error: 'source_disabled' });
     if (src.allowed_fields.length && !(src.allowed_fields.includes('title') && src.allowed_fields.includes('start'))) return reply.code(422).send({ error: 'fields_not_allowed' });
     let text = p.data.text ?? '';
@@ -306,7 +321,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
         try { agxItems = JSON.parse(text); } catch { return reply.code(422).send({ error: 'invalid_json' }); }
       }
     } else if (p.data.fetch) {
-      const res = await safeGetText(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: p.data.inputKind === 'ics' ? 'text/calendar,*/*;q=0.1' : 'text/csv,text/plain,*/*;q=0.1' });
+      const res = p.data.inputKind === 'ics' ? await fetchPublicCalendar(src.canonical_url) : await safeGetText(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: 'text/csv,text/plain,*/*;q=0.1' });
       if (!res || res.status !== 200) {
         await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, res ? `HTTP ${res.status}` : 'fetch_failed']);
         return reply.code(502).send({ error: 'fetch_failed', status: res?.status ?? null });
@@ -338,7 +353,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
       if (!b) return { code: 404, error: 'not_found' };
       if (b.status !== 'preview') return { code: 409, error: 'not_preview' };
       if (b.stale) { await cx.query(`UPDATE import_batches SET status = 'expired' WHERE id = $1`, [id]); return { code: 409, error: 'preview_expired' }; }
-      const src = (await cx.query('SELECT * FROM graph_sources WHERE id = $1 FOR UPDATE', [b.source_id])).rows[0];
+      const src = (await cx.query(`SELECT * FROM graph_sources s WHERE id = $1 AND ${liveRights} FOR UPDATE`, [b.source_id])).rows[0];
       if (!src?.enabled) return { code: 409, error: 'source_disabled' };
       if (!src.terms_reviewed_at || !src.license) return { code: 409, error: 'terms_not_reviewed' };
       const city = (await cx.query('SELECT id, name, country, currency FROM cities WHERE id = $1', [b.city_id])).rows[0];
@@ -355,7 +370,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
       const counts = results.reduce((m: any, r: any) => ({ ...m, [r.action]: (m[r.action] ?? 0) + 1 }), {});
       await cx.query(`UPDATE import_batches SET status = 'committed', results = $2, summary = summary || $3::jsonb, committed_by = $4, committed_at = now() WHERE id = $1`,
         [id, JSON.stringify(results), JSON.stringify({ committed: counts }), a.id]);
-      await cx.query(`UPDATE graph_sources SET last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
+      await cx.query(`UPDATE graph_sources SET calendar_etag=NULL, last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
       // Incremental feeds: the cursor moves only with a committed, complete batch.
       if (b.input_kind === 'google_calendar' && b.sync_cursor) await cx.query(`UPDATE graph_sources SET sync_cursor = $2 WHERE id = $1`, [src.id, b.sync_cursor]);
       return { code: 200, counts, sourceId: src.id };
