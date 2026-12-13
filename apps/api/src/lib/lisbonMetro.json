@@ -1,0 +1,465 @@
+{
+  "provider": "Metropolitano de Lisboa, EPE",
+  "version": "23.04.00",
+  "start": "20260921",
+  "end": "20261231",
+  "licence": "CC BY 4.0",
+  "stations": [
+    {
+      "name": "Areeiro",
+      "lat": 38.7426,
+      "lon": -9.133807,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/areeiro/"
+    },
+    {
+      "name": "Alfornelos",
+      "lat": 38.760616,
+      "lon": -9.204708,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/alfornelos/"
+    },
+    {
+      "name": "Alto dos Moinhos",
+      "lat": 38.74958,
+      "lon": -9.179946,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/alto-dos-moinhos/"
+    },
+    {
+      "name": "Alvalade",
+      "lat": 38.753456,
+      "lon": -9.143883,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/alvalade/"
+    },
+    {
+      "name": "Alameda",
+      "lat": 38.737255,
+      "lon": -9.134086,
+      "lines": [
+        "Verde",
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/alameda/"
+    },
+    {
+      "name": "Anjos",
+      "lat": 38.726616,
+      "lon": -9.135025,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/anjos/"
+    },
+    {
+      "name": "Aeroporto",
+      "lat": 38.76859,
+      "lon": -9.128328,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/aeroporto/"
+    },
+    {
+      "name": "Arroios",
+      "lat": 38.733475,
+      "lon": -9.134451,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/arroios/"
+    },
+    {
+      "name": "Amadora Este",
+      "lat": 38.758373,
+      "lon": -9.219171,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/amadora-este/"
+    },
+    {
+      "name": "Avenida",
+      "lat": 38.720116,
+      "lon": -9.145823,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/avenida/"
+    },
+    {
+      "name": "Ameixoeira",
+      "lat": 38.779903,
+      "lon": -9.159986,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/ameixoeira/"
+    },
+    {
+      "name": "Baixa / Chiado",
+      "lat": 38.71067,
+      "lon": -9.139091,
+      "lines": [
+        "Azul",
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/baixa-chiado/"
+    },
+    {
+      "name": "Bela Vista",
+      "lat": 38.747738,
+      "lon": -9.118547,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/bela-vista/"
+    },
+    {
+      "name": "Carnide",
+      "lat": 38.759308,
+      "lon": -9.192812,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/carnide/"
+    },
+    {
+      "name": "Campo Grande",
+      "lat": 38.75988,
+      "lon": -9.157941,
+      "lines": [
+        "Amarela",
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/campo-grande/"
+    },
+    {
+      "name": "Chelas",
+      "lat": 38.755283,
+      "lon": -9.114136,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/chelas/"
+    },
+    {
+      "name": "Colégio Militar/Luz",
+      "lat": 38.753323,
+      "lon": -9.188663,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/colegio-militarluz/"
+    },
+    {
+      "name": "Campo Pequeno",
+      "lat": 38.74142,
+      "lon": -9.147035,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/campo-pequeno/"
+    },
+    {
+      "name": "Cabo Ruivo",
+      "lat": 38.763195,
+      "lon": -9.104093,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/cabo-ruivo/"
+    },
+    {
+      "name": "Cais do Sodré",
+      "lat": 38.706154,
+      "lon": -9.145029,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/cais-do-sodre/"
+    },
+    {
+      "name": "Cidade Universitária",
+      "lat": 38.751945,
+      "lon": -9.158633,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/cidade-universitaria/"
+    },
+    {
+      "name": "Entre Campos",
+      "lat": 38.74791,
+      "lon": -9.148564,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/entre-campos/"
+    },
+    {
+      "name": "Encarnação",
+      "lat": 38.77501,
+      "lon": -9.114978,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/encarnacao/"
+    },
+    {
+      "name": "Intendente",
+      "lat": 38.722248,
+      "lon": -9.135309,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/intendente/"
+    },
+    {
+      "name": "Jardim Zoológico",
+      "lat": 38.742176,
+      "lon": -9.168724,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/jardim-zoologico/"
+    },
+    {
+      "name": "Laranjeiras",
+      "lat": 38.748528,
+      "lon": -9.172431,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/laranjeiras/"
+    },
+    {
+      "name": "Lumiar",
+      "lat": 38.772823,
+      "lon": -9.159701,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/lumiar/"
+    },
+    {
+      "name": "Martim Moniz",
+      "lat": 38.716812,
+      "lon": -9.135749,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/martim-moniz/"
+    },
+    {
+      "name": "Moscavide",
+      "lat": 38.774776,
+      "lon": -9.102664,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/moscavide/"
+    },
+    {
+      "name": "Marquês de Pombal",
+      "lat": 38.72488,
+      "lon": -9.150807,
+      "lines": [
+        "Amarela",
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/marques-de-pombal/"
+    },
+    {
+      "name": "Odivelas",
+      "lat": 38.79323,
+      "lon": -9.173219,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/odivelas/"
+    },
+    {
+      "name": "Olaias",
+      "lat": 38.73919,
+      "lon": -9.123664,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/olaias/"
+    },
+    {
+      "name": "Oriente",
+      "lat": 38.767838,
+      "lon": -9.099771,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/oriente/"
+    },
+    {
+      "name": "Olivais",
+      "lat": 38.761276,
+      "lon": -9.112038,
+      "lines": [
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/olivais/"
+    },
+    {
+      "name": "Parque",
+      "lat": 38.729725,
+      "lon": -9.150276,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/parque/"
+    },
+    {
+      "name": "Praça de Espanha",
+      "lat": 38.73767,
+      "lon": -9.158451,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/praca-de-espanha/"
+    },
+    {
+      "name": "Picoas",
+      "lat": 38.730644,
+      "lon": -9.146503,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/picoas/"
+    },
+    {
+      "name": "Pontinha",
+      "lat": 38.762398,
+      "lon": -9.196931,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/pontinha/"
+    },
+    {
+      "name": "Quinta das Conchas",
+      "lat": 38.767094,
+      "lon": -9.155458,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/quinta-das-conchas/"
+    },
+    {
+      "name": "Rato",
+      "lat": 38.720078,
+      "lon": -9.154111,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/rato/"
+    },
+    {
+      "name": "Reboleira",
+      "lat": 38.75221,
+      "lon": -9.22414,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/reboleira/"
+    },
+    {
+      "name": "Restauradores",
+      "lat": 38.715084,
+      "lon": -9.141623,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/restauradores/"
+    },
+    {
+      "name": "Roma",
+      "lat": 38.74845,
+      "lon": -9.141349,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/roma/"
+    },
+    {
+      "name": "Rossio",
+      "lat": 38.71384,
+      "lon": -9.138957,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/rossio/"
+    },
+    {
+      "name": "Saldanha",
+      "lat": 38.735275,
+      "lon": -9.145576,
+      "lines": [
+        "Amarela",
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/saldanha/"
+    },
+    {
+      "name": "Santa Apolónia",
+      "lat": 38.713783,
+      "lon": -9.122563,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/santa-apolonia/"
+    },
+    {
+      "name": "Senhor Roubado",
+      "lat": 38.78575,
+      "lon": -9.172146,
+      "lines": [
+        "Amarela"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/senhor-roubado/"
+    },
+    {
+      "name": "São Sebastião",
+      "lat": 38.73484,
+      "lon": -9.154225,
+      "lines": [
+        "Azul",
+        "Vermelha"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/sao-sebastiao/"
+    },
+    {
+      "name": "Telheiras",
+      "lat": 38.760365,
+      "lon": -9.166056,
+      "lines": [
+        "Verde"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/telheiras/"
+    },
+    {
+      "name": "Terreiro do Paço",
+      "lat": 38.707207,
+      "lon": -9.133351,
+      "lines": [
+        "Azul"
+      ],
+      "url": "https://www.metrolisboa.pt/informacao/planear-a-viagem/diagrama-e-mapa-de-rede/terreiro-do-paco/"
+    }
+  ]
+}

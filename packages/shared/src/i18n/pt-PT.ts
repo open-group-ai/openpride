@@ -885,6 +885,12 @@ export const pt = {
     "basisViewer": "Horas na tua zona",
     "basisLocal": "Horas locais de cada evento",
   },
+  "metro": {
+    "title": "Metro na zona do evento",
+    "note": "Estação sugerida a partir da localização pública aproximada e dos horários adaptados até {date}. Confirma o serviço e os acessos com o operador.",
+    "snapshot": "{count} estações nos horários publicados até {date}. Dados estáticos.",
+    "refresh": "Sugestões desativadas. Verifica a licença, as datas de serviço e as estações antes de atualizar os dados."
+  },
   "event": {
     "free": "Gratuito",
     "fromPrice": "Desde {price}",
