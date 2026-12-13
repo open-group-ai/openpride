@@ -1271,6 +1271,7 @@ export const en: Messages = {
     "clearConfirm": "Delete all Concierge history? This can't be undone.",
     "cleared": "History deleted.",
     "msgCount": "{n} {n|message|messages}",
+    "editSearch": "Edit search",
     "newChat": "New conversation",
     "status": {
       "awaiting_confirmation": "Awaiting confirmation",

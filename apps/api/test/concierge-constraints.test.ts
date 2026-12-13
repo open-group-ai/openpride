@@ -66,3 +66,19 @@ test('editable city and price refinements keep the original constraints', () => 
   assert.equal(parseIntentFallback('Events under  €   10.50').budget_max, 10.5);
   assert.equal(parseIntentFallback('Porto family events', 'Lisboa').city, 'Porto');
 });
+
+test('a homepage question is single-use, private to the originating member and absent from route state', async () => {
+  const { prepareQuestion, takeQuestion } = await import('../../web/src/lib/conciergeHandoff.ts');
+  const q = 'Alcohol-free, family-friendly events in Porto';
+  const state = prepareQuestion(q, 'one');
+  assert.deepEqual(Object.keys(state), ['conciergeRef']);
+  assert.ok(!JSON.stringify(state).includes('Porto'));
+  assert.equal(takeQuestion('other', 'one'), null);
+  assert.equal(takeQuestion(state.conciergeRef, 'one'), q);
+  assert.equal(takeQuestion(state.conciergeRef, 'one'), null);
+  const switched = prepareQuestion(q, 'one');
+  assert.equal(takeQuestion(switched.conciergeRef, 'two'), null);
+  assert.equal(takeQuestion(switched.conciergeRef, 'one'), null);
+  const guest = prepareQuestion(q, null);
+  assert.equal(takeQuestion(guest.conciergeRef, null), q);
+});
