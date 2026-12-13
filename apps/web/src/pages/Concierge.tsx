@@ -286,7 +286,7 @@ export default function Concierge() {
           <h1 className="text-[28px] sm:text-[36px] font-extrabold flex items-center gap-2"><Sparkles className="text-accent" aria-hidden />{t('nav.concierge')}</h1>
           <p className="text-sub mt-1 max-w-2xl">{t('concierge.subtitle')}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 scroll-mt-24">
           {msgs.length > 0 && <button type="button" className="btn btn-sm btn-outline" onClick={() => { setMsgs([]); setRunId(null); setErr(null); inputRef.current?.focus(); }}><RotateCcw size={16} aria-hidden />{t('concierge.newChat')}</button>}
           {user && <button type="button" className="btn btn-sm btn-outline" onClick={() => setHistOpen(true)}><History size={16} aria-hidden />{t('concierge.history')}</button>}
         </div>

@@ -153,7 +153,7 @@ function Invites({ planId, invites, reload }: { planId: string; invites: PlanInv
         <ul className="flex flex-col divide-y divide-line text-[14px]">
           {invites.map((i) => (
             <li key={i.id} className="py-2 flex flex-wrap items-center gap-2">
-              <span className={`badge ${i.state === 'ok' ? 'badge-ok' : ''}`}>{t(`plan.inviteState.${i.state}`)}</span>
+              <span className={`badge ${i.state === 'ok' ? 'badge-ok' : ''}`}>{t(`plan.inviteState.${i.state}`)}</span>{' '}
               <span className="text-sub flex-1 min-w-[10rem]">{t('plan.inviteMeta', { uses: i.uses, max: i.max_uses, date: fmtDateTime(i.expires_at, locale) })}</span>
               {i.state === 'ok' && <button type="button" className="btn btn-sm btn-ghost text-danger" disabled={pending === `rv:${i.id}`} onClick={async () => { if (await run(`rv:${i.id}`, () => del(`/plans/${planId}/invites/${i.id}`), t('plan.inviteRevoked'))) reload(); }}>{t('plan.revoke')}</button>}
             </li>

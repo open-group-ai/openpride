@@ -389,5 +389,6 @@ test('Concierge never silently drops Porto or offers a cancelled event', { skip 
   assert.match(found.reply, /family-friendly, alcohol-free/);
   await pool.query("UPDATE events SET status='cancelled' WHERE id=$1", [ev.id]);
   assert.equal((await search()).events.length, 0);
+  assert.equal((await app.inject({ method: "GET", url: `/api/v1/events/${ev.id}/calendar.ics` })).statusCode, 410);
   await pool.query('DELETE FROM events WHERE id=$1', [ev.id]);
 });
