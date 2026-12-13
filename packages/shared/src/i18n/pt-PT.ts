@@ -1024,6 +1024,7 @@ export const pt = {
     "seriesTitle": "Mais datas",
     "seriesUpcoming": "{n} {n|data futura|datas futuras}",
     "seriesNearest": "Esta data foi cancelada. A data mais próxima é {date}.",
+    "allMatchingDates": "Mostrar todas as datas que correspondem aos filtros",
     "seriesListed": "Série · Ver datas anunciadas",
     "seriesMore": "Mostrar mais datas",
     "seriesFollow": "Seguir série",

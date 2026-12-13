@@ -83,4 +83,7 @@ test('only the first privately matching date represents a series across pages', 
   });
   const result = await loadResults(params, signal, { events: [{ ...row, id: 'existing', series_public_id: 's2' }], more: true, offset: 100 });
   assert.deepEqual(result.events.map(e => e.id), ['existing', 'b']);
+  const all = changedFilters(params, { dates: 'all' });
+  assert.equal(publicFilters(all).get('dates'), 'all');
+  assert.deepEqual((await loadResults(all, signal)).events.map(e => e.id), ['b', 'c', 'd']);
 });
