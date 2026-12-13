@@ -345,9 +345,11 @@ export function parseAgendaLx(items: unknown, fallbackTz: string, defaultCategor
     const url = typeof e.link === 'string' && /^https:\/\/www\.agendalx\.pt\//.test(e.link) ? e.link : null;
     const isFree = e.price_cat === 'free' || tags.some((t) => /^gratuito$/i.test(t)) ? true : e.price_cat === 'value' ? false : null;
     const cancelled = /\b(cancelad|anulad)/i.test(`${title} ${subtitle}`);
-    const iso = /^\d{4}-\d{2}-\d{2}$/;
-    let dates = [...new Set((Array.isArray(e.occurences) ? e.occurences : []).filter((d: unknown) => typeof d === 'string' && iso.test(d) && d >= today && d <= until))].sort() as string[];
-    if (!dates.length && iso.test(e.StartDate ?? '') && e.StartDate === e.LastDate && e.StartDate >= today) dates = [e.StartDate];
+    const inWindow = (date: unknown): date is string => typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+      && date >= today && date <= until && Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
+    const occurrences: unknown[] = Array.isArray(e.occurences) ? e.occurences : [];
+    const dates = [...new Set(occurrences.filter(inWindow))].sort();
+    if (!dates.length && e.StartDate === e.LastDate && inWindow(e.StartDate)) dates.push(e.StartDate);
     const base: Omit<Row, 'sourceRecordId' | 'startsAt'> = { title, endsAt: null, timezone: fallbackTz, venue, url, description: '', category, isFree, costMin: null, cancelled,
       priceStatus: isFree === true ? 'free' : isFree === false ? 'paid' : 'unknown' };
     const time = agendaLxTime(e.string_times);
@@ -361,23 +363,26 @@ export function parseAgendaLx(items: unknown, fallbackTz: string, defaultCategor
   return out;
 }
 type PageFetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string } | null>;
-/** Polite pagination (?page=N, 50 per page) with a delay and a hard page cap. Page 1 failing fails the fetch. */
+/**
+ * Only the empty terminal array proves the feed is complete. A partial import must
+ * never confirm freshness, clear mismatches or become a committable preview.
+ */
 export async function fetchAgendaLx(baseUrl: string, fetcher: PageFetcher = safeGetText, opts: { maxPages?: number; delayMs?: number } = {}) {
   const { maxPages = 80, delayMs = 400 } = opts;
   const items: unknown[] = [];
+  const failed = (error: string, pages: number) => ({ ok: false as const, error, items: [] as unknown[], pages });
   for (let page = 1; page <= maxPages; page++) {
+    if (page > 1 && delayMs) await new Promise((r) => setTimeout(r, delayMs));
     const u = new URL(baseUrl); u.searchParams.set('page', String(page));
     const res = await fetcher(u.toString(), { maxBytes: 2_000_000, timeoutMs: 15_000, accept: 'application/json' }).catch(() => null);
-    if (!res || res.status !== 200) {
-      if (page === 1) return { ok: false as const, error: res ? `HTTP ${res.status}` : 'fetch_failed', items, pages: 0 };
-      break; // later pages past the end may 400/404 on WordPress
-    }
-    let arr: unknown; try { arr = JSON.parse(res.body); } catch { if (page === 1) return { ok: false as const, error: 'invalid_json', items, pages: 0 }; break; }
-    if (!Array.isArray(arr) || arr.length === 0) return { ok: true as const, items, pages: page - 1 };
+    if (!res || res.status !== 200) return failed(res ? `HTTP ${res.status}` : 'fetch_failed', page - 1);
+    let arr: unknown;
+    try { arr = JSON.parse(res.body); } catch { return failed('invalid_json', page - 1); }
+    if (!Array.isArray(arr)) return failed('invalid_page', page - 1);
+    if (arr.length === 0) return { ok: true as const, items, pages: page - 1 };
     items.push(...arr);
-    if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
   }
-  return { ok: true as const, items, pages: maxPages };
+  return failed('page_limit', maxPages);
 }
 
 /* ------------------------------ field mismatches (B2) ------------------------------ */
