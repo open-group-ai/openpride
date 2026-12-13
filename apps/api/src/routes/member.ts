@@ -1,4 +1,4 @@
-import { liveRights } from '../lib/publicCalendar.ts';
+import { calendarEventAllowed } from '../lib/calendarVisibility.ts';
 import { allowedSeriesEvent } from '../lib/occurrenceInbox.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -53,13 +53,7 @@ export async function saveItem(userId: string, kind: string, refId: string, c: Q
 }
 
 // A prior save grants no continuing access after withdrawal or a block.
-const calendarVisible = `e.starts_at > now() - interval '30 days'
-  AND e.status IN ('published','cancelled') AND e.visibility='public' AND e.stale_hidden_at IS NULL
-  AND o.hidden_at IS NULL ${isProd ? 'AND NOT e.is_demo AND NOT coalesce(o.is_demo,false)' : ''}
-  AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.user_id=$1 AND b.blocked_id=e.created_by)
-    OR (b.user_id=e.created_by AND b.blocked_id=$1 AND b.kind='block'))
-  AND NOT EXISTS (SELECT 1 FROM graph_sources s WHERE s.id=e.graph_source_id AND s.rights_until IS NOT NULL
-    AND (NOT s.enabled OR NOT ${liveRights}))`;
+const calendarVisible = `e.starts_at > now() - interval '30 days' AND ${calendarEventAllowed('$1')}`;
 
 /** Events in a member's personal calendar (going + saved, last 30 days onward). Shared by .ics download and the subscription feed. */
 export async function memberCalendarEvents(userId: string) {

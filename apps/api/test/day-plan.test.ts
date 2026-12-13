@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayItinerary, directionsUrl, nightOf, offlineExpiry, offlineViewUsable, OFFLINE_GRACE_MS } from '@openpride/shared';
+import { savedDayValid, dayItinerary, directionsUrl, nightOf, offlineExpiry, offlineViewUsable, OFFLINE_GRACE_MS } from '@openpride/shared';
 import { icsForPlan } from '../src/lib/ics.ts';
 
 const T = (s: string) => Date.parse(s);
@@ -87,4 +87,14 @@ test('plan ICS: stable UID, SEQUENCE from revision, cancelled status, no notes',
   assert.match(ics, /DTEND:20261213T000000Z/);
   assert.ok(!ics.includes('Untimed'));
   assert.equal((ics.match(/BEGIN:VEVENT/g) ?? []).length, 1);
+});
+
+test('saved day has independent elapsed and wall clock limits', () => {
+  const day = { checked_at: '2026-12-13T10:00:00Z', expires_at: '2026-12-13T11:00:00Z', revision: 1, stops: [] };
+  const now = Date.parse(day.checked_at);
+  assert.ok(savedDayValid(day, 0, now));
+  assert.ok(!savedDayValid(day, 3600000, now));
+  assert.ok(!savedDayValid(day, -1, now));
+  assert.ok(!savedDayValid(day, 200, now + 3600000));
+  assert.ok(!savedDayValid({ ...day, expires_at: '2026-12-31T10:00:00Z' }, 0, now));
 });

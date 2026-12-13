@@ -1,3 +1,5 @@
+import { dayItinerary, offlineExpiry, OFFLINE_GRACE_MS, DEFAULT_STOP_MS, type OfflineDay } from '@openpride/shared';
+import { calendarEventAllowed } from '../lib/calendarVisibility.ts';
 import type { FastifyInstance } from 'fastify';
 import { planInviteInputSchema, planItemInputSchema, planItemPatchSchema, planMemberPrefsSchema, planVoteSchema, planAlertsSchema, planReplaceSchema } from '@openpride/shared';
 import { config, isProd } from '../config.ts';
@@ -48,8 +50,8 @@ export async function planItems(planId: string, viewerId: string) {
       (SELECT count(*)::int FROM plan_votes v WHERE v.plan_item_id = i.id AND v.value = -1) AS down,
       (SELECT value FROM plan_votes v WHERE v.plan_item_id = i.id AND v.user_id = $2) AS my_vote
     FROM plan_items i
-    LEFT JOIN events e ON i.kind = 'event' AND e.id = i.ref_id AND e.visibility <> 'private'
-    LEFT JOIN places pl ON i.kind = 'place' AND pl.id = i.ref_id AND pl.status = 'active'
+    LEFT JOIN events e ON i.kind = 'event' AND e.id = i.ref_id AND ${calendarEventAllowed('$2')}
+    LEFT JOIN places pl ON i.kind = 'place' AND pl.id = i.ref_id AND pl.status = 'active' AND ${demoOk('pl')}
     WHERE i.plan_id = $1 ORDER BY coalesce(i.starts_at, e.starts_at) NULLS LAST, i.position, i.created_at`, [planId, viewerId]);
 }
 
@@ -356,16 +358,47 @@ export function planRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // Explicit, read-only download. Never serialize the plan, participant or full item rows.
+  app.get('/api/v1/plans/:id/day', async (req, reply) => {
+    reply.header('cache-control', 'private, no-store');
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc || acc.role === 'invited') return reply.code(404).send({ error: 'not_found' });
+    const items = await planItems(acc.plan.id, u.id);
+    const city = await one<{ timezone: string }>('SELECT timezone FROM cities WHERE id = $1', [acc.plan.city_id]);
+    const checked = Date.now();
+    const stops: OfflineDay['stops'] = items.flatMap((i, index) => {
+      const start = i.starts_at ?? i.event_starts_at;
+      if (!start || !i.title || i.kind === 'note') return [];
+      const end = i.ends_at ?? i.event_ends_at;
+      const startMs = new Date(start).getTime();
+      const endMs = end && new Date(end).getTime() > startMs ? new Date(end).getTime() : startMs + DEFAULT_STOP_MS;
+      if (endMs + OFFLINE_GRACE_MS <= checked || startMs > checked + 48 * 3600_000) return [];
+      return [{
+        id: String(index), title: i.title, starts_at: new Date(start).toISOString(),
+        ends_at: end ? new Date(end).toISOString() : null, timezone: i.timezone || city?.timezone || 'Europe/Lisbon',
+        state: continuityState({ ...i, updated_at: i.event_updated_at }, new Date(checked)),
+        venue: [i.venue_name ?? i.place_address, i.city].filter(Boolean).join(', ') || null,
+        verified_at: i.last_verified_at ? new Date(i.last_verified_at).toISOString() : null,
+      }];
+    });
+    const ordered = dayItinerary(stops, checked).stops;
+    const expiry = Math.min(offlineExpiry(ordered, checked),
+      Math.max(checked, ...ordered.map((stop) => stop.end! + OFFLINE_GRACE_MS)));
+    return { revision: acc.plan.revision, checked_at: new Date(checked).toISOString(),
+      expires_at: new Date(expiry).toISOString(), stops } satisfies OfflineDay;
+  });
+
   /** Calendar export of the plan's timed items (members only). */
   app.get('/api/v1/plans/:id/calendar.ics', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const acc = await planAccess((req.params as any).id, u.id);
     if (!acc || acc.role === 'invited') return reply.code(404).send({ error: 'not_found' });
     const items = await planItems(acc.plan.id, u.id);
-    const ics = icsForPlan(acc.plan, items.map((i) => ({
-      id: i.id, title: i.title ?? (i.note || acc.plan.title), starts_at: i.starts_at ?? i.event_starts_at, ends_at: i.ends_at ?? i.event_ends_at,
+    reply.header('cache-control', 'private, no-store');
+    const ics = icsForPlan(acc.plan, items.filter((i) => i.kind !== 'note' && i.title).map((i) => ({
+      id: i.id, title: i.title, starts_at: i.starts_at ?? i.event_starts_at, ends_at: i.ends_at ?? i.event_ends_at,
       location: [i.venue_name ?? i.place_address, i.city].filter(Boolean).join(', ') || null,
-      // Member notes stay in OpenPride; only a note item's own text becomes its title.
       note: null, sequence: i.kind === 'event' ? Math.max(0, (i.revision ?? 1) - 1) : 0,
       cancelled: i.kind === 'event' && i.event_status === 'cancelled', updated_at: i.event_updated_at ?? null,
       url: i.kind === 'event' && i.slug ? `${config.publicUrl}/events/${i.slug}` : i.kind === 'place' && i.slug ? `${config.publicUrl}/places/${i.slug}` : null,
