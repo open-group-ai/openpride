@@ -117,24 +117,26 @@ export function changesSince(seen: Record<string, unknown>, now: AttendanceOptio
  * SQL for `attend=` (all other option-level filters apply to the SAME option). Legacy events without option rows count
  * as in person when they have a venue, using their event-level facts.
  */
-export function attendWhere(attend: 'online' | 'in_person' | 'hybrid', f: { free?: boolean; maxCost?: number; language?: string; accessible?: boolean }, p: (v: unknown) => string) {
+export function attendWhere(attend: 'any' | 'online' | 'in_person' | 'hybrid', f: { free?: boolean; maxCost?: number; language?: string; accessible?: boolean }, p: (v: unknown) => string) {
   const optConds = (alias: string) => {
     const w = [`${alias}.event_id = e.id`, `${alias}.status <> 'cancelled'`];
     if (f.free) w.push(`${alias}.price_status = 'free'`);
-    if (f.maxCost != null) w.push(`(${alias}.price_status = 'free' OR (${alias}.price_status = 'paid' AND ${alias}.cost_min IS NOT NULL AND ${alias}.cost_min <= ${p(f.maxCost)}))`);
+    if (f.maxCost != null) w.push(`(${alias}.price_status = 'free' OR (${alias}.price_status = 'paid' AND upper(${alias}.currency) = 'EUR' AND ${alias}.cost_min IS NOT NULL AND ${alias}.cost_min <= ${p(f.maxCost)}))`);
     if (f.language) { const l = p(f.language); w.push(`(${alias}.language = ${l} OR (${alias}.language IS NULL AND ${l} = ANY(e.languages)))`); }
     if (f.accessible) w.push(`(array_length(${alias}.accessibility, 1) > 0)`);
     return w;
   };
   const opt = (mode: AttendMode) => { const a = `ao_${mode}`; return `EXISTS (SELECT 1 FROM event_attendance_options ${a} WHERE ${[...optConds(a), `${a}.mode = '${mode}'`].join(' AND ')})`; };
   const legacy = () => {
-    const w = [`NOT EXISTS (SELECT 1 FROM event_attendance_options x WHERE x.event_id = e.id)`, `e.venue_name IS NOT NULL`];
+    const w = [`NOT EXISTS (SELECT 1 FROM event_attendance_options x WHERE x.event_id = e.id)`];
+    if (attend !== 'any') w.push('e.venue_name IS NOT NULL');
     if (f.free) w.push(`e.price_status = 'free'`);
-    if (f.maxCost != null) w.push(`(e.price_status = 'free' OR (e.price_status = 'paid' AND e.cost_min IS NOT NULL AND e.cost_min <= ${p(f.maxCost)}))`);
+    if (f.maxCost != null) w.push(`(e.price_status = 'free' OR (e.price_status = 'paid' AND upper(e.currency) = 'EUR' AND e.cost_min IS NOT NULL AND e.cost_min <= ${p(f.maxCost)}))`);
     if (f.language) w.push(`${p(f.language)} = ANY(e.languages)`);
     if (f.accessible) w.push(`array_length(e.accessibility, 1) > 0`);
     return `(${w.join(' AND ')})`;
   };
+  if (attend === 'any') return `(${opt('online')} OR ${opt('in_person')} OR ${legacy()})`;
   if (attend === 'online') return opt('online');
   if (attend === 'in_person') return `(${opt('in_person')} OR ${legacy()})`;
   return `(${opt('online')} AND ${opt('in_person')})`;

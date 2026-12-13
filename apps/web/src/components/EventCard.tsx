@@ -54,12 +54,13 @@ export function EventCard({ e, compact, note }: { e: EventItem; compact?: boolea
         </p>
         <p className="text-sub text-[14px] flex items-center gap-1 min-w-0">
           {/* A remote result ("Also look online") never shows the host's venue as a place to go. */}
-          {e.city && !e.remote ? <MapPin size={14} aria-hidden className="shrink-0" /> : <Globe2 size={14} aria-hidden className="shrink-0" />}
-          <span className="truncate">{e.city && !e.remote ? [e.venue_name, e.city].filter(Boolean).join(' · ') : t('attend.placeOnline')}</span>
+          {e.city && !e.remote && e.matched_mode !== 'online' ? <MapPin size={14} aria-hidden className="shrink-0" /> : <Globe2 size={14} aria-hidden className="shrink-0" />}
+          <span className="truncate">{e.city && !e.remote && e.matched_mode !== 'online' ? [e.venue_name, e.city].filter(Boolean).join(' · ') : t('attend.placeOnline')}</span>
         </p>
         {!compact && e.summary && <p className="text-[14px] line-clamp-2 mt-1">{e.summary}</p>}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-[13px] text-sub">
           <span className="font-semibold text-ink">{priceLabel(e, locale, t)}</span>
+          {e.matched_mode && <span>{t(`attend.format.${e.matched_mode}`)}</span>}
           <span>{t(`categories.${e.category}`)}</span>
           {e.family_friendly && <span className="inline-flex items-center gap-1"><Baby size={14} aria-hidden />{t('event.familyFriendly')}</span>}
           {e.alcohol_free && <span className="inline-flex items-center gap-1"><CupSoda size={14} aria-hidden />{t('event.alcoholFree')}</span>}

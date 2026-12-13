@@ -1,110 +1,116 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CalendarSearch, Globe2, Link2, MapPin, SlidersHorizontal, X } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
-import { get, qs } from '../lib/api';
-import { browserTz, fmtDate, localInputToIso, TIMEZONES } from '../lib/format';
+import { ATTEND, PRIVATE_KEYS, changedFilters, loadResults, publicFilters, recover, type Recovery, type Results } from '../lib/discoveryFilters';
+import { browserTz, fmtDate, TIMEZONES } from '../lib/format';
 import { useApp } from '../lib/app';
 import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
-import type { EventItem } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
 import { Empty, ErrorState, Loading, PageHeader } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
 import { track } from '../lib/analytics';
 import { WatchSearch } from '../components/SavedSearch';
 
-const PAGE = 24;
 const BOOL_KEYS = ['free', 'family', 'alcoholFree', 'accessible'] as const;
-const ATTEND = ['in_person', 'online', 'hybrid'] as const;
 
 export default function Discover() {
   const { t, locale } = useApp();
   useDocumentTitle(t('discover.title'));
   const day = (v: string) => fmtDate(`${v}T12:00:00Z`, locale, 'UTC', { dateStyle: undefined, day: 'numeric', month: 'short' }) || v;
-  const [sp, setSp] = useSearchParams();
-  const [qText, setQText] = useState(sp.get('q') ?? '');
+  const [url, writeUrl] = useSearchParams();
+  // Honor older inbound links once, then remove private fields from the address bar.
+  const [device, setDevice] = useState(() => new URLSearchParams(url));
+  const sp = publicFilters(url);
+  for (const k of PRIVATE_KEYS) {
+    const value = url.get(k) ?? device.get(k);
+    if (value) sp.set(k, value);
+  }
+  useEffect(() => {
+    if (PRIVATE_KEYS.some(k => url.has(k))) {
+      setDevice(new URLSearchParams(url));
+      writeUrl(publicFilters(url), { replace: true });
+    }
+  }, [url, writeUrl]);
+  const qText = sp.get('q') ?? '';
   const debouncedQ = useDebounced(qText, 350);
+  useEffect(() => { if (debouncedQ.trim()) track('search_performed'); }, [debouncedQ]);
   const [showFilters, setShowFilters] = useState(false);
   const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities');
 
-  const set = (k: string, v: string | null) => {
-    const n = new URLSearchParams(sp);
-    if (v) n.set(k, v); else n.delete(k);
-    setSp(n, { replace: true });
+  const setSp = (next: URLSearchParams, opts?: { replace: boolean }) => {
+    setDevice(next);
+    const safe = publicFilters(next);
+    if (safe.toString() !== url.toString()) writeUrl(safe, opts);
   };
-  // Back/forward or a shared link can change ?q= while the page stays mounted: keep the box in step with the URL.
-  const urlQ = sp.get('q') ?? '';
-  useEffect(() => { if (urlQ !== debouncedQ) setQText(urlQ); /* eslint-disable-next-line */ }, [urlQ]);
-  useEffect(() => { if ((sp.get('q') ?? '') !== debouncedQ) { set('q', debouncedQ || null); if (debouncedQ.trim()) track('search_performed'); } /* eslint-disable-next-line */ }, [debouncedQ]);
-
+  const set = (k: string, v: string | null) => setSp(changedFilters(sp, {
+    [k]: v || null, ...((k === 'attend' || (k === 'city' && !v)) ? { alsoOnline: null } : {}),
+  }), { replace: true });
   const from = sp.get('from'); const to = sp.get('to');
-  // Dates are read in an explicit time zone (manual choice, else the browser's); no location permission is ever requested.
   const tz = sp.get('tz') && TIMEZONES.includes(sp.get('tz')!) ? sp.get('tz')! : browserTz();
   const startAfter = sp.get('startAfter'); const startBefore = sp.get('startBefore');
-  const params = {
-    q: sp.get('q'), city: sp.get('city'), category: sp.get('category'),
-    from: from ? localInputToIso(`${from}T00:00`, tz) : null,
-    to: to ? localInputToIso(`${to}T23:59`, tz) : null,
-    startAfter, startBefore,
-    maxCost: sp.get('maxCost'),
-    ...Object.fromEntries(BOOL_KEYS.map((k) => [k, sp.get(k) === 'true'])),
-    // Ways to attend (§3). For online events, start-time windows are read in the viewer's zone (never sent elsewhere).
-    attend: ATTEND.includes(sp.get('attend') as any) ? sp.get('attend') : null,
-    ...(sp.get('attend') === 'online' ? { basis: 'viewer', tz } : {}),
-    // "Also look online" (§3): an explicit widening of a city search; Back returns to the previous search.
-    alsoOnline: sp.get('city') && sp.get('alsoOnline') === 'true' ? 'true' : null,
-  };
-  const key = qs(params);
-
-  const [events, setEvents] = useState<EventItem[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const [more, setMore] = useState(false);
+  const key = sp.toString();
+  const [result, setResult] = useState<{ key: string; data?: Results; error?: unknown }>();
   const [n, setN] = useState(0);
+  const [paging, setPaging] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const current = result?.key === key ? result : undefined;
+  const events = current?.data?.events;
+  const more = current?.data?.more;
+  const error = current?.error;
+  const loading = !current;
   useEffect(() => {
+    if (debouncedQ !== qText) return;
     const ac = new AbortController();
-    setLoading(true); setError(null);
-    get<{ events: EventItem[] }>(`/events${key}${key ? '&' : '?'}limit=${PAGE}`, ac.signal)
-      .then((d) => { setEvents(d.events); setMore(d.events.length === PAGE); setLoading(false); })
-      .catch((e) => { if (e.name !== 'AbortError') { setError(e); setLoading(false); } });
+    request.current = ac;
+    setResult(undefined);
+    setPaging(false);
+    loadResults(new URLSearchParams(key), ac.signal)
+      .then(data => { if (!ac.signal.aborted) setResult({ key, data }); })
+      .catch(error => { if (!ac.signal.aborted) setResult({ key, error }); });
     return () => ac.abort();
-  }, [key, n]);
+  }, [key, n, debouncedQ, qText]);
 
   async function loadMore() {
-    if (!events) return;
+    const ac = request.current;
+    if (paging || !current?.data || !ac || ac.signal.aborted) return;
+    setPaging(true);
     try {
-      const d = await get<{ events: EventItem[] }>(`/events${key}${key ? '&' : '?'}limit=${PAGE}&offset=${events.length}`);
-      setEvents([...events, ...d.events]); setMore(d.events.length === PAGE);
-    } catch (e) { setError(e); }
+      const data = await loadResults(sp, ac.signal, current.data);
+      if (!ac.signal.aborted) setResult({ key, data });
+    } catch (error) {
+      if (!ac.signal.aborted) setResult({ ...current, error });
+    } finally {
+      if (!ac.signal.aborted) setPaging(false);
+    }
   }
 
-  // §3.1 Empty-search recovery: preview what one opt-in change would find. Nothing changes until the visitor chooses,
-  // only that one condition changes, and Undo restores the previous search exactly.
-  type Recovery = { total: number; options: { kind: string; count: number; patch: Record<string, string | null> }[]; kept: string[]; resources: { count: number; city: string } | null };
-  const [recovery, setRecovery] = useState<Recovery | null>(null);
+  const [preview, setPreview] = useState<{ key: string; data?: Recovery; error?: unknown }>();
+  const recovery = preview?.key === key ? preview.data : undefined;
   const [undo, setUndo] = useState<{ search: string; applied: string; label: string } | null>(null);
-  const empty = !loading && !error && !!events && events.length === 0;
+  const empty = !loading && !error && !more && !events?.some(e => e.status === 'published');
   useEffect(() => {
-    if (!empty) { setRecovery(null); return; }
+    if (!empty) { setPreview(undefined); return; }
     track('zero_result_shown');
     const ac = new AbortController();
-    get<Recovery>(`/events/recovery${key}`, ac.signal).then(setRecovery).catch(() => setRecovery(null));
+    recover(new URLSearchParams(key), ac.signal)
+      .then(data => { if (!ac.signal.aborted) setPreview({ key, data }); })
+      .catch(error => { if (!ac.signal.aborted) setPreview({ key, error }); });
     return () => ac.abort();
   }, [empty, key]);
   const applyRecovery = (o: Recovery['options'][number]) => {
-    const prev = sp.toString(); const nx = new URLSearchParams(sp);
-    for (const [k, v] of Object.entries(o.patch)) { if (v === null) nx.delete(k); else nx.set(k, v); }
-    if (o.patch.q === null) setQText('');
-    setUndo({ search: prev, applied: nx.toString(), label: t(`discover.recovery.${o.kind}`, { n: o.count }) });
+    const nx = changedFilters(sp, o.patch);
+    setUndo({ search: key, applied: nx.toString(), label: t(`discover.recovery.${o.kind}`, { n: o.count }) });
     track('zero_result_recovered');
     setSp(nx);
   };
-  const undoRecovery = () => { if (!undo) return; const prev = new URLSearchParams(undo.search); setQText(prev.get('q') ?? ''); setSp(prev); setUndo(null); };
-
-  const clearAll = () => { setQText(''); setSp(new URLSearchParams(), { replace: true }); };
+  const undoRecovery = () => { if (undo) setSp(new URLSearchParams(undo.search)); setUndo(null); };
+  const clearAll = () => setSp(new URLSearchParams(), { replace: true });
   const [shared, setShared] = useState<'copied' | 'failed' | null>(null);
   async function share() {
-    const url = window.location.href;
+    const link = new URL(window.location.pathname, window.location.origin);
+    link.search = publicFilters(sp).toString();
+    const url = link.href;
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ title: t('discover.title'), url }); return; }
       await navigator.clipboard.writeText(url); setShared('copied');
@@ -127,7 +133,6 @@ export default function Discover() {
     sp.get('tz') && { k: 'tz', label: tz },
   ].filter(Boolean) as { k: string; label: string }[];
   const removeChip = (k: string) => {
-    if (k === 'q') setQText('');
     if (k === 'city') { const nx = new URLSearchParams(sp); nx.delete('city'); nx.delete('alsoOnline'); setSp(nx, { replace: true }); return; }
     set(k, null);
   };
@@ -150,7 +155,7 @@ export default function Discover() {
   ].filter(Boolean) as string[];
 
   // Offered only on a city search that is not already online-only; pushes a new history entry so Back restores the search.
-  const alsoOnlineOffer = sp.get('city') && sp.get('attend') !== 'online' && sp.get('alsoOnline') !== 'true' ? (
+  const alsoOnlineOffer = sp.get('city') && !sp.get('attend') && sp.get('alsoOnline') !== 'true' ? (
     <div className="mt-5"><button type="button" className="btn btn-outline btn-sm" data-testid="also-online" onClick={() => { const nx = new URLSearchParams(sp); nx.set('alsoOnline', 'true'); if (empty) track('zero_result_recovered'); setSp(nx); }}>
       <Globe2 size={16} aria-hidden />{t('discover.alsoOnline')}</button></div>) : null;
 
@@ -160,17 +165,18 @@ export default function Discover() {
       <PageHeader title={t('discover.title')} subtitle={t('discover.subtitle')} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <label htmlFor="disc-q" className="sr-only">{t('discover.search')}</label>
-        <input id="disc-q" type="search" className="input sm:max-w-md" placeholder={t('discover.searchPlaceholder')} value={qText} onChange={(e) => setQText(e.target.value)} />
+        <input id="disc-q" type="search" maxLength={80} autoComplete="off" aria-describedby="disc-private" className="input sm:max-w-md" placeholder={t('discover.searchPlaceholder')} value={qText} onChange={(e) => set('q', e.target.value)} />
         <button type="button" className="btn btn-outline min-[900px]:hidden" aria-expanded={showFilters} aria-controls="disc-filters" onClick={() => setShowFilters((s) => !s)}>
           <SlidersHorizontal size={18} aria-hidden />{t('common.filters')}{activeCount > 0 && <span className="badge badge-accent">{activeCount}</span>}
         </button>
       </div>
-      <div className="grid gap-6 min-[900px]:grid-cols-[280px_1fr] mt-5">
+      <p id="disc-private" className="hint mt-2">{t('discover.onDevice')}</p>
+      <div className="grid gap-6 min-[900px]:grid-cols-[280px_minmax(0,1fr)] mt-5">
         <aside id="disc-filters" className={`${showFilters ? 'block' : 'hidden'} min-[900px]:block`} aria-label={t('common.filters')}>
-          <form className="card p-4 flex flex-col gap-4 min-[900px]:sticky min-[900px]:top-24" onSubmit={(e) => e.preventDefault()}>
+          <form className="card p-4 flex flex-col gap-4 min-[900px]:sticky min-[900px]:top-24 min-[900px]:max-h-[calc(100dvh-7rem)] min-[900px]:overflow-y-auto" onSubmit={(e) => e.preventDefault()}>
             <div className="field">
               <label className="label" htmlFor="f-city">{t('common.city')}</label>
-              <input id="f-city" className="input" list="city-list" value={sp.get('city') ?? ''} onChange={(e) => set('city', e.target.value || null)} placeholder={t('discover.anyCity')} />
+              <input id="f-city" className="input" list="city-list" maxLength={80} value={sp.get('city') ?? ''} onChange={(e) => set('city', e.target.value || null)} placeholder={t('discover.anyCity')} />
               <datalist id="city-list">{cities.data?.cities.map((c) => <option key={`${c.city}-${c.country}`} value={c.city}>{`${c.city} (${c.events})`}</option>)}</datalist>
             </div>
             <div className="field">
@@ -221,7 +227,7 @@ export default function Discover() {
             </div>
             <div className="field">
               <label className="label" htmlFor="f-cost">{t('discover.maxCost')}</label>
-              <input id="f-cost" type="number" min={0} step={1} inputMode="numeric" className="input" aria-describedby="f-cost-hint" value={sp.get('maxCost') ?? ''} onChange={(e) => set('maxCost', e.target.value || null)} />
+              <input id="f-cost" type="number" min={0} max={10000} step={0.01} inputMode="decimal" className="input" aria-describedby="f-cost-hint" value={sp.get('maxCost') ?? ''} onChange={(e) => set('maxCost', e.target.value || null)} />
               <p id="f-cost-hint" className="hint">{t('discover.maxCostHint')}</p>
             </div>
             <fieldset className="flex flex-col">
@@ -236,7 +242,7 @@ export default function Discover() {
             {activeCount > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>{t('common.clearFilters')}</button>}
           </form>
         </aside>
-        <section aria-busy={loading}>
+        <section aria-busy={loading || paging}>
           {chips.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 mb-3" data-testid="filter-chips">
               <ul className="contents" aria-label={t('discover.activeFilters')}>
@@ -249,14 +255,14 @@ export default function Discover() {
                 ))}
               </ul>
               <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>{t('discover.resetAll')}</button>
-              <button type="button" className="btn btn-outline btn-sm ml-auto" onClick={share} data-testid="share-filters">
+              <button type="button" className="btn btn-outline btn-sm ml-auto" onClick={share} data-testid="share-filters" aria-describedby="disc-private" disabled={!publicFilters(sp).size}>
                 <Link2 size={16} aria-hidden />{t('discover.shareLink')}
               </button>
               <span role="status" className="text-[14px] text-sub basis-full sm:basis-auto sm:order-last">{shared === 'copied' ? t('discover.linkCopied') : shared === 'failed' ? t('discover.linkFailed') : ''}</span>
             </div>
           )}
           <div aria-live="polite">
-          {loading && !events ? <Loading rows={4} /> : error && !events ? <ErrorState error={error} onRetry={() => setN((x) => x + 1)} /> : events && events.length ? (
+          {loading ? <Loading rows={4} /> : error && !events ? <ErrorState error={error} onRetry={() => setN((x) => x + 1)} /> : events && events.length ? (
             <>
               <p className="text-sub text-[14px] mb-1">{t('discover.count', { n: events.length })}{more ? '+' : ''}</p>
               {why.length > 0 && <p className="text-[14px] mb-3" data-testid="why">{t('discover.why.lead')} {why.join(' · ')}. <span className="text-sub">{t('discover.why.unknowns')}</span></p>}
@@ -273,18 +279,16 @@ export default function Discover() {
                   </section>}
                 </>;
               })()}
-              {alsoOnlineOffer}
-              {more && <div className="mt-5 text-center"><button type="button" className="btn btn-outline" onClick={loadMore}>{t('common.showMore')}</button></div>}
+              {!empty && alsoOnlineOffer}
+
             </>
-          ) : (
-            <Empty icon={<CalendarSearch size={28} />} title={activeCount || sp.get('q') ? t('discover.noMatch') : t('home.noEventsTitle')}
-              body={t('discover.noMatchBody')}
-              action={<div className="flex flex-wrap gap-2 justify-center">
-                {(activeCount > 0 || sp.get('q')) && <button type="button" className="btn btn-outline" onClick={clearAll}>{t('common.clearFilters')}</button>}
-                <Link to="/concierge" className="btn btn-outline">{t('discover.askConcierge')}</Link>
-                <Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>
-              </div>} />
+          ) : more ? <p role="status">{t('discover.morePages')}</p> : (
+            <Empty icon={<CalendarSearch size={28} />} title={activeCount || qText ? t('discover.noMatch') : t('home.noEventsTitle')}
+              body={t('discover.noMatchBody')} />
           )}
+          {error && events ? <ErrorState error={error} onRetry={loadMore} /> : more && <div className="mt-5 text-center">
+            <button type="button" className="btn btn-outline" disabled={paging} onClick={loadMore}>{t('common.showMore')}</button>
+          </div>}
           {undo && sp.toString() === undo.applied && <p role="status" className="text-[14px] mt-3 mb-1" data-testid="recovery-applied">{t('discover.recoveryApplied', { label: undo.label })}{' '}
             <button type="button" className="link" onClick={undoRecovery}>{t('discover.recoveryUndo')}</button></p>}
           {empty && recovery && (
@@ -301,12 +305,15 @@ export default function Discover() {
                   </ul></>}
               </> : <p className="text-[14px]">{t('discover.recoveryNone')} <Link to="/capture" className="link">{t('discover.recoverySuggest')}</Link></p>}
               {recovery.kept.length > 0 && <p className="hint mt-3">{t('discover.recoveryKept')}</p>}
-              {recovery.resources && <p className="text-[14px] mt-3"><Link to={`/cities/${encodeURIComponent(recovery.resources.city)}`} className="link" onClick={() => track('zero_result_recovered')}>{t('discover.recoveryResources', { n: recovery.resources.count })}</Link></p>}
+              {recovery.resources && <p className="text-[14px] mt-3"><Link to={`/cities/${encodeURIComponent(recovery.resources.city)}`} className={recovery.options.length ? 'link' : 'btn btn-primary btn-sm'} onClick={() => track('zero_result_recovered')}>{t('discover.recoveryResources', { n: recovery.resources.count })}</Link></p>}
             </div>
           )}
-          {empty && !recovery && alsoOnlineOffer}
-          {!loading && events && <WatchSearch key={key} sp={sp} />}
-          {!loading && events && events.length === 0 && nearby.length > 0 && (
+          {empty && !recovery && (preview?.key === key && preview.error
+            ? <ErrorState error={preview.error} onRetry={() => setN(x => x + 1)} /> : <Loading rows={1} />)}
+          {!loading && events && <WatchSearch key={key} sp={publicFilters(sp)} primary={empty && !!recovery && !recovery.options.length && !recovery.resources} />}
+          {empty && recovery && !recovery.resources && !recovery.options.length && !sp.get('city') && sp.get('attend') !== 'online' &&
+            <Link className="btn btn-primary btn-sm mt-3" to="/resources">{t('resources.title')}</Link>}
+          {empty && nearby.length > 0 && (
             <div className="mt-5" data-testid="nearby-cities">
               <p className="font-bold text-[15px] mb-2">{t('discover.nearbyTitle')}</p>
               <ul className="flex flex-wrap gap-2">

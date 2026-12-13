@@ -1,3 +1,5 @@
+import type { AttendOption } from '../lib/types';
+export type { AttendOption } from '../lib/types';
 import { useEffect, useState } from 'react';
 import { ExternalLink, Globe2, MapPin } from 'lucide-react';
 import { ApiError, del, get, put } from '../lib/api';
@@ -6,11 +8,6 @@ import { fmtDateTime } from '../lib/format';
 
 /* Ways to attend (OP-EVO-2026-12-09-03 §3). OpenPride describes the host's options and links to the host's public page.
    It never holds a seat or a room link, and the member's choice is private (owner-only, never shown to anyone else). */
-export type AttendOption = {
-  mode: 'in_person' | 'online'; registration: 'required' | 'optional' | 'walk_in' | 'unknown'; action_url: string | null;
-  cutoff_at: string | null; cutoff_tz: string | null; status: 'scheduled' | 'cancelled' | 'full' | 'closed';
-  price_status: 'free' | 'paid' | 'unknown'; cost_min: number | null; currency: string | null; language: string | null; access_note: string | null;
-};
 type Choice = { mode: 'in_person' | 'online'; revision: number; changes: { field: string; from: unknown; to: unknown }[] } | null;
 
 /** The viewer's own zone, read locally for display only: never sent, stored or put in a link. */

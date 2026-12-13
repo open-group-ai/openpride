@@ -27,9 +27,9 @@ function ScopeList({ s }: { s: Scope }) {
 
 /**
  * §3.2 "Get a private alert for this search" on Discover. Only coarse, structured filters are offered for saving; the
- * search words and personal filters stay in the URL on this device. Nothing is saved until the member confirms.
+ * search words and personal filters stay in memory on this device. Nothing is saved until the member confirms.
  */
-export function WatchSearch({ sp }: { sp: URLSearchParams }) {
+export function WatchSearch({ sp, primary = false }: { sp: URLSearchParams; primary?: boolean }) {
   const { t, user, locale } = useApp();
   const { pending, run } = useAction();
   const [open, setOpen] = useState(false);
@@ -45,7 +45,7 @@ export function WatchSearch({ sp }: { sp: URLSearchParams }) {
   const free = sp.get('free') === 'true' && maxCost == null;
   const scope: Scope = { city, windowDays, category: sp.get('category'), attend, free, maxCost };
   if (!user) {
-    return <p className="mt-4 text-[14px]"><Link className="link" to={`/signin?next=${encodeURIComponent(`/discover?${sp}`)}`}><Bell size={14} className="inline mr-1" aria-hidden />{t('watch.guestCta')}</Link></p>;
+    return <p className="mt-4 text-[14px]"><Link className={primary ? 'btn btn-primary btn-sm' : 'link'} to={`/signin?next=${encodeURIComponent(`/discover?${sp}`)}`}><Bell size={14} className="inline mr-1" aria-hidden />{t('watch.guestCta')}</Link></p>;
   }
   if (saved) return (
     <div className="mt-4 notice text-[14px] flex flex-wrap gap-2 items-center">
@@ -67,7 +67,7 @@ export function WatchSearch({ sp }: { sp: URLSearchParams }) {
     const r = await run('watch', () => post<{ search: Saved }>('/me/saved-searches', payload, { 'Idempotency-Key': key }));
     if (r) setSaved(r.search);
   }
-  if (!open) return <div className="mt-4"><button type="button" className="btn btn-outline btn-sm" data-testid="watch-open" onClick={() => setOpen(true)}><Bell size={16} aria-hidden />{t('watch.cta')}</button></div>;
+  if (!open) return <div className="mt-4"><button type="button" className={primary ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'} data-testid="watch-open" onClick={() => setOpen(true)}><Bell size={16} aria-hidden />{t('watch.cta')}</button></div>;
   return (
     <section className="mt-4 card p-4" aria-labelledby={heading} data-testid="watch-form">
       <h2 id={heading} className="font-bold text-[15px] mb-2">{t('watch.title')}</h2>
