@@ -273,6 +273,23 @@ test('series dates and private follows: guest dates, idempotent follow, private 
   const p2 = (await call('GET', `/api/v1/series/${d.series.public_id}/dates?limit=2&cursor=${p1.next_cursor}`, null)).json();
   assert.equal(p2.dates.length, 1); assert.equal(p2.next_cursor, null);
   assert.equal((await call('GET', `/api/v1/series/s00000000000000000000/dates`, null)).statusCode, 404);
+  const bad = Buffer.from('2027-01-02T00:00:00.000Z|' + '-'.repeat(36)).toString('base64url');
+  for (const query of ['limit=1.5', 'limit=NaN', 'cursor=' + bad]) {
+    assert.equal((await call('GET', `/api/v1/series/${d.series.public_id}/dates?${query}`, null)).statusCode, 400);
+  }
+  await pool.query('UPDATE events SET title = $1 WHERE graph_source_id = $2', ['GroupedTest', id]);
+  const list = async (params: string) => (await call('GET', '/api/v1/events?q=GroupedTest&' + params, null)).json().events.map((e: any) => e.id);
+  assert.deepEqual(await list('dates=first'), [p1.dates[0].id]);
+  assert.deepEqual(await list('dates=first&offset=1'), []);
+  assert.deepEqual(await list('dates=first&from=' + encodeURIComponent(p1.dates[1].starts_at)), [p1.dates[1].id]);
+  assert.deepEqual(await list('dates=all'), [...p1.dates, ...p2.dates].map(e => e.id));
+  await pool.query("UPDATE events SET starts_at = starts_at + interval '1 microsecond' WHERE id = $1", [p1.dates[0].id]);
+  const endpoint = `/api/v1/series/${d.series.public_id}/dates`;
+  const first = (await call('GET', endpoint + '?limit=1', null)).json();
+  assert.equal((await call('GET', endpoint + '?cursor=' + first.next_cursor, null)).json().dates[0].id, p1.dates[1].id);
+  await pool.query('UPDATE events SET stale_hidden_at = now() WHERE graph_source_id = $1', [id]);
+  assert.equal((await call('GET', endpoint, null)).statusCode, 404);
+  await pool.query('UPDATE events SET stale_hidden_at = NULL WHERE graph_source_id = $1', [id]);
   // Hidden siblings are excluded from every field.
   await pool.query(`UPDATE events SET visibility = 'unlisted', stale_hidden_at = now() WHERE id = $1`, [p2.dates[0].id]);
   assert.equal((await call('GET', `/api/v1/events/${slugOf}`, null)).json().series.upcoming_count, 2);

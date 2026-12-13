@@ -36,7 +36,7 @@ export type EventDetail = EventItem & {
 
 export type SeriesDate = { id: string; slug: string; starts_at: string; ends_at: string | null; timezone: string; all_day?: boolean; venue_name: string | null;
   price_status?: 'free' | 'paid' | 'unknown'; is_free: boolean; cost_min: number | string | null; currency: string | null; rescheduled_from: string | null };
-export type SeriesSummary = { public_id: string; title: string; upcoming_count: number; next: SeriesDate | null; other_dates: SeriesDate[]; nearest_eligible?: SeriesDate | null };
+export type SeriesSummary = { has_more?: boolean; public_id: string; title: string; upcoming_count: number; next: SeriesDate | null; other_dates: SeriesDate[]; nearest_eligible?: SeriesDate | null };
 export type SeriesFollow = { public_id: string; title: string; alerts: 'in_app' | 'none'; muted: boolean; created_at: string;
   next: { slug: string; starts_at: string; timezone: string; all_day: boolean; city: string } | null };
 

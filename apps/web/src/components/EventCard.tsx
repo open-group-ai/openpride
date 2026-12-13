@@ -50,6 +50,7 @@ export function EventCard({ e, compact, note }: { e: EventItem; compact?: boolea
           </Link>
         </h3>
         <p className="text-sub text-[14px]">
+          {e.series_public_id && <span className="block text-accent">{t('event.seriesListed')}</span>}
           <time dateTime={e.starts_at}>{fmtDateTime(e.starts_at, locale, e.timezone)}</time>
         </p>
         <p className="text-sub text-[14px] flex items-center gap-1 min-w-0">
