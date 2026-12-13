@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { OWNED_TARGET, isBlockedBy, targetExists } from '../lib/moderation.ts';
 import { reportInputSchema } from '@openpride/shared';
-import { one, pool, q, tx } from '../db.ts';
+import { one, pool, q, tx, type Q } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
 import { isUuid, rateLimit, sha256, token } from '../lib/security.ts';
@@ -16,35 +16,38 @@ import { isProd } from '../config.ts';
 import { changesSince, optionsFor, seenOf, withdrawnFor, ATTEND_MODES } from '../lib/attendance.ts';
 
 /** RSVP state machine with capacity + waitlist. Deterministic, transactional, idempotent. */
-export async function rsvp(userId: string, eventId: string, want: 'going' | 'cancelled') {
-  return tx(async (c) => {
-    const e = (await c.query(`SELECT id, capacity, status, visibility, source_kind, created_by, title FROM events WHERE id = $1 FOR UPDATE`, [eventId])).rows[0];
-    if (!e || e.status !== 'published') return { error: 'not_open' as const };
-    if (e.source_kind !== 'organizer') return { error: 'external_provider' as const }; // RSVP lives with OpenParty/external source
-    const cur = (await c.query('SELECT status FROM rsvps WHERE event_id = $1 AND user_id = $2', [eventId, userId])).rows[0]?.status ?? null;
-    if (want === 'cancelled') {
-      if (!cur || cur === 'cancelled') return { status: 'cancelled' as const };
-      await c.query(`UPDATE rsvps SET status = 'cancelled', updated_at = now() WHERE event_id = $1 AND user_id = $2`, [eventId, userId]);
-      if (cur === 'going' && e.capacity) { // promote first waitlisted person
-        const next = (await c.query(`SELECT user_id FROM rsvps WHERE event_id = $1 AND status = 'waitlist' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, [eventId])).rows[0];
-        if (next) {
-          await c.query(`UPDATE rsvps SET status = 'going', updated_at = now() WHERE event_id = $1 AND user_id = $2`, [eventId, next.user_id]);
-          await notify(next.user_id, 'rsvp.promoted', { eventId, title: e.title }, c);
-        }
-      }
-      return { status: 'cancelled' as const };
-    }
-    if (cur === 'going' || cur === 'waitlist') return { status: cur }; // idempotent repeat
-    const going = (await c.query(`SELECT count(*)::int AS n FROM rsvps WHERE event_id = $1 AND status = 'going'`, [eventId])).rows[0].n;
-    const status = e.capacity && going >= e.capacity ? 'waitlist' : 'going';
-    await c.query(`INSERT INTO rsvps(event_id, user_id, status) VALUES ($1,$2,$3) ON CONFLICT (event_id, user_id) DO UPDATE SET status = $3, updated_at = now(), created_at = now()`, [eventId, userId, status]);
-    return { status };
-  });
+export async function rsvp(userId: string, eventId: string, want: 'going' | 'cancelled', client?: Q) {
+  if (!client) return tx(c => applyRsvp(userId, eventId, want, c));
+  return applyRsvp(userId, eventId, want, client);
 }
 
-export async function saveItem(userId: string, kind: string, refId: string) {
-  await pool.query('INSERT INTO saved_items(user_id, kind, ref_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [userId, kind, refId]);
-  return !!(await one('SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = $2 AND ref_id = $3', [userId, kind, refId]));
+async function applyRsvp(userId: string, eventId: string, want: 'going' | 'cancelled', c: Q) {
+  const e = (await c.query(`SELECT id, capacity, status, visibility, source_kind, created_by, title, is_demo, stale_hidden_at, coalesce(ends_at,starts_at) < now() AS ended FROM events WHERE id = $1 FOR UPDATE`, [eventId])).rows[0];
+  if (!e || e.status !== 'published' || (want === 'going' && (e.visibility !== 'public' || e.stale_hidden_at || e.ended || (isProd && e.is_demo)))) return { error: 'not_open' as const };
+  if (e.source_kind !== 'organizer') return { error: 'external_provider' as const }; // RSVP lives with OpenParty/external source
+  const cur = (await c.query('SELECT status FROM rsvps WHERE event_id = $1 AND user_id = $2', [eventId, userId])).rows[0]?.status ?? null;
+  if (want === 'cancelled') {
+    if (!cur || cur === 'cancelled') return { status: 'cancelled' as const };
+    await c.query(`UPDATE rsvps SET status = 'cancelled', updated_at = now() WHERE event_id = $1 AND user_id = $2`, [eventId, userId]);
+    if (cur === 'going' && e.capacity) { // promote first waitlisted person
+      const next = (await c.query(`SELECT user_id FROM rsvps WHERE event_id = $1 AND status = 'waitlist' ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED`, [eventId])).rows[0];
+      if (next) {
+        await c.query(`UPDATE rsvps SET status = 'going', updated_at = now() WHERE event_id = $1 AND user_id = $2`, [eventId, next.user_id]);
+        await notify(next.user_id, 'rsvp.promoted', { eventId, title: e.title }, c);
+      }
+    }
+    return { status: 'cancelled' as const };
+  }
+  if (cur === 'going' || cur === 'waitlist') return { status: cur }; // idempotent repeat
+  const going = (await c.query(`SELECT count(*)::int AS n FROM rsvps WHERE event_id = $1 AND status = 'going'`, [eventId])).rows[0].n;
+  const status = e.capacity && going >= e.capacity ? 'waitlist' : 'going';
+  await c.query(`INSERT INTO rsvps(event_id, user_id, status) VALUES ($1,$2,$3) ON CONFLICT (event_id, user_id) DO UPDATE SET status = $3, updated_at = now(), created_at = now()`, [eventId, userId, status]);
+  return { status };
+}
+
+export async function saveItem(userId: string, kind: string, refId: string, c: Q = pool) {
+  await c.query('INSERT INTO saved_items(user_id, kind, ref_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [userId, kind, refId]);
+  return !!(await one('SELECT 1 FROM saved_items WHERE user_id = $1 AND kind = $2 AND ref_id = $3', [userId, kind, refId], c));
 }
 
 /** Events in a member's personal calendar (going + saved, last 30 days onward). Shared by .ics download and the subscription feed. */

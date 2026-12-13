@@ -33,7 +33,7 @@ const demoOk = (alias: string) => (isProd ? `${alias}.is_demo = false` : 'true')
 export async function refIsPublic(kind: 'event' | 'place' | 'note', id: string | null | undefined, c: Q = pool) {
   if (kind === 'note') return true;
   if (!id) return false;
-  if (kind === 'event') return !!(await one(`SELECT 1 FROM events e WHERE id = $1 AND status IN ('published','cancelled') AND visibility <> 'private' AND ${demoOk('e')}`, [id], c));
+  if (kind === 'event') return !!(await one(`SELECT 1 FROM events e WHERE id = $1 AND status = 'published' AND visibility = 'public' AND stale_hidden_at IS NULL AND coalesce(ends_at,starts_at) >= now() AND ${demoOk('e')} FOR SHARE`, [id], c));
   return !!(await one(`SELECT 1 FROM places p WHERE id = $1 AND status = 'active' AND ${demoOk('p')}`, [id], c));
 }
 
@@ -81,6 +81,10 @@ async function syncEventIds(planId: string, c: Q = pool) {
 export async function addPlanItem(planId: string, userId: string, d: { kind: 'event' | 'place' | 'note'; refId?: string | null; note?: string; startsAt?: string | null; endsAt?: string | null; position?: number }, c: Q = pool) {
   // Lock order: plans first, then items (same as decision confirm/close). A no-op outside a transaction.
   await c.query('SELECT 1 FROM plans WHERE id = $1 FOR UPDATE', [planId]);
+  if (d.kind === 'event') {
+    const existing = await one<{ id: string }>("SELECT id FROM plan_items WHERE plan_id = $1 AND kind = 'event' AND ref_id = $2", [planId, d.refId], c);
+    if (existing) return existing.id;
+  }
   const pos = d.position ?? ((await one<{ n: number }>('SELECT coalesce(max(position), -1)::int + 1 AS n FROM plan_items WHERE plan_id = $1', [planId], c))?.n ?? 0);
   const row = await one<{ id: string }>(`INSERT INTO plan_items(plan_id, kind, ref_id, note, starts_at, ends_at, position, added_by, ack_revision, ack_at)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT revision FROM events WHERE id = $3 AND $2 = 'event'),CASE WHEN $2 = 'event' THEN now() END) RETURNING id`,
@@ -130,10 +134,20 @@ export function planRoutes(app: FastifyInstance) {
     if (!acc || acc.role === 'invited') return reply.code(404).send({ error: 'not_found' });
     const p = planItemInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`plan-item:${u.id}`, 200, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    if (!(await refIsPublic(p.data.kind, p.data.refId))) return reply.code(404).send({ error: 'ref_not_found' });
-    if ((await one<{ n: number }>('SELECT count(*)::int AS n FROM plan_items WHERE plan_id = $1', [acc.plan.id]))!.n >= 100) return reply.code(409).send({ error: 'plan_full' });
-    const id = await addPlanItem(acc.plan.id, u.id, p.data);
-    return reply.code(201).send({ id });
+    const result = await tx(async c => {
+      await c.query('SELECT id FROM plans WHERE id = $1 FOR UPDATE', [acc.plan.id]);
+      const access = await planAccess(acc.plan.id, u.id, c);
+      if (!access || access.role === 'invited') return { error: 'not_found' };
+      if (!(await refIsPublic(p.data.kind, p.data.refId, c))) return { error: 'ref_not_found' };
+      if (p.data.kind === 'event') {
+        const existing = await one<{ id: string }>("SELECT id FROM plan_items WHERE plan_id = $1 AND kind = 'event' AND ref_id = $2", [acc.plan.id, p.data.refId], c);
+        if (existing) return { id: existing.id, replayed: true };
+      }
+      if ((await one('SELECT count(*)::int AS n FROM plan_items WHERE plan_id = $1', [acc.plan.id], c))!.n >= 100) return { error: 'plan_full' };
+      return { id: await addPlanItem(acc.plan.id, u.id, p.data, c), replayed: false };
+    });
+    if (result.error) return reply.code(result.error === 'plan_full' ? 409 : 404).send({ error: result.error });
+    return reply.code(result.replayed ? 200 : 201).send({ id: result.id });
   });
 
   app.patch('/api/v1/plans/:id/items/:itemId', async (req, reply) => {

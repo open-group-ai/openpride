@@ -42,10 +42,11 @@ const confirmSchema = z.object({
 const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } };
 
 /** Public event facts for a matched capture (what the member is offered instead of a draft). */
-export async function eventFacts(id: string | null) {
+export async function eventFacts(id: string | null, client?: import('../db.ts').Q) {
   if (!id) return null;
   return one(`SELECT e.id, e.slug, e.title, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.status, e.cancel_reason,
-      e.source_url, e.source_kind, e.ticket_url, e.last_verified_at, e.revision, e.updated_at FROM events e WHERE e.id = $1 AND e.visibility <> 'private'`, [id]);
+      e.source_url, e.source_kind, e.ticket_url, e.last_verified_at, e.revision, e.updated_at FROM events e WHERE e.id = $1 AND e.visibility = 'public'
+      AND e.status IN ('published','cancelled') AND (NOT $2 OR NOT e.is_demo) ${client ? 'FOR SHARE' : ''}`, [id, config.env === 'production'], client);
 }
 
 /** Convert a draft wall-clock time to an ISO instant for the plan note item, when a zone is known. */
@@ -69,8 +70,18 @@ export async function saveCaptureToPlan(cx: Cx, userId: string, c: any, target: 
   // Re-validate at confirmation: rows written before the meeting-link policy (or edited since) never reach a plan note.
   const d0 = (c.draft ?? {}) as Draft;
   if ((c.url && isMeetingMaterial(String(c.url))) || hasMeetingText(d0.title, d0.venue, d0.notes)) return { code: 422, body: { error: 'meeting_link', hint: MEETING_LINK_HINT } };
+  if (c.url) {
+    try { normalizeCaptureUrl(c.url); } catch { return { code: 422, body: { error: 'private_url' } }; }
+  }
+  if (c.state === 'matched') {
+    if (!c.event_id || !(await refIsPublic('event', c.event_id, cx as any))) return { code: 409, body: { error: 'proposal_changed' } };
+  } else {
+    if (d0.cancelled) return { code: 409, body: { error: 'proposal_changed' } };
+    if (!d0.title) return { code: 422, body: { error: 'title_required' } };
+  }
   let planId = target.planId ?? null;
   if (planId) {
+    await cx.query('SELECT id FROM plans WHERE id = $1 FOR UPDATE', [planId]);
     const acc = await planAccess(planId, userId, cx as any);
     if (!acc || acc.role === 'invited') return { code: 404, body: { error: 'plan_not_found' } };
     if ((await cx.query('SELECT count(*)::int AS n FROM plan_items WHERE plan_id = $1', [planId])).rows[0].n >= 100) return { code: 409, body: { error: 'plan_full' } };
@@ -78,7 +89,7 @@ export async function saveCaptureToPlan(cx: Cx, userId: string, c: any, target: 
     planId = (await cx.query('INSERT INTO plans(owner_id, title, notes, starts_on, ends_on) VALUES ($1,$2,$3,$4,$4) RETURNING id', [userId, target.newPlanTitle, '', target.startsOn ?? null])).rows[0].id;
   }
   let itemId: string; let kind: 'event' | 'note';
-  if (c.state === 'matched' && c.event_id && (await refIsPublic('event', c.event_id, cx as any))) {
+  if (c.state === 'matched') {
     kind = 'event';
     itemId = await addPlanItem(planId!, userId, { kind: 'event', refId: c.event_id }, cx as any);
   } else {
@@ -239,7 +250,8 @@ export function captureRoutes(app: FastifyInstance) {
         return c.confirm_key === p.data.idempotencyKey ? { code: 200, body: { receipt: c.receipt, replayed: true } } : { code: 409, body: { error: 'already_confirmed', receipt: c.receipt } };
       }
       if (new Date(c.expires_at) <= new Date()) return { code: 410, body: { error: 'expired' } };
-      if (c.revision !== p.data.revision) return { code: 409, body: { error: 'stale', capture: captureView(c) } };
+      const preview = captureView(c, c.state === 'matched' ? await eventFacts(c.event_id, cx) : null);
+      if (preview.revision !== p.data.revision) return { code: 409, body: { error: 'stale', capture: preview } };
       return saveCaptureToPlan(cx, u.id, c, { planId: p.data.planId, newPlanTitle: p.data.newPlanTitle }, p.data.idempotencyKey);
     });
     if (out.code === 201) trackServer('capture_confirmed', u.id, req);

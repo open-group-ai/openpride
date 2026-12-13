@@ -231,6 +231,7 @@ export const en: Messages = {
     "poll_options_required": "A poll needs at least two options.",
     "last_owner": "You're the only owner. Appoint someone else before leaving.",
     "banned": "You've been removed from this group.",
+    "proposal_changed": "This proposal expired or an event changed. Ask again to review updated options.",
     "nothing_to_confirm": "There are no actions to confirm in this request.",
     "already_confirmed": "These actions have already been confirmed.",
     "ai_unavailable": "The AI assistant isn't available right now. Please fill in the form manually.",
