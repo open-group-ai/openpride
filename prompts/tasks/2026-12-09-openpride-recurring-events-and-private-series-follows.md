@@ -1,12 +1,12 @@
 # OpenPride — Find the next meeting and follow a series privately
 
-STATUS: active
-OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
-UPDATED: 2026-12-13T20:12:10Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: Read the latest retained handoff, then resume the outstanding requirements.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-09-openpride-recurring-events-and-private-series-follows.md
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-13T21:19:10Z
+DONE: Released grouped discovery, confirmed Concierge choices, exact capture receipts, reviewed calendar proposals, retry controls, private feed fixes, organizer previews and independent pause switches. Verified CI artifacts, migration 0036, both services, focused regressions, search benchmarks and isolated rollback. Shared extension #96 merged.
+NEXT: Resume live provider, signed device and accessibility checks after grants and distribution. Compare consented timing, corrections and repeat saves against a dated pilot when inventory qualifies.
+BLOCKER: Lisbon and Porto recount found zero qualifying dates. Municipal rights, organizer grants, partner contracts, publisher capacity and connected signed hardware remain unavailable after provider and device rechecks.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-09-openpride-recurring-events-and-private-series-follows.md https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-series.md https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/96 https://github.com/open-group-ai/openpride/pull/290
 
 ## Requirements and retained context
 
