@@ -2,11 +2,11 @@
 
 STATUS: pending
 OWNER: none
-UPDATED: 2026-12-11T10:48:09Z
-DONE: Recorded the unresolved finding with its original evidence.
-NEXT: Read the report, confirm what remains, and resolve it through the app’s delivery gates.
-BLOCKER: none
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/homepage.md#L247
+UPDATED: 2026-12-13T03:55:15Z
+DONE: The site links to the human agent guide alongside machine-readable discovery. Shipped through production release #215 with targeted tests and required CI.
+NEXT: Retain original visual acceptance for narrow screens.
+BLOCKER: Original development environment was not reverified. Its host assignment requires fleet reconciliation.
+REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/homepage.md#L247 https://github.com/open-group-ai/openpride/pull/213 https://github.com/open-group-ai/openpride/pull/215
 
 Finding ID `QA-OPENPRIDE-LP-20261211-02` · openpride.run · homepage
 

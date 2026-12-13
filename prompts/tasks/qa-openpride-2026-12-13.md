@@ -2,11 +2,39 @@
 
 STATUS: pending
 OWNER: none
-UPDATED: 2026-12-13T01:55:40Z
-DONE: Completed 15-minute multi-platform QA, UX & product audit against https://dev.openpride.run (rev 7259dbf, incl. Pass 21 Google Calendar feed & Pass 22 member-scope MCP), live Antigravity browser (Passes 1–2, desktop 1440x900 & mobile 390x844, light/dark, i18n, guest + Demo Member + /admin RBAC), API/MCP/discovery checks, iOS simulator (mac128 OpenPride QA iPhone 18 Pro), Android unit tests & source audit (mac128 os_android35 lock held by sibling Wave 2 agent during window), and isolated Chromium testing of both openpride-chrome-extension and shared open-group-ai-chrome-extension on master-execute. Recorded 12 new findings (2 P1, 7 P2, 3 P3) and re-verified prior open items.
-NEXT: Triage and resolve P1 findings first (server-side Link Policy v2 bypass on POST /api/v1/captures for .onion/localhost.localdomain; migrate OpenPride into shared open-group-ai-chrome-extension; persistent Concierge Porto/Lisboa & homepage agent-link gaps), then P2/P3 web, iOS, Android, and extension issues.
-BLOCKER: External store/device gates unchanged (OP-IOS-001 physical-device recording; OP-AND-B01..B05 Play signing/assetlinks.json; OP-CHR-001 standalone CWS listing — remediable by migrating into open-group-ai-chrome-extension). Live mac128 os_android35 emulator was locked by sibling Wave 2 QA agent (/tmp/qa-android-emu.lock) throughout window; Android verified via ./gradlew :app:testStagingDebugUnitTest (PASS) + develop source/APK audit.
-REF: https://dev.openpride.run
+UPDATED: 2026-12-13T03:55:15Z
+DONE: The original 13 December report and all twelve findings remain below. Source fixes reached production web/API 9dfc21921e49, native main branches and shared Chrome develop. Release receipts, targeted checks and remaining evidence are separated below.
+NEXT: Retain device, accessibility, development-route and store acceptance. Follow OP-EVO-2026-12-10-01 for provider grants, local inventory and distribution.
+BLOCKER: Apple needs the current thread and physical evidence. Play needs the Console record and distribution certificate. Chrome needs the shared publisher.
+REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/pull/210 https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md
+
+## Delivery evidence · 13 December 2026
+
+The original observations below are preserved at their original revision. [PR #210](https://github.com/open-group-ai/openpride/pull/210) contains the original handoff. The [release record](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md) distinguishes production receipts from source checks and external gates. No new walkthrough, browser audit or device acceptance is claimed.
+
+| Finding | Change and evidence |
+|---|---|
+| QA-OPENPRIDE-WEB-20261213-01 | [Capture checks](https://github.com/open-group-ai/openpride/pull/213) guard draft and model intake and recheck redirects and resolved addresses. [Source checks](https://github.com/open-group-ai/openpride/pull/216) reject stale confirmations. |
+| QA-OPENPRIDE-WEB-20261213-02 | [Localized categories](https://github.com/open-group-ai/openpride/pull/214) and fallback labels. |
+| QA-OPENPRIDE-WEB-20261213-03 | [Token lifecycle](https://github.com/open-group-ai/openpride/pull/213) synchronizes the read-only contract, errors and per-grant consent. |
+| QA-OPENPRIDE-WEB-20261213-04 | [Agent access](https://github.com/open-group-ai/openpride/pull/213) clarifies revoke scope and endpoint copying. Keep narrow-screen acceptance open. |
+| QA-OPENPRIDE-WEB-20261213-05 | [Dialog handling](https://github.com/open-group-ai/openpride/pull/214) covers Escape and restoring focus. Keyboard acceptance remains open. |
+| QA-OPENPRIDE-WEB-20261213-06 | [Select styling](https://github.com/open-group-ai/openpride/pull/214) leaves the indicator to the system. Browser and webview acceptance remains open. |
+| QA-OPENPRIDE-WEB-20261213-07 | [Event actions](https://github.com/open-group-ai/openpride/pull/214) remove new cancelled commitments, return 410 for a fresh calendar download, preserve subscription updates and handle missing atmosphere. |
+| QA-OPENPRIDE-WEB-20261213-08 | [Layout and route changes](https://github.com/open-group-ai/openpride/pull/214) cover invite wrapping, theme controls and deduplicated navigation. Sticky overlap and theme/language placement still need visual acceptance. |
+| QA-OPENPRIDE-HOMEPAGE-20261213-01 | [Route metadata](https://github.com/open-group-ai/openpride/pull/214) uses localized first HTML and client metadata. |
+| QA-OPENPRIDE-CHROME-EXTENSION-20261213-01 | [Shared module](https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/29) uses user-initiated active-tab capture and six locale variants. Thirteen targeted checks and CI passed. [Pasted text and disclosure updates](https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36) passed nine focused checks. OP-CHR-001 requires shared publication and disclosures. No individual listing. |
+| QA-OPENPRIDE-ANDROID-20261213-01 | [Wrapping status labels](https://github.com/open-group-ai/openpride-android/pull/11) reached [main](https://github.com/open-group-ai/openpride-android/pull/15). Unit CI passed. Large-font and TalkBack evidence remain open. |
+| QA-OPENPRIDE-IOS-20261213-01 | [Adaptive empty and retry layouts](https://github.com/open-group-ai/openpride-ios/pull/14) reached [main](https://github.com/open-group-ai/openpride-ios/pull/20). Swift typechecks passed. Accessibility text size and physical evidence remain open. |
+
+[Production #215](https://github.com/open-group-ai/openpride/pull/215) also includes the human agent entry and Porto constraint fixes. [Production #217](https://github.com/open-group-ai/openpride/pull/217) binds private plan actions to the reviewed revision. [Production #221](https://github.com/open-group-ai/openpride/pull/221) adds revocable alert recovery, local dates, Lisbon Metro coverage and private usage counters.
+
+### Open release dependencies
+
+- The [7 December review owner](2026-12-07-openpride-app-review-and-private-group-planning.md) retains the single Apple response. On 13 December at 02:50 UTC [App Store Connect](https://appstoreconnect.apple.com/apps/6843588720/appstore/reviewsubmissions/details/9bd085e2-b658-4928-9337-a9b94ac1e2a9) still showed the unresolved rejection, 1.0.0 manual release, build 202612060001, invited tester, 235 characters in Notes and no attachment. The paired iPhone and iPad were unavailable on Mac48 and Mac128 had no physical device. The authorized browser was in use. Reconcile the latest Apple message and capture the selected build on physical hardware before updating Notes or sending one reply. No resubmission.
+- The shared Play publisher authenticated but reviews, subscriptions and products each returned package not found for `run.openpride.app`. Recheck the Console app and first artifact, signing fingerprint, Data Safety and distribution gates. Do not use the upload certificate for App Links. The [upload key inventory](https://github.com/open-group-ai/prompts/pull/32) has a vault reference only.
+- The development fleet owner must reconcile the authorized non-adult route before deployment or demo provisioning. Eight seeded account definitions do not satisfy the licensed, functional population requirement. Production aggregate checks found no demo or AI accounts and no synthetic events, places, groups, organizations or resources.
+- The [engineering release record](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md) records Lisbon counts, provider owners and prerequisites, commercial sandbox scope, restore points and exact digests. Support and essential discovery stay free. No paid products or live partner writes were enabled.
 
 ## Scope & Environments Tested
 - **Web / API / Homepage:** `https://dev.openpride.run` (`open-group-ai/openpride` `develop` @ `7259dbf`; strictly dev — production untouched).
