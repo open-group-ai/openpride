@@ -1,3 +1,4 @@
+import { discoveryCity } from '@openpride/shared';
 import { prepareQuestion } from '../lib/conciergeHandoff';
 import { useState } from 'react';
 import { put } from '../lib/api';
@@ -45,7 +46,7 @@ function HeroSearch() {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const p = new URLSearchParams();
-    if (city.trim()) p.set('city', city.trim());
+    if (city.trim()) p.set('city', discoveryCity(city));
     const r = presetRange(when);
     if (r.from) p.set('from', r.from);
     if (r.to) p.set('to', r.to);

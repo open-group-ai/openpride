@@ -82,3 +82,12 @@ test('a homepage question is single-use, private to the originating member and a
   const guest = prepareQuestion(q, null);
   assert.equal(takeQuestion(guest.conciergeRef, null), q);
 });
+
+test('a model cannot turn alcohol-free into a zero budget, but an explicit zero is retained', async () => {
+  const { constrainIntent } = await import('../src/ai/agents.ts');
+  const model = { intent: 'plan' as const, city: 'Porto', budget_max: 0, free_only: true };
+  const text = 'Plan my weekend in Lisbon, alcohol-free';
+  assert.equal(constrainIntent(text, model).budget_max, null);
+  assert.equal(constrainIntent(text + ' under €0', model).budget_max, 0);
+  assert.equal(parseIntentFallback('Events in Lisbon Falls').city, 'Lisbon Falls');
+});
