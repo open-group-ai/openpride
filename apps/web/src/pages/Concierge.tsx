@@ -250,26 +250,38 @@ export default function Concierge() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const started = useRef(false);
 
+  // Replies belong only to the conversation that sent the request.
+  const conversation = useRef(0);
+  function switchConversation() {
+    conversation.current++;
+    setBusy(false);
+    setErr(null);
+    setInput('');
+  }
+
   async function send(text: string) {
     const message = text.trim();
     if (!message || busy) return;
     if (findPrivateAccess(message) || containsUnsafeLink(message)) { setErr(t('errors.private_url')); return; }
     setErr(null); setBusy(true); setInput('');
+    const origin = conversation.current;
     const pendingId = nid();
     setMsgs((m) => [...m, { id: pendingId, role: 'user', text: message }]);
     try {
       // The zone only resolves "my time" for this request; the API never stores it.
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
       const r = await post<ConciergeResult>('/concierge', { message, locale, ...(tz ? { tz } : {}), ...(runId ? { runId } : {}) });
+      if (origin !== conversation.current) return;
       setRunId(r.runId);
       setMsgs((m) => [...m, { id: nid(), role: 'assistant', text: r.reply, ai: r.ai, result: r, runId: r.runId }]);
     } catch (e) {
+      if (origin !== conversation.current) return;
       setErr(errorText(e));
       // Unsent: take the bubble back out and return the text to the box, so a retry is not a duplicate.
       setMsgs((m) => m.filter((x) => x.id !== pendingId));
       setInput(message);
     } finally {
-      setBusy(false);
+      if (origin === conversation.current) setBusy(false);
     }
   }
 
@@ -278,7 +290,11 @@ export default function Concierge() {
     if (q && !started.current) { started.current = true; setSp({}, { replace: true }); void send(q); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs.length, busy]);
+  useEffect(() => {
+    if (!msgs.length) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    endRef.current?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'nearest' });
+  }, [msgs.length, busy]);
 
   const lastAssistant = [...msgs].reverse().find((m) => m.role === 'assistant')?.id;
   const update = (id: string) => (p: Partial<Extract<Msg, { role: 'assistant' }>>) => setMsgs((ms) => ms.map((m) => (m.id === id ? ({ ...m, ...p } as Msg) : m)));
@@ -291,6 +307,7 @@ export default function Concierge() {
       if (r.receipt) lastA.receipt = r.receipt;
       if (r.status === 'cancelled') lastA.cancelled = true;
     }
+    switchConversation();
     setMsgs(out);
     setRunId(r.id);
   }
@@ -319,7 +336,7 @@ export default function Concierge() {
           <p className="text-sub mt-1 max-w-2xl">{t('concierge.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2 scroll-mt-24">
-          {msgs.length > 0 && <button type="button" className="btn btn-sm btn-outline" onClick={() => { setMsgs([]); setRunId(null); setErr(null); inputRef.current?.focus(); }}><RotateCcw size={16} aria-hidden />{t('concierge.newChat')}</button>}
+          {msgs.length > 0 && <button type="button" className="btn btn-sm btn-outline" onClick={() => { switchConversation(); setMsgs([]); setRunId(null); inputRef.current?.focus(); }}><RotateCcw size={16} aria-hidden />{t('concierge.newChat')}</button>}
           {user && <button type="button" className="btn btn-sm btn-outline" onClick={() => setHistOpen(true)}><History size={16} aria-hidden />{t('concierge.history')}</button>}
         </div>
       </header>

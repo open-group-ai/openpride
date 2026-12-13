@@ -103,10 +103,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const r = await get<{ user: Me | null; csrf: string | null }>('/me');
       setCsrf(r.csrf);
       setUser(r.user);
-      if (r.user && !explicitLocale.current) {
-        const l = normaliseLocale(r.user.locale);
-        if (l) setLocaleState(l);
-      }
     } catch { /* offline: stay signed-out view */ }
     finally { setReady(true); }
   }, []);
@@ -130,6 +126,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [theme]);
 
   const requestedLocale = useRef(0);
+  // Account preferences must switch dates, document language and copy together.
+  useEffect(() => {
+    if (!user || explicitLocale.current) return;
+    const accountLocale = normaliseLocale(user.locale);
+    if (!accountLocale || accountLocale === locale) return;
+    let current = true;
+    void loadMessages(accountLocale).then(() => {
+      if (current && !explicitLocale.current) setLocaleState(accountLocale);
+    }).catch(() => { /* retain the current catalogue when offline */ });
+    return () => { current = false; };
+  }, [user?.id, user?.locale, locale]);
+
   const setLocale = useCallback(async (l: Locale) => {
     const request = ++requestedLocale.current;
     try { await loadMessages(l); } catch { if (request === requestedLocale.current) toast(translate(locale, 'errors.generic')); return; }
@@ -147,7 +155,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setUser(u);
     // Keep an explicit on-device choice; otherwise adopt the account's language.
     if (explicitLocale.current) { if (u.locale !== locale) patch('/me', { locale }).catch(() => {}); }
-    else { const l = normaliseLocale(u.locale); if (l) setLocaleState(l); }
   }, [locale]);
 
   const signOut = useCallback(async () => {
