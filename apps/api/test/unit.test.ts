@@ -52,3 +52,11 @@ test('i18n catalogs have identical keys', () => {
   for (const l of ['en', 'es'] as const) assert.deepEqual(flatKeys(MESSAGES[l]).sort(), base, `${l} keys differ`);
   assert.equal(t('en', 'missing.key'), 'missing.key');
 });
+
+test('all-day exports keep local dates over DST and fold UTF-8 without breaking a character', () => {
+  const ics = icsForEvents([{ id: 'ev', slug: 's', title: '🌈'.repeat(45), all_day: true,
+    timezone: 'Europe/Lisbon', starts_at: '2027-03-28T00:00:00Z', ends_at: '2027-03-28T23:00:00Z' }]);
+  assert.match(ics, /DTSTART;VALUE=DATE:20270328\r\nDTEND;VALUE=DATE:20270329/);
+  assert.ok(ics.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
+  assert.ok(ics.replaceAll('\r\n ', '').includes('🌈'.repeat(45)));
+});
