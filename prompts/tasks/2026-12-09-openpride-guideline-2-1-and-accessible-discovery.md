@@ -1,8 +1,8 @@
 # OpenPride App Review recovery and accessible discovery
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-11T09:53:44Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T15:52:45Z
 DONE: Prior work and original requirements retained below; execution state preserved during migration.
 NEXT: the admin reviews the terms in City Launch Studio. Only after that can the connector be switched on and its use verified with real readback.
 BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
