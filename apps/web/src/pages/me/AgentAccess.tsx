@@ -1,3 +1,4 @@
+import { CopyButton } from '../../components/ui';
 import { useState } from 'react';
 import { Bot, Copy, Trash2 } from 'lucide-react';
 import { del, post } from '../../lib/api';
@@ -28,6 +29,7 @@ export function AgentAccess() {
   };
   const revoke = async (tok: AgentToken) => {
     const r = await run(`agent:${tok.id}`, () => del(`/me/agent-tokens/${tok.id}`), t('me.privacy.agents.revoked'));
+    if (r) setCreated(null);
     if (r) list.setData((d) => d && ({ ...d, tokens: d.tokens.filter((x) => x.id !== tok.id) }));
   };
   const copy = async () => {
@@ -41,7 +43,11 @@ export function AgentAccess() {
       <Async q={list} rows={1}>
         {(d) => (
           <>
-            <p className="text-[13px] text-sub">{t('me.privacy.agents.tools', { tools: d.tools.join(', ') })} · <code className="break-all">{d.endpoint}</code></p>
+            <p className="text-[13px] text-sub">{t('me.privacy.agents.tools', { tools: d.tools.join(', ') })}</p>
+            <div className="flex min-w-0 flex-wrap gap-2 items-center">
+              <code className="min-w-0 max-w-full overflow-x-auto whitespace-nowrap select-all" tabIndex={0}>{d.endpoint}</code>
+              <CopyButton text={d.endpoint} label={t('me.privacy.agents.copyEndpoint')} />
+            </div>
             {created && (
               <div className="notice notice-accent flex flex-col gap-2" role="status">
                 <p className="font-semibold">{t('me.privacy.agents.showOnce')}</p>
@@ -53,7 +59,7 @@ export function AgentAccess() {
               </div>
             )}
             {d.tokens.length ? (
-              <ul className="flex flex-col gap-2">
+              <><ul className="flex flex-col gap-2">
                 {d.tokens.map((tok) => (
                   <li key={tok.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-bg2 px-4 py-3">
                     <div className="min-w-0">
@@ -64,11 +70,16 @@ export function AgentAccess() {
                       })}</p>
                     </div>
                     <button type="button" className="btn btn-sm btn-outline" disabled={pending === `agent:${tok.id}`} onClick={() => revoke(tok)}>
-                      <Trash2 size={16} aria-hidden />{t('me.privacy.revoke')}
+                      <Trash2 size={16} aria-hidden />{t('me.privacy.agents.revoke')}
                     </button>
                   </li>
                 ))}
               </ul>
+              <button type="button" className="btn btn-outline self-start" disabled={!!pending} onClick={async () => {
+                if (!window.confirm(t('me.privacy.agents.confirmAll'))) return;
+                const r = await run('agent:all', () => del('/me/agent-tokens'), t('me.privacy.agents.allRevoked'));
+                if (r) { setCreated(null); list.setData(old => old && ({ ...old, tokens: [] })); }
+              }}>{t('me.privacy.agents.revokeAll')}</button></>
             ) : <p className="text-sub text-[14px]">{t('me.privacy.agents.none')}</p>}
           </>
         )}

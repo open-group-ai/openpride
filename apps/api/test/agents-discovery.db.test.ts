@@ -25,7 +25,7 @@ after(async () => { await app?.close(); rmSync(dist, { recursive: true, force: t
 
 test('discovery documents use their own content types, not the SPA shell', { skip }, async () => {
   const expect: [string, RegExp][] = [
-    ['/AGENTS.md', /text\/markdown/], ['/agents.md', /text\/markdown/], ['/agents', /text\/markdown/],
+    ['/AGENTS.md', /text\/markdown/], ['/agents.md', /text\/markdown/], ['/agents', /text\/html/],
     ['/llms.txt', /text\/plain/], ['/llms-full.txt', /text\/plain/], ['/openapi.json', /application\/json/],
     ['/api/docs', /text\/html/], ['/.well-known/agent-card.json', /application\/json/],
   ];
@@ -46,7 +46,13 @@ test('discovery documents use their own content types, not the SPA shell', { ski
   assert.ok(oa.paths['/mcp'].post && oa.paths['/api/v1/events'].get);
   const card = JSON.parse((await app.inject({ method: 'GET', url: '/.well-known/agent-card.json' })).body);
   assert.match(card.url, /\/mcp$/);
-  assert.ok(card.skills.every((s: any) => s.tags.includes('public:read')));
+  assert.ok(card.skills.some((s: any) => s.tags.includes('public:read')));
+  assert.ok(card.skills.some((s: any) => s.tags.includes('member:read')));
+  assert.deepEqual(card.authentication.schemes, ['none', 'Bearer']);
+  assert.match(full, /plans\.decision_summary/);
+  assert.match(md, /-32001/);
+  assert.deepEqual(oa.paths['/mcp'].post.security, [{}, { memberToken: [] }]);
+  assert.equal((await app.inject({ method: 'GET', url: '/.well-known/oauth-protected-resource' })).statusCode, 404);
 });
 
 test('MCP: initialize, tools/list scoped to public reads, and a real tools/call round trip', { skip }, async () => {

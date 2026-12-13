@@ -2,7 +2,7 @@ import { isIP } from 'node:net';
 import { one, pool, type Q } from '../db.ts';
 import { isPublicAddress, safeGetText } from './safeFetch.ts';
 import { settleTimezone } from '../ai/agents.ts';
-import { classifyLink, findPrivateAccess } from '@openpride/shared';
+import { classifyLink, findPrivateAccess, isPublicLink } from '@openpride/shared';
 
 /**
  * Capture and continuation contract v1 (OP-EVO-2026-12-07-01 §2).
@@ -20,7 +20,6 @@ export class CaptureError extends Error {}
 const TRACKING = /^(utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|yclid|twclid|ttclid|li_fat_id|mc_cid|mc_eid|igshid|igsh|si|ref_src|ref_url|_hsenc|_hsmi|__hstc|__hssc|__hsfp|hsctatracking|mkt_tok|s_cid|spm|scid|vero_id|oly_anon_id|oly_enc_id|_ga|_gl|campaign_id|ad_id|from_share)$/i;
 /** Parameters that carry credentials or one-time secrets: such a link is private and is refused, never "cleaned". */
 const SECRET = /^(token|access_token|id_token|refresh_token|auth|authorization|key|api_key|apikey|password|passwd|pwd|secret|client_secret|sig|signature|x-amz-signature|x-amz-credential|x-goog-signature|session|sessionid|session_id|sid|jwt|code|otp|magic|invite_token|login_token|reset_token)$/i;
-const PRIVATE_HOST = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|test|invalid|example)$/i;
 
 export type NormalizedUrl = { url: string; host: string; removed: string[] };
 
@@ -51,7 +50,7 @@ export function normalizeCaptureUrl(input: unknown): NormalizedUrl {
   const host = u.hostname.replace(/\.$/, '').toLowerCase();
   const bare = host.replace(/^\[|\]$/g, '');
   if (isIP(bare)) { if (!isPublicAddress(bare)) throw new CaptureError('private_url'); throw new CaptureError('unsupported_url'); }
-  if (!host.includes('.') || PRIVATE_HOST.test(host)) throw new CaptureError('private_url');
+  if (!isPublicLink(raw)) throw new CaptureError('private_url');
   const removed: string[] = [];
   for (const k of [...u.searchParams.keys()]) {
     if (SECRET.test(k)) throw new CaptureError('private_url');
@@ -202,9 +201,13 @@ export type Fetcher = typeof safeGetText;
 
 /** Read permitted structured data from the public page. Returns null when unsupported, slow or unreachable. */
 export async function readSource(url: string, fetcher: Fetcher = safeGetText): Promise<{ draft: Draft; evidence: Evidence[] } | null> {
-  if (isMeetingMaterial(url)) return null;
+  if (!isPublicLink(url)) return null;
   const r = await fetcher(url, { timeoutMs: 6000, maxBytes: 600_000, maxRedirects: 3, accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.1',
-    httpsOnly: true, allowUrl: (u) => !isMeetingMaterial(u) && classifyLink(u).class !== 'private_access' }).catch(() => null);
+    httpsOnly: true, allowUrl: isPublicLink,
+    onBlocked: () => { throw new CaptureError('private_url'); } }).catch((e) => {
+      if (e instanceof CaptureError) throw e;
+      return null;
+    });
   if (!r || r.status < 200 || r.status >= 300 || !/html/i.test(r.contentType)) return null;
   const ev = findJsonLdEvent(r.body);
   if (ev) {

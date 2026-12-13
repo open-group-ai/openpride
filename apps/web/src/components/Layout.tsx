@@ -163,6 +163,7 @@ function Footer() {
         <div className="max-w-sm flex flex-col gap-3">
           <Logo />
           <p className="text-sub text-[14px]">{t('footer.tagline')}</p>
+          <a href="/agents" className="link font-semibold min-h-[44px] inline-flex items-center">{t('me.privacy.agents.start')}</a>
           {/* QA-20261209-OP-LP-004: public, non-adult Open Group sibling apps only; plain links, no tracking parameters. */}
           <nav aria-label={t('footer.siblingsLabel')} className="text-[14px]">
             <p className="text-sub">{t('footer.siblingsLabel')}</p>

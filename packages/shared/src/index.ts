@@ -449,7 +449,7 @@ export const workflowInputSchemas = {
   creator_campaign: z.object({ brief: z.string().trim().min(5).max(2000), eventId: z.string().uuid().nullable().optional() }),
   /** "Save this for Saturday": a shared link goes through capture contract v1 into a new or existing plan. */
   save_link: z.object({
-    url: z.string().trim().min(4).max(2048), when: z.enum(SAVE_LINK_WHEN).optional(), date: isoDate.optional(),
+    url: publicUrl(2048), when: z.enum(SAVE_LINK_WHEN).optional(), date: isoDate.optional(),
     planId: z.string().uuid().optional(), title: z.string().trim().max(120).optional(),
   }),
   /** Summarize a plan's decision round (aggregates only) and, for its organizer, propose confirming one option. */

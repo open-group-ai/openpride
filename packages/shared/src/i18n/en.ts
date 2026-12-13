@@ -1483,7 +1483,13 @@ export const en: Messages = {
         "consent": "I allow this assistant to read my plans' decision summaries and my OpenPride account capabilities. It cannot create, change, invite, publish or pay for anything.",
         "create": "Create agent token",
         "created": "Agent token created",
-        "revoked": "Agent access revoked"
+        "start": "Agents – Start here!",
+        "copyEndpoint": "Copy endpoint",
+        "revoke": "Revoke token",
+        "revoked": "Token revoked",
+        "revokeAll": "Revoke all tokens",
+        "confirmAll": "Disconnect every agent from your account?",
+        "allRevoked": "All tokens revoked"
       },
       "thisDevice": "This device",
       "sessionMeta": "Started {created} · last active {seen}",

@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { one, pool, q } from '../db.ts';
+import { one, pool, q, tx } from '../db.ts';
 import { config } from '../config.ts';
-import { rateLimit, sha256, token } from '../lib/security.ts';
+import { rateLimit, sha256, token, isUuid } from '../lib/security.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { TOOLS, getTool, type ToolDef } from '../ai/tools.ts';
@@ -42,7 +42,7 @@ function agentsMarkdown() {
   return `# Agents – Start here!
 
 OpenPride is a community-first LGBTQIA+ events, places and resources guide. This page tells AI agents and developers
-how to read public OpenPride data safely. Everything listed here is public, read-only and needs no account.
+how to read public OpenPride data safely. Public tools need no account. Member tools require a revocable read-only token.
 
 ## Endpoints
 
@@ -77,23 +77,27 @@ at any time from the same page, and every member-scope tool call is recorded in 
 these read-only tools for that member's own account: ${memberMcpTools().filter((t) => t.scope !== 'public:read').map((t) => `\`${t.name}\``).join(', ')}.
 It never grants write, invite, draft, payment or moderation access.
 - Do not scrape pages when an endpoint exists. Respect \`429\` and its \`Retry-After\` header (limit: 60 MCP calls per
-  minute per client address).
+  minute per client address and 120 per hour per member token).
 - Do not infer anyone's identity, health status or location from community data. Do not re-share private group content.
 - Link back to the canonical \`url\` of each event, place or resource.
 
 ## Errors
 
 MCP uses JSON-RPC errors: \`-32600\` invalid request, \`-32601\` unknown method,
-\`-32602\` invalid params or unknown tool, \`-32000\` rate limited (HTTP 429). A body that is not valid JSON gets HTTP 400 \`{ "error": "invalid_json" }\`. Tool failures return \`isError: true\` with a short code.
+\`-32602\` invalid params or unknown tool, -32001 invalid_token (HTTP 401), \`-32000\` rate limited (HTTP 429). A body that is not valid JSON gets HTTP 400 \`{ "error": "invalid_json" }\`. Tool failures return \`isError: true\` with a short code.
 REST errors are JSON \`{ "error": "<code>" }\` with a matching HTTP status.
 `;
 }
 
+const memberHelp = 'Anonymous public:read needs no account. For member:read, create a token in Privacy and send Authorization: Bearer opat_… to /mcp only. Invalid, expired or revoked tokens return HTTP 401 (-32001 invalid_token). No OAuth or write access.';
+
 function llmsTxt(full: boolean) {
-  const tools = publicMcpTools();
+  const tools = memberMcpTools();
   const head = `# OpenPride
 
 > Community-first LGBTQIA+ events, places and resources. Public data is read-only and needs no account.
+
+${memberHelp}
 
 ## Docs
 
@@ -114,7 +118,7 @@ function llmsTxt(full: boolean) {
   return `${head}
 ## MCP tools
 
-${tools.map((t) => `### ${t.name}\n\n${t.description}\n\nInput schema:\n\n\`\`\`json\n${JSON.stringify(inputSchema(t), null, 2)}\n\`\`\`\n`).join('\n')}`;
+${tools.map((t) => `### ${t.name} (${t.scope})\n\n${t.description}\n\nInput schema:\n\n\`\`\`json\n${JSON.stringify(inputSchema(t), null, 2)}\n\`\`\`\n`).join('\n')}`;
 }
 
 const err = { type: 'object', properties: { error: { type: 'string' } }, required: ['error'] };
@@ -125,6 +129,7 @@ function openApi() {
   return {
     openapi: '3.1.0',
     info: { title: 'OpenPride public API', version: '1.0.0', description: 'Public, read-only OpenPride data. See /AGENTS.md for agent rules.' },
+    components: { securitySchemes: { memberToken: { type: 'http', scheme: 'bearer', bearerFormat: 'opat_', description: memberHelp } } },
     servers: [{ url: base() }],
     paths: {
       '/api/v1/events': { get: { operationId: 'listEvents', summary: 'Published public events', parameters: listParams(['q', 'city', 'from', 'to', 'category', 'cursor']), responses: ok('Event page') } },
@@ -136,9 +141,10 @@ function openApi() {
       '/api/v1/concierge/tools': { get: { operationId: 'toolRegistry', summary: 'Full tool registry with scopes and live capability status', responses: ok('Tools') } },
       '/mcp': {
         post: {
-          operationId: 'mcp', summary: 'MCP JSON-RPC 2.0 (initialize, tools/list, tools/call) — public:read tools only',
+          operationId: 'mcp', summary: 'MCP JSON-RPC 2.0 (initialize, tools/list, tools/call) — public:read, optional member:read',
+          security: [{}, { memberToken: [] }], description: memberHelp,
           requestBody: { required: true, ...json({ type: 'object', required: ['jsonrpc', 'method'], properties: { jsonrpc: { const: '2.0' }, id: {}, method: { type: 'string' }, params: { type: 'object' } } }) },
-          responses: { '200': { description: 'JSON-RPC response', ...json({ type: 'object' }) }, '202': { description: 'Notification accepted' }, '429': { description: 'Rate limited', ...json({ type: 'object' }) } },
+          responses: { '200': { description: 'JSON-RPC response', ...json({ type: 'object' }) }, '202': { description: 'Notification accepted' }, '401': { description: 'Invalid token (-32001)', ...json({ type: 'object' }) }, '429': { description: 'Rate limited', ...json({ type: 'object' }) } },
         },
       },
     },
@@ -146,15 +152,18 @@ function openApi() {
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
-function docsHtml() {
-  const tools = publicMcpTools();
+function docsHtml(start = false) {
+  const tools = memberMcpTools();
   const rows = Object.entries(openApi().paths).flatMap(([p, ops]) => Object.entries(ops).map(([m, o]: [string, any]) => `<tr><td><code>${m.toUpperCase()}</code></td><td><code>${esc(p)}</code></td><td>${esc(o.summary)}</td></tr>`));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
-<title>OpenPride API docs</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:0 auto;padding:24px 16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8884;padding:6px;text-align:left;vertical-align:top}code{word-break:break-word}</style></head>
-<body><h1>OpenPride API docs</h1><p>Public, read-only data. Agents: read <a href="/AGENTS.md">Agents – Start here!</a> first. Machine-readable: <a href="/openapi.json">openapi.json</a>, <a href="/llms.txt">llms.txt</a>, <a href="/llms-full.txt">llms-full.txt</a>, <a href="/.well-known/agent-card.json">agent card</a>.</p>
+<title>${start ? 'Agents – Start here!' : 'API docs'} · OpenPride</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:0 auto;padding:24px 16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8884;padding:6px;text-align:left;vertical-align:top}code{word-break:break-word}</style></head>
+<body><main><a href="/">OpenPride</a><h1>${start ? 'Agents – Start here!' : 'OpenPride API docs'}</h1>
+<p>Discover public events, cities and resources. To start, send a JSON POST to <code>${esc(base())}/mcp</code> with <code>Content-Type: application/json</code>.</p>
+<code>{"jsonrpc":"2.0","id":1,"method":"tools/list"}</code>
+<p>${esc(memberHelp)}</p><p><a href="/me/privacy">Create or revoke a member token</a>. Never share a token in a URL or a prompt. Revoke individual tokens or all access from Privacy.</p><p>Read <a href="/AGENTS.md">Agents – Start here!</a> first. Machine-readable: <a href="/openapi.json">openapi.json</a>, <a href="/llms.txt">llms.txt</a>, <a href="/llms-full.txt">llms-full.txt</a>, <a href="/.well-known/agent-card.json">agent card</a>.</p>
 <h2>REST endpoints</h2><table><thead><tr><th>Method</th><th>Path</th><th>What</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-<h2>MCP tools (POST /mcp)</h2><ul>${tools.map((t) => `<li><code>${esc(t.name)}</code> — ${esc(t.description)}</li>`).join('')}</ul>
-<p>Errors are JSON. Respect <code>429</code> and <code>Retry-After</code>.</p></body></html>`;
+<h2>MCP tools (POST /mcp)</h2><ul>${tools.map((t) => `<li><code>${esc(t.name)}</code> (${esc(t.scope)}) — ${esc(t.description)}</li>`).join('')}</ul>
+<p>Errors are JSON. Respect <code>429</code> and <code>Retry-After</code>.</p></main></body></html>`;
 }
 
 function agentCard() {
@@ -163,9 +172,9 @@ function agentCard() {
     url: `${base()}/mcp`, version: '1.0.0', protocolVersion: MCP_PROTOCOL, documentationUrl: `${base()}/AGENTS.md`,
     provider: { organization: 'OpenPride', url: base() },
     capabilities: { streaming: false, pushNotifications: false },
-    authentication: { schemes: ['none'] },
+    authentication: { schemes: ['none', 'Bearer'], description: memberHelp },
     defaultInputModes: ['application/json'], defaultOutputModes: ['application/json'],
-    skills: publicMcpTools().map((t) => ({ id: t.name, name: t.name, description: t.description, tags: ['public:read'] })),
+    skills: memberMcpTools().map((t) => ({ id: t.name, name: t.name, description: t.description, tags: [t.scope] })),
   };
 }
 
@@ -222,7 +231,9 @@ async function handleRpc(msg: any, auth: McpAuth = null): Promise<object | null>
 
 export function agentRoutes(app: FastifyInstance) {
   const cache = (reply: FastifyReply) => reply.header('Cache-Control', 'public, max-age=300').header('Access-Control-Allow-Origin', '*');
-  for (const p of ['/AGENTS.md', '/agents.md', '/agents']) {
+  app.get('/agents', async (_req, reply) => cache(reply).type('text/html; charset=utf-8').send(docsHtml(true)));
+  app.get('/.well-known/oauth-protected-resource', async (_req, reply) => reply.code(404).send({ error: 'not_found' }));
+  for (const p of ['/AGENTS.md', '/agents.md']) {
     app.get(p, async (_req, reply) => { cache(reply).type('text/markdown; charset=utf-8'); return agentsMarkdown(); });
   }
   app.get('/llms.txt', async (_req, reply) => { cache(reply).type('text/plain; charset=utf-8'); return llmsTxt(false); });
@@ -243,7 +254,7 @@ export function agentRoutes(app: FastifyInstance) {
       const m = /^Bearer\s+(\S+)$/i.exec(authz);
       auth = m ? await authenticateAgentToken(m[1]) : null;
       if (!auth) {
-        return reply.code(401).header('WWW-Authenticate', `Bearer realm="openpride", error="invalid_token", resource_metadata="${base()}/AGENTS.md"`)
+        return reply.code(401).header('WWW-Authenticate', `Bearer realm="openpride", error="invalid_token"`)
           .send(rpcError(null, -32001, 'invalid_token'));
       }
       if (!(await rateLimit(`mcp:t:${auth.tokenId}`, 120, 3600))) return reply.code(429).send(rpcError(null, -32000, 'rate_limited'));
@@ -271,26 +282,43 @@ export function agentRoutes(app: FastifyInstance) {
     const p = createBody.safeParse(req.body ?? {});
     if (!p.success) return reply.code(400).send({ error: p.error.issues.some((i) => i.path[0] === 'consent') ? 'consent_required' : 'invalid' });
     if (!(await rateLimit(`agent-token:${u.id}`, 10, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const active = await one<{ n: number }>(`SELECT count(*)::int AS n FROM agent_tokens WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()`, [u.id]);
-    if ((active?.n ?? 0) >= MAX_ACTIVE_TOKENS) return reply.code(409).send({ error: 'too_many_tokens', max: MAX_ACTIVE_TOKENS });
     const raw = AGENT_TOKEN_PREFIX + token(32);
-    const row = await one(`INSERT INTO agent_tokens(user_id, label, token_hash, prefix, scopes, expires_at)
-      VALUES ($1,$2,$3,$4,ARRAY['public:read','member:read'], now() + make_interval(days => $5)) RETURNING *`, [u.id, p.data.label, sha256(raw), raw.slice(0, 10), p.data.days]);
-    await pool.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1, 'agent_access', true)`, [u.id]);
-    await audit(u.id, 'agent_token.created', { kind: 'agent_token', id: (row as any).id }, { scopes: ['public:read', 'member:read'], days: p.data.days });
+    const row = await tx(async c => {
+      // Serialize the active-token limit and consent transitions for this member.
+      await c.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [u.id]);
+      const active = await one<{ n: number }>(`SELECT count(*)::int AS n FROM agent_tokens WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()`, [u.id], c);
+      if ((active?.n ?? 0) >= MAX_ACTIVE_TOKENS) return null;
+      const result = await c.query(`INSERT INTO agent_tokens(user_id, label, token_hash, prefix, scopes, expires_at)
+        VALUES ($1,$2,$3,$4,ARRAY['public:read','member:read'], now() + make_interval(days => $5)) RETURNING *`, [u.id, p.data.label, sha256(raw), raw.slice(0, 10), p.data.days]);
+      await c.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1, 'agent_access', true)`, [u.id]);
+      await audit(u.id, 'agent_token.created', { kind: 'agent_token', id: result.rows[0].id }, { scopes: ['public:read', 'member:read'], days: p.data.days }, 'user', c);
+      return result.rows[0];
+    });
+    if (!row) return reply.code(409).send({ error: 'too_many_tokens', max: MAX_ACTIVE_TOKENS });
     reply.header('Cache-Control', 'no-store');
     return reply.code(201).send({ token: raw, agentToken: tokenView(row), endpoint: `${base()}/mcp` });
   });
-  app.delete('/api/v1/me/agent-tokens/:id', async (req, reply) => {
-    const u = requireUser(req, reply); if (!u) return;
-    const { id } = req.params as { id: string };
-    if (!/^[0-9a-f-]{36}$/i.test(id)) return reply.code(404).send({ error: 'not_found' });
-    const r = await pool.query(`UPDATE agent_tokens SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`, [id, u.id]);
-    if (!r.rowCount) return reply.code(404).send({ error: 'not_found' });
-    await pool.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1, 'agent_access', false)`, [u.id]);
-    await audit(u.id, 'agent_token.revoked', { kind: 'agent_token', id });
-    return { ok: true };
-  });
+  for (const path of ['/api/v1/me/agent-tokens', '/api/v1/me/agent-tokens/:id']) {
+    app.delete(path, async (req, reply) => {
+      const u = requireUser(req, reply); if (!u) return;
+      const { id } = req.params as { id?: string };
+      if (id !== undefined && !isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+      const revoked = await tx(async c => {
+        await c.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [u.id]);
+        const r = await c.query(`UPDATE agent_tokens SET revoked_at = now()
+          WHERE user_id = $1 AND ($2::uuid IS NULL OR id = $2) AND revoked_at IS NULL RETURNING id`, [u.id, id ?? null]);
+        if (!r.rowCount) return 0;
+        await c.query(`INSERT INTO consents(user_id, kind, granted)
+          SELECT $1, 'agent_access', false WHERE NOT EXISTS (
+            SELECT 1 FROM agent_tokens WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
+          )`, [u.id]);
+        for (const row of r.rows) await audit(u.id, 'agent_token.revoked', { kind: 'agent_token', id: row.id }, {}, 'user', c);
+        return r.rowCount;
+      });
+      if (id && !revoked) return reply.code(404).send({ error: 'not_found' });
+      return { ok: true, revoked };
+    });
+  }
 }
 
 async function authenticateAgentToken(raw: string): Promise<McpAuth> {

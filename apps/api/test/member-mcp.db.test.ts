@@ -91,3 +91,20 @@ test('suspended members and expired tokens are refused', { skip }, async () => {
   try { assert.equal((await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' }, t2)).statusCode, 401); }
   finally { await pool.query(`UPDATE users SET suspended_at = NULL WHERE email = 'demo-member@openpride.invalid'`); }
 });
+
+test('one revocation preserves other grants and revoke-all ends remaining access', { skip }, async () => {
+  const { pool } = await import('../src/db.ts');
+  const create = async (label: string) => (await me('POST', '/api/v1/me/agent-tokens', { label, consent: true })).json();
+  const a = await create('first'), b = await create('second');
+  const latest = async () => (await pool.query(`SELECT granted FROM consents WHERE kind='agent_access'
+    AND user_id=(SELECT user_id FROM agent_tokens WHERE id=$1) ORDER BY id DESC LIMIT 1`, [b.agentToken.id])).rows[0].granted;
+  assert.equal((await me('DELETE', '/api/v1/me/agent-tokens/' + a.agentToken.id)).statusCode, 200);
+  assert.equal(await latest(), true);
+  const list = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  assert.equal((await rpc(list, b.token)).statusCode, 200);
+  assert.equal((await me('DELETE', '/api/v1/me/agent-tokens')).statusCode, 200);
+  assert.equal(await latest(), false);
+  const rejected = await rpc(list, b.token);
+  assert.equal(rejected.statusCode, 401);
+  assert.doesNotMatch(rejected.headers['www-authenticate'], /resource_metadata/);
+});

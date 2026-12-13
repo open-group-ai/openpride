@@ -102,4 +102,6 @@ test('readSource passes a redirect policy that refuses meeting targets', async (
   assert.equal(policy!('https://lisboa-pride-example.pt/e2'), true);
   assert.equal(policy!('https://zoom.us/j/00000000000'), false);
   assert.equal(policy!('https://bit.ly/x'), false);
+  assert.equal(policy!('https://hidden.onion/events'), false);
+  assert.equal(policy!('https://localhost.localdomain/events'), false);
 });
