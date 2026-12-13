@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-EXT-20261211-01
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-13T03:55:15Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T15:38:16Z
 DONE: The shared module replaces the standalone delivery path for OpenPride capture. Thirteen focused checks and shared CI passed.
 NEXT: Release with the shared extension after permissions and disclosure review. Do not publish an individual listing.
 BLOCKER: OP-CHR-001 now depends on shared publisher capacity and publication.
