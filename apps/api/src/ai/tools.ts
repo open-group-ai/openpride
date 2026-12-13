@@ -257,7 +257,10 @@ const inspectCapture = defineTool({
     const m = await matchCanonical(n);
     const base = { ok: true, error: null, url: n.url, host: n.host, removed: n.removed, existing: prior ? { id: prior.id, state: prior.state, receipt: prior.receipt ?? null } : null };
     if (m) return { ...base, match: { eventId: m.id, how: m.how }, event: await eventFacts(m.id), draft: null, evidence: [{ field: 'event', source: 'canonical' as const, value: m.how }], missing: [] };
-    const src = config.features.captureFetch ? await readSource(n.url, captureFetcher()) : null;
+    const src = config.features.captureFetch ? await readSource(n.url, captureFetcher()).catch(e => {
+      if (e instanceof CaptureError) throw new ToolError(e.message, false);
+      throw e;
+    }) : null;
     const draft: Draft = src?.draft ?? emptyDraft();
     return { ...base, match: null, event: null, draft, evidence: src?.evidence ?? [], missing: missingFields(draft) };
   },

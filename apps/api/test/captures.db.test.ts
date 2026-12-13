@@ -324,7 +324,7 @@ test('Concierge save_link: link in chat → deterministic suggestion; exact conf
   const m: any = await startWorkflow('save_link', a.id, { url: none }, { locale: 'en' });
   assert.equal(m.run.output.outcome, 'needs_input'); assert.deepEqual(m.run.output.missing, ['title']); assert.match(m.run.output.findings.captureUrl, /^\/capture\?url=/);
   const bad: any = await startWorkflow('save_link', a.id, { url: 'http://127.0.0.1/admin' }, { locale: 'en' });
-  assert.equal(bad.run.output.outcome, 'needs_input'); assert.deepEqual(bad.run.output.missing, ['url']);
+  assert.equal(bad.error, 'invalid_input'); // rejected before persisting the run or any step
   // Another account cannot confirm someone else's run.
   const b = await mkUser();
   const s2: any = await startWorkflow('save_link', a.id, { url: page + '?again=1' }, { locale: 'en' });
@@ -359,4 +359,35 @@ test('meeting-link policy: refused before fetch/AI/storage; Concierge keeps noth
   assert.equal(Number((await pool.query(`SELECT count(*) FROM plan_items pi JOIN plans p ON p.id = pi.plan_id WHERE p.owner_id = $1`, [a.id])).rows[0].count), 0);
   await pool.query('DELETE FROM captures WHERE id = $1', [legacy]);
   routes.setCaptureFetcher(fakeFetch);
+});
+
+test('Link policy v2 refuses non-public captures before persistence and chat history', { skip }, async () => {
+  const a = await mkUser();
+  for (const url of ['https://service.onion/event', 'https://localhost.localdomain/event', 'https://router.home.arpa/', 'https://dev.openpride.run/e']) {
+    for (const path of ['/captures/check', '/captures']) {
+      const response = await call('POST', '/api/v1' + path, a, { url });
+      assert.equal(response.statusCode, 422);
+      assert.equal(response.json().error, 'private_url');
+    }
+    assert.equal((await call('POST', '/api/v1/concierge', a, { message: 'Save ' + url })).statusCode, 422);
+  }
+  assert.equal((await pool.query('SELECT 1 FROM captures WHERE owner_id=$1', [a.id])).rowCount, 0);
+  assert.equal((await pool.query('SELECT 1 FROM agent_runs WHERE user_id=$1', [a.id])).rowCount, 0);
+});
+
+test('Concierge never silently drops Porto or offers a cancelled event', { skip }, async () => {
+  const a = await mkUser();
+  const { runConcierge } = await import('../src/ai/agents.ts');
+  const ev = (await pool.query(`INSERT INTO events(slug, created_by, title, category, starts_at, timezone, city, country, status, visibility, venue_name, family_friendly, alcohol_free)
+    VALUES ($1,$2,'Synthetic family event','community', now() + interval '3 days','Europe/Lisbon','Lisboa','PT','published','public','Venue',true,true) RETURNING id`,
+    ['porto-' + randomBytes(4).toString('hex'), a.id])).rows[0];
+  const search = () => runConcierge('Family-friendly alcohol-free events in Porto', { locale: 'en', city: 'Lisboa' });
+  assert.equal((await search()).events.length, 0);
+  await pool.query("UPDATE events SET city='Porto' WHERE id=$1", [ev.id]);
+  const found = await search();
+  assert.equal(found.events[0].id, ev.id);
+  assert.match(found.reply, /family-friendly, alcohol-free/);
+  await pool.query("UPDATE events SET status='cancelled' WHERE id=$1", [ev.id]);
+  assert.equal((await search()).events.length, 0);
+  await pool.query('DELETE FROM events WHERE id=$1', [ev.id]);
 });

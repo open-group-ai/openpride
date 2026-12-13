@@ -24,6 +24,7 @@ export const intentSchema = z.object({
   group_size: z.number().int().nullable().optional(),
   free_only: nbool,
   family: nbool,
+  accessible: nbool,
   alcohol_free: nbool,
   keywords: z.union([z.string(), z.array(z.string())]).nullish().transform((k) => (Array.isArray(k) ? k.join(' ') : k)?.slice(0, 80) || null).optional(),
   resource_category: z.string().nullable().optional(),
@@ -70,8 +71,8 @@ function createsEvent(m: string): boolean {
 const NOT_PRICE = /\b[\p{L}]+-free\b|\b(?:alcohol|smoke|gluten|sugar|step|barrier|drug|scent|nut|dairy|meat|cruelty|carbon) free\b|\bfree (?:of|from) [\p{L}]+|\bsem [\p{L}]+|\bsin [\p{L}]+|\blibres? de [\p{L}]+|\blivres? de [\p{L}]+/gu;
 const PRICE_WORDS = /\b(?:free|gr[aá]tis|gratuit[oa]s?|entrada livre|entrada libre|no cost|sem custo|sin coste|sin costo)\b/u;
 export function mentionsFreePrice(msg: string): boolean {
-  const m = msg.toLowerCase().replace(/\b(?:free (?:entry|admission|event|events|ticket|tickets)|entrada (?:gr[aá]tis|gratuita|livre|libre))\b/gu, ' PRICEFREE ');
-  return /PRICEFREE/i.test(m) || PRICE_WORDS.test(m.replace(NOT_PRICE, ' '));
+  const m = msg.toLowerCase().replace(/\b(?:sem custo|sin coste|sin costo)\b/gu, ' free ');
+  return PRICE_WORDS.test(m.replace(NOT_PRICE, ' '));
 }
 export function mentionsAlcoholFree(msg: string): boolean {
   return /\b(?:sober|alcohol[- ]free|no alcohol|without alcohol|non-alcoholic|sem [aá]lcool|sin alcohol|libre de alcohol|livre de [aá]lcool)\b/u.test(msg.toLowerCase());
@@ -87,19 +88,22 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
     : /(news|notícias|noticias)/.test(m) ? 'news'
     : createsEvent(m) ? 'create_event'
     : 'discover_events';
-  const cats = EVENT_CATEGORIES.filter((c) => m.includes(c));
+  const cats = EVENT_CATEGORIES.filter(c => c !== 'family' && m.split(/[^a-z]+/).includes(c));
   const cityM = msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
+  const dates = msg.match(/\b\d{4}-\d{2}-\d{2}\b/g)?.filter(d => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d));
   const budget = m.match(/(?:€|eur\s?|under\s|até\s|hasta\s)(\d{1,4})/);
   return {
-    intent, city: cityM?.[1] ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1]) : null,
+    intent, city: cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1] ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1]) : null,
     free_only: mentionsFreePrice(msg), family: mentionsFamily(msg), alcohol_free: mentionsAlcoholFree(msg),
-    date_from: null, date_to: null, keywords: null, group_size: null, resource_category: null,
+    accessible: /\b(?:accessible|accessibility|acessível|acessibilidade|accesible|accesibilidad)\b/i.test(m),
+    date_from: dates?.[0] ?? null, date_to: dates?.[1] ?? dates?.[0] ?? null, keywords: null, group_size: null, resource_category: null,
   };
 }
 
 function resolveDates(intent: Intent, now = new Date()): { from: string; to: string } {
   const valid = (s?: string | null) => (s && !Number.isNaN(Date.parse(s)) ? new Date(s) : null);
   let from = valid(intent.date_from); let to = valid(intent.date_to);
+  if (to && intent.date_to?.length === 10) to.setUTCHours(23, 59, 59, 999);
   if (!from && intent.intent === 'plan') {
     // Default "weekend": next Friday 17:00 → Sunday 23:59 (server-side deterministic calculation).
     const d = new Date(now); const day = d.getUTCDay();
@@ -121,6 +125,17 @@ export type ConciergeResult = {
   relaxation?: { kind: 'any_time' | 'any_price'; count: number } | null;
 };
 
+// A stated city outranks both a profile default and an inferred location.
+export function constrainIntent(message: string, model: Intent, defaultCity?: string): Intent {
+  const stated = parseIntentFallback(message);
+  return { ...model, city: stated.city ?? model.city ?? defaultCity ?? null,
+    date_from: stated.date_from ?? model.date_from, date_to: stated.date_to ?? model.date_to,
+    budget_max: stated.budget_max ?? model.budget_max, free_only: stated.free_only,
+    categories: model.categories?.filter(c => c !== 'family' || !stated.family),
+    family: stated.family || model.family, alcohol_free: stated.alcohol_free || model.alcohol_free,
+    accessible: stated.accessible || model.accessible };
+}
+
 export async function runConcierge(message: string, ctx: { locale: string; city?: string; userId?: string | null; tz?: string }): Promise<ConciergeResult> {
   const steps: { label: string; ok: boolean }[] = [];
   let intent: Intent; let ai = true;
@@ -130,11 +145,7 @@ export async function runConcierge(message: string, ctx: { locale: string; city?
       `You classify requests for OpenPride, a public LGBTQ+ community and events platform. Today is ${today}. ${UNTRUSTED_NOTE}
 Fields: intent (plan|discover_events|find_resources|news|create_event|other), city, date_from, date_to (ISO dates), categories (subset of ${EVENT_CATEGORIES.join(',')}), budget_max (number per person, EUR), group_size, free_only (price: free admission only; \"alcohol-free\" or \"sober\" is alcohol_free, never free_only), family, alcohol_free, keywords, resource_category (one of ${RESOURCE_CATEGORIES.join(',')}). Use null when unknown. Never infer anyone's identity.`,
       wrapUntrusted(message), { maxTokens: 200, userId: ctx.userId });
-    if (!intent.city && ctx.city) intent.city = ctx.city;
-    // Hard constraints stay in code: the model may not turn an event attribute into a price filter or drop a stated one.
-    intent.free_only = mentionsFreePrice(message);
-    if (mentionsAlcoholFree(message)) intent.alcohol_free = true;
-    if (mentionsFamily(message)) intent.family = true;
+    intent = constrainIntent(message, intent, ctx.city);
     steps.push({ label: 'understood_request', ok: true });
   } catch {
     ai = false; intent = parseIntentFallback(message, ctx.city);
@@ -150,13 +161,11 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   let events: any[] = []; let resources: any[] = []; let news: any[] = [];
   if (['plan', 'discover_events', 'other'].includes(intent.intent)) {
     const cats = (intent.categories ?? []).filter((c) => (EVENT_CATEGORIES as readonly string[]).includes(c));
-    const online = hints.attend === 'online';
-    const base = { city: online ? undefined : intent.city ?? undefined, from, to, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
+    const base = { city: intent.city ?? undefined, accessible: intent.accessible, publishedOnly: true, from, to, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
       family: intent.family, alcoholFree: intent.alcohol_free, limit: 6, geoOptional: true, attend: hints.attend ?? undefined,
       startAfter: hints.startAfter ?? undefined, viewerTz: viewer ? tz : undefined };
     const run = (b: typeof base) => (cats.length ? Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...b, category }))).then((r) => r.flat()) : searchEvents(b));
     events = await run(base);
-    if (!events.length && intent.city && !online) events = await searchEvents({ ...base, city: undefined, limit: 4 });
     if (!events.length && hints.attend) {
       // Preview exactly one relaxation; the requested mode stays a hard limit.
       if (base.startAfter) relaxation = { kind: 'any_time', count: (await run({ ...base, startAfter: undefined })).length };
@@ -193,7 +202,8 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
 
   // Explanation: AI may only reference items we retrieved; deterministic fallback otherwise.
   let reply = deterministicReply(ctx.locale, intent, events, resources, news, missing, { hints, viewer, relaxation });
-  if (ai && (events.length || resources.length || news.length)) {
+  // Event claims come from structured evidence. Do not let free-form prose contradict badges or relax filters.
+  if (ai && !events.length && (resources.length || news.length)) {
     try {
       const listing = [
         ...events.map((e) => `EVENT ${e.title} | ${e.category} | ${e.city ?? 'online'} | ${e.starts_at} | ${e.is_free ? 'free' : `from ${e.cost_min ?? '?'} ${e.currency}`}${e.is_demo ? ' | DEMO' : ''}`),
@@ -230,9 +240,20 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
       : t(` a começar depois das ${h.startAfter} (hora local do evento)`, ` que empiezan después de las ${h.startAfter} (hora local del evento)`, ` starting after ${h.startAfter} (event local time)`);
     parts.push(L === 2 ? `Looking for${mode} events${when}.` : t(`A procurar eventos${mode}${when}.`, `Buscando eventos${mode}${when}.`, ''));
   }
+  if (intent.city && ['plan', 'discover_events', 'other'].includes(intent.intent)) {
+    parts.push(t('Cidade', 'Ciudad', 'City') + ' · ' + intent.city + '.');
+  }
   if (events.length === 1) parts.push(t('Encontrei 1 evento que corresponde.', 'Encontré 1 evento que coincide.', 'I found 1 matching event.'));
   else if (events.length) parts.push(t(`Encontrei ${events.length} eventos que correspondem.`, `Encontré ${events.length} eventos que coinciden.`, `I found ${events.length} matching events.`));
   else if (['plan', 'discover_events', 'other'].includes(intent.intent)) parts.push(t('Ainda não há eventos publicados que correspondam a este pedido.', 'Todavía no hay eventos publicados que coincidan con esta solicitud.', 'There are no published events matching this request yet.'));
+  if (events.length) {
+    const facts = [
+      intent.family && events.every(e => e.family_friendly === true) && t('para famílias', 'para familias', 'family-friendly'),
+      intent.alcohol_free && events.every(e => e.alcohol_free === true) && t('sem álcool', 'sin alcohol', 'alcohol-free'),
+      intent.free_only && events.every(e => e.price_status === 'free') && t('entrada livre', 'entrada gratuita', 'free admission'),
+    ].filter(Boolean);
+    if (facts.length) parts.push(t('Dados confirmados', 'Datos confirmados', 'Confirmed details') + ' · ' + facts.join(', ') + '.');
+  }
   if (resources.length) parts.push(t(`Encontrei ${resources.length} recursos verificados.`, `Encontré ${resources.length} recursos verificados.`, `I found ${resources.length} verified resources.`));
   if (news.length) parts.push(t(`Aqui estão ${news.length} notícias recentes com fonte.`, `Aquí tienes ${news.length} noticias recientes con fuente.`, `Here are ${news.length} recent sourced stories.`));
   if (missing.includes('city')) parts.push(t('Em que cidade?', '¿En qué ciudad?', 'Which city?'));

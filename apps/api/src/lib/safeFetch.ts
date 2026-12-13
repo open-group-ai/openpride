@@ -7,21 +7,22 @@ import { isIP } from 'node:net';
 export function isPublicAddress(addr: string): boolean {
   const v = isIP(addr);
   if (v === 4) {
-    const [a, b] = addr.split('.').map(Number);
+    const [a, b, c] = addr.split('.').map(Number);
     if (a === 0 || a === 10 || a === 127 || a >= 224) return false;
     if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT
     if (a === 169 && b === 254) return false;
     if (a === 172 && b >= 16 && b <= 31) return false;
     if (a === 192 && (b === 168 || (b === 0))) return false;
-    if (a === 198 && (b === 18 || b === 19)) return false;
+    if ((a === 192 && b === 88 && c === 99) || (a === 203 && b === 0 && c === 113)) return false;
+    if (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) return false;
     return true;
   }
   if (v === 6) {
-    const s = addr.toLowerCase();
-    if (s === '::' || s === '::1') return false;
-    if (s.startsWith('::ffff:')) return isPublicAddress(s.slice(7));
-    if (/^(fc|fd|fe8|fe9|fea|feb|ff)/.test(s)) return false;
-    return true;
+    // Only global unicast, excluding special assignments, documentation and transition ranges.
+    const [prefix, subnet] = addr.split(':').map(part => parseInt(part || '0', 16));
+    return prefix >= 0x2000 && prefix < 0x4000 && prefix !== 0x2002 &&
+      !(prefix === 0x2001 && (subnet < 0x200 || subnet === 0xdb8)) &&
+      !(prefix === 0x3fff && subnet < 0x1000);
   }
   return false;
 }
@@ -39,7 +40,7 @@ function guardedLookup(hostname: string, options: any, cb: any) {
 }
 
 /** GET a public http(s) URL as text with SSRF protection, size/time limits and validated redirects. */
-export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number; accept?: string; httpsOnly?: boolean; allowUrl?: (url: string) => boolean;
+export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number; accept?: string; httpsOnly?: boolean; allowUrl?: (url: string) => boolean; onBlocked?: () => never;
   /** Bearer credential for an authorized provider API. Sent only to the first URL's host and never across a redirect. */
   bearer?: string } = {}): Promise<{ status: number; contentType: string; body: string; retryAfter?: string | null } | null> {
   const { timeoutMs = 8000, maxBytes = 400_000, maxRedirects = 3 } = opts;
@@ -48,13 +49,13 @@ export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBy
   for (let hop = 0; hop <= maxRedirects; hop++) {
     let u: URL;
     try { u = new URL(current); } catch { return null; }
+    if (opts.allowUrl && !opts.allowUrl(u.toString())) return opts.onBlocked?.() ?? null;
     if (u.protocol !== 'https:' && (opts.httpsOnly || u.protocol !== 'http:')) return null;
     // Policy hook (e.g. the meeting-link policy) re-checked on the first URL and on EVERY redirect target, before the request.
-    if (opts.allowUrl && !opts.allowUrl(u.toString())) return null;
     if (u.username || u.password) return null;
     if (isIP(u.hostname.replace(/^\[|\]$/g, '')) && !isPublicAddress(u.hostname.replace(/^\[|\]$/g, ''))) return null;
     const auth = opts.bearer && hop === 0 && u.host === origin ? { authorization: `Bearer ${opts.bearer}` } : {};
-    const res = await new Promise<{ status: number; location?: string; contentType: string; body: string; retryAfter?: string | null } | null>((resolve) => {
+    const res = await new Promise<{ status: number; location?: string; contentType: string; body: string; retryAfter?: string | null } | null>((resolve, reject) => {
       const req = (u.protocol === 'https:' ? httpsRequest : httpRequest)(u, {
         method: 'GET', lookup: guardedLookup as any, timeout: timeoutMs,
         headers: { 'user-agent': 'OpenPrideBot/1.0 (+https://openpride.run)', accept: opts.accept ?? 'text/html,text/plain;q=0.9,*/*;q=0.1', ...auth },
@@ -69,7 +70,12 @@ export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBy
         r.on('error', () => resolve(null));
       });
       req.on('timeout', () => req.destroy());
-      req.on('error', () => resolve(null));
+      req.on('error', (err: NodeJS.ErrnoException) => {
+        if (err.code === 'EBLOCKED' && opts.onBlocked) {
+          try { opts.onBlocked(); } catch (e) { reject(e); return; }
+        }
+        resolve(null);
+      });
       req.end();
     });
     if (!res) return null;

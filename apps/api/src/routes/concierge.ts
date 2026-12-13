@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { trackServer } from '../lib/analytics.ts';
 import { z } from 'zod';
-import { MEETING_LINK_HINT, conciergeInputSchema, findPrivateAccess, parseSaveLinkIntent, proposedActionSchema, type ProposedAction } from '@openpride/shared';
+import { MEETING_LINK_HINT, conciergeInputSchema, containsUnsafeLink, findPrivateAccess, parseSaveLinkIntent, proposedActionSchema, type ProposedAction } from '@openpride/shared';
 import { one, pool, q } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
@@ -61,6 +61,7 @@ export function conciergeRoutes(app: FastifyInstance) {
         intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: [],
         steps: [{ label: 'meeting_link_refused', ok: false }], error: 'meeting_link', hint: MEETING_LINK_HINT, suggestedWorkflow: null, suggestedInput: null, signedIn: !!uid };
     }
+    if (containsUnsafeLink(p.data.message)) return reply.code(422).send({ error: 'private_url' });
     const link = parseSaveLinkIntent(p.data.message);
     const result: ConciergeResult = link
       ? { reply: [`Posso guardar este link num plano. Abre “Guardar link num plano” para veres o que encontrei e confirmares.`,

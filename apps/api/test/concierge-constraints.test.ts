@@ -5,6 +5,7 @@ const { parseIntentFallback, mentionsFreePrice, mentionsAlcoholFree, mentionsFam
 
 // OP-EVO-2026-12-10-01 §2 / QA-20261209-OP-WEB-002: "Alcohol-free, family-friendly events in Porto" set free_only and returned 0.
 const CASES: [string, { free: boolean; alcohol: boolean; family: boolean; city: string | null }][] = [
+  ['Family-friendly alcohol-free events in Porto', { free: false, alcohol: true, family: true, city: 'Porto' }],
   ['Alcohol-free, family-friendly events in Porto', { free: false, alcohol: true, family: true, city: 'Porto' }],
   ['Free alcohol-free family events in Porto', { free: true, alcohol: true, family: true, city: 'Porto' }],
   ['Eventos sem álcool para famílias no Porto', { free: false, alcohol: true, family: true, city: 'Porto' }],
@@ -35,4 +36,17 @@ test('intent schema accepts nulls the prompt asks for (prod schema_mismatch:free
   assert.ok(r.success);
   assert.equal(r.data!.free_only, undefined); assert.equal(r.data!.keywords, 'family sober'); assert.equal(r.data!.categories, undefined);
   assert.deepEqual(intentSchema.parse({ intent: 'plan', categories: ['party', 'not-a-category'] }).categories?.includes('not-a-category'), false);
+});
+
+test('explicit constraints survive conflicting inference and a different profile city', async () => {
+  const { constrainIntent } = await import('../src/ai/agents.ts');
+  for (const [message, facts] of CASES.slice(0, 6)) {
+    const actual = constrainIntent(message + ' 2027-02-15', { intent: 'discover_events', city: 'Lisboa', free_only: true }, 'Lisboa');
+    assert.equal(actual.city, 'Porto');
+    assert.equal(actual.date_from, '2027-02-15');
+    assert.equal(actual.date_to, actual.date_from);
+    assert.equal(actual.free_only, facts.free);
+    assert.equal(!!actual.family, facts.family);
+    assert.equal(actual.alcohol_free, true);
+  }
 });

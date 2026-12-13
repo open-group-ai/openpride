@@ -6,7 +6,7 @@ import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtDateTime, localInputToIso } from '../lib/format';
 import { CopyButton, Field, SignInPrompt, Spinner } from '../components/ui';
-import { classifyLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
+import { classifyLink, findPrivateAccess, isPublicLink } from '@openpride/shared/src/linkPolicy.ts';
 
 /** Meeting-link policy v1, checked locally before any request: a room link or invitation never leaves the browser. */
 const isMeetingInput = (raw: string) => { const v = raw.trim(); if (/\s/.test(v)) return !!findPrivateAccess(v); const c = classifyLink(v); return c.class === 'ambiguous' || (c.class === 'private_access' && c.reason !== 'credential' && c.reason !== 'userinfo'); };
@@ -35,7 +35,7 @@ export default function CapturePage() {
   useDocumentTitle(t('capture.title'));
   const [sp, setSp] = useSearchParams();
   const nav = useNavigate();
-  const initial = useMemo(() => sharedUrl(sp), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const initial = useMemo(() => (sp.get('via') === 'chrome' && new URLSearchParams(window.location.hash.slice(1)).get('url')) || sharedUrl(sp), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [url, setUrl] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -45,9 +45,9 @@ export default function CapturePage() {
   const auto = useRef(false);
 
   const urlInput = useRef<HTMLInputElement | null>(null);
-  const refuseMeeting = () => { setUrl(''); setCheck(null); setCap(null); setErr(t('errors.meeting_link')); requestAnimationFrame(() => urlInput.current?.focus()); };
+  const refuseLink = (raw: string) => { setUrl(''); setCheck(null); setCap(null); setErr(t(isMeetingInput(raw) ? 'errors.meeting_link' : 'errors.private_url')); requestAnimationFrame(() => urlInput.current?.focus()); };
   const submit = async (raw: string) => {
-    if (isMeetingInput(raw)) return refuseMeeting();
+    if (!isPublicLink(raw)) return refuseLink(raw);
     setBusy(true); setErr(null); setCheck(null); setCap(null);
     try {
       const c = await post<Check>('/captures/check', { url: raw });
@@ -66,13 +66,13 @@ export default function CapturePage() {
     if (!ready || auto.current) return;
     auto.current = true;
     // Keep the shared link out of browser history and later referrers: it lives in page state from here on.
-    if (initial || sp.has('text') || sp.has('title') || sp.has('url')) {
+    if (initial || sp.get('via') === 'chrome' || sp.has('text') || sp.has('title') || sp.has('url')) {
       const next = new URLSearchParams();
       for (const k of ['via', 'id']) { const v = sp.get(k); if (v) next.set(k, v); }
       setSp(next, { replace: true });
     }
     if (existingId && user) get<{ capture: Capture }>(`/captures/${encodeURIComponent(existingId)}`).then((r) => setCap(r.capture)).catch((e) => setErr(errorText(e)));
-    else if (initial && isMeetingInput(initial)) refuseMeeting();
+    else if (initial && !isPublicLink(initial)) refuseLink(initial);
     else if (initial) post<Check>('/captures/check', { url: initial }).then(setCheck).catch((e) => setErr(errorText(e)));
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
