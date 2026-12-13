@@ -37,6 +37,9 @@ test('discovery documents use their own content types, not the SPA shell', { ski
   }
   const md = (await app.inject({ method: 'GET', url: '/AGENTS.md' })).body;
   assert.match(md, /^# Agents – Start here!/);
+  assert.match(md, /plans\.series_search/);
+  assert.match(md, /key_conflict/);
+  assert.doesNotMatch(md, /plans\.series_save/);
   assert.match(md, /city\.search_events/);
   assert.doesNotMatch(md, /plans\.create_private|captures\.inspect|events\.extract_draft/, 'member and fetch/inference tools are not advertised for anonymous use');
   const full = (await app.inject({ method: 'GET', url: '/llms-full.txt' })).body;

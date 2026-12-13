@@ -1,3 +1,4 @@
+import { SeriesPlanner } from '../components/SeriesPlanner';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Accessibility, ArrowLeft, Bell, BellRing, Bookmark, BookmarkCheck, CalendarPlus, Clock, ExternalLink, Globe2, MapPin, Share2, ShieldCheck, Ticket, Users } from 'lucide-react';
@@ -129,7 +130,7 @@ function dateLabel(d: Pick<SeriesDate, 'starts_at' | 'timezone' | 'all_day'>, lo
 }
 
 /** Other eligible dates of a recurring series, plus a private follow toggle. Each date keeps its own event URL. */
-function SeriesPanel({ currentId, s, following, onFollow, cancelled }: { currentId: string; s: SeriesSummary; following: boolean; onFollow: (v: boolean) => void; cancelled: boolean }) {
+function SeriesPanel({ timezone, currentId, s, following, onFollow, cancelled }: { timezone: string; currentId: string; s: SeriesSummary; following: boolean; onFollow: (v: boolean) => void; cancelled: boolean }) {
   const { t, locale, user } = useApp();
   const { run, pending } = useAction();
   const [extra, setExtra] = useState<SeriesDate[]>([]);
@@ -162,6 +163,7 @@ function SeriesPanel({ currentId, s, following, onFollow, cancelled }: { current
         <button type="button" className="btn btn-sm btn-outline self-start" aria-pressed={following} disabled={pending === 'follow'} onClick={toggle}>
           {following ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}{following ? t('event.seriesFollowing') : t('event.seriesFollow')}</button>
         <p className="hint">{t('event.seriesFollowHint')}</p>
+        <SeriesPlanner sourceId={currentId} timezone={timezone} />
       </> : null}
     </section>
   );
@@ -281,7 +283,7 @@ export default function EventDetail() {
             <p className="text-sub">{t('event.safetyHint')} <Link to="/safety" className="link">{t('footer.safety')}</Link></p>
           </div>
           {e.status === 'published' && <AttendOptions eventId={e.id} startsAt={e.starts_at} eventTz={e.timezone} format={e.format ?? 'unknown'} options={e.attendance_options ?? []} withdrawn={e.withdrawn_options ?? []} />}
-          {d.series && <SeriesPanel key={e.id + (user?.id ?? '')} currentId={e.id} s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
+          {d.series && <SeriesPanel timezone={e.timezone} key={e.id + (user?.id ?? '')} currentId={e.id} s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
           <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />
         </aside>
       </div>

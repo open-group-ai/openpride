@@ -1,5 +1,5 @@
 import { PRACTICAL_FIELDS, PRACTICAL_STATUSES, summarizePractical, type PracticalFactRow, type PracticalStatus, type PracticalSummary } from '@openpride/shared';
-import { pool, q } from '../db.ts';
+import { pool, q, type Q } from '../db.ts';
 
 /* OP-EVO-2026-12-09-01 §3: practical "Before you go" evidence, loaded in one batch per request. */
 
@@ -19,14 +19,14 @@ export async function practicalEnabled(): Promise<boolean> {
 type EventLike = { id: string; accessibility?: string[] | null; last_verified_at?: string | Date | null; source_url?: string | null; ticket_url?: string | null; org_slug?: string | null; org_name?: string | null };
 
 /** Practical summaries keyed by event id. Venue evidence comes from the linked place only (never matched by name). */
-export async function practicalFor(events: EventLike[], now = new Date()): Promise<Map<string, PracticalSummary>> {
+export async function practicalFor(events: EventLike[], now = new Date(), client: Q = pool): Promise<Map<string, PracticalSummary>> {
   const out = new Map<string, PracticalSummary>();
   if (!events.length) return out;
   const ids = events.map((e) => e.id);
   const facts = await q<PracticalFactRow & { event_id: string }>(`SELECT id, event_id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state
-    FROM event_practical_facts WHERE event_id = ANY($1::uuid[])`, [ids]);
+    FROM event_practical_facts WHERE event_id = ANY($1::uuid[])`, [ids], client);
   const venues = await q<{ id: string; accessibility: Record<string, any> }>(`SELECT e.id, p.accessibility FROM events e JOIN places p ON p.id = e.place_id
-    WHERE e.id = ANY($1::uuid[]) AND p.status = 'active'`, [ids]);
+    WHERE e.id = ANY($1::uuid[]) AND p.status = 'active'`, [ids], client);
   const byEvent = new Map<string, PracticalFactRow[]>();
   for (const f of facts) { const l = byEvent.get(f.event_id); if (l) l.push(f); else byEvent.set(f.event_id, [f]); }
   const venueOf = new Map(venues.map((v) => [v.id, v.accessibility]));

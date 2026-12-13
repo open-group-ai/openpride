@@ -1,3 +1,5 @@
+import { seriesSearchSchema, workflowInputSchemas } from '@openpride/shared';
+import { seriesChoices } from '../lib/seriesChoices.ts';
 import { z } from 'zod';
 import { EVENT_CATEGORIES, RESOURCE_CATEGORIES, publicUrl, type CapabilityStatus } from '@openpride/shared';
 import { config, isProd } from '../config.ts';
@@ -266,6 +268,54 @@ const inspectCapture = defineTool({
   },
 });
 
+const searchSeriesDates = defineTool({
+  name: 'plans.series_search', description: 'Find up to three other dates that fit your own plan in the series timezone. Use explicit dates and consented criteria only.',
+  provider: 'openpride', scope: 'member:read', capability: null, write: false, requiresConfirmation: false, timeoutMs: 5000, maxAttempts: 2,
+  input: seriesSearchSchema,
+  output: z.object({ narrow:z.boolean(), choices:z.array(z.object({
+    selection:workflowInputSchemas.series_date, startsAt:z.string(), endsAt:z.string().nullable(), slug:z.string(),
+    revision:z.number(), planRevision:z.number(), source:z.string(), verifiedAt:z.string().nullable(),
+    buffer:z.number(), reason:z.literal('fits_plan'), prices:z.array(z.object({
+      mode:z.string().nullable(),status:z.string(),currency:z.string().nullable(),min:z.number().nullable(),max:z.number().nullable(),
+    })),
+  })) }),
+  run: async (ctx,i) => {
+    const result = await seriesChoices(ctx.client,ctx.userId,i);
+    if (!result) throw new ToolError('unavailable', false);
+    return result;
+  },
+});
+
+const checkSeriesDate = defineTool({
+  name: 'plans.series_check', description: 'Recheck one selection from POST /api/v1/concierge/series-dates against your plan.',
+  provider: 'openpride', scope: 'member:read', capability: null, write: false, requiresConfirmation: false, timeoutMs: 5000, maxAttempts: 2,
+  input: workflowInputSchemas.series_date,
+  output: z.object({ startsAt:z.string(), revision:z.number(), planRevision:z.number() }).nullable(),
+  run: async (ctx, i) => (await seriesChoices(ctx.client, ctx.userId, i))?.choices[0] ?? null,
+});
+
+const saveSeriesDate = defineTool({
+  name: 'plans.series_save', description: 'Save this exact date to your own plan. No reservation or RSVP.',
+  provider: 'openpride', scope: 'plan:write', capability: null, write: true, requiresConfirmation: true, timeoutMs: 8000, maxAttempts: 1,
+  input: workflowInputSchemas.series_date,
+  output: z.object({ planId:uuid, itemId:uuid, eventId:uuid, url:z.string(), status:z.literal('saved') }),
+  run: async (ctx, i) => {
+    const selected = (await seriesChoices(ctx.client, ctx.userId, i, true))?.choices[0];
+    if (!selected) throw new ToolError('proposal_stale', false);
+    const itemId = await addPlanItem(i.planId, ctx.userId, { kind:'event', refId:i.eventId }, ctx.client);
+    // Serialize cancellation against the final commit. Rejecting here also rolls back the item.
+    const active = await one(`SELECT 1 FROM agent_runs WHERE id=$1 AND user_id=$2 AND state='executing'
+      AND cancel_requested_at IS NULL AND confirm_expires_at>clock_timestamp() FOR UPDATE`, [ctx.runId,ctx.userId], ctx.client);
+    if (!active) throw new ToolError('confirmation_inactive', false);
+    return { planId:i.planId, itemId, eventId:i.eventId, status:'saved' as const, url:`${config.publicUrl}/me/plans/${i.planId}#item-${itemId}` };
+  },
+  verify: async (ctx, i, o) => {
+    const item = await one(`SELECT 1 FROM plan_items i JOIN plans p ON p.id=i.plan_id
+      WHERE p.owner_id=$1 AND p.id=$2 AND i.id=$3 AND i.kind='event' AND i.ref_id=$4`, [ctx.userId,i.planId,o.itemId,i.eventId],ctx.client);
+    return { ok:!!item, evidence:{ itemId:o.itemId, saved:!!item } };
+  },
+});
+
 /** Decision round summary for a participant. Aggregates only: the privacy threshold applies, and the viewer's own answers
  *  and requirements are left out so they are never persisted in workflow step records. */
 const decisionSummary = defineTool({
@@ -421,7 +471,7 @@ export class ToolError extends Error {
   constructor(code: string, retryable = true) { super(code); this.code = code; this.retryable = retryable; }
 }
 
-export const TOOLS = [resolveCity, searchCityEvents, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability, inspectCapture, decisionSummary,
+export const TOOLS = [resolveCity, searchCityEvents, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability, inspectCapture, decisionSummary, searchSeriesDates, checkSeriesDate, saveSeriesDate,
   createPrivatePlan, createInvite, saveEventDraft, saveLinkToPlan, decisionConfirm, publishCampaign] as const;
 export const TOOL_REGISTRY: Record<string, ToolDef<any, any>> = Object.fromEntries(TOOLS.map((t) => [t.name, t as ToolDef<any, any>]));
 export const getTool = (name: string) => TOOL_REGISTRY[name] ?? null;
