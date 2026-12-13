@@ -1,16 +1,132 @@
 # OpenPride — Autonomous product evolution, trusted discovery and cross-platform delivery
 
 STATUS: active
-OWNER: codex-01a26d4b-native-0404
-UPDATED: 2026-12-13T04:03:57Z
-DONE: Production 9dfc21921e49 verified against CI outputs, backup, 34 migrations and readiness. Shipped capture and consent fixes, constrained discovery, private plan receipts, alerts, Metro and AI counters. Native changes reached main. Android bundle 0.1.0 (2) signed. Shared Chrome module and docs updated.
-NEXT: Finish cross-client proposal and alert parity, organizer review, accessible layouts, demo provisioning and sandbox billing. Preserve free access.
-BLOCKER: Apple review owner needs the live thread and physical recording. Play needs its Console record and signing certificate. Shared extension publication, organizer grants, Lisbon steward, partner contracts and safe development routing remain outstanding.
-REF: https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36 https://github.com/open-group-ai/index-openpride/pull/5 https://github.com/open-group-ai/docs-openpride/pull/4
+OWNER: codex-01a26d4b-ab0d-71e0-8c44-e2e76a652b46-0505
+UPDATED: 2026-12-13T08:30:40Z
+DONE: Production 8028da643509 verified against CI artifacts, backup, readiness and 34 migrations. Delivered private search alerts, organizer publication review, group privacy and isolated demo roles. Native changes reached main. Android 0.1.0 (3) signed. Eight development logins staged. Docs updated.
+NEXT: Continue accessible client parity, licensed demo population and sandbox entitlement handling. Preserve free discovery and safety.
+BLOCKER: Apple review owner needs the live thread and physical recording. Play needs Console setup and signing certificate. Shared extension release, organizer grants, Lisbon steward, partner contracts, safe development routing and scoped billing credentials remain outstanding.
+REF: https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36 https://github.com/open-group-ai/index-openpride/pull/5 https://github.com/open-group-ai/docs-openpride/pull/4 https://github.com/open-group-ai/openpride/pull/225 https://github.com/open-group-ai/openpride/pull/227 https://github.com/open-group-ai/openpride/pull/229 https://github.com/open-group-ai/openpride-ios/pull/22 https://github.com/open-group-ai/openpride-android/pull/17 https://github.com/open-group-ai/docs-openpride/pull/5 https://github.com/open-group-ai/docs-dev-openpride/pull/13 https://github.com/open-group-ai/index-openpride/pull/6
 
 ## Current delivery brief — 2026-12-13
 
 **Task identity: OP-EVO-2026-12-10-01. Reuse this permanent task.** This brief refreshes its remaining priorities and acceptance criteria for the requested autonomous product evolution. Preserve the original requirements and evidence below; do not create another umbrella task or repeat already delivered functionality. The current default-branch handoff is the starting point. Read related transcripts only if it does not answer a concrete implementation question.
+
+
+### Full queue and fresh review supplement — 2026-12-13
+
+**Review recorded 2026-12-13T08:30:40Z.** Reuse this permanent main task and preserve its implementation owner. This requirements refresh retains the owner's DONE/NEXT/BLOCKER checkpoint and all earlier requirements. It does not release the active lease or authorize a second concurrent implementation. The default branch was confirmed as **develop**. All 68 directory entries were reviewed: one index and 67 task files, comprising **61 pending, 5 active and 1 completed**; therefore **66 unfinished task files** are in scope. The directory was reread before publication with no membership or blob changes.
+
+#### Mandatory same-run execution and completion
+
+Deliver this main task **and every pending OpenPride task under the app repository's default-branch `prompts/tasks/` in the same execution run**. Include unfinished active or blocked work when its ownership and dependencies permit. The inventory below is a discovery snapshot, never a frozen scope limit.
+
+1. Refresh the repository metadata, complete flat task listing, task headers, relevant open Issues/feature requests and PRs at run start. Preserve existing completed work. Read the selected task's full requirements and latest handoff; read a transcript only to resolve a concrete unanswered implementation question.
+2. Order the queue by dependencies, severity and user value. Reconcile production/release foundations and confirmed P0/P1 privacy, content, link and intent defects first; then usable real event supply, organizer connections and private planning; then native/shared-extension delivery and remaining accessibility, UX and commercial work. Source fixes already delivered require evidence reconciliation, not automatic reimplementation. Begin independent prerequisites when a provider or store gate blocks the current task.
+3. Claim, implement, verify through permitted checks, and update **one task at a time in its own permanent GitHub file**. Claim ready unowned work with the current SHA and a unique session owner, then read back ownership. Four older tasks below have `OWNER: legacy-unconfirmed`; the main task has an explicit active owner. Confirm prior execution stopped before takeover. An old timestamp or an unassigned PR does not establish that fact. Preserve live work and continue independent ready tasks.
+4. Keep the original acceptance criteria, source IDs and references in each task. Where one fix satisfies several tasks, finish the selected task and reconcile the other files sequentially against the same concrete evidence. An umbrella checklist, PR merge, or implemented source alone cannot close every child task.
+5. For a blocked task, record the exact unmet prerequisite, current evidence, recovery attempted, responsible dependency, retry trigger and next action in that task; release its claim as the lifecycle requires, and immediately continue the next independent task. Provider grants, Apple review, Play setup, shared-extension publication or a future measurement window must not stop independent implementation.
+6. Before closing the run, re-enumerate the **entire current queue**, including tasks added while working, reread remaining requirements at source, and complete every actionable task. Reconcile final ownership and per-task delivery evidence. The overall goal can be blocked only when every unfinished requirement depends on a specific external change and the canonical external-blocker conditions are satisfied. Never mark waiting review/device/provider evidence as passed.
+7. Use current canonical implementation checks and release gates: focused incremental checks and required self-hosted CI/external gates, with no agent QA, delegated QA, smoke-test sessions, walkthroughs or full builds/test suites. Preserve authorized release sequencing and production data. Keep 50–100-word execution checkpoints; replace DONE/NEXT/BLOCKER instead of growing another execution log.
+
+**Run acceptance:** all current actionable tasks have their own verified delivery and updated state; each remaining dependency is recorded in its own task with a precise retry condition; no task disappears from scope because it is old, overlaps the main task, or belongs to another client. Verify the final queue from GitHub after the last write.
+
+#### Current evidence that supersedes older preparation snapshots
+
+- **Issues and ongoing changes.** No open ordinary GitHub Issues or feature-request Issues were returned across [openpride](https://github.com/open-group-ai/openpride/issues), [index-openpride](https://github.com/open-group-ai/index-openpride/issues), [openpride-ios](https://github.com/open-group-ai/openpride-ios/issues), [openpride-android](https://github.com/open-group-ai/openpride-android/issues), [openpride-chrome-extension](https://github.com/open-group-ai/openpride-chrome-extension/issues), [docs-openpride](https://github.com/open-group-ai/docs-openpride/issues) and [docs-dev-openpride](https://github.com/open-group-ai/docs-dev-openpride/issues). Existing finding IDs remain the source issue identifiers. [Web release PR #234](https://github.com/open-group-ai/openpride/pull/234) and [Android PR #18](https://github.com/open-group-ai/openpride-android/pull/18) were open at review; reconcile their exact state and candidate artifacts before duplicating work. [Store-promotion PR #27](https://github.com/open-group-ai/openpride/pull/27) remains draft and conditional on a real public listing. These are PRs, not ordinary Issues.
+- **Production metadata.** Read-only Remote Desktop Commander inspection through Mac48 and strict pinned SSH authenticated as ubuntu on prod-n-r. The API and worker systemd units were active; `/srv/openpride/prod/current` resolved to `/srv/openpride/prod/releases/20261213050029-8028da643509`, with revision `8028da643509` and build timestamp `2026-12-13T05:00:29Z`. The production listener was 127.0.0.1:29901 and disk usage 10%. This establishes host/release metadata, not new functional or device acceptance. The [release record](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md) contains the owner's artifact, backup, migration and required-gate evidence.
+- **Development and release repair.** The live nginx configuration still routes dev.openpride.run to 127.0.0.1:29911, but no matching listener, development unit or development directory was observed. Reconcile the route with authorized isolated non-adult development infrastructure before claiming development delivery. Keep development off the production-only fleet. Inspect [deployment helper](https://github.com/open-group-ai/openpride/blob/develop/deploy/deploy.sh), [CI](https://github.com/open-group-ai/openpride/blob/develop/.github/workflows/ci.yml), [nginx documentation](https://github.com/open-group-ai/openpride/blob/develop/deploy/nginx/README.md) and [app instructions](https://github.com/open-group-ai/openpride/blob/develop/AGENTS.md): the helper still defaults to the old ogp host, performs a full rebuild and unconditional seed, and removes releases; CI seals release artifacts only when both API and web changed. Acceptance is exact artifact promotion for API-only, web-only and combined changes, verified compatible unchanged artifacts, correct host routing, guarded migrations, preserved live data/backups/rollback and current flat-task instructions. Correct or retire obsolete paths so they cannot bypass those gates. Reconcile the observed active [legacy QA timer](https://github.com/open-group-ai/openpride/blob/develop/deploy/systemd/openpride-qa.timer) with the current no-agent-QA policy without treating it as a required gate.
+- **Product and connector baseline.** The December 13 [engineering release record](https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md) reports zero qualifying upcoming Lisbon events, represented categories, accountable stewards and reviewed enabled sources. Recheck that dated aggregate; seventeen resources and development fixtures do not meet the existing launch gate. Private alerts, source-bound confirmations, organizer review, member-read MCP and shared-extension capture already have delivery evidence. Calendar/Eventbrite adapters exist but need specific organizer grants; OpenParty discovery and OpenMedia health do not prove writes/account-linking contracts. Advance authentic supply and useful source maintenance instead of duplicating those implementations.
+- **Native and store baseline.** The release record distinguishes newer iOS main from the older rejected review binary and signed Android versionCode 3 from Play distribution; Android PR #18 proposes versionCode 4. Read each store's current state and exact artifact before acting. Reassess access through authorized recovery paths, including the current simulator fallback rule when applicable; honor an actual provider-specific evidence requirement if it remains in the live thread. Mac128 was listed offline, while Mac48 was reachable; device access alone does not authorize a different build runner. Chrome delivery remains in the [single shared extension](https://github.com/open-group-ai/open-group-ai-chrome-extension), with no individual OpenPride listing.
+
+#### Product-task inventory and ownership
+
+The main task coordinates the run. Execute the underlying task requirements in the dependency order above, honoring the current owner of each file.
+
+| Task | Reviewed status | Reviewed owner |
+| --- | --- | --- |
+| [2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md) | pending | none |
+| [2026-12-05-openpride-city-graph-and-privacy-first-evolution](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md) | pending | none |
+| [2026-12-06-openpride-autonomous-product-evolution](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-06-openpride-autonomous-product-evolution.md) | active | legacy-unconfirmed |
+| [2026-12-06-openpride-trusted-local-planning-and-partner-connectors](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-06-openpride-trusted-local-planning-and-partner-connectors.md) | active | legacy-unconfirmed |
+| [2026-12-07-openpride-app-review-and-private-group-planning](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-07-openpride-app-review-and-private-group-planning.md) | active | legacy-unconfirmed |
+| [2026-12-07-openpride-cross-platform-discovery-android-chrome](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-07-openpride-cross-platform-discovery-android-chrome.md) | pending | none |
+| [2026-12-08-openpride-day-of-companion-offline-transit](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-08-openpride-day-of-companion-offline-transit.md) | pending | none |
+| [2026-12-09-openpride-guideline-2-1-and-accessible-discovery](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-09-openpride-guideline-2-1-and-accessible-discovery.md) | pending | none |
+| [2026-12-09-openpride-online-and-hybrid-event-access](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-09-openpride-online-and-hybrid-event-access.md) | active | legacy-unconfirmed |
+| [2026-12-09-openpride-recurring-events-and-private-series-follows](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-09-openpride-recurring-events-and-private-series-follows.md) | pending | none |
+| [2026-12-10-openpride-ios-review-resubmission-and-local-discovery](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-10-openpride-ios-review-resubmission-and-local-discovery.md) | active | codex-01a26d4b-ab0d-71e0-8c44-e2e76a652b46-0505 |
+
+The following 55 finding/report task files were pending. Their original IDs and detailed acceptance evidence remain authoritative in each file and its referenced source. This grouping is an initial dispatch aid; verified severity and dependency changes take precedence.
+
+#### Current report and shared source, privacy and intent correctness
+
+- [qa-20261209-op-and-003](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-and-003.md) — pending.
+- [qa-20261209-op-ext-002](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ext-002.md) — pending.
+- [qa-20261209-op-ios-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ios-001.md) — pending.
+- [qa-20261209-op-ios-002](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ios-002.md) — pending.
+- [qa-20261209-op-ios-003](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ios-003.md) — pending.
+- [qa-20261209-op-lp-006](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-lp-006.md) — pending.
+- [qa-20261209-op-web-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-001.md) — pending.
+- [qa-20261209-op-web-002](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-002.md) — pending.
+- [qa-20261209-op-web-003](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-003.md) — pending.
+- [qa-20261209-op-web-004](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-004.md) — pending.
+- [qa-openpride-2026-12-13](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md) — pending.
+- [qa-openpride-and-20261211-02](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-and-20261211-02.md) — pending.
+- [qa-openpride-ext-20261211-01](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-ext-20261211-01.md) — pending.
+
+#### Product supply, integrations and continuity
+
+- [qa-op-evo-005](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-evo-005.md) — pending.
+- [qa-op-evo-008](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-evo-008.md) — pending.
+- [qa-op-evo-019](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-evo-019.md) — pending.
+- [qa-op-evo-2026-12-08-01](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-evo-2026-12-08-01.md) — pending.
+- [qa-op-evo-2026-12-09-01](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-evo-2026-12-09-01.md) — pending.
+- [qa-op-evo-2026-12-09-02](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-evo-2026-12-09-02.md) — pending.
+- [qa-op-lp-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-lp-001.md) — pending.
+- [qa-op-web-004](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-web-004.md) — pending.
+- [qa-op-web-016](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-web-016.md) — pending.
+
+#### iOS, Android and shared extension delivery
+
+- [qa-20261209-op-and-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-and-001.md) — pending.
+- [qa-20261209-op-and-002](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-and-002.md) — pending.
+- [qa-20261209-op-and-004](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-and-004.md) — pending.
+- [qa-20261209-op-and-005](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-and-005.md) — pending.
+- [qa-20261209-op-ext-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ext-001.md) — pending.
+- [qa-20261209-op-ext-003](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ext-003.md) — pending.
+- [qa-20261209-op-ext-004](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ext-004.md) — pending.
+- [qa-20261209-op-ios-004](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-ios-004.md) — pending.
+- [qa-20261210-op-ios-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-ios-001.md) — pending.
+- [qa-op-ios-005](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-ios-005.md) — pending.
+- [qa-op-ios-017](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-op-ios-017.md) — pending.
+- [qa-openpride-and-20261211-01](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-and-20261211-01.md) — pending.
+- [qa-openpride-ios-20261211-01](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-ios-20261211-01.md) — pending.
+- [qa-openpride-ios-20261211-02](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-ios-20261211-02.md) — pending.
+- [qa-openpride-ios-20261211-03](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-ios-20261211-03.md) — pending.
+- [qa-openpride-ios-20261211-04](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-ios-20261211-04.md) — pending.
+
+#### Landing, web and remaining experience
+
+- [qa-20261209-op-lp-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-lp-001.md) — pending.
+- [qa-20261209-op-lp-002](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-lp-002.md) — pending.
+- [qa-20261209-op-lp-003](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-lp-003.md) — pending.
+- [qa-20261209-op-web-006](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-006.md) — pending.
+- [qa-20261209-op-web-007](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-007.md) — pending.
+- [qa-20261209-op-web-009](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-009.md) — pending.
+- [qa-20261209-op-web-010](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-010.md) — pending.
+- [qa-20261210-op-lp-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-lp-001.md) — pending.
+- [qa-20261210-op-lp-002](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-lp-002.md) — pending.
+- [qa-20261210-op-lp-003](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-lp-003.md) — pending.
+- [qa-20261210-op-web-001](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-web-001.md) — pending.
+- [qa-20261210-op-web-002](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-web-002.md) — pending.
+- [qa-20261210-op-web-003](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-web-003.md) — pending.
+- [qa-20261210-op-web-004](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-web-004.md) — pending.
+- [qa-20261210-op-web-005](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261210-op-web-005.md) — pending.
+- [qa-openpride-lp-20261211-01](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-lp-20261211-01.md) — pending.
+- [qa-openpride-lp-20261211-02](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-lp-20261211-02.md) — pending.
+
+The sole completed file, [QA-20261209-OP-WEB-008](https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-20261209-op-web-008.md), stays completed unless new evidence establishes a regression. Refresh counts and states at execution time.
 
 ### Authority, scope and current baseline
 

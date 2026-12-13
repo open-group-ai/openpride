@@ -1,3 +1,4 @@
+import { listingFacts } from '@openpride/shared/src/listingFacts.ts';
 import { isProd } from '../config.ts';
 import { q } from '../db.ts';
 import { attendWhere, deriveFormat, optionsFor } from './attendance.ts';
@@ -33,7 +34,7 @@ export const PUBLIC_EVENT_COLS = `e.id, e.revision, e.slug, e.title, e.summary, 
 
 /** Same WHERE clause powers list and map views so results stay consistent. */
 export function eventWhere(f: EventFilters, params: unknown[]) {
-  const w = [`e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
+  const w = [`e.stale_hidden_at IS NULL`, `e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
   if (isProd) w.push('e.is_demo = false');
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
   if (f.publishedOnly) w.push("e.status = 'published'");
@@ -41,9 +42,17 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
   if (f.orgId) w.push(`e.org_id = ${p(f.orgId)}::uuid`);
   if (f.q) w.push(`(op_fold(e.title) LIKE op_fold(${p(`%${f.q}%`)}) OR op_fold(e.summary) LIKE op_fold($${params.length}) OR op_fold(e.city) LIKE op_fold($${params.length}))`);
-  if (f.city) w.push(f.alsoOnline
-    ? `(lower(e.city) = lower(${p(f.city)}) OR EXISTS (SELECT 1 FROM event_attendance_options ao WHERE ao.event_id = e.id AND ao.mode = 'online' AND ao.status <> 'cancelled'))`
-    : `lower(e.city) = lower(${p(f.city)})`);
+  // An explicit online expansion adds only the online way to attend outside the chosen city.
+  // Apply the same price, language and access requirements to that option, even for a hybrid listing.
+  const localCriteria = f.attend || f.free || f.maxCost != null || f.accessible || f.language
+    ? attendWhere(f.attend ?? 'any', f, p) : 'true';
+  if (f.city) {
+    const city = 'lower(' + p(f.city) + ')';
+    const here = `lower(e.city) = ${city}`;
+    w.push(f.alsoOnline
+      ? `((${here} AND ${localCriteria}) OR (lower(e.city) IS DISTINCT FROM ${city} AND ${attendWhere(f.attend === 'hybrid' ? 'hybrid' : 'online', f, p)}))`
+      : `(${here} AND ${localCriteria})`);
+  } else w.push(localCriteria);
   if (f.category) w.push(`e.category = ${p(f.category)}`);
   if (f.calendar) {
     const zone = f.viewerTz ? p(f.viewerTz) : 'e.timezone';
@@ -58,17 +67,9 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
     if (f.startAfter) w.push(`${local} >= ${p(f.startAfter)}::time`);
     if (f.startBefore) w.push(`${local} <= ${p(f.startBefore)}::time`);
   }
-  // §2 P1: only affirmative evidence is free; an unknown price never satisfies a free or budget filter.
-  if (f.attend) w.push(attendWhere(f.attend, f, p));
-  else {
-    if (f.free) w.push(`e.price_status = 'free'`);
-    if (f.maxCost != null) w.push(`(e.price_status = 'free' OR (e.price_status = 'paid' AND e.cost_min IS NOT NULL AND e.cost_min <= ${p(f.maxCost)}))`);
-    if (f.accessible) w.push(`array_length(e.accessibility, 1) > 0`);
-  }
   if (f.alcoholFree) w.push('e.alcohol_free = true');
   if (f.family) w.push('e.family_friendly = true');
   if (f.age) w.push(`e.age_suitability = ${p(f.age)}`);
-  if (f.language && !f.attend) w.push(`${p(f.language)} = ANY(e.languages)`);
   if (f.bbox) {
     const [minLng, minLat, maxLng, maxLat] = f.bbox;
     w.push(`e.lng BETWEEN ${p(minLng)} AND ${p(maxLng)} AND e.lat BETWEEN ${p(minLat)} AND ${p(maxLat)}`);
@@ -83,9 +84,14 @@ export async function searchEvents(f: EventFilters) {
   const rows = await q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id
             WHERE ${where} ORDER BY e.starts_at ASC, e.id ASC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   // Every listing carries its derived format and public option facts, so list, map, Compare and Concierge agree.
-  const opts = await optionsFor(rows.map((r: any) => r.id)).catch(() => new Map());
+  const opts = await optionsFor(rows.map((r: any) => r.id));
   const here = f.alsoOnline && f.city ? f.city.toLowerCase() : null;
-  return rows.map((r: any) => { const o = opts.get(r.id) ?? []; return { ...r, format: deriveFormat(o, r.venue_name), attendance_options: o, ...(here ? { remote: (r.city ?? '').toLowerCase() !== here } : {}) }; });
+  return rows.flatMap((r: any) => {
+    const options = opts.get(r.id) ?? [];
+    const result = listingFacts({ ...r, format: deriveFormat(options, r.venue_name), attendance_options: options,
+      ...(here ? { remote: (r.city ?? '').toLowerCase() !== here } : {}) }, f);
+    return result ? [result] : [];
+  });
 }
 
 export async function searchResources(opts: { q?: string; category?: string; geography?: string; limit?: number }) {

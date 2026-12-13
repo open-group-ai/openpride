@@ -1,8 +1,8 @@
 # QA Report: openpride.run (2026-12-13)
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-13T03:55:15Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T08:34:20Z
 DONE: The original 13 December report and all twelve findings remain below. Source fixes reached production web/API 9dfc21921e49, native main branches and shared Chrome develop. Release receipts, targeted checks and remaining evidence are separated below.
 NEXT: Retain device, accessibility, development-route and store acceptance. Follow OP-EVO-2026-12-10-01 for provider grants, local inventory and distribution.
 BLOCKER: Apple needs the current thread and physical evidence. Play needs the Console record and distribution certificate. Chrome needs the shared publisher.

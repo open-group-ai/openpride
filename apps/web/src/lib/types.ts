@@ -10,9 +10,15 @@ export type Me = {
   unreadNotifications: number;
 };
 
-import type { AttendOption } from '../components/AttendOptions';
+export type AttendOption = {
+  mode: 'in_person' | 'online'; registration: 'required' | 'optional' | 'walk_in' | 'unknown'; action_url: string | null;
+  cutoff_at: string | null; cutoff_tz: string | null; status: 'scheduled' | 'cancelled' | 'full' | 'closed';
+  price_status: 'free' | 'paid' | 'unknown'; cost_min: number | null; currency: string | null; language: string | null; accessibility: string[]; access_note: string | null;
+};
+
 export type EventItem = {
   /** Ways to attend (§3): derived format and the public option facts. */
+  matched_mode?: 'online' | 'in_person';
   format?: 'unknown' | 'in_person' | 'online' | 'hybrid'; attendance_options?: AttendOption[]; remote?: boolean; withdrawn_options?: { mode: 'in_person' | 'online'; withdrawn_at: string }[];
   id: string; slug: string; title: string; summary: string; category: string; starts_at: string; ends_at: string | null; timezone: string;
   venue_name: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null; status: string; visibility: string;

@@ -27,9 +27,9 @@ function ScopeList({ s }: { s: Scope }) {
 
 /**
  * §3.2 "Get a private alert for this search" on Discover. Only coarse, structured filters are offered for saving; the
- * search words and personal filters stay in the URL on this device. Nothing is saved until the member confirms.
+ * search words and personal filters stay in memory on this device. Nothing is saved until the member confirms.
  */
-export function WatchSearch({ sp }: { sp: URLSearchParams }) {
+export function WatchSearch({ sp, primary = false }: { sp: URLSearchParams; primary?: boolean }) {
   const { t, user, locale } = useApp();
   const { pending, run } = useAction();
   const [open, setOpen] = useState(false);
@@ -45,7 +45,7 @@ export function WatchSearch({ sp }: { sp: URLSearchParams }) {
   const free = sp.get('free') === 'true' && maxCost == null;
   const scope: Scope = { city, windowDays, category: sp.get('category'), attend, free, maxCost };
   if (!user) {
-    return <p className="mt-4 text-[14px]"><Link className="link" to={`/signin?next=${encodeURIComponent(`/discover?${sp}`)}`}><Bell size={14} className="inline mr-1" aria-hidden />{t('watch.guestCta')}</Link></p>;
+    return <p className="mt-4 text-[14px]"><Link className={primary ? 'btn btn-primary btn-sm' : 'link'} to={`/signin?next=${encodeURIComponent(`/discover?${sp}`)}`}><Bell size={14} className="inline mr-1" aria-hidden />{t('watch.guestCta')}</Link></p>;
   }
   if (saved) return (
     <div className="mt-4 notice text-[14px] flex flex-wrap gap-2 items-center">
@@ -67,7 +67,7 @@ export function WatchSearch({ sp }: { sp: URLSearchParams }) {
     const r = await run('watch', () => post<{ search: Saved }>('/me/saved-searches', payload, { 'Idempotency-Key': key }));
     if (r) setSaved(r.search);
   }
-  if (!open) return <div className="mt-4"><button type="button" className="btn btn-outline btn-sm" data-testid="watch-open" onClick={() => setOpen(true)}><Bell size={16} aria-hidden />{t('watch.cta')}</button></div>;
+  if (!open) return <div className="mt-4"><button type="button" className={primary ? 'btn btn-primary btn-sm' : 'btn btn-outline btn-sm'} data-testid="watch-open" onClick={() => setOpen(true)}><Bell size={16} aria-hidden />{t('watch.cta')}</button></div>;
   return (
     <section className="mt-4 card p-4" aria-labelledby={heading} data-testid="watch-form">
       <h2 id={heading} className="font-bold text-[15px] mb-2">{t('watch.title')}</h2>
@@ -153,7 +153,7 @@ export function SavedSearches() {
   if (selected && !list.some(s => s.id === selected)) return <p role="status">{t('watch.changed')} <button className="link" onClick={() => select(null)}>{t('common.close')}</button></p>;
   if (!list.length) return null;
   const update = async (s: Saved, body: Record<string, unknown>, key: string) => {
-    const r = await run(`${key}:${s.id}`, () => patch<{ search: Saved }>(`/me/saved-searches/${s.id}`, body));
+    const r = await run(`${key}:${s.id}`, () => patch<{ search: Saved }>(`/me/saved-searches/${s.id}`, { ...body, revision: s.revision }));
     if (!r) { q.reload(); return; }
     edit(null);
     q.setData((d) => d && ({ searches: d.searches.map((x) => (x.id === s.id ? r.search : x)) }));
@@ -177,14 +177,14 @@ export function SavedSearches() {
                 onClick={() => { edit(null); select(selected === s.id ? null : s.id); }}>{selected === s.id ? t('common.close') : t('watch.open')}</button>}
               <button type="button" className="btn btn-sm btn-ghost" aria-expanded={editing === s.id}
                 onClick={() => { select(null); edit(editing === s.id ? null : s.id); }}>{t('common.edit')}</button>
-              <button type="button" className="btn btn-sm btn-ghost" aria-pressed={s.status === 'paused'} disabled={!!pending}
-                onClick={() => update(s, { paused: s.status !== 'paused' }, 'p')}>{s.status === 'paused' ? t('watch.resume') : t('watch.pause')}</button>
+              {s.status !== 'expired' && s.status !== 'silent' && <button type="button" className="btn btn-sm btn-ghost" aria-pressed={s.status === 'paused'} disabled={!!pending}
+                onClick={() => update(s, { paused: s.status !== 'paused' }, 'p')}>{s.status === 'paused' ? t('watch.resume') : t('watch.pause')}</button>}
               <button type="button" className="btn btn-sm btn-ghost" disabled={!!pending} onClick={() => update(s, { expiresInDays: 90 }, 'e')}>{t('watch.extend')}</button>
               <button type="button" className="btn btn-sm btn-ghost text-sub" disabled={!!pending} onClick={() => remove(s)}>{t('watch.delete')}</button>
             </div>
             {selected === s.id && s.status !== 'expired' && <CurrentMatches key={s.revision} search={s} refresh={q.reload} />}
             {editing === s.id && <EditScope scope={s.scope} busy={!!pending} cancel={() => edit(null)}
-              save={scope => update(s, { ...scope, revision: s.revision }, 'edit')} />}
+              save={scope => update(s, scope, 'edit')} />}
           </li>
         ))}
       </ul>

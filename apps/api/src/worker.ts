@@ -14,6 +14,7 @@ import { closeExpiredRounds } from './lib/planDecisions.ts';
 import { cleanupRateLimits } from './lib/security.ts';
 import { runDigests, runReminders } from './lib/activation.ts';
 import { refreshDevFixtures } from './lib/devFixtures.ts';
+import { deliverSeriesUpdates } from './lib/occurrenceInbox.ts';
 import { deliverSavedSearches } from './lib/savedSearches.ts';
 
 const log = (event: string, data: Record<string, unknown> = {}) => console.log(JSON.stringify({ t: new Date().toISOString(), event, ...data }));
@@ -60,6 +61,8 @@ async function cleanup() {
   // here never skips the retention steps below; rounds are also closed lazily on access.
   try { await closeExpiredRounds(); } catch (e) { log('decision_close_failed', { error: redactError(e) }); }
   await pool.query(`UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE status = 'awaiting_confirmation' AND updated_at < now() - interval '2 days'`);
+  await pool.query(`DELETE FROM occurrence_inbox d USING events e
+    WHERE d.event_id=e.id AND coalesce(e.ends_at,e.starts_at)<now()-interval '30 days'`);
   await applyPassportRetention();
   // §2.5 retention: clear Concierge conversation text and workflow step inputs after 180 days without activity.
   // Run status, receipts and audit records stay so confirmed actions remain verifiable.
@@ -84,7 +87,7 @@ const jobs: Job[] = [
   { name: 'plan_changes', everyMs: JOB_SCHEDULE.plan_changes, run: runPlanChangeAlerts, last: 0, busy: false },
   { name: 'metric_baselines', everyMs: JOB_SCHEDULE.metric_baselines, run: () => weeklyBaseline(config.revision), last: 0, busy: false },
   { name: 'cleanup', everyMs: JOB_SCHEDULE.cleanup, run: cleanup, last: 0, busy: false },
-  { name: 'saved_searches', everyMs: JOB_SCHEDULE.saved_searches, run: () => deliverSavedSearches(), last: 0, busy: false },
+  { name: 'saved_searches', everyMs: JOB_SCHEDULE.saved_searches, run: async () => ({ ...await deliverSavedSearches(), series: await deliverSeriesUpdates() }), last: 0, busy: false },
   ...(isProd ? [] : [{ name: 'dev_fixtures', everyMs: JOB_SCHEDULE.dev_fixtures, run: refreshDevFixtures, last: 0, busy: false }]),
 ];
 
