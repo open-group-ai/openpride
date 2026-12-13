@@ -7,6 +7,7 @@ function readToken(path: string | undefined): string | null {
 
 const env = process.env;
 export const config = {
+  pauseMetro: env.PAUSE_METRO === '1',
   pauseExpansion: env.PAUSE_CALENDAR_EXPANSION === '1',
   pauseImports: env.PAUSE_SOURCE_IMPORTS === '1',
   pauseSeriesAlerts: env.PAUSE_SERIES_ALERTS === '1',

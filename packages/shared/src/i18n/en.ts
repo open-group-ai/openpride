@@ -924,6 +924,8 @@ export const en: Messages = {
     "basisLocal": "Times shown in each event's local time",
   },
   "metro": {
+    "review": "Reviewed {date}. Service window starts {start}.",
+    "paused": "Paused by operator. Check PAUSE_METRO before resuming.",
     "title": "Metro near the event area",
     "note": "Station suggested from the approximate public location and adapted timetable data through {date}. Check current service and access with the operator.",
     "snapshot": "{count} stations in the published timetable through {date}. This is a static snapshot.",
