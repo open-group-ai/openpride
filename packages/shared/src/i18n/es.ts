@@ -1271,6 +1271,7 @@ export const es: Messages = {
     "clearConfirm": "¿Borrar todo el historial del Concierge? Esta acción no se puede deshacer.",
     "cleared": "Historial borrado.",
     "msgCount": "{n} {n|mensaje|mensajes}",
+    "editSearch": "Editar búsqueda",
     "newChat": "Nueva conversación",
     "status": {
       "awaiting_confirmation": "A la espera de confirmación",

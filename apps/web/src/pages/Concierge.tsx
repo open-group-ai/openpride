@@ -1,6 +1,7 @@
+import { takeQuestion } from '../lib/conciergeHandoff';
 import { containsUnsafeLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useSearchParams } from 'react-router';
 import { CheckCircle2, ExternalLink, PlayCircle, History, Info, LifeBuoy, RotateCcw, Send, Sparkles, Trash2, XCircle } from 'lucide-react';
 import { del, get, post } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -240,6 +241,7 @@ export default function Concierge() {
   const { t, locale, user, errorText } = useApp();
   useDocumentTitle(t('nav.concierge'));
   const [sp, setSp] = useSearchParams();
+  const location = useLocation();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [runId, setRunId] = useState<string | null>(null);
   const [input, setInput] = useState('');
@@ -286,8 +288,15 @@ export default function Concierge() {
   }
 
   useEffect(() => {
-    const q = sp.get('q');
-    if (q && !started.current) { started.current = true; setSp({}, { replace: true }); void send(q); }
+    if (started.current) return;
+    started.current = true;
+    const question = takeQuestion(location.state?.conciergeRef, user?.id ?? null);
+    if (question) void send(question);
+    else if (sp.has('q')) {
+      // Old bookmarks can prefill the editor, but opening a URL must not submit private text.
+      setInput((sp.get('q') ?? '').slice(0, 2000));
+      setSp({}, { replace: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
@@ -298,6 +307,9 @@ export default function Concierge() {
 
   const latest = [...msgs].reverse().find((m) => m.role === 'assistant');
   const lastAssistant = latest?.id;
+  const lastQuestion = [...msgs].reverse().find(m => m.role === 'user');
+  const canRefine = !input && !busy && lastQuestion && latest?.result && !latest.result.events.length &&
+    latest.result.steps.some(step => step.label === 'searched_events');
   // Leave the composer in normal flow while a decision is pending, including with a mobile keyboard.
   const reviewing = !!(latest?.result?.proposedActions.length && !latest.receipt && !latest.cancelled);
   const update = (id: string) => (p: Partial<Extract<Msg, { role: 'assistant' }>>) => setMsgs((ms) => ms.map((m) => (m.id === id ? ({ ...m, ...p } as Msg) : m)));
@@ -373,6 +385,12 @@ export default function Concierge() {
             inputRef.current?.focus();
           }} update={update(m.id)} onWorkflow={openWorkflow} /></div>
         ))}
+        {canRefine && lastQuestion && (
+          <button type="button" className="btn btn-outline self-start" onClick={() => {
+            setInput(lastQuestion.text);
+            inputRef.current?.focus();
+          }}>{t('concierge.editSearch')}</button>
+        )}
         {busy && <Spinner label={t('concierge.thinking')} />}
         {/* Auto-scroll target keeps the newest card clear of the sticky composer (and the mobile tab bar under it). */}
         <div ref={endRef} className="scroll-mb-[200px] min-[900px]:scroll-mb-[120px]" />
