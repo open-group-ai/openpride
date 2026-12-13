@@ -419,5 +419,30 @@ test('Concierge never silently drops Porto or offers a cancelled event', { skip 
     assert.equal((await search()).events.length, 0);
   }
   assert.equal((await app.inject({ method: "GET", url: `/api/v1/events/${ev.id}/calendar.ics` })).statusCode, 410);
+  const ask = async (message: string, city: string, language: string) => {
+    const r = await app.inject({ method: 'POST', url: '/api/v1/concierge', headers: { 'accept-language': language },
+      payload: { message, city, tz: 'Europe/Lisbon' } });
+    assert.equal(r.statusCode, 200);
+    assert.equal(r.json().ai, false);
+    return r.json();
+  };
+  const weekend = 'Plan my weekend in Lisbon, alcohol-free';
+  const empty = await ask(weekend, 'Porto', 'en-US');
+  assert.match(empty.reply, /There are no published/);
+  assert.equal(empty.intent.city, 'Lisboa');
+  assert.equal(new Date(empty.intent.date_to).getUTCDay(), 0);
+  await pool.query(`UPDATE events SET status='published', city='Lisboa', price_status='paid', cost_min=12,
+    starts_at=($2::date + time '23:59') AT TIME ZONE timezone WHERE id=$1`, [ev.id, empty.intent.date_to]);
+  for (const prompt of [weekend, 'Planeia o meu fim de semana em Lisboa, sem álcool', 'Planifica mi fin de semana en Lisboa, sin alcohol']) {
+    assert.equal((await ask(prompt, 'Porto', 'en')).events[0]?.id, ev.id, prompt);
+  }
+  await pool.query("UPDATE events SET starts_at=starts_at+interval '1 minute' WHERE id=$1", [ev.id]);
+  assert.equal((await ask(weekend, 'Porto', 'en')).events.length, 0);
+  await pool.query("UPDATE events SET city='Porto', starts_at=now()+interval '3 days' WHERE id=$1", [ev.id]);
+  assert.equal((await ask('Free family events in Porto', 'Lisboa', 'en')).events.length, 0);
+  await pool.query("UPDATE events SET price_status='free', cost_min=0 WHERE id=$1", [ev.id]);
+  for (const prompt of ['Free family events in Porto', 'Eventos gratuitos para famílias no Porto', 'Eventos gratuitos para familias en Oporto']) {
+    assert.equal((await ask(prompt, 'Lisboa', 'en')).events[0]?.id, ev.id, prompt);
+  }
   await pool.query('DELETE FROM events WHERE id=$1', [ev.id]);
 });

@@ -152,6 +152,14 @@ export const reportInputSchema = z.object({
   details: z.string().trim().max(2000).default(''),
 });
 
+/** Localized search names used by the Portuguese launch cities. Keep other place names intact. */
+export function discoveryCity(value: string): string {
+  const city = value.trim();
+  if (/^lisbon$/i.test(city)) return 'Lisboa';
+  if (/^oporto$/i.test(city)) return 'Porto';
+  return city;
+}
+
 export const conciergeInputSchema = z.object({
   message: z.string().trim().min(1).max(2000),
   runId: z.string().uuid().optional(),

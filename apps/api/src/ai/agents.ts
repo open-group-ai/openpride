@@ -1,6 +1,6 @@
 import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
-import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, classifyLink, isPublicLink, type ProposedAction } from '@openpride/shared';
+import { discoveryCity, ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, classifyLink, isPublicLink, type ProposedAction } from '@openpride/shared';
 import { IntakeError } from '../lib/intake.ts';
 import { AiUnavailable, inferJson, infer, UNTRUSTED_NOTE, wrapUntrusted, type GatewayImage } from './gateway.ts';
 import { searchEvents, searchResources, searchNews } from '../lib/discovery.ts';
@@ -98,8 +98,9 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
     ?? priceText.match(/\b(\d{1,4}(?:[.,]\d{1,2})?) ?(?:€|eur\b)/);
   const statedCity = cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1]
     ?? msg.match(/^(porto|oporto|lisboa|lisbon)\b/i)?.[1];
+  const city = statedCity ?? defaultCity;
   return {
-    intent, city: statedCity?.toLowerCase() === 'oporto' ? 'Porto' : statedCity ?? defaultCity ?? null, categories: cats, budget_max: budget ? Number(budget[1].replace(',', '.')) : null,
+    intent, city: city ? discoveryCity(city) : null, categories: cats, budget_max: budget ? Number(budget[1].replace(',', '.')) : null,
     free_only: mentionsFreePrice(msg), family: mentionsFamily(msg), alcohol_free: mentionsAlcoholFree(msg),
     accessible: /\b(?:accessible|accessibility|acessível|acessibilidade|accesible|accesibilidad)\b/i.test(m),
     date_from: dates?.[0] ?? null, date_to: dates?.[1] ?? dates?.[0] ?? null, keywords: null, group_size: null, resource_category: null,
@@ -135,9 +136,10 @@ export type ConciergeResult = {
 // A stated city outranks both a profile default and an inferred location.
 export function constrainIntent(message: string, model: Intent, defaultCity?: string): Intent {
   const stated = parseIntentFallback(message);
-  return { ...model, city: stated.city ?? model.city ?? defaultCity ?? null,
+  const city = stated.city ?? model.city ?? defaultCity;
+  return { ...model, city: city ? discoveryCity(city) : null,
     date_from: stated.date_from ?? model.date_from, date_to: stated.date_to ?? model.date_to,
-    budget_max: stated.budget_max ?? model.budget_max, free_only: stated.free_only,
+    budget_max: stated.budget_max ?? (model.budget_max === 0 && stated.alcohol_free && !stated.free_only ? null : model.budget_max), free_only: stated.free_only,
     categories: model.categories?.filter(c => c !== 'family' || !stated.family),
     family: stated.family || model.family, alcohol_free: stated.alcohol_free || model.alcohol_free,
     accessible: stated.accessible || model.accessible };
@@ -159,6 +161,19 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
     steps.push({ label: 'understood_request_basic', ok: true });
   }
 
+  // Use the same local Saturday/Sunday as Discover for a plain weekend request.
+  // A gateway can omit the range or interpret midnight on Sunday as its endpoint.
+  if (/^(?:Lisboa|Porto)$/i.test(intent.city ?? '') && /\b(?:(?:my|this) weekend|(?:meu|este) fim de semana|(?:mi|este) fin de semana)\b/i.test(message)
+      && !/\d/.test(message) && ['plan', 'discover_events', 'other'].includes(intent.intent)) {
+    const zone = 'Europe/Lisbon';
+    const local = new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date());
+    const day = new Date(local);
+    day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7);
+    intent.date_to = day.toISOString().slice(0, 10);
+    if (local !== intent.date_to) day.setUTCDate(day.getUTCDate() - 1);
+    intent.date_from = day.toISOString().slice(0, 10);
+    intent.intent = 'plan';
+  }
   const { from, to } = resolveDates(intent);
   const hints = attendHints(message);
   const tz = ctx.tz && validTz(ctx.tz) ? ctx.tz : undefined;
