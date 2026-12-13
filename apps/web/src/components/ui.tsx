@@ -89,11 +89,20 @@ export function Dialog({ open, onClose, title, children, footer, wide }: { open:
   const titleId = useId();
   useEffect(() => {
     const d = ref.current; if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
+    if (!open) return;
+    const trigger = document.activeElement;
+    if (!d.open) d.showModal();
+    return () => {
+      if (d.open) d.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, [open]);
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose(); }}
+    <dialog ref={ref} aria-labelledby={titleId}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); onClose(); }
+      }}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
       className={`m-auto p-0 rounded-[24px] border border-line bg-card text-ink shadow-card max-h-[90vh] backdrop:bg-black/50`}
       style={{ width: `min(94vw, ${wide ? 760 : 520}px)` }}>
       {open && (

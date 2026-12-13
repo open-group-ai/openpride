@@ -129,12 +129,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => mq.removeEventListener('change', fn);
   }, [theme]);
 
-  const setLocale = useCallback((l: Locale) => {
+  const requestedLocale = useRef(0);
+  const setLocale = useCallback(async (l: Locale) => {
+    const request = ++requestedLocale.current;
+    try { await loadMessages(l); } catch { if (request === requestedLocale.current) toast(translate(locale, 'errors.generic')); return; }
+    if (request !== requestedLocale.current) return;
     setLocaleState(l);
     explicitLocale.current = true;
     store.set('op.locale', l);
     if (user) patch('/me', { locale: l }).catch(() => {});
-  }, [user]);
+  }, [user, locale, toast]);
 
   const setTheme = useCallback((p: ThemePref) => { setThemeState(p); store.set('op.theme', p); }, []);
 

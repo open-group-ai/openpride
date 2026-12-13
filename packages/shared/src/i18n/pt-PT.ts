@@ -126,6 +126,8 @@ export const pt = {
     }
   },
   "categories": {
+    "social": "Convívio",
+    "other": "Outro evento",
     "pride": "Pride",
     "party": "Festa",
     "culture": "Cultura",
@@ -1172,6 +1174,7 @@ export const pt = {
     "noSources": "Ainda não há fontes aprovadas."
   },
   "concierge": {
+    "shortPrompt": "Pergunta por eventos",
     "subtitle": "Pede ajuda para planear, descobrir eventos ou encontrar apoio. Respondo apenas com o que existe no OpenPride.",
     "promise": "O Concierge nunca inventa eventos, preços ou disponibilidade, e não faz nada em teu nome sem confirmares exatamente o quê.",
     "inputLabel": "Mensagem para o Pride Concierge",

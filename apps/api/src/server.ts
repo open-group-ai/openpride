@@ -1,3 +1,4 @@
+import { formatMessage, pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { aasaDocument } from './lib/aasa.ts';
 import { logUrl } from './lib/logRedact.ts';
@@ -192,7 +193,14 @@ export async function buildServer(): Promise<FastifyInstance> {
       if ((req.method !== 'GET' && req.method !== 'HEAD') || req.url.startsWith('/api/') || /^\/assets\/|\.(js|css|map|png|jpe?g|svg|webp|ico|woff2?|txt|json)(\?|$)/.test(req.url)) return reply.code(404).send({ error: 'not_found' });
       const loc = shellLocale((req.cookies as Record<string, string | undefined> | undefined)?.op_locale, req.headers['accept-language']);
       let html = shell.replace(/<html(?: lang="[^"]*")?>/, `<html lang="${loc}">`);
-      if (req.url.split('?')[0] === '/') html = html.replace(/<title>[^<]*<\/title>/, `<title>${escHtml(`${(SHELL_LOCALES[loc] as any).home.landingTitle} · OpenPride`)}</title>`);
+      const path = req.url.split('?')[0];
+      const translate = (key: string) => formatMessage(SHELL_LOCALES[loc], ptMsgs, loc, key);
+      const page = pageMeta(path, translate);
+      const description = page?.description ?? translate('home.heroBody');
+      const descriptionTag = /<meta name="description"[^>]*>/gi;
+      html = html.replace(descriptionTag, '').replace('</head>', () => `<meta name="description" content="${escHtml(description)}"></head>`);
+      const title = page?.title ?? translate('home.landingTitle') + ' · OpenPride';
+      html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escHtml(title)}</title>`);
       reply.header('Vary', 'Accept-Language, Cookie');
       try {
         const meta = await metaFor(req.url.split('?')[0]);
@@ -202,7 +210,7 @@ export async function buildServer(): Promise<FastifyInstance> {
             `<meta property="og:url" content="${config.publicUrl}${escHtml(req.url.split('?')[0])}">`,
             meta.image ? `<meta property="og:image" content="${escHtml(meta.image)}">` : '',
             meta.jsonLd ? `<script type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''].join('');
-          html = html.replace(/<title>[^<]*<\/title>/, '').replace('</head>', `${tags}</head>`);
+          html = html.replace(descriptionTag, '').replace(/<title>[^<]*<\/title>/, '').replace('</head>', () => `${tags}</head>`);
         }
       } catch { /* fall back to the plain shell */ }
       reply.header('Cache-Control', 'no-cache').type('text/html').send(html);

@@ -24,7 +24,9 @@ export function pluralCategory(locale: string, n: number): 'one' | 'other' {
  */
 export function formatMessage(messages: Messages | undefined, fallback: Messages | undefined, locale: CatalogLocale, key: string, vars: Record<string, string | number> = {}): string {
   const pick = (m: any) => key.split('.').reduce((o, k) => (o == null ? o : o[k]), m);
-  const raw = pick(messages) ?? pick(fallback) ?? key;
+  const value = pick(messages) ?? pick(fallback);
+  const raw = key.startsWith('categories.') && typeof value !== 'string'
+    ? messages?.categories.other ?? fallback?.categories.other ?? 'Event' : value ?? key;
   if (typeof raw !== 'string') return key;
   return raw
     .replace(/\{(\w+)\|([^|{}]*)\|([^|{}]*)\}/g, (_, v, one, other) => {
@@ -37,4 +39,19 @@ export function formatMessage(messages: Messages | undefined, fallback: Messages
 /** Flatten nested catalog keys (used by the parity test). */
 export function flatKeys(o: Record<string, unknown>, prefix = ''): string[] {
   return Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' ? flatKeys(v as Record<string, unknown>, `${prefix}${k}.`) : [`${prefix}${k}`]));
+}
+
+/** Shared by the first HTML response and client-side navigation. Never include private route parameters. */
+export function pageMeta(pathname: string, t: (key: string) => string) {
+  const path = pathname.replace(/\/$/, '') || '/';
+  const pairs: Record<string, [string, string]> = {
+    '/': ['home.landingTitle', 'home.heroBody'],
+    '/news/sources': ['news.sourcesTitle', 'news.sourcesSubtitle'],
+    '/concierge': ['nav.concierge', 'concierge.subtitle'],
+  };
+  for (const key of ['about', 'support', 'safety', 'privacy', 'terms', 'pricing', 'discover']) {
+    pairs['/' + key] = [key + '.title', key + '.subtitle'];
+  }
+  const keys = pairs[path];
+  return keys ? { title: t(keys[0]) + ' · OpenPride', description: t(keys[1]) } : null;
 }

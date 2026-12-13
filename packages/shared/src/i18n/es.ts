@@ -128,6 +128,8 @@ export const es: Messages = {
     }
   },
   "categories": {
+    "social": "Encuentro social",
+    "other": "Otro evento",
     "pride": "Orgullo",
     "party": "Fiesta",
     "culture": "Cultura",
@@ -1174,6 +1176,7 @@ export const es: Messages = {
     "noSources": "Aún no hay fuentes aprobadas."
   },
   "concierge": {
+    "shortPrompt": "Pregunta por eventos",
     "subtitle": "Pide ayuda para planificar, descubrir eventos o encontrar apoyo. Solo respondo con lo que existe en OpenPride.",
     "promise": "El Concierge nunca se inventa eventos, precios ni disponibilidad, y no hace nada en tu nombre sin que confirmes exactamente el qué.",
     "inputLabel": "Mensaje para Pride Concierge",

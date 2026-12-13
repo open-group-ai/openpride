@@ -151,6 +151,8 @@ export function publicRoutes(app: FastifyInstance) {
     if (!isUuid(id)) return reply.code(404).send();
     const rows = await searchEvents({ ids: [id], limit: 1, geoOptional: true });
     if (!rows.length) return reply.code(404).send();
+    // Individual exports create commitments. Existing subscribed feeds retain cancellation updates.
+    if (rows[0].status === 'cancelled') return reply.code(410).send({ error: 'event_cancelled' });
     reply.header('content-type', 'text/calendar; charset=utf-8').header('content-disposition', `attachment; filename="${rows[0].slug}.ics"`);
     return icsForEvents(rows);
   });
