@@ -7,6 +7,9 @@ function readToken(path: string | undefined): string | null {
 
 const env = process.env;
 export const config = {
+  pauseExpansion: env.PAUSE_CALENDAR_EXPANSION === '1',
+  pauseImports: env.PAUSE_SOURCE_IMPORTS === '1',
+  pauseSeriesAlerts: env.PAUSE_SERIES_ALERTS === '1',
   env: (env.OPENPRIDE_ENV ?? 'development') as 'development' | 'production' | 'test',
   port: Number(env.PORT ?? 29911),
   host: env.HOST ?? '127.0.0.1',

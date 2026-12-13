@@ -101,6 +101,12 @@ test('import: preview → commit needs reviewed terms → update/reschedule/canc
   assert.equal(b1.rows.find((x: any) => x.action === 'duplicate').sourceRecordId, 'a-1@partner');
   assert.deepEqual(b1.rows.find((x: any) => x.sourceRecordId === 'a-2@partner').reasons, ['cancelled_new']);
 
+  const { config: switches } = await import('../src/config.ts');
+  switches.pauseExpansion = true;
+  try {
+    assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin)).statusCode, 503);
+    assert.equal((await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics2 })).statusCode, 503);
+  } finally { switches.pauseExpansion = false; }
   r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin);
   assert.equal(r.statusCode, 409); assert.equal(r.json().error, 'terms_not_reviewed');
   await call('PATCH', `/api/v1/admin/sources/${srcId}`, admin, { license: 'Partner data agreement' });
@@ -161,11 +167,21 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
   const feed = (extra = '') => `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r-1@feed\r\nSUMMARY:Rainbow choir rehearsal\r\nDTSTART:${y}0905T180000Z\r\nEND:VEVENT${extra}\r\nEND:VCALENDAR`;
   const id = (await call('POST', '/api/v1/admin/sources', admin, { citySlug: slug, name: 'Choir feed', kind: 'ics', owner: 'Choir', canonicalUrl: 'https://choir.example.org/cal.ics', license: 'Partner agreement', refreshPolicy: 'daily' })).json().id;
   await call('POST', `/api/v1/admin/sources/${id}/terms-review`, admin, { evidence: 'Signed' });
+  const { config: switches } = await import('../src/config.ts');
+  switches.pauseImports = true;
+  try {
+    assert.equal((await scheduledRefresh()).refreshed, 0);
+    assert.equal((await call('POST', `/api/v1/admin/sources/${id}/imports`, admin, { inputKind: 'ics', text: feed() })).statusCode, 503);
+  } finally { switches.pauseImports = false; }
   const mine = async (fetcher: any) => (await scheduledRefresh(fetcher, 100)).sources.find((s: any) => s.sourceId === id) as any;
   // Never refreshed before a human-committed import.
   assert.equal(await mine(async () => ({ status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed() })), undefined);
   const b = (await call('POST', `/api/v1/admin/sources/${id}/imports`, admin, { inputKind: 'ics', text: feed() })).json().batch;
   assert.equal((await call('POST', `/api/v1/admin/imports/${b.id}/commit`, admin)).statusCode, 200);
+  switches.pauseExpansion = true;
+  try {
+    assert.equal(await mine(async () => ({ status: 200, contentType: 'text/calendar', body: feed() })), undefined);
+  } finally { switches.pauseExpansion = false; }
   const evId = (await pool.query('SELECT id FROM events WHERE graph_source_id = $1', [id])).rows[0].id;
   await pool.query(`UPDATE events SET last_verified_at = now() - interval '40 days' WHERE id = $1`, [evId]);
   await staleSweep();

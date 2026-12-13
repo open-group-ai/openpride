@@ -1,3 +1,4 @@
+import { config } from '../config.ts';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -86,6 +87,7 @@ export function partnerRoutes(app: FastifyInstance) {
       preview: z.boolean().optional(), digest: z.string().length(64).optional(),
       exclude: z.array(z.number().int().min(1).max(12)).max(12).default([]) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    if (config.pauseExpansion) return reply.code(503).send({ error: 'expansion_paused' });
     if (!(await rateLimit(`repeat:${u.id}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const step = REPEAT_INTERVALS[p.data.interval];
     const result = await tx(async (c) => {

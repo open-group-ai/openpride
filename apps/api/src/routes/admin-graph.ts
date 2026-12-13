@@ -277,6 +277,9 @@ export function adminGraphRoutes(app: FastifyInstance) {
       return reply.code(409).send({ error: 'reviewed_feed_required' });
     if (!src.enabled) return reply.code(409).send({ error: 'source_disabled' });
     if (src.allowed_fields.length && !(src.allowed_fields.includes('title') && src.allowed_fields.includes('start'))) return reply.code(422).send({ error: 'fields_not_allowed' });
+    if (config.pauseImports) return reply.code(503).send({ error: 'imports_paused' });
+    if (config.pauseExpansion && ['ics','google_calendar'].includes(p.data.inputKind))
+      return reply.code(503).send({ error: 'expansion_paused' });
     let text = p.data.text ?? '';
     let agxItems: unknown = null;
     let ebRows: ReturnType<typeof parseEventbrite> | null = null;
@@ -366,6 +369,8 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const out = await tx(async (cx) => {
       const b = (await cx.query(`SELECT b.*, (b.created_at < now() - interval '1 hour') AS stale FROM import_batches b WHERE b.id = $1 FOR UPDATE`, [id])).rows[0];
       if (!b) return { code: 404, error: 'not_found' };
+      if (config.pauseImports) return { code: 503, error: 'imports_paused' };
+      if (config.pauseExpansion && ['ics','google_calendar'].includes(b.input_kind)) return { code: 503, error: 'expansion_paused' };
       if (b.status !== 'preview') return { code: 409, error: 'not_preview' };
       if (b.stale) { await cx.query(`UPDATE import_batches SET status = 'expired' WHERE id = $1`, [id]); return { code: 409, error: 'preview_expired' }; }
       const src = (await cx.query(`SELECT * FROM graph_sources s WHERE id = $1 AND ${liveRights} FOR UPDATE`, [b.source_id])).rows[0];
