@@ -71,7 +71,7 @@ const urlVariants = (url: string) => { const noSlash = url.replace(/\/$/, ''); r
 
 /** Deterministic: an OpenPride event link, or an exact source/ticket/provenance URL of a public event. */
 export async function matchCanonical(n: NormalizedUrl, c: Q = pool): Promise<{ id: string; how: 'openpride_link' | 'source_url' | 'ticket_url' | 'source_link' } | null> {
-  const pub = `e.status IN ('published','cancelled') AND e.visibility <> 'private' AND ($2::boolean OR e.is_demo = false)`;
+  const pub = `e.status IN ('published','cancelled') AND e.visibility = 'public' AND e.stale_hidden_at IS NULL AND ($2::boolean OR e.is_demo = false)`;
   const allowDemo = process.env.OPENPRIDE_ENV !== 'production';
   if (OWN_HOSTS.has(n.host)) {
     const m = /^\/events\/([a-z0-9-]{1,160})\/?$/.exec(new URL(n.url).pathname);
@@ -80,10 +80,13 @@ export async function matchCanonical(n: NormalizedUrl, c: Q = pool): Promise<{ i
     return r ? { id: r.id, how: 'openpride_link' } : null;
   }
   const v = urlVariants(n.url);
+  // A schedule may reuse the same URL for every slot. Anchor to the first usable date.
+  const eligible = "e.status = 'published' AND coalesce(e.ends_at,e.starts_at) >= now()";
+  const order = `ORDER BY CASE WHEN ${eligible} THEN e.starts_at END ASC NULLS LAST, e.starts_at DESC, e.id`;
   const r = await one<{ id: string; how: string }>(`SELECT e.id, CASE WHEN e.source_url = ANY($1) THEN 'source_url' ELSE 'ticket_url' END AS how
-      FROM events e WHERE (e.source_url = ANY($1) OR e.ticket_url = ANY($1)) AND ${pub} ORDER BY e.starts_at DESC LIMIT 1`, [v, allowDemo], c);
+      FROM events e WHERE (e.source_url = ANY($1) OR e.ticket_url = ANY($1)) AND ${pub} ${order} LIMIT 1`, [v, allowDemo], c);
   if (r) return { id: r.id, how: r.how as 'source_url' | 'ticket_url' };
-  const l = await one<{ id: string }>(`SELECT e.id FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.source_url = ANY($1) AND ${pub} LIMIT 1`, [v, allowDemo], c);
+  const l = await one<{ id: string }>(`SELECT e.id FROM event_source_links l JOIN events e ON e.id = l.event_id WHERE l.source_url = ANY($1) AND ${pub} ${order} LIMIT 1`, [v, allowDemo], c);
   return l ? { id: l.id, how: 'source_link' } : null;
 }
 

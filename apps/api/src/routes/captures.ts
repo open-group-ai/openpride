@@ -44,9 +44,10 @@ const validTz = (tz: string) => { try { new Intl.DateTimeFormat('en', { timeZone
 /** Public event facts for a matched capture (what the member is offered instead of a draft). */
 export async function eventFacts(id: string | null, client?: import('../db.ts').Q) {
   if (!id) return null;
-  return one(`SELECT e.id, e.slug, e.title, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.status, e.cancel_reason,
+  return one(`SELECT e.id, e.slug, e.title, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.is_free, e.price_status, e.cost_max, e.cost_min, e.all_day,
+      (SELECT public_id FROM event_series WHERE id = e.series_id) AS series_public_id, e.currency, e.status, e.cancel_reason,
       e.source_url, e.source_kind, e.ticket_url, e.last_verified_at, e.revision, e.updated_at FROM events e WHERE e.id = $1 AND e.visibility = 'public'
-      AND e.status IN ('published','cancelled') AND (NOT $2 OR NOT e.is_demo) ${client ? 'FOR SHARE' : ''}`, [id, config.env === 'production'], client);
+      AND e.stale_hidden_at IS NULL AND e.status IN ('published','cancelled') AND (NOT $2 OR NOT e.is_demo) ${client ? 'FOR SHARE' : ''}`, [id, config.env === 'production'], client);
 }
 
 /** Convert a draft wall-clock time to an ISO instant for the plan note item, when a zone is known. */
@@ -100,7 +101,7 @@ export async function saveCaptureToPlan(cx: Cx, userId: string, c: any, target: 
     const startsAt = toInstant(d.starts_at, d.timezone); const endsAt = toInstant(d.ends_at, d.timezone);
     itemId = await addPlanItem(planId!, userId, { kind: 'note', note, startsAt, endsAt: startsAt && endsAt && endsAt > startsAt ? endsAt : null }, cx as any);
   }
-  const receipt = { plan_id: planId, item_id: itemId, kind, confirmed_at: new Date().toISOString(), contract_version: CAPTURE_CONTRACT_VERSION };
+  const receipt = { plan_id: planId, item_id: itemId, kind, ...(kind === 'event' ? { event_id: c.event_id } : {}), confirmed_at: new Date().toISOString(), contract_version: CAPTURE_CONTRACT_VERSION };
   await cx.query(`UPDATE captures SET state = 'confirmed', confirm_key = $2, receipt = $3, resume_hash = NULL, resume_expires_at = NULL, updated_at = now() WHERE id = $1`, [c.id, key, receipt]);
   await audit(userId, 'capture.confirm', { kind: 'plan', id: planId! }, { item_kind: kind, new_plan: !target.planId, surface: c.source_surface }, 'user', cx as any);
   return { code: 201, body: { receipt, replayed: false } };
