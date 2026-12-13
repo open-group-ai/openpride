@@ -1,12 +1,12 @@
 # OpenPride App Review recovery and accessible discovery
 
-STATUS: active
-OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
-UPDATED: 2026-12-13T15:52:45Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: the admin reviews the terms in City Launch Studio. Only after that can the connector be switched on and its use verified with real readback.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-09-openpride-guideline-2-1-and-accessible-discovery.md
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-13T18:48:46Z
+DONE: Deployed incomplete feed protection and local shortlist fixes through d9c31f2661f4. Fifteen focused checks, component, types, CI, backups and readiness passed. Reviewed all five GitHub logs. AgendaLX returned 380 records, none eligible with confirmed time. Updated the Apple draft and pilot evidence.
+NEXT: The December 7 owner must verify the live thread, territories and footage before replying. Retry the pilot after source review, organizer confirmation and steward assignment.
+BLOCKER: Apple still rejected build 202612060001. Tester invited, neither Mac has online hardware. Drive needs reauthentication. Publisher, native distribution and partner grants remain outstanding.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-09-openpride-guideline-2-1-and-accessible-discovery.md https://github.com/open-group-ai/openpride/pull/259 https://github.com/open-group-ai/openpride/pull/261 https://github.com/open-group-ai/docs-dev-openpride/pull/19 https://github.com/open-group-ai/docs-dev-openpride/pull/20
 
 ## Requirements and retained context
 
