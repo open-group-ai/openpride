@@ -1,4 +1,4 @@
-import { isProd } from '../config.ts';
+import { config, isProd } from '../config.ts';
 import { one, q, tx, type Q } from '../db.ts';
 import { inQuietHours, prefsOf } from './activation.ts';
 
@@ -31,6 +31,7 @@ const eligible = `${allowedSeriesEvent} AND e.status IN ('published','cancelled'
 
 /** Coalesce the next 50 eligible occurrences per follow. No title, date, event link or push. */
 export async function deliverSeriesUpdates(now = new Date()) {
+  if (config.pauseSeriesAlerts) return { notices: 0, dates: 0 };
   let notices = 0, dates = 0;
   let cursor: [string, string] | null = null;
   while (true) {
