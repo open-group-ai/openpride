@@ -887,6 +887,12 @@ export const en: Messages = {
     "basisViewer": "Times shown in your zone",
     "basisLocal": "Times shown in each event's local time",
   },
+  "metro": {
+    "title": "Metro near the event area",
+    "note": "Station suggested from the approximate public location and adapted timetable data through {date}. Check current service and access with the operator.",
+    "snapshot": "{count} stations in the published timetable through {date}. This is a static snapshot.",
+    "refresh": "Suggestions are off. Review the latest licence, service dates and station coverage before refreshing the snapshot."
+  },
   "event": {
     "free": "Free",
     "fromPrice": "From {price}",

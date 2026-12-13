@@ -23,7 +23,9 @@ export type EventItem = {
   going_count: number; rsvp?: string; saved?: boolean;
 };
 
-export type EventDetail = EventItem & { description: string; org_id: string | null; address_private: string | null; has_private_address: boolean;
+export type EventDetail = EventItem & {
+  metro?: { station: string; lines: string[]; url: string; validUntil: string } | null;
+  description: string; org_id: string | null; address_private: string | null; has_private_address: boolean;
   volunteer_shift_cap?: number | null; stale_unlisted?: boolean; also_listed_by?: { name: string; url: string | null; last_seen_at: string }[]; practical?: import('@openpride/shared/src/practical.ts').PracticalSummary | null };
 
 export type SeriesDate = { id: string; slug: string; starts_at: string; ends_at: string | null; timezone: string; all_day?: boolean; venue_name: string | null;

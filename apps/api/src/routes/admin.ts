@@ -1,3 +1,4 @@
+import { metroStatus } from '../lib/lisbonMetro.ts';
 import { jobHealth, requestJobRun, retryDeadOutbox } from '../lib/jobs.ts';
 import { unservedCities } from '../lib/unservedCities.ts';
 import { opsOverview } from '../lib/opsOverview.ts';
@@ -297,13 +298,13 @@ export function adminRoutes(app: FastifyInstance) {
   /* Integrations, flags, AI, audit */
   app.get('/api/v1/admin/integrations', async (req, reply) => {
     if (!requireRole(req, reply, 'admin')) return;
-    return { integrations: await listIntegrations() };
+    return { integrations: await listIntegrations(), metro: metroStatus() };
   });
   app.post('/api/v1/admin/integrations/check', async (req, reply) => {
     const a = requireRole(req, reply, 'admin'); if (!a) return;
     await checkIntegrations();
     await audit(a.id, 'admin.integrations_checked', null, {}, 'admin');
-    return { integrations: await listIntegrations() };
+    return { integrations: await listIntegrations(), metro: metroStatus() };
   });
   app.post('/api/v1/admin/integrations/openparty/sync', async (req, reply) => {
     const a = requireRole(req, reply, 'admin'); if (!a) return;

@@ -887,6 +887,12 @@ export const es: Messages = {
     "basisViewer": "Horas en tu zona",
     "basisLocal": "Hora local de cada evento",
   },
+  "metro": {
+    "title": "Metro en la zona del evento",
+    "note": "Estación sugerida según la ubicación pública aproximada y los horarios adaptados hasta {date}. Confirma el servicio y los accesos con el operador.",
+    "snapshot": "{count} estaciones en los horarios publicados hasta {date}. Datos estáticos.",
+    "refresh": "Sugerencias desactivadas. Revisa la licencia, las fechas de servicio y las estaciones antes de actualizar los datos."
+  },
   "event": {
     "free": "Gratis",
     "fromPrice": "Desde {price}",
