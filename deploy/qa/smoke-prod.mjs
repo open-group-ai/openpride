@@ -1,5 +1,5 @@
 // Read-only production smoke check: no sign-ups, no writes, so no synthetic activity reaches production.
-// Usage: node smoke-prod.mjs https://openpride.run [expectedRevisionPrefix]
+// Retired reference only. See deploy/qa/README.md.
 const B = process.argv[2] || 'https://openpride.run';
 const want = process.argv[3] || '';
 let failed = 0;
