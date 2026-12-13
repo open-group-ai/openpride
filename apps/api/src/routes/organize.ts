@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import { eventInputSchema, orgInputSchema, type EventInput } from '@openpride/shared';
+import { eventInputSchema, orgInputSchema, publicUrl, type EventInput } from '@openpride/shared';
 import { config } from '../config.ts';
-import { one, pool, q, tx } from '../db.ts';
+import { one, pool, q, tx, type Q } from '../db.ts';
 import { requireUser, type SessionUser } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
 import { isBlockedBy } from '../lib/moderation.ts';
-import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
+import { isUuid, rateLimit, sha256, token, uniqueSlug } from '../lib/security.ts';
 import { AiUnavailable, type GatewayImage } from '../ai/gateway.ts';
 import { IntakeError, prepareFile, type PreparedFile } from '../lib/intake.ts';
 import { draftSocial, extractEventDraft } from '../ai/agents.ts';
@@ -51,6 +51,59 @@ function invalidReply(reply: any, issues: readonly { message: string; path: read
   const link = issues.find((i) => i.message === 'meeting_link' || i.message === 'url_not_public');
   if (link) return reply.code(422).send({ error: link.message, field: link.path.map(String).join('.'), hint: 'Use the public event page' });
   return reply.code(400).send({ error: 'invalid', issues: issues.map((i) => i.path.map(String).join('.')) });
+}
+
+async function duplicateCandidates(userId: string, input: {
+  title: string; startsAt: string; sourceUrl?: string | null; ticketUrl?: string | null; excludeId?: string | null;
+}, c: Q) {
+  const stripSlashes = (x: string) => { let n = x.length; while (n > 0 && x.charCodeAt(n - 1) === 47) n--; return x.slice(0, n).toLowerCase(); };
+  const links = [input.sourceUrl, input.ticketUrl].filter((x): x is string => !!x).map(stripSlashes);
+  const rows = await q<{ id: string; slug: string; title: string; starts_at: string; city: string | null; status: string; mine: boolean; same_link: boolean }>(`
+    SELECT e.id, e.slug, e.title, e.starts_at, e.city, e.status,
+           ((e.org_id IS NULL AND e.created_by = $1) OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = $1 AND m.role = ANY($6::text[]))) AS mine,
+           (lower(rtrim(coalesce(e.source_url, ''), '/')) = ANY($5::text[]) OR lower(rtrim(coalesce(e.ticket_url, ''), '/')) = ANY($5::text[])) AS same_link
+    FROM events e
+    WHERE e.starts_at BETWEEN $3::timestamptz - interval '36 hours' AND $3::timestamptz + interval '36 hours'
+      AND ($4::uuid IS NULL OR e.id <> $4::uuid)
+      AND (
+        (e.status IN ('published', 'cancelled') AND e.visibility = 'public')
+        OR (e.status = 'draft' AND ((e.org_id IS NULL AND e.created_by = $1) OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = $1 AND m.role = ANY($6::text[]))))
+      )
+      AND (
+        lower(rtrim(coalesce(e.source_url, ''), '/')) = ANY($5::text[]) OR lower(rtrim(coalesce(e.ticket_url, ''), '/')) = ANY($5::text[])
+        OR op_fold(e.title) = op_fold($2) OR strpos(op_fold(e.title), op_fold($2)) > 0 OR strpos(op_fold($2), op_fold(e.title)) > 0
+      )
+    ORDER BY same_link DESC, abs(extract(epoch FROM e.starts_at - $3::timestamptz)), e.id LIMIT 5`,
+    [userId, input.title, input.startsAt, input.excludeId ?? null, links, ORG_EDIT], c);
+  return { candidates: rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, startsAt: r.starts_at, city: r.city, status: r.status, mine: r.mine, sameLink: r.same_link })) };
+}
+
+// Keep the review local to the editor. No source fetch, inferred rights, private addresses in the response or draft copies in the receipt cache.
+async function publicationSnapshot(id: string, u: SessionUser, c: Q) {
+  const event = await one(`SELECT id, slug, org_id, created_by, status, revision, updated_at, price_status, ${EVENT_COLS.join(',')}
+    FROM events WHERE id = $1 AND source_kind = 'organizer' FOR UPDATE`, [id], c);
+  if (!event) return null;
+  const account = await one('SELECT email_verified_at, roles FROM users WHERE id = $1 AND suspended_at IS NULL FOR SHARE', [u.id], c);
+  if (!account) return null;
+  if (!account.roles.includes('admin')) {
+    if (event.org_id) {
+      const member = await one('SELECT role FROM org_members WHERE org_id = $1 AND user_id = $2 FOR SHARE', [event.org_id, u.id], c);
+      if (!member || !ORG_EDIT.includes(member.role)) return null;
+    } else if (event.created_by !== u.id) return null;
+    if (!account.email_verified_at) return { error: 'email_unverified' } as const;
+  }
+  const options = await q(`SELECT ${OPTION_COLS} FROM event_attendance_options WHERE event_id = $1 ORDER BY mode FOR SHARE`, [id], c);
+  const facts = await q(`SELECT field, value, note, revision, source_label, source_url, expires_at FROM event_practical_facts
+    WHERE event_id = $1 AND review_state = 'approved' AND (expires_at IS NULL OR expires_at > now()) ORDER BY field, id FOR SHARE`, [id], c);
+  const links = [event.source_url, event.ticket_url, event.image_url, ...options.map(o => o.action_url), ...facts.map(f => f.source_url)];
+  if (links.some(link => link && !publicUrl(2000).safeParse(link).success)) return { error: 'url_not_public' } as const;
+  const { candidates } = await duplicateCandidates(u.id, {
+    title: event.title, startsAt: event.starts_at, sourceUrl: event.source_url, ticketUrl: event.ticket_url, excludeId: id,
+  }, c);
+  const org = event.org_id ? await one('SELECT name FROM organizations WHERE id = $1 FOR SHARE', [event.org_id], c) : null;
+  const digest = sha256(JSON.stringify({ actor: u.id, event, org, options, facts, candidates }));
+  const { address_private, created_by, lat, lng, ...preview } = event;
+  return { event: { ...preview, org_name: org?.name ?? null }, options, facts, candidates, digest };
 }
 
 export function organizeRoutes(app: FastifyInstance) {
@@ -271,26 +324,7 @@ export function organizeRoutes(app: FastifyInstance) {
     }).strict().safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`dupes:${u.id}`, 120, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const stripSlashes = (x: string) => { let n = x.length; while (n > 0 && x.charCodeAt(n - 1) === 47) n--; return x.slice(0, n).toLowerCase(); };
-    const links = [p.data.sourceUrl, p.data.ticketUrl].filter((x): x is string => !!x).map(stripSlashes);
-    const rows = await q<{ id: string; slug: string; title: string; starts_at: string; city: string | null; status: string; mine: boolean; same_link: boolean }>(`
-      SELECT e.id, e.slug, e.title, e.starts_at, e.city, e.status,
-             (e.created_by = $1 OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = $1 AND m.role = ANY($6::text[]))) AS mine,
-             (lower(rtrim(coalesce(e.source_url, ''), '/')) = ANY($5::text[]) OR lower(rtrim(coalesce(e.ticket_url, ''), '/')) = ANY($5::text[])) AS same_link
-      FROM events e
-      WHERE e.starts_at BETWEEN $3::timestamptz - interval '36 hours' AND $3::timestamptz + interval '36 hours'
-        AND ($4::uuid IS NULL OR e.id <> $4::uuid)
-        AND (
-          (e.status IN ('published', 'cancelled') AND e.visibility = 'public')
-          OR (e.status = 'draft' AND (e.created_by = $1 OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = $1 AND m.role = ANY($6::text[]))))
-        )
-        AND (
-          lower(rtrim(coalesce(e.source_url, ''), '/')) = ANY($5::text[]) OR lower(rtrim(coalesce(e.ticket_url, ''), '/')) = ANY($5::text[])
-          OR op_fold(e.title) = op_fold($2) OR strpos(op_fold(e.title), op_fold($2)) > 0 OR strpos(op_fold($2), op_fold(e.title)) > 0
-        )
-      ORDER BY same_link DESC, abs(extract(epoch FROM e.starts_at - $3::timestamptz)) LIMIT 5`,
-      [u.id, p.data.title, p.data.startsAt, p.data.excludeId ?? null, links, ORG_EDIT]);
-    return { candidates: rows.map((r) => ({ id: r.id, slug: r.slug, title: r.title, startsAt: r.starts_at, city: r.city, status: r.status, mine: r.mine, sameLink: r.same_link })) };
+    return duplicateCandidates(u.id, p.data, pool);
   });
 
   app.put('/api/v1/organize/events/:id', async (req, reply) => {
@@ -370,16 +404,59 @@ export function organizeRoutes(app: FastifyInstance) {
     return { options: rows, applied: targets.length, skipped };
   });
 
-  app.post('/api/v1/organize/events/:id/publish', async (req, reply) => {
+  app.post('/api/v1/organize/events/:id/publication-review', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
     const u = requireUser(req, reply); if (!u) return;
-    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
-    const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
-    const me = await one<{ email_verified_at: Date | null }>('SELECT email_verified_at FROM users WHERE id = $1', [u.id]);
-    if (!me?.email_verified_at && !u.roles.includes('admin')) return reply.code(403).send({ error: 'email_unverified' });
-    const r = await one(`UPDATE events SET status = 'published', last_verified_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft' AND starts_at > now() RETURNING id, slug, status`, [id]);
-    if (!r) return reply.code(409).send({ error: 'not_publishable' });
-    await audit(u.id, 'event.published', { kind: 'event', id });
-    return r;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    if (!(await rateLimit(`publication-review:${u.id}`, 120, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const result = await tx(async c => {
+      const snapshot = await publicationSnapshot(id, u, c);
+      if (!snapshot || 'error' in snapshot) return snapshot;
+      const { event, digest, ...rest } = snapshot;
+      if (event.status !== 'draft' || new Date(event.starts_at) <= new Date()) return { error: 'not_publishable' };
+      const review = token();
+      const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
+      await c.query('INSERT INTO idempotency_keys(user_id, key, response) VALUES ($1,$2,$3)',
+        [u.id, `publish:${sha256(review)}`, { id, digest, expiresAt }]);
+      return { review, expiresAt, event, ...rest };
+    });
+    if (!result) return reply.code(404).send({ error: 'not_found' });
+    if ('error' in result) return reply.code(result.error === 'email_unverified' ? 403 : result.error === 'url_not_public' ? 422 : 409).send(result);
+    return result;
+  });
+
+  app.post('/api/v1/organize/events/:id/publish', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as { id: string };
+    if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const body = z.object({ review: z.string().length(43), rightsConfirmed: z.literal(true) }).strict().safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: 'review_required' });
+    const key = `publish:${sha256(body.data.review)}`;
+    const result = await tx(async c => {
+      const stored = await one('SELECT response FROM idempotency_keys WHERE user_id = $1 AND key = $2 FOR UPDATE', [u.id, key], c);
+      if (!stored || stored.response.id !== id) return { error: 'not_found' };
+      const snapshot = await publicationSnapshot(id, u, c);
+      if (!snapshot) return { error: 'not_found' };
+      if ('error' in snapshot) return snapshot;
+      const { event, digest, candidates } = snapshot;
+      // An interrupted response may be retried, but a later withdrawal must never be reversed.
+      if (stored.response.published) return event.status === 'published'
+        ? { id, status: event.status, slug: event.slug, replayed: true } : { error: 'not_publishable' };
+      if (digest !== stored.response.digest || new Date(stored.response.expiresAt) <= new Date()) return { error: 'draft_changed' };
+      const published = await one(`UPDATE events SET status = 'published', last_verified_at = now(), updated_at = now()
+        WHERE id = $1 AND status = 'draft' AND starts_at > clock_timestamp() RETURNING id, slug, status`, [id], c);
+      if (!published) return { error: 'not_publishable' };
+      await c.query(`UPDATE idempotency_keys SET response = response || '{"published":true}'::jsonb WHERE user_id = $1 AND key = $2`, [u.id, key]);
+      await audit(u.id, 'event.published', { kind: 'event', id }, {
+        rightsConfirmed: true, reviewedRevision: event.revision, digest, duplicateCandidates: candidates.length,
+      }, 'user', c);
+      return published;
+    });
+    if ('error' in result) return reply.code(result.error === 'not_found' ? 404 : result.error === 'email_unverified' ? 403 :
+      result.error === 'url_not_public' ? 422 : 409).send(result);
+    return result;
   });
   app.post('/api/v1/organize/events/:id/cancel', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;

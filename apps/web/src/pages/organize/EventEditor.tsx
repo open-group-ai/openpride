@@ -9,6 +9,7 @@ import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { TIMEZONES, browserTz, fmtDateTime, isoToLocalInput, localInputToIso } from '../../lib/format';
 import { CopyButton, Dialog, ErrorState, Field, Loading, PageHeader, RequireAuth, Section } from '../../components/ui';
 import { StatusBadge } from './shared';
+import { PublicationReview } from './PublicationReview';
 import { PracticalEditor } from './PracticalEditor';
 
 const ACCESSIBILITY = ACCESSIBILITY_NEEDS;
@@ -558,12 +559,7 @@ function Actions({ data, reload }: { data: Manage; reload: () => void }) {
   return (
     <div className="flex flex-wrap gap-2">
       {e.status !== 'draft' && <Link to={`/events/${e.slug}`} className="btn btn-outline btn-sm">{t('organize.publicPage')}</Link>}
-      {e.status === 'draft' && (
-        <button type="button" className="btn btn-primary btn-sm" disabled={pending === 'publish'}
-          onClick={async () => { if (await run('publish', () => post(`/organize/events/${e.id}/publish`), t('organize.event.published'))) reload(); }}>
-          {t('organize.event.publish')}
-        </button>
-      )}
+      {e.status === 'draft' && e.source_kind === 'organizer' && <PublicationReview key={e.id} id={e.id} reload={reload} />}
       {e.status === 'published' && <button type="button" className="btn btn-outline btn-sm" onClick={() => setDlg('announce')}>{t('organize.event.announce')}</button>}
       {e.status === 'published' && <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setDlg('cancel')}>{t('organize.event.cancelEvent')}</button>}
       {e.status === 'draft' && <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => setDlg('delete')}><Trash2 size={16} aria-hidden />{t('organize.event.deleteDraft')}</button>}
