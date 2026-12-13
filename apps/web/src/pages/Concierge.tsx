@@ -89,7 +89,7 @@ function Actions({ m, active, onReceipt, onCancelled }: { m: Extract<Msg, { role
           }}>{busy ? t('common.sending') : t('concierge.confirm', { n: sel.length })}</button>
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={async () => {
             setBusy(true);
-            try { await post(`/concierge/${m.runId}/cancel`); onCancelled(); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+            try { const result = await post<{ ok: boolean }>(`/concierge/${m.runId}/cancel`); if (result.ok) onCancelled(); else setErr(t('errors.nothing_to_confirm')); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
           }}>{t('concierge.cancelActions')}</button>
         </div>
       )}

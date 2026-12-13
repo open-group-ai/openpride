@@ -225,7 +225,9 @@ export async function readSource(url: string, fetcher: Fetcher = safeGetText): P
 /** Public view of a capture (owner only). The resume hash and confirm key never leave the server. */
 export function captureView(c: any, event?: any) {
   return {
-    id: c.id, contract_version: c.contract_version, url: c.url, host: c.url_host, state: c.state, revision: c.revision,
+    id: c.id, contract_version: c.contract_version, url: c.url, host: c.url_host, state: c.state,
+    // Matched captures are immutable. Their optimistic lock follows the public occurrence being reviewed.
+    revision: c.state === 'matched' && event ? event.revision : c.revision,
     draft: c.draft, missing: c.missing, evidence: c.evidence, event: event ?? null, receipt: c.receipt ?? null,
     expires_at: c.expires_at, created_at: c.created_at, updated_at: c.updated_at,
   };

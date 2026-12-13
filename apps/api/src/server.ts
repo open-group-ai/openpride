@@ -1,6 +1,7 @@
 import { formatMessage, pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { aasaDocument } from './lib/aasa.ts';
+import { assetLinksDocument } from './lib/assetlinks.ts';
 import { logUrl } from './lib/logRedact.ts';
 import cookie from '@fastify/cookie';
 import fstatic from '@fastify/static';
@@ -148,6 +149,12 @@ export async function buildServer(): Promise<FastifyInstance> {
   cityRoutes(app); passportRoutes(app); planRoutes(app); adminGraphRoutes(app); workflowRoutes(app); connectorRoutes(app); analyticsRoutes(app); activationRoutes(app); partnerRoutes(app); captureRoutes(app); planDecisionRoutes(app); planRecoveryRoutes(app); practicalRoutes(app); savedSearchRoutes(app); agentRoutes(app);
   // Development only: UI tests assert fixture prerequisites before launching (read-only, no personal data).
   if (!isProd) app.get('/api/v1/dev/fixtures', async () => (await import('./lib/devFixtures.ts')).checkDevFixtures());
+
+  const assetLinks = assetLinksDocument(process.env.MOBILE_ASSETLINKS_JSON, isProd);
+  app.get('/.well-known/assetlinks.json', async (_req, reply) => {
+    if (!assetLinks) return reply.header('Cache-Control', 'no-store').code(404).send({ error: 'not_found' });
+    return reply.type('application/json').header('Cache-Control', 'public, max-age=3600').send(assetLinks);
+  });
 
   /* Universal links (iOS) */
   app.get('/.well-known/apple-app-site-association', async (_req, reply) => {

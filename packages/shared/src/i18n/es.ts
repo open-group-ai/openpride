@@ -231,6 +231,7 @@ export const es: Messages = {
     "poll_options_required": "Una encuesta necesita al menos dos opciones.",
     "last_owner": "Eres la única persona propietaria. Nombra a otra antes de salir.",
     "banned": "Te han expulsado de este grupo.",
+    "proposal_changed": "La propuesta ha caducado o un evento ha cambiado. Vuelve a preguntar para ver las opciones actualizadas.",
     "nothing_to_confirm": "No hay acciones por confirmar en esta solicitud.",
     "already_confirmed": "Estas acciones ya se han confirmado.",
     "ai_unavailable": "El asistente de IA no está disponible ahora. Rellena el formulario manualmente.",
