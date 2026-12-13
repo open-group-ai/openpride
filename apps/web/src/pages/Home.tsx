@@ -117,6 +117,7 @@ function Landing() {
                 action={<div className="flex flex-wrap justify-center gap-2">
                   <Link to="/resources" className="btn btn-outline">{t('footer.resources')}</Link>
                   <Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>
+                  <Link to="/organize?calendar=1" className="btn btn-outline">{t("proposal.title")}</Link>
                 </div>} />
             )}
           </Async>

@@ -1,6 +1,29 @@
 /* eslint-disable */
 // pt-PT UI catalogue. Source of truth for keys (en/es must match exactly).
 export const pt = {
+  "proposal": {
+    "title": "Enviar um calendário",
+    "intro": "Os proprietários e administradores de equipas verificadas podem propor um calendário iCalendar público para revisão diária. Usa ligações HTTPS públicas sem chaves nem parâmetros. A equipa analisa os direitos e as datas antes de publicar.",
+    "login": "Inicia sessão para enviar",
+    "team": "Organização",
+    "city": "Cidade abrangida pela licença",
+    "name": "Nome do calendário",
+    "feed": "URL público de iCalendar (até 1 MB)",
+    "license": "Condições de republicação",
+    "evidence": "Prova pública de autorização (URL)",
+    "attribution": "Crédito do editor",
+    "until": "Direitos válidos até (UTC)",
+    "withdrawal": "Contacto público para remoção (URL)",
+    "permission": "Tenho autorização para republicar títulos, horários, locais e ligações públicas. O calendário só contém eventos públicos.",
+    "unverified": "Esta organização precisa de verificação antes de enviar um calendário.",
+    "enabled": "Ativo",
+    "inactive": "Em análise ou em pausa",
+    "expired": "Direitos expirados",
+    "withdrawn": "Calendário retirado",
+    "withdraw": "Retirar",
+    "confirm": "Retirar o calendário definitivamente e parar as atualizações? Isto pode ocultar datas futuras.",
+    "sent": "Enviado para análise. Referência"
+  },
   "app": {
     "name": "OpenPride",
     "tagline": "Comunidade, eventos e apoio LGBTQ+ — com um concierge que não inventa nada."

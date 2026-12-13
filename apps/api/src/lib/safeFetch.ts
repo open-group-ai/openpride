@@ -42,7 +42,7 @@ function guardedLookup(hostname: string, options: any, cb: any) {
 /** GET a public http(s) URL as text with SSRF protection, size/time limits and validated redirects. */
 export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBytes?: number; maxRedirects?: number; accept?: string; httpsOnly?: boolean; allowUrl?: (url: string) => boolean; onBlocked?: () => never;
   /** Bearer credential for an authorized provider API. Sent only to the first URL's host and never across a redirect. */
-  bearer?: string } = {}): Promise<{ status: number; contentType: string; body: string; retryAfter?: string | null } | null> {
+  ifNoneMatch?: string; bearer?: string } = {}): Promise<{ status: number; contentType: string; body: string; etag?: string; retryAfter?: string | null } | null> {
   const { timeoutMs = 8000, maxBytes = 400_000, maxRedirects = 3 } = opts;
   let current = raw;
   const origin = (() => { try { return new URL(raw).host; } catch { return null; } })();
@@ -55,10 +55,12 @@ export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBy
     if (u.username || u.password) return null;
     if (isIP(u.hostname.replace(/^\[|\]$/g, '')) && !isPublicAddress(u.hostname.replace(/^\[|\]$/g, ''))) return null;
     const auth = opts.bearer && hop === 0 && u.host === origin ? { authorization: `Bearer ${opts.bearer}` } : {};
-    const res = await new Promise<{ status: number; location?: string; contentType: string; body: string; retryAfter?: string | null } | null>((resolve, reject) => {
+    const conditional = hop === 0 && opts.ifNoneMatch && /^(?:W\/)?"[!#-~]{1,200}"$/.test(opts.ifNoneMatch)
+      ? { 'if-none-match': opts.ifNoneMatch } : {};
+    const res = await new Promise<{ status: number; location?: string; contentType: string; body: string; etag?: string; retryAfter?: string | null } | null>((resolve, reject) => {
       const req = (u.protocol === 'https:' ? httpsRequest : httpRequest)(u, {
         method: 'GET', lookup: guardedLookup as any, timeout: timeoutMs,
-        headers: { 'user-agent': 'OpenPrideBot/1.0 (+https://openpride.run)', accept: opts.accept ?? 'text/html,text/plain;q=0.9,*/*;q=0.1', ...auth },
+        headers: { 'user-agent': 'OpenPrideBot/1.0 (+https://openpride.run)', accept: opts.accept ?? 'text/html,text/plain;q=0.9,*/*;q=0.1', ...auth, ...conditional },
       }, (r) => {
         const status = r.statusCode ?? 0;
         if (status >= 300 && status < 400 && r.headers.location) { r.resume(); return resolve({ status, location: r.headers.location, contentType: '', body: '' }); }
@@ -66,7 +68,7 @@ export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBy
         r.on('data', (c: Buffer) => { size += c.length; if (size > maxBytes) { truncated = true; r.destroy(); return; } chunks.push(c); });
         // A partial body (over the size limit, aborted or timed out mid-stream) is rejected, never parsed.
         r.on('close', () => resolve(truncated || !r.complete ? null : { status, contentType: String(r.headers['content-type'] ?? ''), body: Buffer.concat(chunks).toString('utf8'),
-          retryAfter: typeof r.headers['retry-after'] === 'string' ? r.headers['retry-after'] : null }));
+          etag: r.headers.etag, retryAfter: typeof r.headers['retry-after'] === 'string' ? r.headers['retry-after'] : null }));
         r.on('error', () => resolve(null));
       });
       req.on('timeout', () => req.destroy());
@@ -80,7 +82,7 @@ export async function safeGetText(raw: string, opts: { timeoutMs?: number; maxBy
     });
     if (!res) return null;
     if (res.location) { current = new URL(res.location, u).toString(); continue; }
-    return { status: res.status, contentType: res.contentType, body: res.body, retryAfter: res.retryAfter ?? null };
+    return { status: res.status, contentType: res.contentType, body: res.body, etag: hop === 0 ? res.etag : undefined, retryAfter: res.retryAfter ?? null };
   }
   return null;
 }
