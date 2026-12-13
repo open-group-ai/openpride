@@ -777,6 +777,11 @@ export const en: Messages = {
     "recoveryApplied": "Changed one condition: {label}.",
     "recoveryUndo": "Undo"
   },
+  "allowance": {
+    "count": "AI requests in the last 24 hours · {used} of {limit}",
+    "detail": "OpenPride covers the processing cost. One question can use several requests. Attempts sent to the AI service count, including failed attempts. Requests blocked before sending do not count. You will not be charged.",
+    "basic": "Basic search remains available. Capacity returns as earlier requests leave the 24-hour window."
+  },
   "watch": {
     "cta": "Get a private alert for this search",
     "guestCta": "Sign in to get a private alert for this search",

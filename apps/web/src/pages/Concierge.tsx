@@ -222,6 +222,20 @@ function HistoryDialog({ open, onClose, onLoad }: { open: boolean; onClose: () =
   );
 }
 
+function AiAllowance() {
+  const { t, errorText } = useApp();
+  const { data, error, reload } = useQuery<{ used: number; limit: number; remaining: number }>('/me/ai-usage');
+  if (error) return <p className="hint mt-2">{errorText(error)} <button className="link" onClick={reload}>{t('common.retry')}</button></p>;
+  if (!data) return null;
+  return (
+    <details className="mt-2 text-[14px] text-sub">
+      <summary className="cursor-pointer py-2">{t('allowance.count', { used: data.used, limit: data.limit })}</summary>
+      <p>{t('allowance.detail')}</p>
+      {data.remaining === 0 && <p className="mt-1">{t('allowance.basic')}</p>}
+    </details>
+  );
+}
+
 export default function Concierge() {
   const { t, locale, user, errorText } = useApp();
   useDocumentTitle(t('nav.concierge'));
@@ -311,6 +325,8 @@ export default function Concierge() {
       </header>
 
       <div className="notice text-[14px] flex gap-2"><Info size={16} className="shrink-0 mt-0.5" aria-hidden /><span>{t('concierge.promise')}</span></div>
+
+      {user && <AiAllowance key={user.id + ':' + (runId ?? 'start') + ':' + tab} />}
 
       <div className="mt-5 scroll-mt-24"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }, { id: 'shortlist', label: t('practical.shortlistTitle') }]} /></div>
       {tab === 'shortlist' ? (
