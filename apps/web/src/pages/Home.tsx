@@ -114,7 +114,10 @@ function Landing() {
               </>
             ) : (
               <Empty icon={<CalendarHeart size={28} />} title={t('home.noEventsTitle')} body={t('home.noEventsBody')}
-                action={<Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>} />
+                action={<div className="flex flex-wrap justify-center gap-2">
+                  <Link to="/resources" className="btn btn-outline">{t('footer.resources')}</Link>
+                  <Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>
+                </div>} />
             )}
           </Async>
         </Section>

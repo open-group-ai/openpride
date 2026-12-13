@@ -2332,6 +2332,7 @@ export const es: Messages = {
       },
       "needs": "necesita {n}",
       "atMost": "como máximo {n}",
+      "concentration": "Próximos 30 días · Fechas de eventos: {dates} · Series distintas: {series} · Organizaciones distintas: {organizers}",
       "missing": "Aún no hay eventos en: {list}",
       "sources": "Fuentes",
       "addSource": "Añadir fuente",

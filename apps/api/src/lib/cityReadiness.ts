@@ -61,6 +61,8 @@ export async function cityReadiness(cityId: string) {
   const [events, orgs, places, resources, sources, stewards, issues, missing] = await Promise.all([
     one<any>(`SELECT count(*) FILTER (WHERE e.starts_at BETWEEN now() AND now() + interval '30 days')::int AS upcoming,
                      count(DISTINCT e.category) FILTER (WHERE e.starts_at BETWEEN now() AND now() + interval '30 days')::int AS categories,
+                     count(DISTINCT e.series_id) FILTER (WHERE e.starts_at BETWEEN now() AND now() + interval '30 days')::int AS series,
+                     count(DISTINCT e.org_id) FILTER (WHERE e.starts_at BETWEEN now() AND now() + interval '30 days')::int AS organizers,
                      count(*) FILTER (WHERE e.starts_at > now())::int AS public_records,
                      count(*) FILTER (WHERE e.starts_at > now() AND (e.source_url IS NOT NULL OR e.org_id IS NOT NULL) AND e.last_verified_at IS NOT NULL)::int AS with_prov
               FROM events e WHERE ${ev}`, [cityId]),
@@ -117,7 +119,7 @@ export async function cityReadiness(cityId: string) {
     missingCategories: missing.map((r) => r.category),
     breakdown: {
       organizations: orgs, places, resources,
-      events: { upcoming30d: events.upcoming, publicRecords: events.public_records, withProvenance: events.with_prov },
+      events: { upcoming30d: events.upcoming, series30d: events.series, organizers30d: events.organizers, publicRecords: events.public_records, withProvenance: events.with_prov },
     },
     thresholds: LAUNCH_GATE,
     computedAt: new Date().toISOString(),

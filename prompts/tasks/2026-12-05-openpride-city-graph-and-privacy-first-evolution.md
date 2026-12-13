@@ -1,12 +1,12 @@
 # OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
 
-STATUS: active
-OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
-UPDATED: 2026-12-13T18:48:46Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: pilot-city data collection with human verification → open the first production hub; OpenParty/OpenMedia contracts; schedule the QA cadence; finish the iOS gaps alongside the App Store build.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-13T19:42:14Z
+DONE: Production 8e330ab72c8b verified OpenParty canonical detail after both typechecks and eleven tests. Six role tests and isolated sandbox reset passed. Scanned 38 master-execute project transcripts programmatically. Retired agent cadence stays off.
+NEXT: Recheck launch readiness after stewards verify partner inventory. Resume synthetic population on approved dev, provider checks on scoped grants and physical review with the Apple owner.
+BLOCKER: Lisbon has zero eligible events, stewards and reviewed sources. Dev still resolves to reserved infrastructure. Partner contracts remain pending. Apple capabilities, physical evidence and commercial clearance remain outstanding.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md https://github.com/open-group-ai/openpride/pull/264 https://github.com/open-group-ai/openpride/pull/265 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-provider-evidence.md
 
 ## Requirements and retained context
 
