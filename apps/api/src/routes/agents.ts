@@ -56,6 +56,7 @@ how to read public OpenPride data safely. Public tools need no account. Member t
 | Human API docs | ${base()}/api/docs | text/html |
 | MCP (JSON-RPC 2.0, Streamable HTTP, POST only) | ${base()}/mcp | application/json |
 | Agent card | ${base()}/.well-known/agent-card.json | application/json |
+| Agent card alias | ${base()}/.well-known/agents.json | application/json |
 
 ## Public MCP tools (scope \`public:read\`)
 
@@ -253,7 +254,9 @@ export function agentRoutes(app: FastifyInstance) {
   app.get('/llms-full.txt', async (_req, reply) => { cache(reply).type('text/plain; charset=utf-8'); return llmsTxt(true); });
   app.get('/openapi.json', async (_req, reply) => { cache(reply).type('application/json; charset=utf-8'); return openApi(); });
   app.get('/api/docs', async (_req, reply) => { reply.header('Cache-Control', 'public, max-age=300').type('text/html; charset=utf-8'); return docsHtml(); });
-  app.get('/.well-known/agent-card.json', async (_req, reply) => { cache(reply).type('application/json; charset=utf-8'); return agentCard(); });
+  for (const path of ['/.well-known/agent-card.json', '/.well-known/agents.json']) {
+    app.get(path, async (_req, reply) => { cache(reply).type('application/json; charset=utf-8'); return agentCard(); });
+  }
 
   app.get('/mcp', async (_req, reply) => reply.code(405).header('Allow', 'POST').send({ error: 'method_not_allowed', hint: 'POST JSON-RPC 2.0 to /mcp; streaming is not offered' }));
   app.options('/mcp', async (_req, reply) => reply.code(204).header('Access-Control-Allow-Origin', '*').header('Access-Control-Allow-Methods', 'POST').header('Access-Control-Allow-Headers', 'authorization, content-type, mcp-protocol-version').send());
