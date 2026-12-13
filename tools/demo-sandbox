@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# A fresh local copy of the demo for one focused command. No existing cluster is a target.
+set -euo pipefail
+if [[ ${OPENPRIDE_ENV:-} != test || ${NODE_ENV:-} == production || -v DATABASE_URL || $# == 0 || $EUID == 0 ]]; then
+  echo 'Requires OPENPRIDE_ENV=test, no DATABASE_URL, a non-root test shell and a command' >&2
+  exit 2
+fi
+pg=$(pg_config --bindir)
+sandbox=$(mktemp -d /tmp/openpride-test.XXXXXXXX)
+cleanup() {
+  if [[ -f "$sandbox/data/postmaster.pid" ]]; then
+    env -i PATH="$PATH" "$pg/pg_ctl" -D "$sandbox/data" -m fast -w stop >/dev/null || {
+      echo "Unable to stop test PostgreSQL. Retained $sandbox" >&2
+      return 1
+    }
+  fi
+  rm -rf -- "${sandbox:?}"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+isolated=(env -i PATH="$PATH" OPENPRIDE_ENV=test NODE_ENV=test PGUSER="$(id -un)" PGHOST="$sandbox" PGPORT=5432)
+"${isolated[@]}" "$pg/initdb" --auth-local=peer --auth-host=reject -E UTF8 -D "$sandbox/data" >/dev/null
+"${isolated[@]}" "$pg/pg_ctl" -D "$sandbox/data" -l "$sandbox/server.log" -o "-h '' -k $sandbox -p 5432" -w start >/dev/null
+"${isolated[@]}" "$pg/createdb" openpride_test_demo
+isolated+=(PGDATABASE=openpride_test_demo DATABASE_URL="postgresql:///openpride_test_demo?host=$sandbox")
+root=$(cd "$(dirname "$0")/.." && pwd)
+"${isolated[@]}" node --experimental-strip-types "$root/apps/api/src/seed.ts" --demo
+"${isolated[@]}" "$@"

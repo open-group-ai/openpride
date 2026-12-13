@@ -23,6 +23,16 @@ Confirm the pinned host, deployment owner, backup, database and environment firs
 
 Each password must be distinct and contain 24 to 128 printable ASCII characters without spaces. A change to a managed password invalidates sessions, login links and agent tokens for that identity. Running the ordinary demo seed without the password flag preserves existing hashes. Suspended accounts, role mismatches and identity conflicts require investigation. The demo transaction aborts before committing any affected role. Do not change a real account to resolve a conflict.
 
+## Reset a local test sandbox
+
+On a non-root Linux development account with PostgreSQL server tools, Node and the workspace dependencies installed, run a focused command from the repository root in a clean test shell.
+
+```sh
+OPENPRIDE_ENV=test bash tools/demo-sandbox psql -XAtc 'SELECT account_type, count(*) FROM users GROUP BY account_type'
+```
+
+Each invocation starts from fresh migrations and the same synthetic seed. The temporary server uses a private Unix socket with peer authentication and no TCP listener. The command receives a minimal environment and the temporary database connection. Use only trusted local commands. Exiting the command stops and purges that cluster, including on command failure. A failed shutdown retains the directory for inspection. The wrapper rejects inherited DATABASE_URL values and production mode. It leaves the persistent development fixtures alone.
+
 ## Apple review
 
 The App Store Connect App Review Information field for OpenPride iOS 1.0.0 is maintained separately by the existing review owner. Keep the reviewer login independent. Never send a development password, replace review access or submit these identities to another service.
