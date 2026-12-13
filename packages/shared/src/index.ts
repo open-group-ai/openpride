@@ -37,6 +37,9 @@ export const signupSchema = z.object({
   displayName: z.string().trim().min(1).max(60),
   acceptTerms: z.literal(true),
 });
+export const emailSignupSchema = signupSchema.omit({ password: true }).extend({
+  token: z.string().min(20).max(100),
+});
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(1).max(200),
