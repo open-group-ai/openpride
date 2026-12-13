@@ -135,7 +135,9 @@ export function captureRoutes(app: FastifyInstance) {
       state = 'matched';
       evidence = [{ field: 'event', source: 'canonical', value: m.how }];
     } else {
-      const src = config.features.captureFetch ? await readSource(n.url, fetcher) : null;
+      let src;
+      try { src = config.features.captureFetch ? await readSource(n.url, fetcher) : null; }
+      catch (e) { if (e instanceof CaptureError) return reply.code(422).send(captureErrorBody(e)); throw e; }
       if (src) { state = 'draft'; draft = src.draft; evidence = src.evidence; } else state = 'manual';
     }
     const row = await one(`INSERT INTO captures(owner_id, contract_version, url, url_host, state, event_id, draft, missing, evidence, source_surface, expires_at)

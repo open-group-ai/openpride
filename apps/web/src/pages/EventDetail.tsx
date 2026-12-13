@@ -215,8 +215,8 @@ export default function EventDetail() {
             <div><dt className="label flex items-center gap-2"><Accessibility size={16} aria-hidden />{t('event.accessibility')}</dt><dd className="text-[15px] mt-1">{accessLabels.length ? accessLabels.join(' · ') : <span className="text-sub">{t('event.accessibilityUnknown')}</span>}</dd></div>
             {e.languages.length > 0 && <div><dt className="label flex items-center gap-2"><Globe2 size={16} aria-hidden />{t('event.languages')}</dt><dd className="text-[15px] mt-1">{fmtLanguages(e.languages, locale)}</dd></div>}
             <div><dt className="label">{t('event.age')}</dt><dd className="text-[15px] mt-1">{t(`event.ageValues.${e.age_suitability}`)}</dd></div>
-            <div><dt className="label">{t('event.options')}</dt><dd className="text-[15px] mt-1">
-              {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ') || t('common.none')}</dd></div>
+            {(e.family_friendly || e.alcohol_free) && <div><dt className="label">{t('event.options')}</dt><dd className="text-[15px] mt-1">
+              {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ')}</dd></div>}
           </dl>
 
           {e.practical && <BeforeYouGo p={e.practical} />}
@@ -243,12 +243,14 @@ export default function EventDetail() {
             <div className="flex gap-3"><Users size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
               <p className="text-[15px]">{e.capacity ? t('event.goingOfCapacity', { n: e.going_count, cap: e.capacity }) : t('event.goingCount', { n: e.going_count })}{d.waitlist > 0 ? ` · ${t('event.waitlistCount', { n: d.waitlist })}` : ''}</p></div>
             <RsvpBox d={d} onChange={(r) => { setViewer({ rsvp: r }); q.reload(); }} />
-            {e.ticket_url && e.source_kind === 'organizer' && <a href={e.ticket_url} target="_blank" rel="noopener noreferrer" className="btn btn-outline">{t('event.tickets')}<ExternalLink size={16} aria-hidden /></a>}
+            {e.status === 'published' && e.ticket_url && e.source_kind === 'organizer' && <a href={e.ticket_url} target="_blank" rel="noopener noreferrer" className="btn btn-outline">{t('event.tickets')}<ExternalLink size={16} aria-hidden /></a>}
             <div className="flex flex-wrap gap-2">
               {user && <button type="button" className="btn btn-sm btn-outline" aria-pressed={d.viewer.saved} disabled={pending === 'save'} onClick={toggleSave}>
                 {d.viewer.saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}{d.viewer.saved ? t('event.saved') : t('event.save')}</button>}
+              {e.status === 'published' && <>
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
               <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
+              </>}
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
               {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}
               <AddToPassport refKind="event" refId={e.id} title={e.title} />
@@ -265,7 +267,7 @@ export default function EventDetail() {
               {e.also_listed_by.map((s, i) => <span key={s.name}>{i > 0 && ', '}{s.url ? <a href={s.url} target="_blank" rel="noopener noreferrer" className="link">{s.name}</a> : s.name}</span>)}</p>}
             <p className="text-sub">{t('event.safetyHint')} <Link to="/safety" className="link">{t('footer.safety')}</Link></p>
           </div>
-          <AttendOptions eventId={e.id} startsAt={e.starts_at} eventTz={e.timezone} format={e.format ?? 'unknown'} options={e.attendance_options ?? []} withdrawn={e.withdrawn_options ?? []} />
+          {e.status === 'published' && <AttendOptions eventId={e.id} startsAt={e.starts_at} eventTz={e.timezone} format={e.format ?? 'unknown'} options={e.attendance_options ?? []} withdrawn={e.withdrawn_options ?? []} />}
           {d.series && <SeriesPanel s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
           <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />
         </aside>

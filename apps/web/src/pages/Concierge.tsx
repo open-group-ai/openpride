@@ -1,3 +1,4 @@
+import { containsUnsafeLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CheckCircle2, ExternalLink, PlayCircle, History, Info, LifeBuoy, RotateCcw, Send, Sparkles, Trash2, XCircle } from 'lucide-react';
@@ -107,6 +108,9 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
       <p className="text-[16px] whitespace-pre-line">{m.text || t('concierge.noReply')}</p>
       {m.ai === false && <p className="hint flex gap-1.5"><Info size={14} className="shrink-0 mt-0.5" aria-hidden />{t('concierge.basicModeHint')}</p>}
       {r && r.resources.some((x) => x.category === 'crisis') && <CrisisBanner />}
+      {active && r && !r.events.length && r.steps.some(step => step.label === 'searched_events') && (
+        <Link className="btn btn-primary self-start" to="/resources">{t('footer.resources')}</Link>
+      )}
       {r && r.events.length > 0 && (
         <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedEvents')}>
           {r.events.map((e) => <li key={e.id}><EventCard e={e} compact /></li>)}
@@ -217,6 +221,7 @@ export default function Concierge() {
   async function send(text: string) {
     const message = text.trim();
     if (!message || busy) return;
+    if (findPrivateAccess(message) || containsUnsafeLink(message)) { setErr(t('errors.private_url')); return; }
     setErr(null); setBusy(true); setInput('');
     const pendingId = nid();
     setMsgs((m) => [...m, { id: pendingId, role: 'user', text: message }]);
@@ -281,7 +286,7 @@ export default function Concierge() {
           <h1 className="text-[28px] sm:text-[36px] font-extrabold flex items-center gap-2"><Sparkles className="text-accent" aria-hidden />{t('nav.concierge')}</h1>
           <p className="text-sub mt-1 max-w-2xl">{t('concierge.subtitle')}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 scroll-mt-24">
           {msgs.length > 0 && <button type="button" className="btn btn-sm btn-outline" onClick={() => { setMsgs([]); setRunId(null); setErr(null); inputRef.current?.focus(); }}><RotateCcw size={16} aria-hidden />{t('concierge.newChat')}</button>}
           {user && <button type="button" className="btn btn-sm btn-outline" onClick={() => setHistOpen(true)}><History size={16} aria-hidden />{t('concierge.history')}</button>}
         </div>

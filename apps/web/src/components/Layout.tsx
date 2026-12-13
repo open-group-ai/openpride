@@ -1,3 +1,4 @@
+import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { isExplorePath } from './ExploreNav';
@@ -114,7 +115,7 @@ function Header() {
           <Link to="/concierge" className="btn btn-primary btn-sm !min-h-[40px] max-[420px]:!px-3">
             <Sparkles size={16} aria-hidden /><span className="max-[420px]:sr-only min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span>
           </Link>
-          <div className="hidden sm:block"><ThemeToggle /></div>
+          <div className="hidden min-[380px]:block"><ThemeToggle /></div>
           {user && (
             <Link to="/me/notifications" className="btn btn-ghost btn-icon relative" aria-label={unread ? t('nav.notificationsUnread', { n: unread }) : t('nav.notifications')}>
               <Bell size={20} aria-hidden />
@@ -163,6 +164,7 @@ function Footer() {
         <div className="max-w-sm flex flex-col gap-3">
           <Logo />
           <p className="text-sub text-[14px]">{t('footer.tagline')}</p>
+          <a href="/agents" className="link font-semibold min-h-[44px] inline-flex items-center">{t('me.privacy.agents.start')}</a>
           {/* QA-20261209-OP-LP-004: public, non-adult Open Group sibling apps only; plain links, no tracking parameters. */}
           <nav aria-label={t('footer.siblingsLabel')} className="text-[14px]">
             <p className="text-sub">{t('footer.siblingsLabel')}</p>
@@ -198,7 +200,22 @@ function RouteFocus() {
 /** Counts a page view per coarse route group only (no URL, id or referrer is sent). */
 function PageViews() {
   const { pathname } = useLocation();
-  useEffect(() => { const g = routeGroup(pathname); if (g) track(`page_view.${g}`); }, [pathname]);
+  const { t } = useApp();
+  const previousPath = useRef(pathname);
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    if (previous.current === pathname) return;
+    previous.current = pathname;
+    const g = routeGroup(pathname);
+    if (g) track(`page_view.${g}`);
+  }, [pathname]);
+  useEffect(() => {
+    const page = pageMeta(pathname, t);
+    if (page) document.title = page.title;
+    const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (description && (page || previousPath.current !== pathname)) description.content = page?.description ?? t('home.heroBody');
+    previousPath.current = pathname;
+  }, [pathname, t]);
   return null;
 }
 

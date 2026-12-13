@@ -47,3 +47,21 @@ jobs:
       - name: web typecheck + build
         if: steps.changed.outputs.web == '1'
         run: corepack pnpm --filter @openpride/web build
+      # Preserve the exact tested outputs when a release changes both targets.
+      - name: Seal changed web and API for promotion
+        if: github.base_ref == 'main' && steps.changed.outputs.api == '1' && steps.changed.outputs.web == '1'
+        run: |
+          corepack pnpm --filter @openpride/api build
+          git rev-parse 'HEAD^{tree}' > source-tree
+          tar -czf openpride.tar.gz source-tree apps/api/dist apps/web/dist
+          sha256sum openpride.tar.gz > openpride.sha256
+          cat openpride.sha256
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.base_ref == 'main' && steps.changed.outputs.api == '1' && steps.changed.outputs.web == '1'
+        with:
+          name: openpride-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            openpride.tar.gz
+            openpride.sha256
+          retention-days: 2
+          if-no-files-found: error

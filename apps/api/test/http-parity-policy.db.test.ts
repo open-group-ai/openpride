@@ -57,3 +57,18 @@ test('first HTML carries the reader language: saved cookie wins, then Accept-Lan
   r = await app.inject({ method: 'GET', url: '/discover', headers: { 'accept-language': 'en' } });
   assert.match(r.body, /<html lang="en">/);
 });
+
+test('static metadata matches the requested language and route without duplicate tags', { skip }, async () => {
+  const { t } = await import('@openpride/shared');
+  for (const locale of ['en', 'pt-PT', 'es']) {
+    for (const route of ['about', 'support', 'safety', 'pricing', 'privacy', 'terms', 'news/sources']) {
+      const res = await app.inject({ method: 'GET', url: '/' + route, headers: { 'accept-language': locale } });
+      const title = t(locale, route === 'news/sources' ? 'news.sourcesTitle' : route + '.title');
+      assert.ok(res.body.includes('<title>' + title + ' · OpenPride</title>'), route);
+      assert.equal(res.body.match(/<meta name="description"/g)?.length, 1);
+      assert.ok(!res.body.includes('undefined'));
+    }
+    assert.doesNotMatch(t(locale, 'categories.social'), /categories\./);
+    assert.equal(t(locale, 'categories.unrecognized'), t(locale, 'categories.other'));
+  }
+});

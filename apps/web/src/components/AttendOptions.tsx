@@ -66,7 +66,7 @@ export function AttendOptions({ eventId, startsAt, eventTz, format, options, wit
           </li>
         ))}
       </ul>
-      {user && options.length > 0 && <fieldset className="flex flex-col gap-2" disabled={busy}>
+      {user && (choice || options.some(o => o.status !== 'cancelled')) && <fieldset className="flex flex-col gap-2" disabled={busy}>
         <legend className="text-[14px] font-semibold">{t('attend.myChoice')}</legend>
         <div className="flex flex-wrap gap-2">
           {options.filter((o) => o.status !== 'cancelled' || choice?.mode === o.mode).map((o) => (

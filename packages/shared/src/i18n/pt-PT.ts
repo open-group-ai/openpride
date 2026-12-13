@@ -126,6 +126,8 @@ export const pt = {
     }
   },
   "categories": {
+    "social": "Convívio",
+    "other": "Outro evento",
     "pride": "Pride",
     "party": "Festa",
     "culture": "Cultura",
@@ -1172,6 +1174,7 @@ export const pt = {
     "noSources": "Ainda não há fontes aprovadas."
   },
   "concierge": {
+    "shortPrompt": "Pergunta por eventos",
     "subtitle": "Pede ajuda para planear, descobrir eventos ou encontrar apoio. Respondo apenas com o que existe no OpenPride.",
     "promise": "O Concierge nunca inventa eventos, preços ou disponibilidade, e não faz nada em teu nome sem confirmares exatamente o quê.",
     "inputLabel": "Mensagem para o Pride Concierge",
@@ -1481,7 +1484,13 @@ export const pt = {
         "consent": "Autorizo este assistente a ler os resumos de decisão dos meus planos e as capacidades da minha conta OpenPride. Não pode criar, alterar, convidar, publicar nem pagar nada.",
         "create": "Criar token de agente",
         "created": "Token de agente criado",
-        "revoked": "Acesso do agente revogado"
+        "start": "Agentes – Começa aqui",
+        "copyEndpoint": "Copiar endereço",
+        "revoke": "Revogar token",
+        "revoked": "Token revogado",
+        "revokeAll": "Revogar todos os tokens",
+        "confirmAll": "Desligar todos os agentes da tua conta?",
+        "allRevoked": "Todos os tokens revogados"
       },
       "thisDevice": "Este dispositivo",
       "sessionMeta": "Iniciada em {created} · última atividade {seen}",

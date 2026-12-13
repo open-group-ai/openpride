@@ -24,7 +24,7 @@ function ConciergeBox({ big }: { big?: boolean }) {
       <p className="text-sub mt-1 text-[15px]">{t('home.conciergeBody')}</p>
       <form className="mt-4 flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim()) go(msg.trim()); }}>
         <label htmlFor="home-concierge" className="sr-only">{t('concierge.inputLabel')}</label>
-        <input id="home-concierge" className="input flex-1" placeholder={t('concierge.placeholder')} value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={2000} />
+        <input id="home-concierge" className="input flex-1" placeholder={t('concierge.shortPrompt')} value={msg} onChange={(e) => setMsg(e.target.value)} maxLength={2000} />
         <button className="btn btn-primary" type="submit">{t('home.ask')}<ArrowRight size={16} aria-hidden /></button>
       </form>
       <div className="flex flex-wrap gap-2 mt-3">
@@ -88,7 +88,7 @@ function Landing() {
         <div className="container-op py-12 sm:py-20 grid gap-10 lg:grid-cols-[1.1fr_1fr] items-center [&>*]:min-w-0">
           <div>
             <p className="badge badge-accent mb-4 !whitespace-normal">{t('home.eyebrow')}</p>
-            <h1 className="text-[32px] min-[360px]:text-[36px] sm:text-[52px] break-words max-[400px]:hyphens-auto font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
+            <h1 className="text-[32px] min-[360px]:text-[36px] sm:text-[52px] break-words hyphens-none text-balance font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
             <HeroSearch />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">

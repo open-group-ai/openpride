@@ -80,7 +80,7 @@ function decodeDeep(s: string): string {
 }
 
 /** Special-use and internal names (RFC 6761/6762/8375/7686 and common internal suffixes) never host a public event page. */
-const RESERVED_SUFFIXES = ['localhost', 'local', 'internal', 'intranet', 'lan', 'home', 'corp', 'home.arpa', 'test', 'invalid', 'example', 'onion', 'arpa'];
+const RESERVED_SUFFIXES = ['localhost', 'localdomain', 'local', 'internal', 'intranet', 'lan', 'home', 'corp', 'home.arpa', 'test', 'invalid', 'example', 'onion', 'arpa'];
 /** OpenPride's own non-production hosts: a staging link must never be stored, handed off or shown as a public page. */
 const NON_PRODUCTION_HOSTS = ['dev.openpride.run', 'staging.openpride.run', 'qa.openpride.run'];
 
@@ -88,7 +88,7 @@ const NON_PRODUCTION_HOSTS = ['dev.openpride.run', 'staging.openpride.run', 'qa.
  * (2130706433, 0x7f000001, 127.1 → 127.0.0.1), so any IP literal is caught here; event pages are never served from bare IPs. */
 export function isNonPublicHost(hostname: string): boolean {
   const h = hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
-  if (!h) return true;
+  if (!h || h.startsWith('localhost.') || h.split('.').some(label => !label || label.length > 63)) return true;
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h.includes(':')) return true; // IPv4 / IPv6 literal
   if (!h.includes('.')) return true; // single-label (intranet) host
   if (RESERVED_SUFFIXES.some((s) => onHost(h, s))) return true;
@@ -112,11 +112,10 @@ export function classifyLink(input: unknown, depth = 0): LinkVerdict {
   const path = decodeDeep(u.pathname);
   const provider = providerFor(host);
   if (provider) {
-    if (provider.register?.test(path) && !hasSecret(u)) return { class: 'public_registration', reason: null };
-    if (provider.join.test(path) || provider.join.test(decodeDeep(u.pathname + u.hash.replace(/^#/, '')))) return { class: 'private_access', reason: 'meeting_link' };
+    if (!provider.register?.test(path) && (provider.join.test(path) || provider.join.test(decodeDeep(u.pathname + u.hash.replace(/^#/, ''))))) return { class: 'private_access', reason: 'meeting_link' };
   }
   if (hasSecret(u)) return { class: 'private_access', reason: 'credential' };
-  if (u.port && !['80', '443'].includes(u.port) && (provider || CONFERENCE_ROOTS.some((h) => onHost(host, h)))) return { class: 'private_access', reason: 'alternate_port' };
+  if (u.port) return { class: 'private_access', reason: 'alternate_port' };
   // Nested links (redirect wrappers such as ?url= / ?q= / ?u=, encoded paths): classify what they point to.
   if (depth < 2) {
     const candidates: string[] = [];
@@ -128,11 +127,13 @@ export function classifyLink(input: unknown, depth = 0): LinkVerdict {
       const d = decodeDeep(c);
       if (/^(https?|zoommtg|msteams):/i.test(d)) {
         const v = classifyLink(d, depth + 1);
+        if (v.class === 'invalid') return v;
         if (v.class === 'private_access' || v.class === 'ambiguous') return { class: v.class, reason: 'nested_meeting_link' };
       }
       if (PASSCODE_TEXT.test(d) && /\b(zoom|meet|teams|webex|reuni|meeting)/i.test(d)) return { class: 'private_access', reason: 'meeting_passcode' };
     }
   }
+  if (provider?.register?.test(path) && scheme === 'https:') return { class: 'public_registration', reason: null };
   if (SHORTENERS.some((h) => onHost(host, h))) return { class: 'ambiguous', reason: 'shortener' };
   if (provider || CONFERENCE_ROOTS.some((h) => onHost(host, h))) {
     // A provider's marketing root is harmless but never an event page; anything else on a conference host is unproven.
@@ -153,6 +154,13 @@ function hasSecret(u: URL): boolean {
 }
 
 /** True when a URL may be used as a public listing or public registration action. */
+export function containsUnsafeLink(text: string): boolean {
+  for (const [url] of text.matchAll(/https?:\/\/[^\s"'<>)]+/gi)) {
+    if (!isPublicLink(trimPunct(url))) return true;
+  }
+  return false;
+}
+
 export const isPublicLink = (url: unknown) => { const c = classifyLink(url).class; return c === 'public_listing' || c === 'public_registration'; };
 
 /**

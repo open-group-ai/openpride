@@ -128,6 +128,8 @@ export const en: Messages = {
     }
   },
   "categories": {
+    "social": "Social",
+    "other": "Other event",
     "pride": "Pride",
     "party": "Party",
     "culture": "Culture",
@@ -1174,6 +1176,7 @@ export const en: Messages = {
     "noSources": "No approved sources yet."
   },
   "concierge": {
+    "shortPrompt": "Ask about events",
     "subtitle": "Ask for help to plan, discover events or find support. I only answer with what exists on OpenPride.",
     "promise": "Concierge never makes up events, prices or availability, and doesn't do anything on your behalf without you confirming exactly what.",
     "inputLabel": "Message to Pride Concierge",
@@ -1483,7 +1486,13 @@ export const en: Messages = {
         "consent": "I allow this assistant to read my plans' decision summaries and my OpenPride account capabilities. It cannot create, change, invite, publish or pay for anything.",
         "create": "Create agent token",
         "created": "Agent token created",
-        "revoked": "Agent access revoked"
+        "start": "Agents – Start here!",
+        "copyEndpoint": "Copy endpoint",
+        "revoke": "Revoke token",
+        "revoked": "Token revoked",
+        "revokeAll": "Revoke all tokens",
+        "confirmAll": "Disconnect every agent from your account?",
+        "allRevoked": "All tokens revoked"
       },
       "thisDevice": "This device",
       "sessionMeta": "Started {created} · last active {seen}",
