@@ -239,6 +239,7 @@ export const es: Messages = {
     "organization_unknown": "El enlace de la fuente no identifica una organización de Eventbrite.",
     "provider_auth": "El proveedor rechazó el acceso. La conexión queda en pausa hasta que la organización vuelva a autorizar.",
     "provider_rate_limited": "El proveedor pidió esperar. Inténtalo de nuevo en un momento.",
+    "agenda_incomplete": "AgendaLX se interrumpió antes de la última página. No se guardó ninguna vista previa. Revisa la fuente y vuelve a intentarlo.",
     "fetch_failed": "No se ha podido leer ese enlace.",
     "fetch_blocked": "Ese enlace no se puede leer.",
     "not_org_editor": "No puedes publicar en nombre de esta organización.",

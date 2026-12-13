@@ -239,6 +239,7 @@ export const en: Messages = {
     "organization_unknown": "The source link doesn't identify an Eventbrite organization.",
     "provider_auth": "The provider refused access. The connection is paused until an organizer re-authorizes.",
     "provider_rate_limited": "The provider asked us to wait. Try again shortly.",
+    "agenda_incomplete": "AgendaLX stopped before the last page. No preview was saved. Check the source and retry.",
     "fetch_failed": "We couldn't read that link.",
     "fetch_blocked": "That link can't be read.",
     "not_org_editor": "You can't publish on behalf of this organisation.",

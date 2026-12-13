@@ -58,6 +58,28 @@ test('AgendaLX fetch paginates politely and stops at the first empty page', asyn
   assert.deepEqual([bad.ok, bad.ok ? '' : bad.error], [false, 'HTTP 403']);
 });
 
+test('AgendaLX discards incomplete pages and stops at its request budget', async () => {
+  const first = { status: 200, body: JSON.stringify(FEED) };
+  for (const next of [null, { status: 429, body: '' }, { status: 404, body: '' }, { status: 200, body: '{' }, { status: 200, body: '{}' }, first]) {
+    let calls = 0;
+    const r = await fetchAgendaLx('https://www.agendalx.pt/events', async () => ++calls === 1 ? first : next, { maxPages: 2, delayMs: 0 });
+    assert.equal(calls, 2);
+    assert.equal(r.ok, false);
+    assert.deepEqual(r.items, []);
+    assert.equal(r.pages, next === first ? 2 : 1);
+  }
+});
+
+test('single-date fallback follows the same real calendar and lookahead as occurrences', () => {
+  const date = '2027-02-28';
+  const event = { ...FEED[0], occurences: ['2027-02-30'], StartDate: date, LastDate: date };
+  const parse = (days: number) => parseAgendaLx([event], 'Europe/Lisbon', 'community', new Date('2027-02-01T10:00Z'), days);
+  assert.equal(parse(26).length, 0);
+  assert.equal(parse(27).length, 1);
+  assert.equal(parse(35).length, 1);
+  assert.ok(parse(35)[0].sourceRecordId.endsWith(date));
+});
+
 /* ---------------- HTTP + database ---------------- */
 let app: any; let pool: any;
 const stamp = `${Date.now()}-${randomBytes(3).toString('hex')}`;
@@ -132,6 +154,11 @@ test('AgendaLX import: preview, merge into an organizer event with mismatches, o
   await pool.query(`UPDATE events SET starts_at = $2, is_free = false WHERE id = $1`, [ours, drag5.startsAt]);
   const { scheduledRefresh } = await import('../src/lib/sourceImport.ts');
   const pagesFor = (u: string) => ({ status: 200, body: new URL(u).searchParams.get('page') === '1' ? JSON.stringify(FEED) : '[]' });
+  const failed = (await scheduledRefresh(async (url) => new URL(url).searchParams.get('page') === '1'
+    ? pagesFor(url) : { status: 503, body: '' }, 100)).sources.find((s: any) => s.sourceId === id) as any;
+  assert.equal(failed.ok, false);
+  assert.equal((await reviewQueue(org)).sourceMismatches.length, 1);
+  await pool.query('UPDATE graph_sources SET last_refresh_at = NULL WHERE id = $1', [id]);
   const ref = (await scheduledRefresh(async (u) => pagesFor(u), 100)).sources.find((s: any) => s.sourceId === id) as any;
   assert.equal(ref.ok, true); assert.equal(ref.inputKind, 'agendalx'); assert.equal(ref.confirmed, 3);
   assert.deepEqual((await pool.query(`SELECT mismatch FROM event_source_links WHERE graph_source_id = $1`, [id])).rows[0].mismatch, []);

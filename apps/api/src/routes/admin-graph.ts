@@ -299,7 +299,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
         const r = await fetchAgendaLx(src.canonical_url);
         if (!r.ok) {
           await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, r.error]);
-          return reply.code(502).send({ error: 'fetch_failed', status: null });
+          return reply.code(502).send({ error: r.pages ? 'agenda_incomplete' : 'fetch_failed', status: null });
         }
         agxItems = r.items;
       } else {
