@@ -11,6 +11,7 @@ export function publicFilters(sp: URLSearchParams) {
     const value = sp.get(k);
     if (value) result.set(k, value);
   }
+  if (sp.get('dates') === 'all') result.set('dates', 'all');
   return result;
 }
 
@@ -54,13 +55,13 @@ export async function loadResults(sp: URLSearchParams, signal: AbortSignal, prev
   const key = discoveryQuery(sp);
   const limit = hasPrivate(sp) ? 100 : 24;
   // Private criteria stay on device. Group only after applying them, including across pages.
-  const group = (e: EventItem) => e.series_public_id || e.id;
+  const group = (e: EventItem) => sp.get('dates') === 'all' ? e.id : e.series_public_id || e.id;
   const events = new Map(previous?.events.map(e => [group(e), e]));
   let offset = previous?.offset ?? 0;
   let more = false;
   // Bound the work per click. An empty filtered page is never proof that later pages have no matches.
   for (let page = 0; page < 2; page++) {
-    const data = await get<{ events: EventItem[] }>(`/events${key}${key ? '&' : '?'}dates=${hasPrivate(sp) ? 'all' : 'first'}&limit=${limit}&offset=${offset}`, signal);
+    const data = await get<{ events: EventItem[] }>(`/events${key}${key ? '&' : '?'}dates=${hasPrivate(sp) || sp.get('dates') === 'all' ? 'all' : 'first'}&limit=${limit}&offset=${offset}`, signal);
     signal.throwIfAborted();
     offset += data.events.length;
     more = data.events.length === limit;
@@ -85,7 +86,7 @@ export function changedFilters(sp: URLSearchParams, patch: Option['patch']) {
 
 export async function recover(sp: URLSearchParams, signal: AbortSignal): Promise<Recovery> {
   const query = discoveryQuery(sp);
-  const result = await get<Recovery>(`/events/recovery${query}${query ? '&' : '?'}dates=first`, signal);
+  const result = await get<Recovery>(`/events/recovery${query}${query ? '&' : '?'}dates=${sp.get('dates') === 'all' ? 'all' : 'first'}`, signal);
   if (!hasPrivate(sp)) return result;
   // The server sees only public criteria. Recount candidate alternatives here before suggesting any change.
   const candidates: [string, boolean, Option['patch']][] = [
@@ -105,7 +106,7 @@ export async function recover(sp: URLSearchParams, signal: AbortSignal): Promise
     signal.throwIfAborted();
     // Omit unconfirmed totals on truncated previews.
     if (data.events.length === 100) continue;
-    const count = new Set(localMatches(data.events, candidate).filter(e => e.status === 'published').map(e => e.series_public_id || e.id)).size;
+    const count = new Set(localMatches(data.events, candidate).filter(e => e.status === 'published').map(e => candidate.get('dates') === 'all' ? e.id : e.series_public_id || e.id)).size;
     if (count) options.push({ kind, count, patch });
   }
   return { ...result, options: options.sort((a, b) => b.count - a.count) };

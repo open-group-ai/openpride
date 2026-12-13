@@ -76,8 +76,8 @@ export function publicRoutes(app: FastifyInstance) {
    */
   app.get('/api/v1/events/recovery', async (req) => {
     const qs = req.query as any;
-    const base: EventFilters = { ...filtersFrom(qs), dateSelection: qs.dates === 'first' ? 'first' : undefined, geoOptional: geoOptional(req.headers), limit: undefined, offset: undefined, bbox: undefined };
-    const count = async (f: EventFilters) => { const params: unknown[] = []; return (await one<{ n: number }>(`SELECT count(${f.dateSelection ? 'DISTINCT (e.series_id, CASE WHEN e.series_id IS NULL THEN e.id END)' : '*'})::int AS n FROM events e WHERE ${eventWhere(f, params)} AND e.status = 'published'`, params))!.n; };
+    const base: EventFilters = { ...filtersFrom(qs), dateSelection: qs.dates === 'first' || qs.dates === 'all' ? qs.dates : undefined, geoOptional: geoOptional(req.headers), limit: undefined, offset: undefined, bbox: undefined };
+    const count = async (f: EventFilters) => { const params: unknown[] = []; return (await one<{ n: number }>(`SELECT count(${f.dateSelection === 'first' ? 'DISTINCT (e.series_id, CASE WHEN e.series_id IS NULL THEN e.id END)' : '*'})::int AS n FROM events e WHERE ${eventWhere(f, params)} AND e.status = 'published'`, params))!.n; };
     // Cancelled occurrences never count as a way out of an empty search.
     const total = await count(base);
     const candidates: { kind: string; when: boolean; patch: Record<string, string | null>; f: EventFilters }[] = [
