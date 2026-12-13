@@ -2330,6 +2330,7 @@ export const pt = {
       },
       "needs": "precisa de {n}",
       "atMost": "no máximo {n}",
+      "concentration": "Próximos 30 dias · Datas de eventos: {dates} · Séries distintas: {series} · Organizações distintas: {organizers}",
       "missing": "Ainda sem eventos em: {list}",
       "sources": "Fontes",
       "addSource": "Adicionar fonte",

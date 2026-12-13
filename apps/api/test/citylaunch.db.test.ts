@@ -58,9 +58,11 @@ before(async () => {
   cityId = (await pool.query(`INSERT INTO cities(slug, name, aliases, country, timezone, locale, currency) VALUES ($1,$2,'{}','PT','Europe/Lisbon','pt-PT','EUR') RETURNING id`,
     [slug, `Launchtown ${stamp}`])).rows[0].id;
 });
+const seriesIds: string[] = [];
 after(async () => {
   if (!enabled) return;
   await pool.query('DELETE FROM events WHERE city_id = $1', [cityId]);
+  await pool.query('DELETE FROM event_series WHERE id = ANY($1)', [seriesIds]);
   await pool.query('DELETE FROM graph_sources WHERE city_id = $1', [cityId]);
   await pool.query('DELETE FROM city_stewards WHERE city_id = $1', [cityId]);
   await pool.query('DELETE FROM organizations WHERE id = ANY($1)', [orgs]);
@@ -139,7 +141,18 @@ test('a city that genuinely meets every criterion can open; demo inventory never
     orgs.push((await pool.query(`INSERT INTO organizations(slug, name, kind, website, city_id, verification, last_checked_at) VALUES ($1,$2,'community','https://org.example.org',$3,'verified', now()) RETURNING id`,
       [`${slug}-o${i}`, `Gate org ${i}`, cityId])).rows[0].id);
   }
+  for (const title of ['Weekly', 'Excluded']) {
+    seriesIds.push((await pool.query('INSERT INTO event_series(title) VALUES ($1) RETURNING id', [title])).rows[0].id);
+  }
+  await pool.query('UPDATE events SET series_id=$1, org_id=$2 WHERE slug=ANY($3)', [seriesIds[0], orgs[0], [`${slug}-e0`, `${slug}-e1`]]);
+  await pool.query('UPDATE events SET org_id=$1 WHERE slug=$2', [orgs[1], `${slug}-e2`]);
+  await pool.query('UPDATE events SET series_id=$1, org_id=$2 WHERE slug=$3', [seriesIds[1], orgs[2], `${slug}-demo`]);
+  await pool.query(`INSERT INTO events(slug,title,category,starts_at,timezone,city,country,status,visibility,city_id,series_id,org_id)
+    VALUES ($1,'Later','party',now()+interval '31 days','Europe/Lisbon','Launchtown','PT','published','public',$2,$3,$4)`,
+    [`${slug}-later`, cityId, seriesIds[1], orgs[2]]);
   let r = await call('GET', `/api/v1/admin/cities/${slug}/readiness`, admin);
+  const { upcoming30d, series30d, organizers30d } = r.json().readiness.breakdown.events;
+  assert.deepEqual([upcoming30d, series30d, organizers30d], [8, 1, 2]);
   const m = r.json().readiness.metrics;
   assert.equal(m.upcomingEvents30d, 8); assert.equal(m.eventCategories, 3); assert.equal(m.verifiedEntities, 5);
   assert.equal(r.json().readiness.ready, false); // still no reviewed sources or steward

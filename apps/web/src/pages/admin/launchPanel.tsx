@@ -11,7 +11,7 @@ import { NoteDialog, Table } from './panels';
 /** City Launch Studio (OP-EVO-2026-12-06-01 §2.1): readiness gate, source registry and accountable stewards. */
 
 type Criterion = { key: string; value: number; required: number; pass: boolean };
-type Readiness = { city: { slug: string; name: string; launchStatus: string; isDemo: boolean }; ready: boolean; launchable: boolean; criteria: Criterion[]; missingCategories: string[]; computedAt: string };
+type Readiness = { city: { slug: string; name: string; launchStatus: string; isDemo: boolean }; ready: boolean; launchable: boolean; criteria: Criterion[]; breakdown: { events: { upcoming30d: number; series30d?: number; organizers30d?: number } }; missingCategories: string[]; computedAt: string };
 type Source = {
   id: string; city_slug: string | null; name: string; kind: string; owner: string; canonical_url: string; license: string; license_url: string | null;
   terms_reviewed_at: string | null; refresh_policy: string; enabled: boolean; disabled_reason: string | null; health: string; last_success_at: string | null;
@@ -75,6 +75,11 @@ function ReadinessCard({ slug }: { slug: string }) {
                 </li>
               ))}
             </ul>
+            {r.breakdown.events.series30d != null && r.breakdown.events.organizers30d != null && (
+              <p className="hint mt-3">{t('admin.launch.concentration', {
+                dates: r.breakdown.events.upcoming30d, series: r.breakdown.events.series30d, organizers: r.breakdown.events.organizers30d,
+              })}</p>
+            )}
             {r.missingCategories.length > 0 && <p className="hint mt-3">{t('admin.launch.missing', { list: r.missingCategories.map((k) => t(`categories.${k}`)).join(', ') })}</p>}
           </div>
         )}
