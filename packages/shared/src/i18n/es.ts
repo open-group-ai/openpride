@@ -2508,6 +2508,13 @@ export const es: Messages = {
       },
       "gateBlocked": "No se cumplen los criterios de lanzamiento. Abre Lanzamiento de ciudades para ver qué falta.",
       "auto": {
+        "commit": "Última importación completa {t}",
+        "oldest": "Cambio pendiente más antiguo {t}",
+        "retry": "Próximo intento {t}",
+        "paused": "Acceso en pausa",
+        "dead": "Error · requiere revisión",
+        "replay": "Reintentar actualización",
+        "queued": "Actualización en cola",
         "daily": "Actualización automática diaria",
         "weekly": "Actualización automática semanal",
         "monthly": "Actualización automática mensual",

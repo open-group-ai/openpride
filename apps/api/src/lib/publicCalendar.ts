@@ -14,7 +14,7 @@ export function publicFeedUrl(raw: string): boolean {
 
 export type FeedFetcher = (url: string, opts: NonNullable<Parameters<typeof safeGetText>[1]> & {
   maxBytes: number; timeoutMs: number; accept: string;
-}) => Promise<{ status: number; body: string; contentType?: string; etag?: string } | null>;
+}) => Promise<{ status: number; body: string; contentType?: string; etag?: string; retryAfter?: string | null } | null>;
 
 export async function fetchPublicCalendar(url: string, fetcher: FeedFetcher = safeGetText, etag?: string | null) {
   if (!publicFeedUrl(url)) return null;
