@@ -4,7 +4,8 @@ import { AlertTriangle, CalendarPlus, CheckCircle2, Link2, ShieldCheck, Smartpho
 import { ApiError, del, get, patch, post } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtDateTime, localInputToIso } from '../lib/format';
+import { priceLabel } from '../components/EventCard';
+import { fmtDate, fmtDateTime, localInputToIso } from '../lib/format';
 import { CopyButton, Field, SignInPrompt, Spinner } from '../components/ui';
 import { classifyLink, findPrivateAccess, isPublicLink } from '@openpride/shared/src/linkPolicy.ts';
 
@@ -14,7 +15,8 @@ const isMeetingInput = (raw: string) => { const v = raw.trim(); if (/\s/.test(v)
 /* Capture and continuation contract v1 (OP-EVO-2026-12-07-01 §2). The server is the source of truth. */
 type Draft = { title: string | null; starts_at: string | null; ends_at: string | null; timezone: string | null; venue: string | null; address: string | null; city: string | null;
   is_free: boolean | null; price: string | null; currency: string | null; availability: string | null; accessibility: string | null; cancelled: boolean; notes: string };
-type EventFacts = { id: string; slug: string; title: string; starts_at: string; timezone: string; venue_name: string | null; city: string | null; status: string; cancel_reason: string | null;
+type EventFacts = { series_public_id?: string | null; all_day: boolean; ends_at: string | null; price_status: string; cost_min: number | null; cost_max: number | null; currency: string;
+  id: string; slug: string; title: string; starts_at: string; timezone: string; venue_name: string | null; city: string | null; status: string; cancel_reason: string | null;
   is_free: boolean | null; source_url: string | null; last_verified_at: string | null };
 type Capture = { id: string; url: string; host: string; state: 'matched' | 'draft' | 'manual' | 'confirmed'; revision: number; draft: Draft; missing: string[];
   evidence: { field: string; source: string; value: string }[]; event: EventFacts | null; receipt: { plan_id: string; item_id: string; kind: string; confirmed_at: string } | null; expires_at: string };
@@ -46,13 +48,13 @@ export default function CapturePage() {
 
   const urlInput = useRef<HTMLInputElement | null>(null);
   const refuseLink = (raw: string) => { setUrl(''); setCheck(null); setCap(null); setErr(t(isMeetingInput(raw) ? 'errors.meeting_link' : 'errors.private_url')); requestAnimationFrame(() => urlInput.current?.focus()); };
-  const submit = async (raw: string) => {
+  const submit = async (raw: string, previewOnly = false) => {
     if (!isPublicLink(raw)) return refuseLink(raw);
     setBusy(true); setErr(null); setCheck(null); setCap(null);
     try {
       const c = await post<Check>('/captures/check', { url: raw });
       setCheck(c);
-      if (user) {
+      if (user && !previewOnly) {
         const r = await post<{ capture: Capture }>('/captures', { url: c.url, surface });
         setCap(r.capture);
         setSp({ id: r.capture.id }, { replace: true });
@@ -97,13 +99,14 @@ export default function CapturePage() {
           </form>
           {check && !user && (
             <div className="flex flex-col gap-3">
-              {check.event ? <EventCard e={check.event} /> : <p className="notice">{t('capture.guestNoMatch')}</p>}
+              {check.event ? <EventCard key={check.event.id} e={check.event} choose={(next) => { setUrl(next); submit(next, true); }} /> : <p className="notice">{t('capture.guestNoMatch')}</p>}
               <SignInPrompt text={t('capture.signInToSave')} />
             </div>
           )}
           {check && user && !cap && !busy && (
             <div className="card p-5 flex flex-col gap-3">
               <PreviewUrl c={check} />
+              {check.event && <EventCard key={check.event.id} e={check.event} choose={(next) => { setUrl(next); submit(next, true); }} />}
               <button type="button" className="btn btn-primary self-start" onClick={() => submit(check.url)}>{t('capture.save')}</button>
             </div>
           )}
@@ -126,15 +129,32 @@ function PreviewUrl({ c }: { c: Check }) {
   );
 }
 
-function EventCard({ e }: { e: EventFacts }) {
+function EventCard({ e, choose, busy }: { e: EventFacts; choose: (url: string) => void; busy?: boolean }) {
+  const [cursor, setCursor] = useState('');
+  const dates = useQuery<{ dates: EventFacts[]; next_cursor: string | null }>(e.series_public_id
+    ? `/series/${e.series_public_id}/dates${cursor ? '?cursor=' + encodeURIComponent(cursor) : ''}` : null);
+  const label = (d: EventFacts) => d.all_day ? fmtDate(d.starts_at, locale, d.timezone) + ' · ' + t('event.allDay') : fmtDateTime(d.starts_at, locale, d.timezone);
+  const price = (d: EventFacts) => d.price_status === 'free' || (d.price_status === 'paid' && /^[A-Z]{3}$/.test(d.currency ?? ''))
+    ? priceLabel({ ...d, is_free: d.is_free === true }, locale, t) : t('event.checkPrice');
   const { t, locale } = useApp();
   return (
     <div className="card p-5 flex flex-col gap-2">
       <p className="text-[13px] font-semibold text-accent flex items-center gap-1.5"><CheckCircle2 size={15} aria-hidden />{t('capture.matched')}</p>
       <h2 className="text-[20px] font-bold break-words">{e.title}</h2>
-      <p className="text-sub">{fmtDateTime(e.starts_at, locale, e.timezone)}{e.venue_name ? ` · ${e.venue_name}` : ''}{e.city ? `, ${e.city}` : ''}</p>
+      <p className="text-sub">{label(e)} · {e.timezone} · {price(e)}{e.venue_name ? ` · ${e.venue_name}` : ''}{e.city ? `, ${e.city}` : ''}</p>
       {e.status === 'cancelled' && <p className="notice notice-danger flex gap-2" role="status"><AlertTriangle size={16} aria-hidden />{t('capture.cancelled')}</p>}
       {e.last_verified_at && <p className="hint">{t('capture.verified', { date: fmtDateTime(e.last_verified_at, locale) })}</p>}
+      {dates.loading ? <Spinner /> : dates.error instanceof ApiError && dates.error.status === 404 ? null : dates.error ? <button type="button" className="link self-start" onClick={dates.reload}>{t('event.seriesMore')}</button> : dates.data && (cursor || dates.data.next_cursor || dates.data.dates.some(d => d.id !== e.id)) && (
+        <details>
+          <summary className="cursor-pointer">{t('event.seriesTitle')}</summary>
+          {dates.data.dates.filter(d => d.id !== e.id).map(d => (
+            <button key={d.id} type="button" className="link block text-left py-2" disabled={busy}
+              onClick={() => choose(`https://openpride.run/events/${d.slug}`)}>{label(d)} · {d.timezone} · {price(d)}</button>
+          ))}
+          {dates.data.next_cursor && <button type="button" className="btn btn-ghost" onClick={() => setCursor(dates.data!.next_cursor!)}>{t('event.seriesMore')}</button>}
+          {cursor && <button type="button" className="link" onClick={() => setCursor('')}>{t('common.back')}</button>}
+        </details>
+      )}
       <Link to={`/events/${e.slug}`} className="link self-start">{t('capture.openEvent')}</Link>
     </div>
   );
@@ -222,6 +242,20 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
     } finally { setBusy(false); }
   };
 
+  const choose = async (url: string) => {
+    setBusy(true); setErr(null);
+    try {
+      const { capture } = await post<{ capture: Capture }>('/captures', { url });
+      if (!capture.event || capture.event.series_public_id !== cap.event?.series_public_id || url !== `https://openpride.run/events/${capture.event.slug}`) {
+        setErr(t('errors.proposal_changed')); return;
+      }
+      key.current = newKey();
+      setHandoff(null);
+      onChange(capture);
+      nav(`/capture?id=${capture.id}`, { replace: true });
+    } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
+  };
+
   const fromPage = cap.evidence.filter((e) => e.source === 'jsonld' || e.source === 'og').map((e) => t(`capture.field.${e.field}`, {}));
   const missing = MISSING_ORDER.filter((m) => cap.missing.includes(m));
 
@@ -236,11 +270,11 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
         <div className="card p-5 flex flex-col gap-3" role="status">
           <p className="font-bold text-[18px] flex items-center gap-2"><CheckCircle2 size={20} className="text-accent" aria-hidden />{t('capture.done')}</p>
           <p className="text-sub">{t('capture.doneBody', { date: fmtDateTime(cap.receipt.confirmed_at, locale) })}</p>
-          <Link to={`/me/plans/${cap.receipt.plan_id}`} className="btn btn-primary self-start">{t('capture.openPlan')}</Link>
+          <Link to={`/me/plans/${cap.receipt.plan_id}#item-${cap.receipt.item_id}`} className="btn btn-primary self-start">{t('capture.openPlan')}</Link>
         </div>
       ) : (
         <>
-          {cap.state === 'matched' && cap.event && <EventCard e={cap.event} />}
+          {cap.state === 'matched' && cap.event && <EventCard key={cap.event.id} e={cap.event} choose={choose} busy={busy} />}
           {editable && (
             <form className="card p-5 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
               <h2 className="text-[18px] font-bold">{t('capture.draftTitle')}</h2>
@@ -260,7 +294,7 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
           )}
 
           {cap.state === 'matched' && !cap.event && <p role="status" className="notice">{t('errors.proposal_changed')}</p>}
-          {(cap.state === 'matched' ? cap.event?.status === 'published' : !cap.draft.cancelled) && <div className="card p-5 flex flex-col gap-3">
+          {(cap.state === 'matched' ? cap.event?.status === 'published' && Date.parse(cap.event.ends_at ?? cap.event.starts_at) >= Date.now() : !cap.draft.cancelled) && <div className="card p-5 flex flex-col gap-3">
             <h2 className="text-[18px] font-bold flex items-center gap-2"><CalendarPlus size={18} aria-hidden />{t('capture.addTitle')}</h2>
             <Field label={t('capture.plan')}>
               {(p) => (

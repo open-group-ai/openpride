@@ -446,3 +446,33 @@ test('Concierge never silently drops Porto or offers a cancelled event', { skip 
   }
   await pool.query('DELETE FROM events WHERE id=$1', [ev.id]);
 });
+
+test('shared schedule chooses first eligible date, exact choice and receipt stay bound to that slot', { skip }, async () => {
+  const a = await mkUser();
+  const src = `https://agenda-${randomBytes(4).toString('hex')}.pt/dates`;
+  const series = (await pool.query("INSERT INTO event_series(title) VALUES ('Capture dates') RETURNING id, public_id")).rows[0];
+  try {
+    const rows = (await pool.query(`INSERT INTO events(slug, created_by, title, category, starts_at, timezone, city, country, status, visibility, source_url, series_id)
+      SELECT 'cap-' || gen_random_uuid(), $1, 'Calendar', 'community', now()+ n * interval '1 day', 'Europe/Lisbon','Lisboa','PT','published','public',$2,$3
+      FROM unnest(ARRAY[-1,1,2,3,4]) AS n RETURNING id,slug`, [a.id,src,series.id])).rows;
+    await pool.query("UPDATE events SET stale_hidden_at = now() WHERE id=$1",[rows[1].id]);
+    await pool.query("UPDATE events SET status='cancelled' WHERE id=$1",[rows[2].id]);
+    const check = (await call('POST','/api/v1/captures/check',null,{url:src})).json();
+    assert.equal(check.event.id,rows[3].id);
+    assert.equal(check.event.series_public_id,series.public_id);
+    const capture = async (slug:string) => (await call('POST','/api/v1/captures',a,{url:`https://openpride.run/events/${slug}`})).json().capture;
+    const confirm = (c:any) => call('POST',`/api/v1/captures/${c.id}/confirm`,a,{revision:c.revision,idempotencyKey:'confirmed-slot',newPlanTitle:'Calendar'});
+    for (const n of [0,2,3]) {
+      const c = await capture(rows[n].slug);
+      if (n === 3) await pool.query('UPDATE events SET stale_hidden_at=now() WHERE id=$1',[c.event.id]);
+      assert.equal((await confirm(c)).statusCode,409);
+    }
+    const exact = await capture(rows[4].slug);
+    const receipt = (await confirm(exact)).json().receipt;
+    assert.equal(receipt.event_id,rows[4].id);
+    assert.deepEqual((await confirm(exact)).json().receipt,receipt);
+  } finally {
+    await pool.query('DELETE FROM events WHERE series_id=$1',[series.id]);
+    await pool.query('DELETE FROM event_series WHERE id=$1',[series.id]);
+  }
+});
