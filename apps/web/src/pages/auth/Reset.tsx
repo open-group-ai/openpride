@@ -1,3 +1,4 @@
+import { emailToken } from '../../lib/email-token';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { post } from '../../lib/api';
@@ -8,7 +9,7 @@ import { AuthCard, FormError, PasswordInput } from './AuthShell';
 export default function Reset() {
   const { t, errorText, setUser } = useApp();
   const [sp] = useSearchParams();
-  const token = sp.get('token');
+  const token = emailToken(sp, window.location.hash);
   const [password, setPassword] = useState('');
   const [fieldErr, setFieldErr] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
