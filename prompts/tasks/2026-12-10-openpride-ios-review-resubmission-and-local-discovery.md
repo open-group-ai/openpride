@@ -1,10 +1,10 @@
 # OpenPride — Autonomous product evolution, trusted discovery and cross-platform delivery
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-13T02:20:57Z
+STATUS: active
+OWNER: codex-op-evo-01a26d4b-0247
+UPDATED: 2026-12-13T02:48:08Z
 DONE: Reused OP-EVO-2026-12-10-01 after reviewing current instructions, task headers, five findings sources, open PRs, capabilities and remote inventory. Prior handoff records Calendar import, member MCP and production ccd43802df57; no live deployment was reverified.
-NEXT: Claim this task; prioritize capture-policy and MCP-consent repairs, trusted discovery, authorized provider rollout, shared-extension integration and native delivery. Preserve source IDs and existing implementations.
+NEXT: Prioritize capture-policy and MCP-consent repairs, trusted discovery, authorized provider rollout, shared-extension integration and native delivery. Preserve source IDs and existing implementations.
 BLOCKER: Independent work is ready. Apple device evidence and organizer grants remain reported external dependencies; recheck their exact state before action. Legacy-owned tasks require coordination before takeover.
 REF: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-10-openpride-ios-review-resubmission-and-local-discovery.md; https://github.com/open-group-ai/openpride/pull/210; https://github.com/open-group-ai/openpride/pull/208
 
