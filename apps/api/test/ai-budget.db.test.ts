@@ -1,3 +1,4 @@
+import { inferenceReceipt } from './inferenceReceipt.ts';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
@@ -11,6 +12,7 @@ import { createHash, randomBytes } from 'node:crypto';
 const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
 const skip = !enabled && 'no local test database';
 let hits = 0; let srv: Server;
+let override: Record<string, unknown> = {};
 let pool: any; let gw: any; let agents: any; let app: any;
 const users: string[] = [];
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -23,12 +25,13 @@ before(async () => {
       const sys = JSON.parse(body).system as string;
       const text = sys.includes('JSON') ? '{"intent":"discover_events","city":null,"date_from":null,"date_to":null,"categories":[],"budget_max":null,"group_size":null,"free_only":null,"family":null,"alcohol_free":null,"keywords":[],"resource_category":null}' : 'ok';
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ text, actual_model: 'fake-model', provider: 'fake', usage: { input_tokens: 10, output_tokens: 5 } }));
+      res.end(JSON.stringify({ text, receipt: { ...inferenceReceipt(body), ...override } }));
     });
   });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
   const dir = mkdtempSync(join(tmpdir(), 'op-ai-'));
   writeFileSync(join(dir, 'token'), 'test-token-not-a-secret');
+  process.env.INFERENCE_APP = 'openpride-dev';
   process.env.INFERENCE_TOKEN_FILE = join(dir, 'token');
   process.env.INFERENCE_URL = `http://127.0.0.1:${(srv.address() as any).port}/route`;
   process.env.INFERENCE_USER_DAILY_CALLS = '3';
@@ -43,7 +46,7 @@ after(async () => {
   if (!enabled) return;
   await pool.query(`UPDATE feature_flags SET enabled = true WHERE key = 'inference'`);
   await pool.query(`DELETE FROM feature_flags WHERE key = 'inference.social.draft'`);
-  await pool.query(`DELETE FROM ai_usage WHERE user_id = ANY($1) OR model = 'fake-model'`, [users]);
+  await pool.query(`DELETE FROM ai_usage WHERE user_id = ANY($1)`, [users]);
   await pool.query('DELETE FROM users WHERE id = ANY($1)', [users]);
   await app.close(); srv.close();
 });
@@ -63,7 +66,7 @@ test('per-user daily cap, deterministic fallback, kill switch (global and per pu
   for (let i = 0; i < 3; i++) assert.equal(await gw.infer('concierge.explain', 'sys', 'p', { userId: a.id }), 'ok');
   assert.equal(hits, 3);
   const rows = (await pool.query(`SELECT user_id, ok, provider FROM ai_usage WHERE user_id = $1`, [a.id])).rows;
-  assert.equal(rows.length, 3); assert.ok(rows.every((r: any) => r.ok && r.provider === 'fake'));
+  assert.equal(rows.length, 3); assert.ok(rows.every((r: any) => r.ok && r.provider === 'anthropic'));
 
   // Over the cap: refused before any upstream call, recorded as a refusal.
   await assert.rejects(gw.infer('concierge.explain', 'sys', 'p', { userId: a.id }), (e: any) => e.message === 'user_budget');
@@ -119,4 +122,31 @@ test('per-user daily cap, deterministic fallback, kill switch (global and per pu
   assert.equal((await usage(a.headers)).json().remaining, 3);
   assert.equal(await gw.infer('concierge.explain', 'sys', 'p', { userId: a.id }), 'ok');
   assert.equal((await usage(a.headers)).json().used, 1);
+});
+
+test('a missing, mismatched or unsupported gateway receipt cannot authorize a result', { skip }, async () => {
+  try {
+    for (const change of [{ request_id: undefined }, { request_id: 'previous-call' }, { app_project: 'other.run' },
+      { tier: 3 }, { verification: 'unknown' }, { effort: 'high' }, { model: 'unapproved' }]) {
+      override = change;
+      const user = await mkUser();
+      await assert.rejects(gw.infer('concierge.explain', 'sys', 'p', { userId: user.id }), /invalid_receipt/);
+      const { rows } = await pool.query('SELECT ok,error FROM ai_usage WHERE user_id=$1', [user.id]);
+      assert.deepEqual(rows, [{ ok: false, error: 'invalid_receipt' }]);
+    }
+  } finally { override = {}; }
+});
+
+test('gateway fallback receipts retain actual model and usage without another upstream attempt', { skip }, async () => {
+  const user = await mkUser();
+  const baseline = hits;
+  try {
+    for (const [tier, model] of [[2, 'gpt-5.6-terra'], [3, 'gpt-6-luna']] as const) {
+      override = { tier, model, provider: 'openai' };
+      assert.equal(await gw.infer('concierge.explain', 'sys', 'p', { userId: user.id }), 'ok');
+      const { rows } = await pool.query('SELECT ok, fallback, tokens_in, tokens_out FROM ai_usage WHERE user_id=$1 AND model=$2', [user.id, model]);
+      assert.deepEqual(rows, [{ ok: true, fallback: true, tokens_in: 10, tokens_out: 5 }]);
+    }
+    assert.equal(hits - baseline, 2);
+  } finally { override = {}; }
 });

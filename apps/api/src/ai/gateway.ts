@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { pool } from '../db.ts';
@@ -53,6 +54,17 @@ async function recordRefusal(purpose: Purpose, userId: string | null | undefined
   await pool.query(`INSERT INTO ai_usage(purpose, provider, model, ok, error, user_id) VALUES ($1,'none','none',false,$2,$3)`, [purpose, reason, userId ?? null]).catch(() => {});
 }
 
+// Shared inference-policy.r5.v1. Bind each result to this app and this call before consuming text.
+const receipt = z.object({
+  policy_version: z.literal('inference-policy.r5.v1'), verification: z.literal('verified'),
+  request_id: z.string(), app_project: z.string(), effort: z.literal('low'),
+  usage: z.object({ input_tokens: z.number().int().nonnegative(), output_tokens: z.number().int().nonnegative() }),
+}).and(z.discriminatedUnion('tier', [
+  z.object({ tier: z.literal(1), provider: z.literal('anthropic'), model: z.literal('claude-haiku-5-5') }),
+  z.object({ tier: z.literal(2), provider: z.literal('openai'), model: z.literal('gpt-5.6-terra') }),
+  z.object({ tier: z.literal(3), provider: z.literal('openai'), model: z.literal('gpt-6-luna') }),
+]));
+
 export async function infer(purpose: Purpose, system: string, prompt: string, opts: InferOpts = {}): Promise<string> {
   if (!config.inference.token) throw new AiUnavailable('not_configured');
   if (await inferenceDisabled(purpose)) { await recordRefusal(purpose, opts.userId, 'disabled'); throw new AiUnavailable('disabled'); }
@@ -60,13 +72,14 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
   const started = Date.now();
   let ok = false; let model = 'unknown'; let provider = 'unknown'; let tin = 0; let tout = 0; let fallback = false; let err: string | null = null;
   try {
+    const ref = randomUUID();
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), config.inference.timeoutMs);
     const res = await fetch(config.inference.url, {
-      method: 'POST', signal: ctrl.signal,
+      method: 'POST', redirect: 'error', signal: ctrl.signal,
       headers: { 'content-type': 'application/json', 'x-clone-app': config.inference.app, authorization: `Bearer ${config.inference.token}` },
       body: JSON.stringify({
-        profile: opts.document ? 'document-extraction' : 'in-apps-inference', content_rating: 'general',
+        request_ref: ref, profile: opts.document ? 'document-extraction' : 'in-apps-inference', content_rating: 'general',
         system, prompt: prompt.slice(0, 24_000), max_tokens: Math.min(opts.maxTokens ?? 256, opts.document ? 1024 : 256),
         ...(opts.images?.length ? { images: opts.images.slice(0, 8) } : {}),
       }),
@@ -77,8 +90,13 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
       err = code ? `http_${res.status}:${code}` : `http_${res.status}`; throw new AiUnavailable(err);
     }
     const j: any = await res.json();
-    model = j.actual_model ?? model; provider = j.provider ?? provider; fallback = !!j.fallback;
-    tin = j.usage?.input_tokens ?? 0; tout = j.usage?.output_tokens ?? 0;
+    const result = receipt.safeParse(j?.receipt);
+    if (!result.success || result.data.request_id !== ref || result.data.app_project !== config.inference.app + '.run') {
+      err = 'invalid_receipt';
+      throw new AiUnavailable(err);
+    }
+    model = result.data.model; provider = result.data.provider; fallback = result.data.tier > 1;
+    tin = result.data.usage.input_tokens; tout = result.data.usage.output_tokens;
     ok = typeof j.text === 'string';
     if (!ok) { err = 'no_text'; throw new AiUnavailable(err); }
     const bad = opts.check?.(j.text);
