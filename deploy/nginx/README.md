@@ -1,6 +1,6 @@
 # nginx for openpride.run
 
-`openpride.run.conf` mirrors `/etc/nginx/sites-enabled/openpride.run.conf` on ogp. `20-openpride-log-format.conf` is installed as `/etc/nginx/conf.d/20-openpride-log-format.conf`.
+The checked-in vhost is historical. Production runs on prod-n-r at 127.0.0.1:29901. The old development upstream on 29911 has no verified service. Keep development off production and the personal fleet until an isolated host, DNS and TLS are approved.
 
 Every OpenPride server block writes `/var/log/nginx/openpride.access.log` in the `openpride_privacy` JSON format:
 
@@ -11,6 +11,6 @@ Every OpenPride server block writes `/var/log/nginx/openpride.access.log` in the
 
 The API request logger applies the same rules (`apps/api/src/lib/logRedact.ts`). Change both together.
 
-Install (back up first): copy both files into place, run `nginx -t`, then `systemctl reload nginx`. To roll back, restore the backup of the vhost and remove the conf.d file.
+Do not install the historical combined vhost. Preserve the live privacy log configuration when reviewing host-specific routing.
 
 Lines written before 2026-12-07 06:40 (+02:00) to the shared `/var/log/nginx/access.log` still hold full URLs, including a few token paths. That file is shared with other sites, so it was not edited. logrotate (daily, rotate 14) removes those lines by 2026-12-21.

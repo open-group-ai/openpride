@@ -28,12 +28,14 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          base="$BASE"; git cat-file -e "$base" 2>/dev/null || base=$(git rev-parse HEAD~1)
-          files=$(git diff --name-only "$base" HEAD)
-          echo "$files"
-          echo "api=$(echo "$files" | grep -qE '^(apps/api|packages/shared)/' && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
-          echo "web=$(echo "$files" | grep -qE '^(apps/web|packages/shared)/' && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
-          echo "deps=$(echo "$files" | grep -qE '(package\.json|pnpm-lock\.yaml)$' && echo 1 || echo 0)" >> "$GITHUB_OUTPUT"
+          bash deploy/targets.sh "$BASE" >> "$GITHUB_OUTPUT"
+          git diff --name-only "$BASE" HEAD -- deploy/ .github/workflows/ci.yml > "$RUNNER_TEMP/release-files"
+          if test -s "$RUNNER_TEMP/release-files"; then echo 'release=1' >> "$GITHUB_OUTPUT"; fi
+      - name: Check release tooling
+        if: steps.changed.outputs.release == '1'
+        run: |
+          for script in deploy/*.sh; do bash -n "$script"; done
+          python3 -B deploy/test_release.py
       - name: install (offline-first)
         if: steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1'
         # Explicit per-runner store: the runner's own persistent, writable .pnpm-store. Never rely on the host-global
@@ -47,17 +49,24 @@ jobs:
       - name: web typecheck + build
         if: steps.changed.outputs.web == '1'
         run: corepack pnpm --filter @openpride/web build
-      # Preserve the exact tested outputs when a release changes both targets.
-      - name: Seal changed web and API for promotion
-        if: github.base_ref == 'main' && steps.changed.outputs.api == '1' && steps.changed.outputs.web == '1'
+      - name: Seal changed targets for promotion
+        if: github.base_ref == 'main' && (steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1')
+        env:
+          API: ${{ steps.changed.outputs.api }}
+          WEB: ${{ steps.changed.outputs.web }}
         run: |
-          corepack pnpm --filter @openpride/api build
           git rev-parse 'HEAD^{tree}' > source-tree
-          tar -czf openpride.tar.gz source-tree apps/api/dist apps/web/dist
+          paths=(source-tree)
+          if [[ "$API" == 1 ]]; then
+            corepack pnpm --filter @openpride/api build
+            paths+=(apps/api/dist)
+          fi
+          if [[ "$WEB" == 1 ]]; then paths+=(apps/web/dist); fi
+          tar -czf openpride.tar.gz "${paths[@]}"
           sha256sum openpride.tar.gz > openpride.sha256
           cat openpride.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.base_ref == 'main' && steps.changed.outputs.api == '1' && steps.changed.outputs.web == '1'
+        if: github.base_ref == 'main' && (steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1')
         with:
           name: openpride-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
