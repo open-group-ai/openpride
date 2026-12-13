@@ -133,6 +133,22 @@ test('event detail, compare, organizer attestation and shortlist', { skip }, asy
   assert.equal(after.status, place ? 'venue_only' : 'unknown');
 });
 
+test('shortlist honors Lisbon calendar days and rejects impossible dates', { skip }, async () => {
+  const org = await mkUser();
+  const id = await mkEvent(org.id, { days: 3 });
+  const year = new Date().getUTCFullYear() + 1;
+  const day = `${year}-07-05`;
+  const search = (date: string) => call('POST', '/api/v1/discover/shortlist', null,
+    { needs: ['seating'], city: 'Lisbon', from: date, to: date });
+  await pool.query(`UPDATE events SET city='Lisboa', timezone='Europe/Lisbon', ends_at=NULL,
+    starts_at=($2::date + time '00:15') AT TIME ZONE 'Europe/Lisbon' WHERE id=$1`, [id, day]);
+  const result = (await search(day)).json();
+  assert.equal(result.criteria.city, 'Lisboa');
+  assert.ok(result.matches.some((m: any) => m.event.id === id));
+  assert.ok(!(await search(`${year}-07-04`)).json().matches.some((m: any) => m.event.id === id));
+  assert.equal((await search(`${year}-02-30`)).statusCode, 400);
+});
+
 test('moderator dispute, admin health and kill switch', { skip }, async () => {
   const org = await mkUser(); const mod = await mkUser('{member,moderator}');
   const e = await mkEvent(org.id, { days: 2 });
