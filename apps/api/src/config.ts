@@ -50,7 +50,6 @@ export const config = {
     privateKey: env.VAPID_PRIVATE_KEY?.trim() || null,
     subject: env.VAPID_SUBJECT?.trim() || null,
   },
-  admins: (env.ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   cookieSecure: env.COOKIE_SECURE !== 'false',
   /** Independent release flags per slice; 'off' is the operational kill switch. */
   features: {
