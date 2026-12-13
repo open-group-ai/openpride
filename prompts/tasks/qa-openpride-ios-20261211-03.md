@@ -2,11 +2,11 @@
 
 STATUS: pending
 OWNER: none
-UPDATED: 2026-12-11T10:48:09Z
-DONE: Recorded the unresolved finding with its original evidence.
-NEXT: Read the report, confirm what remains, and resolve it through the app’s delivery gates.
-BLOCKER: none
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L200
+UPDATED: 2026-12-13T03:55:15Z
+DONE: Cancelled events suppress new commitments. Changed Swift files passed focused typechecks and reached main.
+NEXT: Retain device and accessibility acceptance for the next authorized native release.
+BLOCKER: The Apple review owner still needs physical evidence. The rejected binary predates these changes.
+REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L200 https://github.com/open-group-ai/openpride-ios/pull/14 https://github.com/open-group-ai/openpride-ios/pull/20
 
 Finding ID `QA-OPENPRIDE-IOS-20261211-03` · openpride.run · ios
 

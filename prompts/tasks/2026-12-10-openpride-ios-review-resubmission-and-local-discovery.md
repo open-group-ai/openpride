@@ -1,12 +1,12 @@
 # OpenPride — Autonomous product evolution, trusted discovery and cross-platform delivery
 
-STATUS: active
-OWNER: codex-op-evo-01a26d4b-0247
-UPDATED: 2026-12-13T02:48:08Z
-DONE: Reused OP-EVO-2026-12-10-01 after reviewing current instructions, task headers, five findings sources, open PRs, capabilities and remote inventory. Prior handoff records Calendar import, member MCP and production ccd43802df57; no live deployment was reverified.
-NEXT: Prioritize capture-policy and MCP-consent repairs, trusted discovery, authorized provider rollout, shared-extension integration and native delivery. Preserve source IDs and existing implementations.
-BLOCKER: Independent work is ready. Apple device evidence and organizer grants remain reported external dependencies; recheck their exact state before action. Legacy-owned tasks require coordination before takeover.
-REF: https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-10-openpride-ios-review-resubmission-and-local-discovery.md; https://github.com/open-group-ai/openpride/pull/210; https://github.com/open-group-ai/openpride/pull/208
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-13T03:58:54Z
+DONE: Production 9dfc21921e49 verified against CI outputs, backup, 34 migrations and readiness. Shipped capture and consent fixes, constrained discovery, private plan receipts, alerts, Metro and AI counters. Native changes reached main. Android bundle 0.1.0 (2) signed. Shared Chrome module and docs updated.
+NEXT: Finish cross-client proposal and alert parity, organizer review, accessible layouts, demo provisioning and sandbox billing. Preserve free access.
+BLOCKER: Apple review owner needs the live thread and physical recording. Play needs its Console record and signing certificate. Shared extension publication, organizer grants, Lisbon steward, partner contracts and safe development routing remain outstanding.
+REF: https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36 https://github.com/open-group-ai/index-openpride/pull/5 https://github.com/open-group-ai/docs-openpride/pull/4
 
 ## Current delivery brief — 2026-12-13
 
