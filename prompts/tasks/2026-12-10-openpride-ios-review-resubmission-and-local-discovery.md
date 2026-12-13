@@ -1,8 +1,8 @@
 # OpenPride — Autonomous product evolution, trusted discovery and cross-platform delivery
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-13T03:58:54Z
+STATUS: active
+OWNER: codex-01a26d4b-native-0404
+UPDATED: 2026-12-13T04:03:57Z
 DONE: Production 9dfc21921e49 verified against CI outputs, backup, 34 migrations and readiness. Shipped capture and consent fixes, constrained discovery, private plan receipts, alerts, Metro and AI counters. Native changes reached main. Android bundle 0.1.0 (2) signed. Shared Chrome module and docs updated.
 NEXT: Finish cross-client proposal and alert parity, organizer review, accessible layouts, demo provisioning and sandbox billing. Preserve free access.
 BLOCKER: Apple review owner needs the live thread and physical recording. Play needs its Console record and signing certificate. Shared extension publication, organizer grants, Lisbon steward, partner contracts and safe development routing remain outstanding.
