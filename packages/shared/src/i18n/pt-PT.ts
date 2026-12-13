@@ -229,6 +229,7 @@ export const pt = {
     "poll_options_required": "Uma sondagem precisa de pelo menos duas opções.",
     "last_owner": "És a única pessoa proprietária. Nomeia outra antes de sair.",
     "banned": "Foste removido deste grupo.",
+    "proposal_changed": "A proposta expirou ou um evento mudou. Volta a perguntar para rever as opções atualizadas.",
     "nothing_to_confirm": "Não há ações por confirmar neste pedido.",
     "already_confirmed": "Estas ações já foram confirmadas.",
     "ai_unavailable": "O assistente de IA não está disponível agora. Preenche o formulário manualmente.",

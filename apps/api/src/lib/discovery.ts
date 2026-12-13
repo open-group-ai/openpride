@@ -23,7 +23,7 @@ export type EventFilters = {
 };
 
 /** Public columns only: never exposes address_private or attendee data. */
-export const PUBLIC_EVENT_COLS = `e.id, e.slug, e.title, e.summary, e.category, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.country,
+export const PUBLIC_EVENT_COLS = `e.id, e.revision, e.slug, e.title, e.summary, e.category, e.starts_at, e.ends_at, e.timezone, e.venue_name, e.city, e.country,
   round(e.lat::numeric, 2)::float AS lat, round(e.lng::numeric, 2)::float AS lng, e.status, e.visibility, e.accessibility, e.age_suitability, e.is_free, e.cost_min, e.cost_max,
   e.currency, e.alcohol_free, e.family_friendly, e.languages, e.capacity, e.ticket_url, e.source_url, e.source_kind, e.image_url, e.image_alt,
   e.last_verified_at, e.is_demo, e.cancel_reason, e.rescheduled_from, e.price_status, e.original_start, e.all_day,

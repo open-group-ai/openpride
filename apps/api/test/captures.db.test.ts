@@ -173,14 +173,26 @@ test('canonical match: OpenPride link and exact source URL; plan item follows th
   assert.equal(cap.state, 'matched'); assert.equal(cap.event.id, ev.id); assert.equal(fetched, 0, 'no outbound fetch when matched');
   assert.equal((await call('PATCH', `/api/v1/captures/${cap.id}`, a, { revision: 1, title: 'x' })).json().error, 'not_editable');
   const plan = (await pool.query(`INSERT INTO plans(owner_id, title) VALUES ($1,'Existing plan (QA synthetic)') RETURNING id`, [a.id])).rows[0].id;
-  const c = await call('POST', `/api/v1/captures/${cap.id}/confirm`, a, { revision: 1, idempotencyKey: 'canon12345', planId: plan });
+  await pool.query("UPDATE events SET starts_at = starts_at + interval '15 minutes' WHERE id = $1", [ev.id]);
+  const stale = await call('POST', `/api/v1/captures/${cap.id}/confirm`, a, { revision: cap.revision, idempotencyKey: 'canon12345', planId: plan });
+  assert.equal(stale.statusCode, 409);
+  assert.equal(stale.json().error, 'stale');
+  const c = await call('POST', `/api/v1/captures/${cap.id}/confirm`, a, { revision: stale.json().capture.revision, idempotencyKey: 'canon12345', planId: plan });
   assert.equal(c.statusCode, 201, c.body); assert.equal(c.json().receipt.kind, 'event');
+  const again = await call('POST', `/api/v1/plans/${plan}/items`, a, { kind: 'event', refId: ev.id });
+  assert.equal(again.statusCode, 200);
+  assert.equal(again.json().id, c.json().receipt.item_id);
   // Source facts change: the plan's continuity sees it, the member's own note is preserved.
   await pool.query(`UPDATE plan_items SET note = 'my note' WHERE id = $1`, [c.json().receipt.item_id]);
   await pool.query(`UPDATE events SET status = 'cancelled', revision = revision + 1 WHERE id = $1`, [ev.id]);
   const p = (await call('GET', `/api/v1/plans/${plan}`, a)).json();
   const item = p.items.find((i: any) => i.id === c.json().receipt.item_id);
   assert.equal(item.continuity.state, 'cancelled'); assert.equal(item.note, 'my note');
+  const other = await mkUser();
+  const gone = (await call('POST', '/api/v1/captures', other, { url: src })).json().capture;
+  const refused = await call('POST', `/api/v1/captures/${gone.id}/confirm`, other, { revision: gone.revision, idempotencyKey: 'cancel12345', newPlanTitle: 'Closed' });
+  assert.equal(refused.statusCode, 409);
+  assert.equal((await pool.query('SELECT id FROM plans WHERE owner_id = $1', [other.id])).rowCount, 0);
 });
 
 test('unsupported source → manual path; handoff is short-lived, account-bound and revocable; delete discards', { skip }, async () => {

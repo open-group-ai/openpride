@@ -259,7 +259,8 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
             </form>
           )}
 
-          <div className="card p-5 flex flex-col gap-3">
+          {cap.state === 'matched' && !cap.event && <p role="status" className="notice">{t('errors.proposal_changed')}</p>}
+          {(cap.state === 'matched' ? cap.event?.status === 'published' : !cap.draft.cancelled) && <div className="card p-5 flex flex-col gap-3">
             <h2 className="text-[18px] font-bold flex items-center gap-2"><CalendarPlus size={18} aria-hidden />{t('capture.addTitle')}</h2>
             <Field label={t('capture.plan')}>
               {(p) => (
@@ -273,7 +274,7 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
             <p className="hint">{t('capture.privateNote')}</p>
             <button type="button" className="btn btn-primary self-start" disabled={busy || dirty || (editable && !cap.draft.title)} onClick={confirm}>{busy ? t('common.sending') : t('capture.confirm')}</button>
             {dirty && <p className="hint">{t('capture.saveFirst')}</p>}
-          </div>
+          </div>}
           {editable && cap.draft.title && !cap.draft.cancelled && (
             <div className="card p-5 flex flex-col gap-2" data-testid="capture-organize">
               <h2 className="text-[17px] font-bold">{t('capture.organize.title')}</h2>
