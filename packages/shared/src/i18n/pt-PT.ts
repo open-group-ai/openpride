@@ -1942,6 +1942,11 @@ export const pt = {
       }
     },
     "repeat": {
+      "preview": "Pré-visualizar datas",
+      "scope": "Criar apenas os rascunhos selecionados. As datas existentes mantêm-se.",
+      "reserved": "Já agendada ou alterada",
+      "invalid": "Hora local inválida",
+      "stale": "O calendário mudou. Volte a pré-visualizar.",
       "title": "Repetir evento",
       "intro": "Cria as próximas datas como rascunhos, à mesma hora local (incluindo mudanças de hora). Publica cada uma quando estiver pronta.",
       "every": "Repetir",
