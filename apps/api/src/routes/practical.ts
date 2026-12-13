@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { PRACTICAL_COMPARE_MAX, PRACTICAL_SHORTLIST_MAX, practicalFactsInputSchema, practicalReviewSchema, rankByNeeds, shortlistInputSchema } from '@openpride/shared';
+import { discoveryCity, PRACTICAL_COMPARE_MAX, PRACTICAL_SHORTLIST_MAX, practicalFactsInputSchema, practicalReviewSchema, rankByNeeds, shortlistInputSchema } from '@openpride/shared';
 import { one, q, tx } from '../db.ts';
 import { requireRole, requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
@@ -38,13 +38,15 @@ export function practicalRoutes(app: FastifyInstance) {
     if (!(await rateLimit(bucket, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const p = shortlistInputSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
-    const { needs, city, exclude } = p.data;
+    const { needs, exclude } = p.data;
+    const city = p.data.city ? discoveryCity(p.data.city) : undefined;
     const now = new Date();
     const from = p.data.from ?? ymd(now);
     const to = p.data.to ?? ymd(new Date(now.getTime() + 30 * DAY));
     if (to < from) return reply.code(400).send({ error: 'invalid', issues: ['to'] });
-    const rows = (await searchEvents({ city, from: `${from}T00:00:00Z`, to: `${to}T23:59:59Z`, limit: 100 }))
-      .filter((e: any) => e.status === 'published' && !exclude.includes(e.id) && new Date(e.starts_at) > now);
+    // Apply eligibility before the candidate limit. The selected days are local to each event.
+    const rows = await searchEvents({ city, calendar: { first: from, last: to }, from: now.toISOString(),
+      publishedOnly: true, excludeIds: exclude, geoOptional: geoOptional(req.headers), limit: 100 });
     const practical = await practicalFor(rows as any, now);
     const ranked = rankByNeeds(rows.map((e: any) => ({ ...e, practical: practical.get(e.id)! })), needs);
     const considered = rows.length;

@@ -9,6 +9,7 @@ export type EventFilters = {
   /** Wall-clock start window in each event's own time zone (HH:MM). A window past midnight (22:00–02:00) wraps. */
   startAfter?: string; startBefore?: string;
   calendar?: { first: string; last: string };
+  excludeIds?: string[];
   bbox?: [number, number, number, number]; limit?: number; offset?: number; ids?: string[];
   /** Ways to attend (section 3): every option-level filter (price, language, accessibility) applies to the SAME option. */
   attend?: 'online' | 'in_person' | 'hybrid';
@@ -40,6 +41,7 @@ export function eventWhere(f: EventFilters, params: unknown[]) {
   if (f.publishedOnly) w.push("e.status = 'published'");
   if (!f.geoOptional) w.push('e.city IS NOT NULL');
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);
+  if (f.excludeIds?.length) w.push(`NOT (e.id = ANY(${p(f.excludeIds)}::uuid[]))`);
   if (f.orgId) w.push(`e.org_id = ${p(f.orgId)}::uuid`);
   if (f.q) w.push(`(op_fold(e.title) LIKE op_fold(${p(`%${f.q}%`)}) OR op_fold(e.summary) LIKE op_fold($${params.length}) OR op_fold(e.city) LIKE op_fold($${params.length}))`);
   // An explicit online expansion adds only the online way to attend outside the chosen city.
