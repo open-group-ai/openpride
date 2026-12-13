@@ -340,7 +340,7 @@ export const pt = {
     "passwordRequired": "Indica a palavra-passe.",
     "passwordTooShort": "A palavra-passe precisa de pelo menos 10 caracteres.",
     "displayNameRequired": "Indica um nome a mostrar.",
-    "demoNote": "Ambiente de testes: podes explorar como o Membro Demo partilhado e claramente identificado. O que fizeres fica visível para outras pessoas que testam e é reposto.",
+    "demoNote": "Esta conta de demonstração é partilhada. Outras pessoas podem ver as tuas alterações. Usa apenas dados fictícios.",
     "demoCta": "Continuar como Membro Demo",
     "otherMethodsNote": "Google, Apple, passkeys e WhatsApp só serão ativados depois de verificada a configuração oficial de cada fornecedor.",
     "forgotTitle": "Recuperar palavra-passe",

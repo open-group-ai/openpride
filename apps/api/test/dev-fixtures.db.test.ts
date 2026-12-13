@@ -71,3 +71,11 @@ test('the prerequisite endpoint reports readiness outside production', { skip },
   assert.equal(res.json().ready, true);
   assert.equal(res.json().events.length, fx.FIXTURES.length);
 });
+
+test('scheduled refresh respects a moderation hold on a demo post', { skip }, async () => {
+  await fx.refreshDevFixtures();
+  const held = (await pool.query("UPDATE posts SET hidden_at = now() WHERE is_demo AND body LIKE '[fixture:post-1]%' RETURNING id")).rows[0];
+  const result = await fx.refreshDevFixtures();
+  assert.ok(result.missing.includes('posts:two_authors'));
+  assert.ok((await pool.query('SELECT hidden_at FROM posts WHERE id = $1', [held.id])).rows[0].hidden_at);
+});

@@ -1,7 +1,8 @@
-import { isProd } from './config.ts';
-import { pool } from './db.ts';
+import { readFileSync } from 'node:fs';
+import { demoId, requireDemoDatabase } from './lib/demo.ts';
+import { pool, tx, type Q } from './db.ts';
 import { migrate } from './migrate.ts';
-import { hashPassword, token } from './lib/security.ts';
+import { hashPassword, verifyPassword, token } from './lib/security.ts';
 
 /**
  * Seed real reference data in every environment (approved news sources, a verified resource directory).
@@ -97,62 +98,61 @@ const PLACES: [city: string, hood: string, name: string, kind: string, dlat: num
   ['porto', 'baixa', 'Demo: Harbour Health Clinic', 'health', 0.0009, -0.0008, {}, false, 'source_verified'],
 ];
 
-export async function seedCityGraphDemo(ids: { member: string; organizer: string; aiMember: string; org: string }) {
-  if (isProd) throw new Error('refusing_demo_seed_in_production');
-  const city = async (s: string) => (await pool.query('SELECT id FROM cities WHERE slug = $1', [s])).rows[0].id as string;
+async function seedCityGraphDemo(db: Q, ids: { member: string; organizer: string; aiMember: string; org: string }) {
+  const city = async (s: string) => (await db.query('SELECT id FROM cities WHERE slug = $1', [s])).rows[0].id as string;
   const cities = { lisboa: await city('lisboa'), porto: await city('porto') } as Record<string, string>;
   const hoods: Record<string, string> = {};
   for (const [c, hs, name, lat, lng] of HOODS) {
-    hoods[hs] = (await pool.query(`INSERT INTO neighborhoods(city_id, slug, name, lat, lng, is_demo) VALUES ($1,$2,$3,$4,$5,true)
-      ON CONFLICT (city_id, slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [cities[c], hs, name, lat, lng])).rows[0].id;
+    hoods[hs] = demoId((await db.query(`INSERT INTO neighborhoods(city_id, slug, name, lat, lng, is_demo) VALUES ($1,$2,$3,$4,$5,true)
+      ON CONFLICT (city_id, slug) DO UPDATE SET name = EXCLUDED.name WHERE neighborhoods.is_demo RETURNING id`, [cities[c], hs, name, lat, lng])).rows[0]);
   }
   const hoodPos = Object.fromEntries(HOODS.map(([, hs, , lat, lng]) => [hs, [lat, lng]]));
   const places: Record<string, string> = {};
   for (const [c, hs, name, kind, dlat, dlng, access, queer, trust] of PLACES) {
     const [lat, lng] = hoodPos[hs];
-    places[name] = (await pool.query(`INSERT INTO places(slug, name, kind, description, city_id, neighborhood_id, address, lat, lng, website, languages, accessibility,
+    places[name] = demoId((await db.query(`INSERT INTO places(slug, name, kind, description, city_id, neighborhood_id, address, lat, lng, website, languages, accessibility,
         queer_owned, owner_consent_at, consent_status, status, source_provider, source_attribution, data_license, trust_status, verified_at, last_checked_at, next_review_at, is_demo)
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULL,'{pt-PT,en}',$10,$11,CASE WHEN $11 THEN now() END,CASE WHEN $11 THEN 'granted' ELSE 'not_required' END,'active','openpride','Demo data — synthetic','CC0 (synthetic)',$12,
         CASE WHEN $12 = 'source_verified' THEN now() - interval '20 days' END, now() - ($13 || ' days')::interval, now() + interval '160 days', true)
-      ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, accessibility = EXCLUDED.accessibility, trust_status = EXCLUDED.trust_status RETURNING id`,
+      ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, accessibility = EXCLUDED.accessibility, trust_status = EXCLUDED.trust_status WHERE places.is_demo RETURNING id`,
       [slug(name), name, kind, 'Demonstration place for testing the City Graph. Not a real venue.', cities[c], hoods[hs], `Demo address, ${hs}`, lat + dlat, lng + dlng,
-       JSON.stringify(access), queer, trust, trust === 'unverified' ? '400' : '20'])).rows[0].id;
+       JSON.stringify(access), queer, trust, trust === 'unverified' ? '400' : '20'])).rows[0]);
   }
-  const edge = (fk: string, fid: string, rel: string, tk: string, tid: string) => pool.query(`INSERT INTO graph_edges(from_kind, from_id, rel, to_kind, to_id, source, is_demo)
+  const edge = (fk: string, fid: string, rel: string, tk: string, tid: string) => db.query(`INSERT INTO graph_edges(from_kind, from_id, rel, to_kind, to_id, source, is_demo)
     VALUES ($1,$2,$3,$4,$5,'seed',true) ON CONFLICT DO NOTHING`, [fk, fid, rel, tk, tid]);
   for (const [c, hs, name] of PLACES) { await edge('place', places[name], 'located_in', 'neighborhood', hoods[hs]); await edge('neighborhood', hoods[hs], 'part_of', 'city', cities[c]); }
   await edge('place', places['Demo: Community Centre Arroios'], 'partner_of', 'organization', ids.org);
   await edge('place', places['Demo: Rainbow Garden Café'], 'public_nearby', 'place', places['Demo: Arco Books']);
-  await pool.query(`UPDATE organizations SET city_id = $1 WHERE slug LIKE 'demo-%' AND city = 'Lisboa'`, [cities.lisboa]);
+  await db.query(`UPDATE organizations SET city_id = $1 WHERE is_demo AND slug LIKE 'demo-%' AND city = 'Lisboa'`, [cities.lisboa]);
   // Link demo events to the city and to demo venues.
-  await pool.query(`UPDATE events SET city_id = $1, place_id = $2 WHERE is_demo AND city = 'Lisboa' AND place_id IS NULL`, [cities.lisboa, places['Demo: Riverside Hall']]);
-  for (const e of (await pool.query(`SELECT id FROM events WHERE is_demo AND place_id IS NOT NULL`)).rows) await edge('event', e.id, 'hosted_by', 'place', places['Demo: Riverside Hall']);
-  await pool.query(`INSERT INTO events(slug, org_id, created_by, title, summary, description, category, starts_at, ends_at, timezone, venue_name, city, country, lat, lng, city_id, place_id,
+  await db.query(`UPDATE events SET city_id = $1, place_id = $2 WHERE is_demo AND org_id = $3 AND city = 'Lisboa' AND place_id IS NULL`, [cities.lisboa, places['Demo: Riverside Hall'], ids.org]);
+  for (const e of (await db.query(`SELECT id, place_id FROM events WHERE is_demo AND org_id = $1 AND place_id IS NOT NULL`, [ids.org])).rows) await edge('event', e.id, 'hosted_by', 'place', e.place_id);
+  demoId((await db.query(`INSERT INTO events(slug, org_id, created_by, title, summary, description, category, starts_at, ends_at, timezone, venue_name, city, country, lat, lng, city_id, place_id,
       status, is_free, accessibility, is_demo, last_verified_at, trust_status)
     VALUES ('demo-porto-open-mic', $1, $2, 'Demo: Porto open mic', 'Demo event in Porto.', 'Demo event in Porto.', 'culture', now() + interval '4 days', now() + interval '4 days 3 hours',
       'Europe/Lisbon', 'Demo: Ribeira Stage', 'Porto', 'PT', 41.147, -8.6105, $3, $4, 'published', true, '{step_free_unconfirmed}', true, now(), 'org_claimed')
-    ON CONFLICT (slug) DO UPDATE SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at`, [ids.org, ids.organizer, cities.porto, places['Demo: Ribeira Stage']]);
+    ON CONFLICT (slug) DO UPDATE SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at WHERE events.is_demo AND events.org_id = EXCLUDED.org_id RETURNING id`, [ids.org, ids.organizer, cities.porto, places['Demo: Ribeira Stage']])).rows[0]);
 
   // Shared plan owned by the demo member, with the AI-operated demo member as a participant.
-  const existing = (await pool.query(`SELECT id FROM plans WHERE owner_id = $1 AND title = 'Demo: Pride weekend with friends'`, [ids.member])).rows[0];
-  const plan = existing?.id ?? (await pool.query(`INSERT INTO plans(owner_id, title, notes, starts_on, city_id) VALUES ($1,'Demo: Pride weekend with friends','Demo shared plan.', current_date + 3, $2) RETURNING id`, [ids.member, cities.lisboa])).rows[0].id;
+  const existing = (await db.query(`SELECT id FROM plans WHERE owner_id = $1 AND title = 'Demo: Pride weekend with friends'`, [ids.member])).rows[0];
+  const plan = existing?.id ?? (await db.query(`INSERT INTO plans(owner_id, title, notes, starts_on, city_id) VALUES ($1,'Demo: Pride weekend with friends','Demo shared plan.', current_date + 3, $2) RETURNING id`, [ids.member, cities.lisboa])).rows[0].id;
   if (!existing) {
-    const evs = (await pool.query(`SELECT id, starts_at, ends_at FROM events WHERE is_demo AND city = 'Lisboa' AND status = 'published' ORDER BY starts_at LIMIT 2`)).rows;
+    const evs = (await db.query(`SELECT id, starts_at, ends_at FROM events WHERE is_demo AND org_id = $1 AND city = 'Lisboa' AND status = 'published' ORDER BY starts_at LIMIT 2`, [ids.org])).rows;
     const items: string[] = [];
-    for (const [i, e] of evs.entries()) items.push((await pool.query(`INSERT INTO plan_items(plan_id, kind, ref_id, starts_at, ends_at, position, added_by) VALUES ($1,'event',$2,$3,$4,$5,$6) RETURNING id`, [plan, e.id, e.starts_at, e.ends_at, i, ids.member])).rows[0].id);
-    items.push((await pool.query(`INSERT INTO plan_items(plan_id, kind, ref_id, position, added_by) VALUES ($1,'place',$2,5,$3) RETURNING id`, [plan, places['Demo: Rainbow Garden Café'], ids.aiMember])).rows[0].id);
-    await pool.query(`INSERT INTO plan_items(plan_id, kind, note, position, added_by) VALUES ($1,'note','Demo: meet at the café first?',6,$2)`, [plan, ids.member]);
-    await pool.query(`INSERT INTO plan_members(plan_id, user_id, status, show_profile, show_attendance, joined_via) VALUES ($1,$2,'accepted',true,true,'link') ON CONFLICT DO NOTHING`, [plan, ids.aiMember]);
+    for (const [i, e] of evs.entries()) items.push((await db.query(`INSERT INTO plan_items(plan_id, kind, ref_id, starts_at, ends_at, position, added_by) VALUES ($1,'event',$2,$3,$4,$5,$6) RETURNING id`, [plan, e.id, e.starts_at, e.ends_at, i, ids.member])).rows[0].id);
+    items.push((await db.query(`INSERT INTO plan_items(plan_id, kind, ref_id, position, added_by) VALUES ($1,'place',$2,5,$3) RETURNING id`, [plan, places['Demo: Rainbow Garden Café'], ids.aiMember])).rows[0].id);
+    await db.query(`INSERT INTO plan_items(plan_id, kind, note, position, added_by) VALUES ($1,'note','Demo: meet at the café first?',6,$2)`, [plan, ids.member]);
+    await db.query(`INSERT INTO plan_members(plan_id, user_id, status, show_profile, show_attendance, joined_via) VALUES ($1,$2,'accepted',true,true,'link') ON CONFLICT DO NOTHING`, [plan, ids.aiMember]);
     for (const it of items) {
-      await pool.query(`INSERT INTO plan_votes(plan_item_id, user_id, value) VALUES ($1,$2,1) ON CONFLICT DO NOTHING`, [it, ids.member]);
-      await pool.query(`INSERT INTO plan_votes(plan_item_id, user_id, value) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [it, ids.aiMember, it === items[0] ? -1 : 1]);
+      await db.query(`INSERT INTO plan_votes(plan_item_id, user_id, value) VALUES ($1,$2,1) ON CONFLICT DO NOTHING`, [it, ids.member]);
+      await db.query(`INSERT INTO plan_votes(plan_item_id, user_id, value) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [it, ids.aiMember, it === items[0] ? -1 : 1]);
     }
-    await pool.query(`UPDATE plans SET event_ids = $2 WHERE id = $1`, [plan, evs.map((e) => e.id)]);
+    await db.query(`UPDATE plans SET event_ids = $2 WHERE id = $1`, [plan, evs.map((e) => e.id)]);
   }
   // Private Passport entries for the demo member.
-  if (!(await pool.query('SELECT 1 FROM passport_entries WHERE user_id = $1', [ids.member])).rowCount) {
-    await pool.query(`INSERT INTO passport_settings(user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [ids.member]);
-    await pool.query(`INSERT INTO passport_entries(user_id, kind, ref_kind, ref_id, title, body, occurred_on) VALUES
+  if (!(await db.query('SELECT 1 FROM passport_entries WHERE user_id = $1', [ids.member])).rowCount) {
+    await db.query(`INSERT INTO passport_settings(user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [ids.member]);
+    await db.query(`INSERT INTO passport_entries(user_id, kind, ref_kind, ref_id, title, body, occurred_on) VALUES
       ($1,'saved','place',$2,'Demo: Rainbow Garden Café','Want to try their brunch.',NULL),
       ($1,'experience',NULL,NULL,'Demo: First Pride march','A memory recorded by the demo member.', current_date - 180),
       ($1,'checkin_self','place',$3,'Demo: Visited Arco Books','Self-reported check-in (not verified by any provider).', current_date - 10),
@@ -160,11 +160,11 @@ export async function seedCityGraphDemo(ids: { member: string; organizer: string
       ($1,'milestone',NULL,NULL,'Demo: Joined a community group','Optional milestone chosen by the member.', current_date - 30)`,
       [ids.member, places['Demo: Rainbow Garden Café'], places['Demo: Arco Books']]);
   }
-  await pool.query(`INSERT INTO corrections(entity_kind, entity_id, kind, body, reporter_id) SELECT 'place', $1, 'stale', 'Demo: this place may have changed its hours.', $2
+  await db.query(`INSERT INTO corrections(entity_kind, entity_id, kind, body, reporter_id) SELECT 'place', $1, 'stale', 'Demo: this place may have changed its hours.', $2
     WHERE NOT EXISTS (SELECT 1 FROM corrections WHERE entity_id = $1)`, [places['Demo: Night Owl Bar'], ids.member]);
 }
 
-/** Role-based synthetic accounts. Random passwords (not loginable); AI-operated accounts say so in their name. */
+/** Role-based synthetic accounts. Only the shared member can be entered without credentials. */
 const DEMO_ACCOUNTS: [key: string, email: string, name: string, type: 'demo' | 'ai', roles: string[]][] = [
   ['member', 'demo-member@openpride.invalid', 'Demo Member', 'demo', ['member']],
   ['organizer', 'demo-organizer@openpride.invalid', 'Demo Organizer', 'demo', ['member']],
@@ -176,20 +176,52 @@ const DEMO_ACCOUNTS: [key: string, email: string, name: string, type: 'demo' | '
   ['aiOrganizer', 'demo-ai-organizer@openpride.invalid', 'Demo AI-operated Organizer', 'ai', ['member']],
 ];
 /** Demo data: every row is is_demo = true / account_type = 'demo' and labelled in the UI. Never in production. */
-export async function seedDemo() {
-  if (isProd) throw new Error('refusing_demo_seed_in_production');
-  const pw = await hashPassword(token(18));
-  const acct: Record<string, string> = {};
-  for (const [key, email, name, type, roles] of DEMO_ACCOUNTS) {
-    acct[key] = (await pool.query(`INSERT INTO users(email, password_hash, display_name, account_type, email_verified_at, city, roles)
-      VALUES ($1, $2, $3, $4, now(), 'Lisboa', $5) ON CONFLICT (email) DO UPDATE SET display_name = EXCLUDED.display_name, account_type = EXCLUDED.account_type, roles = EXCLUDED.roles RETURNING id`,
-      [email, pw, name, type, roles])).rows[0].id;
-  }
+// Feed the complete role map over stdin from a secret manager. Never put credentials in argv or logs.
+export function parseDemoPasswords(raw: string): Record<string, string> {
+  const invalid = new Error('invalid_demo_credentials');
+  let data;
+  try { data = JSON.parse(raw); } catch { throw invalid; }
+  if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length !== DEMO_ACCOUNTS.length) throw invalid;
+  const values = DEMO_ACCOUNTS.map(([key]) => data[key]);
+  if (values.some(v => typeof v !== 'string' || !/^[!-~]{24,128}$/.test(v)) || new Set(values).size !== values.length) throw invalid;
+  return data;
+}
+
+export async function seedDemo(credentials?: string) {
+  const passwords = credentials === undefined ? null : parseDemoPasswords(credentials);
+  return tx(async db => {
+    await requireDemoDatabase(db);
+    await db.query(`SELECT pg_advisory_xact_lock(hashtext('openpride:demo_roles'))`);
+    const acct: Record<string, string> = {};
+    for (const [key, email, name, type, roles] of DEMO_ACCOUNTS) {
+      const password = passwords?.[key] ?? token();
+      const prior = (await db.query('SELECT id, password_hash FROM users WHERE email = $1 FOR UPDATE', [email])).rows[0];
+      const rotate = !!prior && !!passwords && !(await verifyPassword(password, prior.password_hash));
+      const hash = prior && !rotate ? prior.password_hash : await hashPassword(password);
+      const user = (await db.query(`INSERT INTO users(email, password_hash, display_name, account_type, email_verified_at, city, roles)
+        VALUES ($1,$2,$3,$4,now(),'Lisboa',$5) ON CONFLICT (email) DO UPDATE
+        SET display_name = EXCLUDED.display_name, password_hash = EXCLUDED.password_hash
+        WHERE users.id = $6 AND users.account_type = EXCLUDED.account_type AND users.roles = EXCLUDED.roles
+          AND users.suspended_at IS NULL RETURNING id`, [email, hash, name, type, roles, prior?.id ?? null])).rows[0];
+      if (!user) throw new Error('demo_identity_conflict');
+      acct[key] = user.id;
+      if (rotate) {
+        await db.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [user.id]);
+        await db.query('DELETE FROM login_tokens WHERE email = $1', [email]);
+        const grants = await db.query('UPDATE agent_tokens SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [user.id]);
+        if (grants.rowCount) await db.query("INSERT INTO consents(user_id, kind, granted) VALUES ($1,'agent_access',false)", [user.id]);
+      }
+    }
+    await seedCommunity(db, acct);
+  });
+}
+
+async function seedCommunity(db: Q, acct: Record<string, string>) {
   const u = acct.organizer;
-  const org = (await pool.query(`INSERT INTO organizations(slug, name, kind, description, city, country, verification, created_by, is_demo)
+  const org = demoId((await db.query(`INSERT INTO organizations(slug, name, kind, description, city, country, verification, created_by, is_demo)
     VALUES ('demo-collective', 'Demo Collective', 'community', 'Demonstration organisation for testing. Not a real group.', 'Lisboa', 'PT', 'unverified', $1, true)
-    ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [u])).rows[0].id;
-  await pool.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'owner') ON CONFLICT DO NOTHING`, [org, u]);
+    ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name WHERE organizations.is_demo AND organizations.created_by = EXCLUDED.created_by RETURNING id`, [u])).rows[0]);
+  await db.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'owner') ON CONFLICT DO NOTHING`, [org, u]);
   const days = (n: number, h: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); d.setUTCHours(h, 0, 0, 0); return d.toISOString(); };
   const events: [string, string, string, number, number, boolean, number | null, boolean, boolean, number | null][] = [
     ['Demo: Community picnic', 'Demo event for testing discovery.', 'community', 3, 12, true, null, true, true, 40],
@@ -197,31 +229,37 @@ export async function seedDemo() {
     ['Demo: Pride run training', 'Demo event for testing filters.', 'sports', 8, 9, false, 5, true, true, null],
   ];
   for (const [title, summary, category, d, h, free, cost, alcoholFree, family, cap] of events) {
-    await pool.query(`INSERT INTO events(slug, org_id, created_by, title, summary, description, category, starts_at, ends_at, timezone, venue_name, city, country, lat, lng,
+    demoId((await db.query(`INSERT INTO events(slug, org_id, created_by, title, summary, description, category, starts_at, ends_at, timezone, venue_name, city, country, lat, lng,
         status, is_free, cost_min, alcohol_free, family_friendly, capacity, is_demo, last_verified_at)
       VALUES ($1,$2,$3,$4,$5,$5,$6,$7,$8,'Europe/Lisbon','Demo venue','Lisboa','PT',38.72,-9.14,'published',$9,$10,$11,$12,$13,true,now())
-      ON CONFLICT (slug) DO UPDATE SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at`,
-      [slug(title), org, u, title, summary, category, days(d, h), days(d, h + 3), free, cost, alcoholFree, family, cap]);
+      ON CONFLICT (slug) DO UPDATE SET starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at WHERE events.is_demo AND events.org_id = EXCLUDED.org_id RETURNING id`,
+      [slug(title), org, u, title, summary, category, days(d, h), days(d, h + 3), free, cost, alcoholFree, family, cap])).rows[0]);
   }
-  const g = (await pool.query(`INSERT INTO groups(slug, name, description, visibility, city, created_by, is_demo)
+  const g = demoId((await db.query(`INSERT INTO groups(slug, name, description, visibility, city, created_by, is_demo)
     VALUES ('demo-lisboa-newcomers', 'Demo: Lisboa newcomers', 'Demo group for testing community features.', 'public', 'Lisboa', $1, true)
-    ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [u])).rows[0].id;
-  await pool.query(`INSERT INTO group_members(group_id, user_id, role, status) VALUES ($1,$2,'owner','active') ON CONFLICT DO NOTHING`, [g, u]);
+    ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name WHERE groups.is_demo AND groups.created_by = EXCLUDED.created_by RETURNING id`, [u])).rows[0]);
+  await db.query(`INSERT INTO group_members(group_id, user_id, role, status) VALUES ($1,$2,'owner','active') ON CONFLICT DO NOTHING`, [g, u]);
   // Nonprofit and creator demo organisations managed by their role accounts.
   for (const [slugv, name, kind, owner] of [['demo-nonprofit', 'Demo Nonprofit', 'nonprofit', acct.nonprofit], ['demo-creator-studio', 'Demo Creator Studio', 'creator', acct.creator]] as const) {
-    const o = (await pool.query(`INSERT INTO organizations(slug, name, kind, description, city, country, verification, created_by, is_demo)
-      VALUES ($1,$2,$3,'Demonstration organisation for testing. Not a real group.','Lisboa','PT','unverified',$4,true) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id`, [slugv, name, kind, owner])).rows[0].id;
-    await pool.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'owner') ON CONFLICT DO NOTHING`, [o, owner]);
+    const o = demoId((await db.query(`INSERT INTO organizations(slug, name, kind, description, city, country, verification, created_by, is_demo)
+      VALUES ($1,$2,$3,'Demonstration organisation for testing. Not a real group.','Lisboa','PT','unverified',$4,true) ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name WHERE organizations.is_demo AND organizations.created_by = EXCLUDED.created_by RETURNING id`, [slugv, name, kind, owner])).rows[0]);
+    await db.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'owner') ON CONFLICT DO NOTHING`, [o, owner]);
   }
-  await pool.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'editor') ON CONFLICT DO NOTHING`, [org, acct.aiOrganizer]);
-  await seedCityGraphDemo({ member: acct.member, organizer: acct.organizer, aiMember: acct.aiMember, org });
+  await db.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'editor') ON CONFLICT DO NOTHING`, [org, acct.aiOrganizer]);
+  await seedCityGraphDemo(db, { member: acct.member, organizer: acct.organizer, aiMember: acct.aiMember, org });
 }
 
 if (process.argv[1] && /seed\.(ts|js)$/.test(process.argv[1])) {
   (async () => {
+    const demo = process.argv.includes('--demo');
+    const managed = process.argv.includes('--role-passwords-stdin');
+    if (managed && !demo) throw new Error('demo_required');
+    if (demo) await requireDemoDatabase(pool);
+    const credentials = managed ? readFileSync(0, 'utf8') : undefined;
+    if (credentials !== undefined) parseDemoPasswords(credentials);
     await migrate();
     await seedReference();
-    if (process.argv.includes('--demo')) await seedDemo();
+    if (demo) await seedDemo(credentials);
     console.log(JSON.stringify({ seeded: true, demo: process.argv.includes('--demo') }));
     await pool.end();
   })().catch((e) => { console.error(e.message); process.exit(1); });
