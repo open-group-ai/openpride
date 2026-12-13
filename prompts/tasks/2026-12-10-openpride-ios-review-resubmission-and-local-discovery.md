@@ -1,12 +1,12 @@
 # OpenPride — Autonomous product evolution, trusted discovery and cross-platform delivery
 
-STATUS: active
-OWNER: codex-01a26d4b-native-0404
-UPDATED: 2026-12-13T04:03:57Z
-DONE: Production 9dfc21921e49 verified against CI outputs, backup, 34 migrations and readiness. Shipped capture and consent fixes, constrained discovery, private plan receipts, alerts, Metro and AI counters. Native changes reached main. Android bundle 0.1.0 (2) signed. Shared Chrome module and docs updated.
-NEXT: Finish cross-client proposal and alert parity, organizer review, accessible layouts, demo provisioning and sandbox billing. Preserve free access.
-BLOCKER: Apple review owner needs the live thread and physical recording. Play needs its Console record and signing certificate. Shared extension publication, organizer grants, Lisbon steward, partner contracts and safe development routing remain outstanding.
-REF: https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36 https://github.com/open-group-ai/index-openpride/pull/5 https://github.com/open-group-ai/docs-openpride/pull/4
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-13T05:01:34Z
+DONE: Production 8028da643509 verified against CI artifacts, backup, readiness and 34 migrations. Delivered private search alerts, organizer publication review, group privacy and isolated demo roles. Native changes reached main. Android 0.1.0 (3) signed. Eight development logins staged. Docs updated.
+NEXT: Continue accessible client parity, licensed demo population and sandbox entitlement handling. Preserve free discovery and safety.
+BLOCKER: Apple review owner needs the live thread and physical recording. Play needs Console setup and signing certificate. Shared extension release, organizer grants, Lisbon steward, partner contracts, safe development routing and scoped billing credentials remain outstanding.
+REF: https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36 https://github.com/open-group-ai/index-openpride/pull/5 https://github.com/open-group-ai/docs-openpride/pull/4 https://github.com/open-group-ai/openpride/pull/225 https://github.com/open-group-ai/openpride/pull/227 https://github.com/open-group-ai/openpride/pull/229 https://github.com/open-group-ai/openpride-ios/pull/22 https://github.com/open-group-ai/openpride-android/pull/17 https://github.com/open-group-ai/docs-openpride/pull/5 https://github.com/open-group-ai/docs-dev-openpride/pull/13 https://github.com/open-group-ai/index-openpride/pull/6
 
 ## Current delivery brief — 2026-12-13
 
