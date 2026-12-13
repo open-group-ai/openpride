@@ -60,5 +60,6 @@ test('editable city and price refinements keep the original constraints', () => 
     assert.equal(result.date_from, '2027-01-31');
     assert.equal(result.budget_max, 12.5);
   }
+  assert.equal(parseIntentFallback('Events under  €   10.50').budget_max, 10.5);
   assert.equal(parseIntentFallback('Porto family events', 'Lisboa').city, 'Porto');
 });

@@ -91,8 +91,9 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
   const cats = EVENT_CATEGORIES.filter(c => c !== 'family' && m.split(/[^a-z]+/).includes(c));
   const cityM = msg.match(/\b(?:[Ii]n|[Ee]m|[Ee]n|[Nn]o|[Nn]a|[Nn]ear|[Pp]erto de|[Cc]erca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
   const dates = msg.match(/\b\d{4}-\d{2}-\d{2}\b/g)?.filter(d => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d));
-  const budget = m.match(/(?:€|\beur\s?|\bunder\s|\bup to\s|\baté\s|\bhasta\s)\s*€?\s*(\d{1,4}(?:[.,]\d{1,2})?)(?!\d)/)
-    ?? m.match(/\b(\d{1,4}(?:[.,]\d{1,2})?)\s*(?:€|eur\b)/);
+  const priceText = m.replace(/\s+/g, ' ');
+  const budget = priceText.match(/(?:€ ?|\beur ?|\b(?:under|up to|até|hasta) (?:€ ?)?)(\d{1,4}(?:[.,]\d{1,2})?)(?!\d)/)
+    ?? priceText.match(/\b(\d{1,4}(?:[.,]\d{1,2})?) ?(?:€|eur\b)/);
   const statedCity = cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1]
     ?? msg.match(/^(porto|oporto|lisboa|lisbon)\b/i)?.[1];
   return {
