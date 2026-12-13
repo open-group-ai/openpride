@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { one, pool, q, tx } from '../db.ts';
 import { config } from '../config.ts';
 import { rateLimit, sha256, token, isUuid } from '../lib/security.ts';
+import { allowReservedLogin } from '../lib/demo.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { TOOLS, getTool, type ToolDef } from '../ai/tools.ts';
@@ -323,11 +324,11 @@ export function agentRoutes(app: FastifyInstance) {
 
 async function authenticateAgentToken(raw: string): Promise<McpAuth> {
   if (!raw.startsWith(AGENT_TOKEN_PREFIX) || raw.length > 80) return null;
-  const row = await one<{ id: string; user_id: string; locale: string | null }>(
+  const row = await one<{ id: string; user_id: string; email: string; locale: string | null }>(
     `UPDATE agent_tokens t SET last_used_at = now(), use_count = use_count + 1
        FROM users u
       WHERE t.token_hash = $1 AND t.revoked_at IS NULL AND t.expires_at > now() AND u.id = t.user_id AND u.suspended_at IS NULL
         AND 'member:read' = ANY(t.scopes)
-    RETURNING t.id, t.user_id, u.locale`, [sha256(raw)]);
-  return row ? { userId: row.user_id, tokenId: row.id, locale: row.locale ?? 'en' } : null;
+    RETURNING t.id, t.user_id, u.email, u.locale`, [sha256(raw)]);
+  return row && await allowReservedLogin(row.email, row.user_id) ? { userId: row.user_id, tokenId: row.id, locale: row.locale ?? 'en' } : null;
 }

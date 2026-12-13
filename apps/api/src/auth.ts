@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { allowReservedLogin } from './lib/demo.ts';
 import { config } from './config.ts';
 import { one, pool } from './db.ts';
 import { sha256, token } from './lib/security.ts';
@@ -46,7 +47,7 @@ export function registerAuth(app: FastifyInstance) {
         `SELECT u.id, u.email, u.display_name, u.roles, u.account_type, u.locale, u.plan, u.suspended_at, s.csrf, s.id AS session_id
            FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.id = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`, [sha256(raw)]);
-      if (row) {
+      if (row && await allowReservedLogin(row.email, row.id)) {
         req.user = row;
         // Touch at most every 10 minutes to avoid write amplification.
         pool.query(`UPDATE sessions SET last_seen_at = now() WHERE id = $1 AND last_seen_at < now() - interval '10 minutes'`, [row.session_id]).catch(() => {});

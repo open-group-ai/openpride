@@ -13,7 +13,8 @@ export function pickLocale(h: unknown): string | null {
   }
   return null;
 }
-import { config, isProd } from '../config.ts';
+import { allowReservedLogin, demoEnvironment, reservedDemoEmail, publicDemoMember } from '../lib/demo.ts';
+import { config } from '../config.ts';
 import { one, pool, q, tx } from '../db.ts';
 import { createSession, destroySession, requireUser } from '../auth.ts';
 import { hashPassword, rateLimit, sha256, token, verifyPassword } from '../lib/security.ts';
@@ -36,7 +37,7 @@ export function authRoutes(app: FastifyInstance) {
     password: true,
     magicLink: mailEnabled(),
     // QA-20261209-OP-WEB-008: outside production testers can enter as the labelled demo member (no admin or moderator roles).
-    demo: !isProd,
+    demo: !!(await publicDemoMember()),
     google: false, apple: false, passkeys: false, whatsapp: false,
     note: 'Google, Apple, passkeys and WhatsApp sign-in are enabled only after their official provider configuration is verified.',
   }));
@@ -45,6 +46,7 @@ export function authRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`signup:${ip(req)}`, 8, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const p = signupSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    if (reservedDemoEmail(p.data.email)) return reply.code(400).send({ error: 'invalid', issues: ['email'] });
     const exists = await one('SELECT 1 FROM users WHERE email = $1', [p.data.email]);
     if (exists) return reply.code(409).send({ error: 'email_in_use' });
     const roles = config.admins.includes(p.data.email) ? ['member', 'admin'] : ['member'];
@@ -67,16 +69,16 @@ export function authRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`login:${ip(req)}`, 20, 900)) || !(await rateLimit(`login:${p.data.email}`, 10, 900))) return reply.code(429).send({ error: 'rate_limited' });
     const u = await one<{ id: string; password_hash: string | null; suspended_at: string | null }>('SELECT id, password_hash, suspended_at FROM users WHERE email = $1', [p.data.email]);
     const ok = await verifyPassword(p.data.password, u?.password_hash ?? null);
-    if (!u || !ok) return reply.code(401).send({ error: 'invalid_credentials' }); // same response: no enumeration
+    if (!u || !ok || !(await allowReservedLogin(p.data.email, u.id))) return reply.code(401).send({ error: 'invalid_credentials' }); // same response: no enumeration
     if (u.suspended_at) return reply.code(403).send({ error: 'suspended' });
     const csrf = await createSession(reply, u.id, req.headers['user-agent']);
     return { user: await meFor(u.id), csrf };
   });
 
-  if (!isProd) {
+  if (demoEnvironment) {
     app.post('/api/v1/auth/demo', async (req, reply) => {
       if (!(await rateLimit(`demo-login:${ip(req)}`, 20, 900))) return reply.code(429).send({ error: 'rate_limited' });
-      const u = await one<{ id: string }>(`SELECT id FROM users WHERE email = 'demo-member@openpride.invalid' AND account_type = 'demo' AND roles = ARRAY['member']::text[] AND suspended_at IS NULL`);
+      const u = await publicDemoMember();
       if (!u) return reply.code(404).send({ error: 'demo_unavailable' });
       const csrf = await createSession(reply, u.id, req.headers['user-agent']);
       return { user: await meFor(u.id), csrf };
@@ -90,6 +92,7 @@ export function authRoutes(app: FastifyInstance) {
     const p = z.object({ email: z.string().trim().toLowerCase().email() }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`magic:${ip(req)}`, 6, 3600)) || !(await rateLimit(`magic:${p.data.email}`, 3, 900))) return reply.code(429).send({ error: 'rate_limited' });
+    if (reservedDemoEmail(p.data.email)) return { ok: true };
     const u = await one<{ locale: string }>('SELECT locale FROM users WHERE email = $1 AND suspended_at IS NULL', [p.data.email]);
     if (u) { // Respond identically whether or not the account exists.
       const raw = token(24);
@@ -104,7 +107,7 @@ export function authRoutes(app: FastifyInstance) {
     const p = z.object({ token: z.string().min(10).max(100) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const row = await one<{ email: string }>(`UPDATE login_tokens SET used_at = now() WHERE token_hash = $1 AND purpose = 'magic' AND used_at IS NULL AND expires_at > now() RETURNING email`, [sha256(p.data.token)]);
-    if (!row) return reply.code(400).send({ error: 'expired' });
+    if (!row || reservedDemoEmail(row.email)) return reply.code(400).send({ error: 'expired' });
     const u = await one<{ id: string }>(`UPDATE users SET email_verified_at = coalesce(email_verified_at, now()) WHERE email = $1 AND suspended_at IS NULL RETURNING id`, [row.email]);
     if (!u) return reply.code(400).send({ error: 'expired' });
     const csrf = await createSession(reply, u.id, req.headers['user-agent']);
@@ -116,6 +119,7 @@ export function authRoutes(app: FastifyInstance) {
     const p = z.object({ email: z.string().trim().toLowerCase().email() }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     if (!(await rateLimit(`reset:${p.data.email}`, 3, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    if (reservedDemoEmail(p.data.email)) return { ok: true };
     const u = await one<{ locale: string }>('SELECT locale FROM users WHERE email = $1', [p.data.email]);
     if (u) {
       const raw = token(24);
@@ -130,7 +134,7 @@ export function authRoutes(app: FastifyInstance) {
     const p = z.object({ token: z.string().min(10).max(100), password: z.string().min(10).max(200) }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const row = await one<{ email: string }>(`UPDATE login_tokens SET used_at = now() WHERE token_hash = $1 AND purpose = 'reset' AND used_at IS NULL AND expires_at > now() RETURNING email`, [sha256(p.data.token)]);
-    if (!row) return reply.code(400).send({ error: 'expired' });
+    if (!row || reservedDemoEmail(row.email)) return reply.code(400).send({ error: 'expired' });
     const u = await one<{ id: string }>('UPDATE users SET password_hash = $2, updated_at = now() WHERE email = $1 RETURNING id', [row.email, await hashPassword(p.data.password)]);
     if (u) {
       await pool.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [u.id]); // sign out everywhere

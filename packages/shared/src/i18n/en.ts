@@ -342,7 +342,7 @@ export const en: Messages = {
     "passwordRequired": "Enter your password.",
     "passwordTooShort": "The password needs at least 10 characters.",
     "displayNameRequired": "Enter a display name.",
-    "demoNote": "Test environment: you can look around as the shared, clearly labelled Demo Member. Anything you do there is visible to other testers and gets reset.",
+    "demoNote": "This demo account is shared. Other people can see the changes you make. Use fictional information only.",
     "demoCta": "Continue as Demo Member",
     "otherMethodsNote": "Google, Apple, passkeys and WhatsApp will only be enabled once each provider's official setup has been verified.",
     "forgotTitle": "Recover password",
