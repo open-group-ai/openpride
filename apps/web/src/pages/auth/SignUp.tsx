@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { signupSchema } from '@openpride/shared';
+import { emailSignupSchema, signupSchema } from '@openpride/shared';
 import { ApiError, post } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import type { Me } from '../../lib/types';
 import { Field } from '../../components/ui';
-import { AuthCard, FormError, PasswordInput, safeNext } from './AuthShell';
+import { useQuery } from '../../lib/hooks';
+import { EmailRequest } from './EmailRequest';
+import { type AuthMethods, AuthCard, FormError, PasswordInput, safeNext } from './AuthShell';
 
 export default function SignUp() {
   const { t, user, ready, signedIn, errorText } = useApp();
   const [sp] = useSearchParams();
   const next = safeNext(sp.get('next'));
   const nav = useNavigate();
+  const methods = useQuery<AuthMethods>('/auth/methods');
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('join');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,6 +26,8 @@ export default function SignUp() {
 
   if (ready && user && !busy) return <Navigate to={next} replace />;
 
+  if (!token && sp.get('method') === 'email') return <EmailRequest endpoint="/auth/email-signup" prefix="join" />;
+
   const msgFor = (k: string) => ({
     email: t('auth.invalidEmail'), password: t('auth.passwordTooShort'), displayName: t('auth.displayNameRequired'), acceptTerms: t('auth.acceptTermsRequired'),
   } as Record<string, string>)[k] ?? t('errors.invalid');
@@ -29,10 +35,11 @@ export default function SignUp() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
-    const p = signupSchema.safeParse({ email, password, displayName, acceptTerms: accept });
+    const p = token ? emailSignupSchema.safeParse({ email, token, displayName, acceptTerms: accept }) : signupSchema.safeParse({ email, password, displayName, acceptTerms: accept });
     if (!p.success) {
       const f: Record<string, string> = {};
       for (const i of p.error.issues) { const k = String(i.path[0]); f[k] = msgFor(k); }
+      if (f.token) setErr(t('auth.verifyFailed'));
       setErrs(f); return;
     }
     setErrs({}); setBusy(true);
@@ -54,8 +61,9 @@ export default function SignUp() {
   }
 
   return (
-    <AuthCard title={t('auth.signUpTitle')} subtitle={t('auth.signUpSubtitle')}
+    <AuthCard title={t('auth.signUpTitle')} subtitle={t(token ? 'auth.joinConfirm' : 'auth.signUpSubtitle')}
       footer={<>{t('auth.haveAccount')} <Link className="link" to={`/signin${sp.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('nav.signIn')}</Link></>}>
+      {!token && methods.data?.emailSignup && <Link to="/signup?method=email" className="btn btn-outline">{t('auth.joinTitle')}</Link>}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FormError msg={err} />
         <Field label={t('auth.displayName')} hint={t('auth.displayNameHint')} error={errs.displayName} required>
@@ -64,9 +72,9 @@ export default function SignUp() {
         <Field label={t('auth.email')} error={errs.email} required>
           {(p) => <input {...p} type="email" className="input" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
-        <Field label={t('auth.password')} hint={t('auth.passwordHint')} error={errs.password} required>
+        {!token && <Field label={t('auth.password')} hint={t('auth.passwordHint')} error={errs.password} required>
           {(p) => <PasswordInput p={p} value={password} onChange={setPassword} autoComplete="new-password" />}
-        </Field>
+        </Field>}
         <div className="flex flex-col gap-1">
           <label className="check !items-start">
             <input type="checkbox" className="mt-0.5" checked={accept} onChange={(e) => setAccept(e.target.checked)} required

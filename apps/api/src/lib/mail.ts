@@ -15,6 +15,11 @@ export async function deliverMail(p: { to: string; subject: string; text: string
 }
 
 const T = {
+  join: {
+    'pt-PT': ['Crie a sua conta OpenPride', 'Confirme o seu email e escolha um nome. A ligação é válida por 20 minutos e só pode ser usada uma vez.\n\n{url}\n\nSe não pediu este email, ignore-o.'],
+    es: ['Crea tu cuenta de OpenPride', 'Confirma tu correo y elige un nombre. El enlace dura 20 minutos y solo se puede usar una vez.\n\n{url}\n\nSi no lo solicitaste, ignora este correo.'],
+    en: ['Create your OpenPride account', 'Confirm your email and choose a name. This link works once and expires in 20 minutes.\n\n{url}\n\nIf you did not request this, ignore this email.'],
+  },
   magic: {
     'pt-PT': ['O seu link de acesso ao OpenPride', 'Use este link para entrar no OpenPride. Expira em 20 minutos e só pode ser usado uma vez.\n\n{url}\n\nSe não pediu este email, pode ignorá-lo.'],
     es: ['Tu enlace de acceso a OpenPride', 'Usa este enlace para entrar en OpenPride. Caduca en 20 minutos y solo puede usarse una vez.\n\n{url}\n\nSi no lo solicitaste, ignora este correo.'],
