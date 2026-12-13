@@ -800,7 +800,7 @@ export const es: Messages = {
     "expires": "Parar tras",
     "revoke": "Eliminar esta alerta",
     "notSaved": "Solo se guardan los criterios anteriores para las alertas. Se excluyen fechas y horas exactas, texto, accesibilidad y filtros para familias y sin alcohol. Puedes recibir otros resultados.",
-    "preview": "Solo en la app. Verás: «{text}» Email o push solo si los activaste por separado.",
+    "preview": "Vista previa en la aplicación “{text}”",
     "save": "Guardar alerta privada",
     "saved": "Alerta privada guardada. Gestiónala en Mi vida → Guardados.",
     "sectionTitle": "Búsquedas guardadas",
@@ -814,11 +814,12 @@ export const es: Messages = {
     "pause": "Pausar",
     "resume": "Reanudar",
     "extend": "Ampliar 90 días",
-    "open": "Abrir en Descubrir",
+    "open": "Ver resultados actuales",
     "delete": "Eliminar",
     "deleted": "Búsqueda guardada eliminada.",
     "limit": "Puedes guardar hasta 10 búsquedas. Elimina una primero.",
-    "notif": "{n} {n|evento nuevo o cambiado coincide|eventos nuevos o cambiados coinciden} con una de tus búsquedas guardadas"
+    "notif": "{n} {n|evento nuevo o cambiado coincide|eventos nuevos o cambiados coinciden} con una de tus búsquedas guardadas",
+    "changed": "Esta búsqueda cambió, caducó o se eliminó."
   },
   "attend": {
     "applyFuture": "Aplicar también a las fechas posteriores de esta serie (las fechas incompatibles se quedan como están)",

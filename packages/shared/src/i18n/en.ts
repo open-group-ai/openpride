@@ -800,7 +800,7 @@ export const en: Messages = {
     "expires": "Stop after",
     "revoke": "Delete this alert",
     "notSaved": "Only the scope above is saved for alerts. Exact dates and times, your words, access needs, alcohol-free and family filters are excluded. Other events may match.",
-    "preview": "In-app only. You will see: “{text}” Email or push only if you turned them on separately.",
+    "preview": "In-app preview “{text}”",
     "save": "Save private alert",
     "saved": "Private alert saved. Manage it in My life → Saved.",
     "sectionTitle": "Saved searches",
@@ -814,11 +814,12 @@ export const en: Messages = {
     "pause": "Pause",
     "resume": "Resume",
     "extend": "Extend 90 days",
-    "open": "Open in Discover",
+    "open": "See current matches",
     "delete": "Delete",
     "deleted": "Saved search deleted.",
     "limit": "You can keep up to 10 saved searches. Delete one first.",
-    "notif": "{n} new or changed {n|event|events} match one of your saved searches"
+    "notif": "{n} new or changed {n|event|events} match one of your saved searches",
+    "changed": "This search changed, expired or was deleted."
   },
   "attend": {
     "applyFuture": "Also apply to later dates of this series (dates that don't fit are left as they are)",

@@ -73,7 +73,7 @@ test('one private update per matching publication across retries; non-matches ne
   await Promise.all([deliver(), deliver()]); await deliver(); // concurrent workers and a retry
   const n = await notes(u);
   assert.equal(n.length, 1);
-  assert.deepEqual(n[0], { searchId: s.id, count: 1, eventId: match, title: `ss-match-${tag}` });
+  assert.deepEqual(n[0], { searchId: s.id, count: 1 });
   // A meaningful change (new start time bumps the revision) produces exactly one further update.
   await pool.query(`UPDATE events SET starts_at = starts_at + interval '1 hour', ends_at = ends_at + interval '1 hour' WHERE id = $1`, [match]);
   await deliver(); await deliver();
@@ -97,7 +97,9 @@ test('a draft created before the search and published after it delivers once; on
   await Promise.all([deliver(), deliver()]); await deliver();
   const n = await notes(u);
   assert.equal(n.length, 1);
-  assert.equal(n[0].eventId, draft);
+  assert.deepEqual(n[0], { searchId: s.id, count: 1 });
+  const deliveries = await pool.query('SELECT event_id FROM saved_search_deliveries WHERE search_id = $1', [s.id]);
+  assert.deepEqual(deliveries.rows, [{ event_id: draft }]);
 });
 
 test('pause, expiry, deletion and a followed series stop delivery; export lists searches; account deletion removes them', { skip }, async () => {
@@ -114,7 +116,7 @@ test('pause, expiry, deletion and a followed series stop delivery; export lists 
   await publish('ss-followed-series', { series });
   await deliver();
   const n = await notes(u);
-  assert.equal(n.length, 1); assert.equal(n[0].count, 1); assert.equal(n[0].title, `ss-while-paused-${tag}`); // the followed series is coalesced
+  assert.equal(n.length, 1); assert.equal(n[0].count, 1); assert.equal(n[0].searchId, s.id); // the followed series is coalesced
   assert.equal((await pool.query(`SELECT count(*)::int AS n FROM saved_search_deliveries WHERE search_id = $1 AND outcome = 'skipped' AND reason = 'series_follow'`, [s.id])).rows[0].n, 1);
   await pool.query(`UPDATE saved_searches SET expires_at = now() - interval '1 minute' WHERE id = $1`, [s.id]);
   await publish('ss-after-expiry');
@@ -149,4 +151,69 @@ test('simultaneous alert saves return one search and retries cannot revive a del
   await call('DELETE', '/me/saved-searches/' + a.json().search.id, member);
   assert.equal((await save()).statusCode, 410);
   assert.equal((await call('GET', '/me/saved-searches', member)).json().searches.length, 0);
+});
+
+test('open reads the current private scope, rejects substitutions and rechecks eligibility on each page', { skip }, async () => {
+  const member = await mkUser(), other = await mkUser();
+  const town = 'Readback ' + tag;
+  const saved = (await call('POST', '/me/saved-searches', member, { city: town, windowDays: 7, free: true })).json().search;
+  const path = '/me/saved-searches/' + saved.id;
+  const open = (params = '') => call('GET', path + '/matches' + params, member);
+  assert.equal((await call('GET', path + '/matches', other)).statusCode, 404);
+  assert.equal((await open('?city=Lisbon')).statusCode, 400);
+  assert.equal((await open('?offset=-1')).statusCode, 400);
+  const late = await publish('ss-later', { city: town });
+  await pool.query("UPDATE events SET starts_at=starts_at+interval '3 days', ends_at=ends_at+interval '3 days' WHERE id=$1", [late]);
+  await publish('ss-unpriced', { city: town, price: 'unknown' });
+  const ids = [];
+  for (let i = 0; i < 21; i++) ids.push(await publish('ss-page-' + i, { city: town }));
+  const a = await open('?revision=' + saved.revision);
+  assert.equal(a.statusCode, 200, a.body.slice(0, 200));
+  assert.equal(a.headers['cache-control'], 'no-store');
+  assert.equal(a.json().nextOffset, 20);
+  const b = (await open('?offset=20')).json();
+  assert.equal(b.nextOffset, null);
+  const events = [...a.json().events, ...b.events];
+  assert.deepEqual(events.map(e => e.id).sort(), ids.sort());
+  assert.ok(events.every(e => !('address_private' in e) && e.format && Array.isArray(e.attendance_options)));
+  await pool.query("UPDATE events SET status='cancelled' WHERE id=$1", [ids[0]]);
+  await pool.query('UPDATE events SET stale_hidden_at=now() WHERE id=$1', [ids[1]]);
+  assert.equal((await open()).json().events.length, 19);
+  await pool.query("INSERT INTO blocks(user_id, blocked_id, kind) VALUES ($1,$2,'mute')", [member.id, host]);
+  assert.deepEqual((await open()).json().events, []);
+  await Promise.all([call('PATCH', path, member, { city: 'Changed' }), call('PATCH', path, member, { paused: true })]);
+  assert.equal((await open('?revision=' + saved.revision)).statusCode, 409);
+  assert.equal((await call('PATCH', path, member, { revision: saved.revision, city: 'Stale edit' })).statusCode, 409);
+  const changed = (await open()).json().search;
+  assert.equal(changed.status, 'paused');
+  assert.equal(changed.scope.city, 'Changed');
+  await pool.query("UPDATE saved_searches SET expires_at=now()-interval '1 second' WHERE id=$1", [saved.id]);
+  assert.equal((await open()).statusCode, 410);
+  await call('DELETE', path, member);
+  assert.equal((await open()).statusCode, 404);
+});
+
+test('worker skips locked or suspended accounts and only delivers against the committed scope', { skip }, async () => {
+  const member = await mkUser();
+  const town = 'Locked ' + tag;
+  const s = (await call('POST', '/me/saved-searches', member, { city: town })).json().search;
+  await publish('ss-locked', { city: town });
+  const c = await pool.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query("UPDATE saved_searches SET city='Changed', revision=revision+1 WHERE id=$1", [s.id]);
+    await deliver();
+    await c.query('COMMIT');
+  } finally { await c.query('ROLLBACK'); c.release(); }
+  await deliver();
+  assert.deepEqual(await notes(member), []);
+  await call('PATCH', '/me/saved-searches/' + s.id, member, { city: town });
+  await pool.query('UPDATE users SET suspended_at=now() WHERE id=$1', [member.id]);
+  await deliver();
+  assert.deepEqual(await notes(member), []);
+  await pool.query('UPDATE users SET suspended_at=NULL WHERE id=$1', [member.id]);
+  await deliver();
+  assert.deepEqual(await notes(member), [{ searchId: s.id, count: 1 }]);
+  const inbox = (await call('GET', '/me/notifications?category=events', member)).json();
+  assert.deepEqual(inbox.notifications[0].payload, { searchId: s.id, count: 1 });
 });
