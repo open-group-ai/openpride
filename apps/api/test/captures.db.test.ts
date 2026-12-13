@@ -373,11 +373,15 @@ test('meeting-link policy: refused before fetch/AI/storage; Concierge keeps noth
   routes.setCaptureFetcher(fakeFetch);
 });
 
-test('Link policy v2 refuses non-public captures before persistence and chat history', { skip }, async () => {
+test('Link policy v2 refuses non-public captures before fetch, persistence and chat history', { skip }, async (t) => {
+  let fetched = 0;
+  routes.setCaptureFetcher(async () => { fetched++; return null; });
+  t.after(() => routes.setCaptureFetcher(fakeFetch));
   const a = await mkUser();
   for (const url of ['https://service.onion/event', 'https://localhost.localdomain/event', 'https://router.home.arpa/', 'https://dev.openpride.run/e']) {
-    for (const path of ['/captures/check', '/captures']) {
-      const response = await call('POST', '/api/v1' + path, a, { url });
+    for (const [path, viewer] of [['/captures/check', null], ['/captures/check', a], ['/captures', a]] as const) {
+      const response = await call('POST', '/api/v1' + path, viewer, { url });
+      assert.equal(fetched, 0, path + ' fetched ' + url);
       assert.equal(response.statusCode, 422);
       assert.equal(response.json().error, 'private_url');
     }

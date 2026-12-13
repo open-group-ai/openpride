@@ -48,20 +48,20 @@ test('stale CSRF: refresh the token once and retry the write; no loop when the t
     'POST /api/v1/groups/x/join': [{ status: 403, body: { error: 'csrf' } }, { status: 200, body: { ok: true } }],
     'GET /api/v1/me': [{ status: 200, body: { user: { id: 'u' }, csrf: 'fresh' } }],
   });
-  mod.setCsrf('stale');
+  mod.setCsrf('stale', 'u');
   assert.deepEqual(await mod.post('/groups/x/join'), { ok: true });
   assert.deepEqual(calls.map((c) => `${c.method} ${c.url} ${c.csrf ?? ''}`.trim()),
     ['POST /api/v1/groups/x/join stale', 'GET /api/v1/me', 'POST /api/v1/groups/x/join fresh']);
 
   const b = await client({ 'POST /api/v1/p': [{ status: 403, body: { error: 'csrf' } }], 'GET /api/v1/me': [{ status: 200, body: { user: { id: 'u' }, csrf: 'same' } }] });
-  b.mod.setCsrf('same');
+  b.mod.setCsrf('same', 'u');
   await assert.rejects(b.mod.post('/p'), (e: any) => e.status === 403 && e.code === 'csrf');
   assert.equal(b.calls.filter((c) => c.method === 'POST').length, 1);
 });
 
 test('signed out in another tab: stale CSRF reports session lost instead of retrying', async () => {
   const { mod, calls } = await client({ 'POST /api/v1/p': [{ status: 403, body: { error: 'csrf' } }], 'GET /api/v1/me': [{ status: 200, body: { user: null, csrf: null } }] });
-  let lost = 0; mod.onAuthLost(() => { lost++; }); mod.setCsrf('old');
+  let lost = 0; mod.onAuthLost(() => { lost++; }); mod.setCsrf('old', 'u');
   await assert.rejects(mod.post('/p'), (e: any) => e.code === 'csrf');
   assert.equal(lost, 1); assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
 });
@@ -92,4 +92,74 @@ test('503 service_busy: reads retry once after Retry-After; writes surface it wi
   const w = await client({ 'POST /api/v1/x': [{ status: 503, body: { error: 'service_busy' }, headers: { 'retry-after': '5' } }] });
   await assert.rejects(w.mod.post('/x', {}), (e: any) => e.status === 503 && e.code === 'service_busy' && e.body.retryAfter === 5);
   assert.equal(w.calls.length, 1);
+});
+
+test('a different member in another tab cannot inherit a pending confirmation', async () => {
+  const { mod, calls } = await client({
+    'POST /api/v1/concierge/fixture/confirm': [{ status: 403, body: { error: 'csrf' } }],
+    'GET /api/v1/me': [{ status: 200, body: { user: { id: 'other' }, csrf: 'other-token' } }],
+  });
+  let lost = 0;
+  mod.onAuthLost(() => { lost++; });
+  mod.setCsrf('old', 'u');
+  await assert.rejects(mod.post('/concierge/fixture/confirm', { action: 'save' }), { code: 'csrf' });
+  assert.equal(mod.getCsrf(), null);
+  assert.equal(lost, 1);
+  assert.deepEqual(calls.map(c => c.method), ['POST', 'GET']);
+});
+
+test('a late token refresh cannot overwrite a new login or replay an old request', async () => {
+  const { mod } = await client({});
+  mod.setCsrf('old', 'u');
+  let writes = 0;
+  globalThis.fetch = async (url) => {
+    if (url === '/api/v1/me') {
+      mod.setCsrf('new-login', 'v');
+      return Response.json({ user: { id: 'u' }, csrf: 'late' });
+    }
+    writes++;
+    return Response.json({ error: 'csrf' }, { status: 403 });
+  };
+  await assert.rejects(mod.post('/concierge'), { code: 'csrf' });
+  assert.equal(mod.getCsrf(), 'new-login');
+  assert.equal(writes, 1);
+});
+
+test('temporary /me failure leaves the signed-in member and draft alone', async () => {
+  const { mod, calls } = await client({
+    'POST /api/v1/concierge': [{ status: 403, body: { error: 'csrf' } }],
+    'GET /api/v1/me': [{ status: 503 }],
+  });
+  mod.setCsrf('old', 'u');
+  let lost = 0;
+  mod.onAuthLost(() => { lost++; });
+  await assert.rejects(mod.post('/concierge'), { code: 'csrf' });
+  assert.equal(mod.getCsrf(), 'old');
+  assert.equal(lost, 0);
+  assert.equal(calls.length, 2);
+});
+
+test('concurrent refusals share one refresh and replay only the original confirmed payloads', async () => {
+  const { mod } = await client({});
+  mod.setCsrf('old', 'u');
+  let refreshes = 0;
+  const applied: string[] = [];
+  globalThis.fetch = async (url, opts) => {
+    if (url === '/api/v1/me') {
+      refreshes++;
+      return Response.json({ user: { id: 'u' }, csrf: 'fresh' });
+    }
+    const headers = new Headers(opts?.headers);
+    if (headers.get('x-csrf-token') !== 'fresh') return Response.json({ error: 'csrf' }, { status: 403 });
+    applied.push(headers.get('idempotency-key') + ':' + String(opts?.body));
+    return Response.json({ ok: true });
+  };
+  const action = { id: 1 };
+  const headers = { 'idempotency-key': 'first' };
+  const first = mod.post('/concierge/fixture/confirm', action, headers);
+  action.id = 2;
+  headers['idempotency-key'] = 'second';
+  await Promise.all([first, mod.post('/concierge/fixture/confirm', action, headers)]);
+  assert.equal(refreshes, 1);
+  assert.deepEqual(applied.sort(), ['first:{"id":1}', 'second:{"id":2}']);
 });

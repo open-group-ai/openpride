@@ -12,9 +12,10 @@ export class ApiError extends Error {
   }
 }
 
-let csrfToken: string | null = null;
-export const setCsrf = (t: string | null) => { csrfToken = t; };
-export const getCsrf = () => csrfToken;
+type Session = { member: string | null; token: string | null; refresh?: Promise<void> };
+let session: Session = { member: null, token: null };
+export const setCsrf = (token: string | null, member: string | null) => { session = { token, member }; };
+export const getCsrf = () => session.token;
 
 type Listener = () => void;
 const authLost = new Set<Listener>();
@@ -34,31 +35,39 @@ const wait = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, r
 /** Max wait for one automatic GET retry after a 429; longer waits are surfaced to the person instead. */
 export const RATE_LIMIT_AUTO_RETRY_MAX_S = 5;
 
-let csrfRefresh: Promise<string | null> | null = null;
-/** One shared refresh of the session's CSRF token (several tabs/requests can hit a stale token at once). */
-async function refreshCsrf(): Promise<string | null> {
-  csrfRefresh ??= fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin' })
-    .then(async (r) => (r.ok ? ((await r.json()) as { csrf?: string | null }).csrf ?? null : null))
-    .catch(() => null)
-    .finally(() => { setTimeout(() => { csrfRefresh = null; }, 0); });
-  const t = await csrfRefresh; if (t) csrfToken = t; return t;
+function loseSession(current: Session) {
+  if (session !== current) return;
+  setCsrf(null, null);
+  authLost.forEach((fn) => fn());
+}
+
+// Share a refresh only within the same login. An unavailable /me is not evidence of logout.
+async function refreshCsrf(current: Session) {
+  const r = await fetch('/api/v1/me', { headers: { accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+  if (r.status === 401) return loseSession(current);
+  if (!r.ok) return;
+  const data = await r.json() as { user?: { id: string } | null; csrf?: string | null };
+  if (session !== current) return;
+  if (data.user === null || (data.user?.id && data.user.id !== current.member)) return loseSession(current);
+  if (data.user?.id === current.member && typeof data.csrf === 'string' && data.csrf) current.token = data.csrf;
 }
 
 export type RequestOpts = { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown; headers?: Record<string, string>; signal?: AbortSignal };
 
 export async function api<T = any>(path: string, opts: RequestOpts = {}): Promise<T> {
-  return request<T>(path, opts, 0);
+  const body = opts.method && opts.method !== 'GET' ? JSON.stringify(opts.body ?? {}) : undefined;
+  return request<T>(path, { ...opts, headers: { ...opts.headers } }, 0, body);
 }
 
-async function request<T>(path: string, opts: RequestOpts, attempt: number): Promise<T> {
+async function request<T>(path: string, opts: RequestOpts, attempt: number, body?: string): Promise<T> {
   const method = opts.method ?? 'GET';
   // x-op-geo: this client renders online-only occurrences (no city), so the API may include them.
   const headers: Record<string, string> = { accept: 'application/json', 'x-op-geo': 'optional', ...opts.headers };
-  let body: string | undefined;
+  const current = session;
+  const sentToken = current.token;
   if (method !== 'GET') {
     headers['content-type'] = 'application/json';
-    if (csrfToken) headers['x-csrf-token'] = csrfToken;
-    body = JSON.stringify(opts.body ?? {});
+    if (sentToken) headers['x-csrf-token'] = sentToken;
   }
   let res: Response;
   try {
@@ -72,13 +81,18 @@ async function request<T>(path: string, opts: RequestOpts, attempt: number): Pro
   if (text) { try { data = JSON.parse(text); } catch { data = null; } }
   if (!res.ok) {
     const code = (data && typeof data.error === 'string' && data.error) || (res.status === 404 ? 'not_found' : res.status >= 500 ? 'server_error' : 'bad_request');
-    if (res.status === 401 && code === 'auth_required') authLost.forEach((fn) => fn());
-    // Stale CSRF token (sign-in/out in another tab, session rotation): the server rejected the write before doing anything, so
-    // fetching the session's current token and retrying once is safe. The person's input stays in the form either way.
-    if (res.status === 403 && code === 'csrf' && method !== 'GET' && attempt === 0) {
-      const before = csrfToken; const fresh = await refreshCsrf();
-      if (fresh && fresh !== before) return request<T>(path, opts, 1);
-      if (!fresh) authLost.forEach((fn) => fn());
+    if (res.status === 401 && code === 'auth_required' && current.token === sentToken) loseSession(current);
+    // Only an explicit pre-write CSRF refusal can replay the original action.
+    if (res.status === 403 && code === 'csrf' && method !== 'GET' && attempt === 0 &&
+        current === session && current.member && !opts.signal?.aborted) {
+      if (current.token === sentToken) {
+        current.refresh ??= refreshCsrf(current)
+          .catch(() => { /* keep the original refusal and the user's draft */ })
+          .finally(() => { current.refresh = undefined; });
+        await current.refresh;
+      }
+      if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      if (current === session && current.token && current.token !== sentToken) return request<T>(path, opts, 1, body);
     }
     if (res.status === 429 || (res.status === 503 && code === 'service_busy')) {
       const after = retryAfterSeconds(res.headers.get('retry-after'));
