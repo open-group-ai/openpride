@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, MapPin, Navigation, WifiOff } from 'lucide-react';
-import { dayItinerary, directionsUrl, offlineExpiry, offlineViewUsable, type DayStop } from '@openpride/shared';
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, MapPin, Navigation } from 'lucide-react';
+import { dayItinerary, directionsUrl, type DayStop } from '@openpride/shared';
 import { useApp } from '../../lib/app';
 import { browserTz, fmtDateTime, fmtRelative, fmtTime } from '../../lib/format';
 import type { PlanDetail, PlanItem } from '../../lib/types';
@@ -24,24 +24,6 @@ export function useOnline() {
   return online;
 }
 
-/** Re-check the plan when the connection returns and say whether it changed meanwhile. */
-export function useReconnect(d: PlanDetail | null, reload: () => void, toast: (m: string, k?: 'ok' | 'error') => void, t: (k: string) => string) {
-  const online = useOnline();
-  const was = useRef(online);
-  const revAtDrop = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    if (!online && was.current) revAtDrop.current = d?.plan.revision;
-    if (online && !was.current) reload();
-    was.current = online;
-  }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!online || revAtDrop.current === undefined || !d) return;
-    toast(d.plan.revision !== revAtDrop.current ? t('day.changedSince') : t('day.backOnline'), 'ok');
-    revAtDrop.current = undefined;
-  }, [d, online]); // eslint-disable-line react-hooks/exhaustive-deps
-  return online;
-}
-
 const statusKey: Record<Stop['status'], string> = { past: 'day.statusPast', now: 'day.statusNow', next: 'day.statusNext', later: 'day.statusLater', cancelled: 'day.statusCancelled', untimed: 'plan.noTime' };
 
 function stopsOf(d: PlanDetail): Stop[] {
@@ -50,25 +32,6 @@ function stopsOf(d: PlanDetail): Stop[] {
     id: i.id, starts_at: i.starts_at ?? i.event_starts_at, ends_at: i.ends_at ?? i.event_ends_at, timezone: i.timezone || tz,
     state: i.event_status === 'cancelled' ? 'cancelled' : (i.continuity?.state ?? 'ok'), item: i,
   })), Date.now()).stops as Stop[];
-}
-
-export function OfflineBanner({ d, online }: { d: PlanDetail; online: boolean }) {
-  const { t, locale } = useApp();
-  if (online) return null;
-  const checked = d.checked_at ?? new Date().toISOString();
-  return (
-    <div role="status" className="card p-3 mt-4 flex items-start gap-2 border-warn bg-warn-soft text-[14px]">
-      <WifiOff size={18} className="shrink-0 mt-0.5" aria-hidden />
-      <span>{t('day.offline', { time: fmtTime(checked, locale) })}</span>
-    </div>
-  );
-}
-
-/** Whether a memory-only offline view may still be shown (server time window, safe against clock changes). */
-export function offlineStillUsable(d: PlanDetail) {
-  const checkedAt = Date.parse(d.checked_at ?? '');
-  const stops = stopsOf(d);
-  return offlineViewUsable({ checkedAt, expiresAt: offlineExpiry(stops, checkedAt) }, Date.now());
 }
 
 export function NextStop({ d, online }: { d: PlanDetail; online: boolean }) {
@@ -94,7 +57,7 @@ export function NextStop({ d, online }: { d: PlanDetail; online: boolean }) {
     const i = focus.item;
     const to = i.kind === 'event' && i.slug ? `/events/${i.slug}` : i.kind === 'place' && i.slug ? `/places/${i.slug}` : null;
     const venue = i.venue_name ?? i.place_address;
-    const dir = directionsUrl({ venue, city: i.city });
+    const dir = venue?.trim() ? directionsUrl({ venue, city: i.city }) : null;
     const changed = focus.state === 'changed';
     const checked = i.last_verified_at;
     body = (
@@ -112,7 +75,7 @@ export function NextStop({ d, online }: { d: PlanDetail; online: boolean }) {
         {changed && <p className="inline-flex items-center gap-1 text-[14px] font-semibold text-warn"><AlertTriangle size={15} aria-hidden />{t('plan.continuity.stateChanged')}</p>}
         <p className="text-sub text-[13px] flex flex-wrap gap-x-3">
           <span>{checked ? t('day.sourceChecked', { when: fmtRelative(checked, locale) }) : t('day.notChecked')}</span>
-          {i.source_url && <a href={i.source_url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">{t('day.source')}<ExternalLink size={12} aria-hidden /></a>}
+          {i.source_url && (dir || changed) && <a href={i.source_url} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">{t('day.source')}<ExternalLink size={12} aria-hidden /></a>}
         </p>
         <div className="flex flex-wrap gap-2 mt-1">
           {changed && online

@@ -162,6 +162,20 @@ test('day-of companion: plan timezone, check time, calendar SEQUENCE/cancel and 
   assert.equal((await call('GET', `/api/v1/plans/${plan}`, null)).statusCode, 401);
   assert.equal((await call('GET', `/api/v1/plans/${plan}`, stranger)).statusCode, 404);
   assert.equal((await call('GET', `/api/v1/plans/${plan}/calendar.ics`, stranger)).statusCode, 404);
+  await pool.query(`INSERT INTO plan_items(plan_id,kind,note,starts_at) VALUES ($1,'note','Private rendezvous',now())`, [plan]);
+  const path = `/api/v1/plans/${plan}/day`;
+  const download = await call('GET', path, friend);
+  assert.equal(download.statusCode, 200);
+  assert.match(download.headers['cache-control'], /no-store/);
+  const view = download.json();
+  assert.equal(view.revision, d.plan.revision);
+  assert.ok(Date.parse(view.expires_at) > Date.parse(view.checked_at));
+  assert.equal(view.stops.length, 1);
+  assert.equal(view.stops[0].venue, 'Test venue, Lisboa');
+  assert.deepEqual(Object.keys(view.stops[0]).sort(), ['ends_at','id','starts_at','state','timezone','title','venue','verified_at']);
+  assert.doesNotMatch(download.body, /Private rendezvous|Day-of test plan|Bring the banner|ticket|invite|members/);
+  assert.equal((await call('GET', path, null)).statusCode, 401);
+  assert.equal((await call('GET', path, stranger)).statusCode, 404);
   // A material change then a cancellation: same UID, higher SEQUENCE, STATUS:CANCELLED, never the member note.
   const ics1 = (await call('GET', `/api/v1/plans/${plan}/calendar.ics`, friend)).body;
   await pool.query(`UPDATE events SET starts_at = starts_at + interval '1 hour', ends_at = ends_at + interval '1 hour' WHERE id = $1`, [ev.id]);
@@ -174,8 +188,14 @@ test('day-of companion: plan timezone, check time, calendar SEQUENCE/cancel and 
   assert.match(ics2, /STATUS:CANCELLED/);
   assert.ok(!ics1.includes('Bring the banner') && !ics2.includes('Bring the banner'));
   const after = await getPlan(plan, friend);
-  assert.equal(after.items[0].continuity.state, 'cancelled');
+  assert.equal(after.items.find((i: any) => i.kind === 'event').continuity.state, 'cancelled');
+  assert.doesNotMatch(ics1 + ics2, /Private rendezvous|Day-of test plan/);
+  await pool.query("UPDATE events SET visibility='unlisted' WHERE id=$1", [ev.id]);
+  assert.deepEqual((await call('GET', path, friend)).json().stops, []);
+  assert.doesNotMatch((await call('GET', `/api/v1/plans/${plan}/calendar.ics`, friend)).body, /BEGIN:VEVENT/);
+  assert.doesNotMatch((await call('GET', `/api/v1/plans/${plan}`, friend)).body, /Test venue/);
   // A member who leaves loses access immediately (revocation on next check).
   await pool.query(`UPDATE plan_members SET status = 'declined' WHERE plan_id = $1 AND user_id = $2`, [plan, friend.id]);
+  assert.equal((await call('GET', path, friend)).statusCode, 404);
   assert.equal((await call('GET', `/api/v1/plans/${plan}`, friend)).statusCode, 404);
 });

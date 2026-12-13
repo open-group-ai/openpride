@@ -37,7 +37,7 @@ export function icsForEvents(events: any[], name = 'OpenPride') {
  * cancelled event is exported as STATUS:CANCELLED, so re-importing updates entries instead of duplicating them.
  */
 export function icsForPlan(plan: { id: string; title: string }, items: { id: string; title: string; starts_at: string | Date | null; ends_at: string | Date | null; location?: string | null; url?: string | null; note?: string | null; sequence?: number; cancelled?: boolean; updated_at?: string | Date | null }[]) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OpenPride//openpride.run//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${esc(plan.title)}`];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OpenPride//openpride.run//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:OpenPride'];
   for (const i of items) {
     if (!i.starts_at) continue;
     const start = new Date(i.starts_at);
@@ -47,7 +47,7 @@ export function icsForPlan(plan: { id: string; title: string }, items: { id: str
       fold(`SUMMARY:${esc(i.title)}${i.cancelled ? ' (cancelled)' : ''}`));
     if (i.updated_at) lines.push(`LAST-MODIFIED:${dt(i.updated_at)}`);
     if (i.location) lines.push(fold(`LOCATION:${esc(i.location)}`));
-    if (i.note || i.url) lines.push(fold(`DESCRIPTION:${esc([i.note, i.url].filter(Boolean).join('\n'))}`));
+    if (i.url) lines.push(fold(`DESCRIPTION:${esc(i.url)}`));
     if (i.url) lines.push(`URL:${i.url}`);
     lines.push('END:VEVENT');
   }

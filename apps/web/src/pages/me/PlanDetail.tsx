@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { dayItinerary, savedDayValid, type OfflineDay } from '@openpride/shared';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { Accessibility, ArrowLeft, CalendarPlus, Link2, LogOut, MapPin, Plus, Sparkles, StickyNote, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { del, get, patch, post, put, qs } from '../../lib/api';
@@ -11,10 +12,83 @@ import { placeKind } from '../cities/shared';
 import { ContinuityBadge, ContinuityPanel, PlanAlerts } from './PlanContinuity';
 import { PlanDecision } from './PlanDecision';
 import { PlanRecovery } from './PlanRecovery';
-import { NextStop, OfflineBanner, offlineStillUsable, useReconnect } from './PlanDay';
+import { NextStop, useOnline } from './PlanDay';
 
 export default function PlanDetailPage() {
-  return <RequireAuth><PlanDetailInner /></RequireAuth>;
+  const { user } = useApp();
+  const { id } = useParams();
+  return <RequireAuth><PlanSession key={JSON.stringify([user?.id, id])} /></RequireAuth>;
+}
+
+type Saved = { day: OfflineDay; started: number };
+
+function PlanSession() {
+  const online = useOnline();
+  const [epoch, reset] = useState(0);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [expired, setExpired] = useState(false);
+  const previous = useRef<number | undefined>(undefined);
+  const { t, locale } = useApp();
+
+  useDocumentTitle(online ? null : t('day.offlineTitle'));
+  useEffect(() => {
+    const clear = () => setSaved(null);
+    const invalidate = () => { clear(); reset((n) => n + 1); };
+    let channel: BroadcastChannel | undefined;
+    try {
+      channel = new BroadcastChannel('op-session');
+      channel.onmessage = invalidate;
+    } catch { /* use storage events */ }
+    const account = (e: StorageEvent) => { if (e.key === 'op.member' || !e.key) invalidate(); };
+    window.addEventListener('pagehide', clear);
+    window.addEventListener('storage', account);
+    window.addEventListener('online', clear);
+    return () => {
+      channel?.close();
+      window.removeEventListener('pagehide', clear);
+      window.removeEventListener('storage', account);
+      window.removeEventListener('online', clear);
+    };
+  }, []);
+  useEffect(() => {
+    if (!saved) return;
+    const check = () => {
+      if (!savedDayValid(saved.day, performance.now() - saved.started, Date.now())) {
+        setSaved(null);
+        setExpired(true);
+      }
+    };
+    check();
+    const timer = window.setInterval(check, 1000);
+    document.addEventListener('visibilitychange', check);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+  }, [saved]);
+  // Unmount the private query, dialogs and confirmation state on disconnect.
+  // Reconnection mounts a new authenticated query before any controls can appear.
+  if (online) return <PlanDetailInner key={epoch} saved={saved} save={(value) => { setExpired(false); setSaved(value); }} previous={previous} />;
+  const day = saved && savedDayValid(saved.day, performance.now() - saved.started, Date.now()) ? saved.day : null;
+  return <section className="container-op max-w-2xl py-8">
+    <h1 className="text-2xl font-bold">{t('day.offlineTitle')}</h1>
+    {!day ? <p role="status">{t(expired ? 'day.offlineExpired' : 'day.reconnect')}</p> :
+      <div className="card p-5 mt-4 flex flex-col gap-4">
+        <p role="status">{t('day.offline', { time: fmtDateTime(day.checked_at, locale) })}</p>
+        <p className="hint">{t('day.until', { revision: day.revision, time: fmtDateTime(day.expires_at, locale) })}</p>
+        <ol className="divide-y divide-line">
+          {dayItinerary(day.stops, Date.now()).stops.map((stop) => (
+            <li className="py-3 break-words" key={stop.id}>
+              <p className="font-bold">{stop.title}</p>
+              <p>{fmtDateTime(stop.starts_at, locale, stop.timezone)} · {stop.timezone}</p>
+              {stop.status === 'cancelled' ? <p>{t('day.statusCancelled')}</p> : <>
+                {stop.state === 'changed' && <p className="text-warn">{t('plan.continuity.stateChanged')}</p>}
+                <p>{stop.venue || t('day.locationUnknown')}</p>
+              </>}
+              <p className="hint">{stop.verified_at ? t('day.sourceChecked', { when: fmtDateTime(stop.verified_at, locale) }) : t('day.notChecked')}</p>
+            </li>
+          ))}
+        </ol>
+        <button className="btn btn-outline" onClick={() => setSaved(null)}>{t('day.forget')}</button>
+      </div>}
+  </section>;
 }
 
 function itemTime(i: PlanItem) { return i.starts_at ?? i.event_starts_at; }
@@ -171,12 +245,27 @@ function Invites({ planId, invites, reload }: { planId: string; invites: PlanInv
   );
 }
 
-function PlanDetailInner() {
+function PlanDetailInner({ saved, save, previous }: {
+  saved: Saved | null; save: (value: Saved | null) => void; previous: { current: number | undefined };
+}) {
   const { id = '' } = useParams();
   const { t, locale, toast } = useApp();
   const nav = useNavigate();
   const q = useQuery<Detail>(`/plans/${id}`);
-  const online = useReconnect(q.data, q.reload, toast, t);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => {
+    if (q.error || q.data?.role === 'invited' || (saved && q.data && q.data.plan.revision !== saved.day.revision)) save(null);
+  }, [q.error, q.data, saved]);
+  useEffect(() => {
+    if (!q.data || q.error) return;
+    const revision = q.data.plan.revision;
+    if (previous.current !== undefined) toast(t(previous.current === revision ? 'day.backOnline' : 'day.changedSince'), 'ok');
+    previous.current = undefined;
+    const remember = () => { previous.current = revision; };
+    window.addEventListener('offline', remember);
+    return () => window.removeEventListener('offline', remember);
+  }, [q.data, q.error]);
   const { pending, run } = useAction();
   const [leaving, setLeaving] = useState(false);
   useDocumentTitle(q.data?.plan.title ?? t('me.tabs.plans'));
@@ -197,12 +286,9 @@ function PlanDetailInner() {
               </div>
             </div>
           );
-          // Offline, the plan stays readable from memory only until its event window ends.
-          if (!online && !offlineStillUsable(d)) return <div className="card p-6 mt-4 text-center" role="status">{t('day.offlineExpired')}</div>;
           const items = [...d.items].sort((a, b) => b.score - a.score || (itemTime(a) ?? '9').localeCompare(itemTime(b) ?? '9'));
           return (
             <div>
-              <OfflineBanner d={d} online={online} />
               <header className="pt-4 pb-6 flex flex-col gap-2">
                 <div className="flex flex-wrap gap-1.5">
                   {p.by_assistant && <span className="badge badge-accent"><Sparkles size={12} aria-hidden />{t('me.plans.byAssistant')}</span>}
@@ -212,14 +298,28 @@ function PlanDetailInner() {
                 <h1 className="text-[28px] sm:text-[36px] font-extrabold break-words">{p.title}</h1>
                 <p className="text-sub">{p.starts_on ? (p.ends_on && p.ends_on !== p.starts_on ? `${fmtDate(p.starts_on, locale, 'UTC')} – ${fmtDate(p.ends_on, locale, 'UTC')}` : fmtDate(p.starts_on, locale, 'UTC', { dateStyle: 'full' })) : t('me.plans.noDate')}</p>
                 {p.notes && <p className="whitespace-pre-line max-w-2xl">{p.notes}</p>}
-                <div className="flex flex-wrap gap-2 mt-2" hidden={!online}>
+                <div className="flex flex-wrap gap-2 mt-2">
                   <AddItem planId={p.id} onAdded={q.reload} />
                   <a href={`/api/v1/plans/${p.id}/calendar.ics`} download className="btn btn-outline" title={t('day.calendarHint')}><CalendarPlus size={18} aria-hidden />{t('plan.ics')}</a>
                   {d.role === 'member' && <button type="button" className="btn btn-danger-outline" onClick={() => setLeaving(true)}><LogOut size={18} aria-hidden />{t('plan.leave')}</button>}
                 </div>
               </header>
-              <NextStop d={d} online={online} />
-              <fieldset disabled={!online} className="contents">
+              <NextStop d={d} online />
+              <section className="card p-4 mb-5 flex flex-wrap items-center gap-3">
+                <p className="hint flex-1 min-w-40" role="status">{saved ? t('day.until', { revision: saved.day.revision, time: fmtDateTime(saved.day.expires_at, locale) }) : t('day.memory')}</p>
+                <button className="btn btn-outline" disabled={!!pending} onClick={async () => {
+                  if (saved) { save(null); return; }
+                  const started = performance.now();
+                  const controller = new AbortController();
+                  request.current = controller;
+                  const day = await run('saveDay', () => get<OfflineDay>(`/plans/${p.id}/day`, controller.signal));
+                  if (!day || controller.signal.aborted || !navigator.onLine) return;
+                  if (day.revision !== p.revision) { q.reload(); toast(t('day.changedSince')); return; }
+                  if (!day.stops.length) { toast(t('day.noPublic')); return; }
+                  save({ day, started });
+                }}>{t(saved ? 'day.forget' : 'day.save')}</button>
+              </section>
+              <fieldset className="contents">
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-[3fr_2fr] items-start">
                 <section aria-labelledby="items-h" className="min-w-0">
                   <h2 id="items-h" className="text-[20px] font-bold mb-1">{t('plan.items')}</h2>
@@ -256,7 +356,7 @@ function PlanDetailInner() {
                       </div>
                     )}
                   </section>
-                  <PlanRecovery planId={p.id} isOwner={d.role === 'owner'} items={d.items} bufferMin={p.travel_buffer_min ?? 15} revision={p.revision ?? 1} online={online} onPlanChanged={q.reload} />
+                  <PlanRecovery planId={p.id} isOwner={d.role === 'owner'} items={d.items} bufferMin={p.travel_buffer_min ?? 15} revision={p.revision ?? 1} online onPlanChanged={q.reload} />
                   <PlanDecision planId={p.id} items={d.items} onPlanChanged={q.reload} />
                   <PlanAlerts planId={p.id} enabled={!!d.alerts} onSet={(v) => q.setData((x) => x && { ...x, alerts: v })} />
                   {d.role === 'owner' && <Invites planId={p.id} invites={d.invites} reload={q.reload} />}
