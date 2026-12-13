@@ -1,3 +1,4 @@
+import { inferenceReceipt } from './inferenceReceipt.ts';
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
@@ -34,12 +35,13 @@ before(async () => {
     let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
       lastPrompt = JSON.parse(body).prompt;
       res.statusCode = reply.status; res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ text: reply.text, actual_model: 'fake-model', provider: 'fake', usage: { input_tokens: 10, output_tokens: 5 } }));
+      res.end(JSON.stringify({ text: reply.text, receipt: inferenceReceipt(body) }));
     });
   });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', () => r()));
   const dir = mkdtempSync(join(tmpdir(), 'op-rc-'));
   writeFileSync(join(dir, 'token'), 'test-token-not-a-secret');
+  process.env.INFERENCE_APP = 'openpride-dev';
   process.env.INFERENCE_TOKEN_FILE = join(dir, 'token');
   process.env.INFERENCE_URL = `http://127.0.0.1:${(srv.address() as any).port}/route`;
   process.env.OPENPRIDE_ENV ??= 'test';
