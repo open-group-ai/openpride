@@ -112,6 +112,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { void refreshMe(); }, [refreshMe]);
   useEffect(() => { if (ready) { if (user) store.set('op.member', '1'); else store.del('op.member'); } }, [ready, user]);
+  // Tell other tabs to drop in-memory plan views without sending account or plan identifiers.
+  const lastMember = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ready) return;
+    const id = user?.id ?? null;
+    if (lastMember.current !== undefined && lastMember.current !== id) {
+      try {
+        const channel = new BroadcastChannel('op-session');
+        channel.postMessage('changed');
+        channel.close();
+      } catch { /* storage events still cover logout in older browsers */ }
+    }
+    lastMember.current = id;
+  }, [ready, user?.id]);
   useEffect(() => onAuthLost(() => { authVersion.current++; setUser(null); }), []);
 
   useEffect(() => {

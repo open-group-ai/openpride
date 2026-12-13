@@ -109,3 +109,20 @@ export function directionsUrl(dest: { venue?: string | null; city?: string | nul
   const q = [dest.venue, dest.city].map((s) => s?.trim()).filter(Boolean).join(', ');
   return q ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}` : null;
 }
+
+export type OfflineDay = {
+  revision: number;
+  checked_at: string;
+  expires_at: string;
+  stops: Array<DayStopInput & {
+    title: string; venue: string | null; verified_at: string | null;
+  }>;
+};
+
+/** Wall time catches sleep, elapsed time prevents a clock rollback extending a saved view. */
+export function savedDayValid(day: OfflineDay, elapsedMs: number, now: number) {
+  const checkedAt = Date.parse(day.checked_at);
+  const expiresAt = Date.parse(day.expires_at);
+  return Number.isFinite(elapsedMs) && elapsedMs >= 0 && checkedAt + elapsedMs < expiresAt &&
+    expiresAt <= checkedAt + 48 * 3600_000 && offlineViewUsable({ checkedAt, expiresAt }, now);
+}
