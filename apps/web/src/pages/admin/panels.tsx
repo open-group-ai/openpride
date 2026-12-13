@@ -431,7 +431,7 @@ export function NewsPanel() {
 
 /* ------------------------------ Integrations ------------------------------ */
 export function IntegrationsPanel() {
-  type Snapshot = { integrations: Integration[]; metro?: { active: boolean; stations: number; version: string; validUntil: string } };
+  type Snapshot = { integrations: Integration[]; metro?: { active: boolean; state?: string; reviewedOn?: string; validFrom?: string; stations: number; version: string; validUntil: string } };
   const { t } = useApp();
   const q = useQuery<Snapshot>('/admin/integrations');
   const { pending, run } = useAction();
@@ -457,7 +457,8 @@ export function IntegrationsPanel() {
       {q.data?.metro && <section className="card p-4 mb-4">
         <h3 className="font-semibold">Metropolitano de Lisboa · GTFS {q.data.metro.version}</h3>
         <p className="hint">{t('metro.snapshot', { count: q.data.metro.stations, date: q.data.metro.validUntil })}</p>
-        {!q.data.metro.active && <p className="notice" role="status">{t('metro.refresh')}</p>}
+        {q.data.metro.reviewedOn && <p className="hint">{t('metro.review', { date: q.data.metro.reviewedOn, start: q.data.metro.validFrom ?? '—' })}</p>}
+        {q.data.metro.state === 'paused' ? <p className="notice" role="status">{t('metro.paused')}</p> : !q.data.metro.active && <p className="notice" role="status">{t('metro.refresh')}</p>}
       </section>}
       <Async q={q}>{(d) => <IntegrationsList items={d.integrations} />}</Async>
     </>
