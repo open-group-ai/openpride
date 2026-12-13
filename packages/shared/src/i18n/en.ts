@@ -235,6 +235,8 @@ export const en: Messages = {
     "forbidden": "You don't have permission to do this.",
     "csrf": "Your session has expired. Reload the page and try again.",
     "bad_origin": "Request blocked for security reasons. Reload the page.",
+    "expansion_paused": "Calendar imports and repeat scheduling are paused. Try again later.",
+    "imports_paused": "Source imports are paused. Try again later.",
     "rate_limited": "Too many requests. Wait a moment and try again.",
     "rate_limited_seconds": "Too many requests. Try again in {n} seconds.",
     "rate_limited_minutes": "Too many requests. Try again in about {n} minutes.",

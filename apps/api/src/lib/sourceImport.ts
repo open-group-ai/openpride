@@ -1,3 +1,4 @@
+import { config } from '../config.ts';
 import { type FeedFetcher, fetchPublicCalendar, liveRights } from './publicCalendar.ts';
 import { createHash } from 'node:crypto';
 import type pg from 'pg';
@@ -711,13 +712,17 @@ const REFRESH_DUE = `NOT coalesce(s.last_refresh ?| array['paused','dead'],false
  * automatically: they are counted and human admins are told a reviewed import is waiting.
  */
 export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit = 10) {
+  if (config.pauseImports) return { refreshed: 0, sources: [] };
   const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.last_refresh, s.calendar_etag, s.updated_at::text AS version, c.timezone AS city_tz,
-      (SELECT b.input_kind FROM import_batches b WHERE b.source_id = s.id AND b.status = 'committed' ORDER BY b.committed_at DESC LIMIT 1) AS input_kind
+      latest.input_kind
     FROM graph_sources s JOIN cities c ON c.id = s.city_id
+    CROSS JOIN LATERAL (
+      SELECT b.input_kind FROM import_batches b WHERE b.source_id=s.id AND b.status='committed'
+      ORDER BY b.committed_at DESC LIMIT 1
+    ) latest
     WHERE s.enabled AND NOT s.is_demo AND s.terms_reviewed_at IS NOT NULL AND s.refresh_policy <> 'manual' AND ${REFRESH_DUE} AND ${liveRights}
-      AND (SELECT b.input_kind FROM import_batches b WHERE b.source_id=s.id AND b.status='committed' ORDER BY b.committed_at DESC LIMIT 1) IN ('ics','csv','agendalx')
-      AND EXISTS (SELECT 1 FROM import_batches b WHERE b.source_id = s.id AND b.status = 'committed')
-    ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit]);
+      AND (latest.input_kind IN ('csv','agendalx') OR (NOT $2::boolean AND latest.input_kind='ics'))
+    ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit, config.pauseExpansion]);
   const out: Record<string, unknown>[] = [];
   for (const src of due) {
     // Reserve just before fetching. Version guards fence late writes after edits or takeover.

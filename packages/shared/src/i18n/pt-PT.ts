@@ -233,6 +233,8 @@ export const pt = {
     "forbidden": "Não tens permissão para isto.",
     "csrf": "A sessão expirou. Recarrega a página e tenta novamente.",
     "bad_origin": "Pedido bloqueado por segurança. Recarrega a página.",
+    "expansion_paused": "A importação de calendários e a repetição de eventos estão em pausa. Tenta mais tarde.",
+    "imports_paused": "A importação de fontes está em pausa. Tenta mais tarde.",
     "rate_limited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
     "rate_limited_seconds": "Demasiados pedidos. Tenta novamente daqui a {n} segundos.",
     "rate_limited_minutes": "Demasiados pedidos. Tenta novamente daqui a cerca de {n} minutos.",

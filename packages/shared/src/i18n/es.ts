@@ -235,6 +235,8 @@ export const es: Messages = {
     "forbidden": "No tienes permiso para hacer esto.",
     "csrf": "La sesión ha caducado. Recarga la página e inténtalo de nuevo.",
     "bad_origin": "Solicitud bloqueada por seguridad. Recarga la página.",
+    "expansion_paused": "La importación de calendarios y la repetición de eventos están en pausa. Inténtalo más tarde.",
+    "imports_paused": "La importación de fuentes está en pausa. Inténtalo más tarde.",
     "rate_limited": "Demasiadas solicitudes. Espera un poco e inténtalo de nuevo.",
     "rate_limited_seconds": "Demasiadas solicitudes. Inténtalo de nuevo en {n} segundos.",
     "rate_limited_minutes": "Demasiadas solicitudes. Inténtalo de nuevo en unos {n} minutos.",

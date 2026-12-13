@@ -65,6 +65,11 @@ test('overview: measured numbers, next actions by urgency, least-privilege audit
 
   // Recurring drafts across the 2027-03-28 DST change keep 15:00 Lisbon wall-clock time; repeating twice is idempotent.
   await pool.query(`UPDATE events SET starts_at = '2027-03-21T15:00:00Z', ends_at = '2027-03-21T17:00:00Z' WHERE id = $1`, [ev.id]);
+  const { config: switches } = await import('../src/config.ts');
+  switches.pauseExpansion = true;
+  try {
+    assert.equal((await call('POST', `/api/v1/organize/events/${ev.id}/repeat`, editor, { interval: 'weekly', count: 2 })).statusCode, 503);
+  } finally { switches.pauseExpansion = false; }
   r = await call('POST', `/api/v1/organize/events/${ev.id}/repeat`, editor, { interval: 'weekly', count: 2 }); assert.equal(r.statusCode, 200);
   assert.equal(r.json().created.length, 2);
   const rows = (await pool.query(`SELECT to_char(starts_at AT TIME ZONE 'Europe/Lisbon', 'YYYY-MM-DD HH24:MI') AS local, to_char(ends_at AT TIME ZONE 'Europe/Lisbon', 'HH24:MI') AS end_local, status, series_id FROM events WHERE series_id = $1 AND id <> $1 ORDER BY starts_at`, [ev.id])).rows;

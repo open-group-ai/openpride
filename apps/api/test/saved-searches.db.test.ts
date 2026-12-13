@@ -253,6 +253,11 @@ test('a series batches new dates, rechecks permission on open and honours cancel
   const a = await add('one'); const b = await add('two');
   const hidden = await add('hidden');
   await pool.query("UPDATE events SET visibility='private' WHERE id=$1", [hidden]);
+  const { config: switches } = await import('../src/config.ts');
+  switches.pauseSeriesAlerts = true;
+  try {
+    assert.deepEqual(await deliverSeriesUpdates(), { notices: 0, dates: 0 });
+  } finally { switches.pauseSeriesAlerts = false; }
   await Promise.all([deliverSeriesUpdates(), deliverSeriesUpdates(), deliver()]);
   assert.deepEqual(await notes(member), []);
   assert.deepEqual(await inbox(), [{ payload:{ seriesId: series.public_id, count:2 } }]);
