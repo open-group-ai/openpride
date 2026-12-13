@@ -237,6 +237,7 @@ export const pt = {
     "organization_unknown": "A ligação da fonte não identifica uma organização Eventbrite.",
     "provider_auth": "O fornecedor recusou o acesso. A ligação fica em pausa até a organização voltar a autorizar.",
     "provider_rate_limited": "O fornecedor pediu para aguardar. Tenta novamente daqui a pouco.",
+    "agenda_incomplete": "A leitura da AgendaLX parou antes da última página. Não foi guardada nenhuma pré-visualização. Verifica a fonte e tenta novamente.",
     "fetch_failed": "Não foi possível ler essa ligação.",
     "fetch_blocked": "Essa ligação não pode ser lida.",
     "not_org_editor": "Não podes publicar em nome desta organização.",
