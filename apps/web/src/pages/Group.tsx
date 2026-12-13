@@ -10,7 +10,7 @@ import { PostCard } from '../components/PostCard';
 import { ReportButton } from '../components/ReportDialog';
 import { Async, Avatar, DemoBadge, Empty, Field, SignInPrompt, Tabs } from '../components/ui';
 
-type Detail = { group: G & { org_id: string | null; created_at: string }; membership: { role: string; status: string } | null; canRead: boolean; posts: Post[]; pending: { user_id: string; display_name: string; created_at: string }[] };
+type Detail = { group: G & { hidden?: boolean; org_id: string | null; created_at: string }; membership: { role: string; status: string } | null; canRead: boolean; posts: Post[]; pending: { user_id: string; display_name: string; created_at: string }[] };
 
 function Composer({ groupId, isMod, onPosted }: { groupId: string; isMod: boolean; onPosted: () => void }) {
   const { t } = useApp();
@@ -131,6 +131,7 @@ export default function Group() {
                   <ReportButton kind="group" id={g.id} />
                 </div>
               </header>
+              {g.hidden && <p className="notice notice-warn mt-4">{t('errors.group_restricted')}</p>}
               {!user && <div className="mt-4"><SignInPrompt text={t('community.signInToJoin')} /></div>}
               {g.visibility !== 'public' && !d.canRead && <p className="notice mt-4"><Lock size={14} className="inline mr-1" aria-hidden />{t('community.privateNotice')}</p>}
 
@@ -138,20 +139,20 @@ export default function Group() {
                 <div className="mt-6">
                   <Tabs label={g.name} value={tab} onChange={setTab} items={[
                     { id: 'posts', label: t('community.posts') }, { id: 'members', label: t('common.members') },
-                    ...(isMod ? [{ id: 'manage' as const, label: t('community.manage'), count: d.pending.length }] : []),
+                    ...(isMod && !g.hidden ? [{ id: 'manage' as const, label: t('community.manage'), count: d.pending.length }] : []),
                   ]} />
                 </div>
               )}
               <div className="mt-5 max-w-3xl">
                 {tab === 'posts' && d.canRead && (
                   <div className="flex flex-col gap-3">
-                    {active && <Composer groupId={g.id} isMod={isMod} onPosted={q.reload} />}
-                    {d.posts.length ? d.posts.map((p) => <PostCard key={p.id} p={p} canWrite={active} canModerate={isMod} onChange={q.reload} />)
-                      : <Empty title={t('community.noPosts')} body={active ? t('community.noPostsMember') : undefined} />}
+                    {active && !g.hidden && <Composer groupId={g.id} isMod={isMod} onPosted={q.reload} />}
+                    {d.posts.length ? d.posts.map((p) => <PostCard key={p.id} p={p} canWrite={active && !g.hidden} canModerate={isMod} onChange={q.reload} />)
+                      : <Empty title={t('community.noPosts')} body={active && !g.hidden ? t('community.noPostsMember') : undefined} />}
                   </div>
                 )}
-                {tab === 'members' && active && <Members groupId={g.id} isMod={isMod} myId={user!.id} />}
-                {tab === 'manage' && isMod && (
+                {tab === 'members' && active && <Members groupId={g.id} isMod={isMod && !g.hidden} myId={user!.id} />}
+                {tab === 'manage' && isMod && !g.hidden && (
                   <div className="flex flex-col gap-5">
                     <section>
                       <h2 className="font-bold text-[18px] mb-3">{t('community.pendingRequests')}</h2>
