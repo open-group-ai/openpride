@@ -83,11 +83,11 @@ function Actions({ m, active, onReceipt, onCancelled }: { m: Extract<Msg, { role
       {err && <p className="err" role="alert">{err}</p>}
       {active && (
         <div className="flex flex-wrap gap-2 mt-2">
-          <button type="button" className="btn btn-primary" disabled={!sel.length || busy} onClick={async () => {
+          {sel.length > 0 && <button type="button" className="btn btn-primary" disabled={busy} onClick={async () => {
             setBusy(true); setErr(null);
             try { onReceipt(await post<Receipt>(`/concierge/${m.runId}/confirm`, { actions: [...sel].sort((a, b) => a - b) })); }
             catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
-          }}>{busy ? t('common.sending') : t('concierge.confirm', { n: sel.length })}</button>
+          }}>{busy ? t('common.sending') : t('concierge.confirm', { n: sel.length })}</button>}
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={async () => {
             setBusy(true);
             try { const result = await post<{ ok: boolean }>(`/concierge/${m.runId}/cancel`); if (result.ok) onCancelled(); else setErr(t('errors.nothing_to_confirm')); } catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
@@ -296,7 +296,10 @@ export default function Concierge() {
     endRef.current?.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth', block: 'nearest' });
   }, [msgs.length, busy]);
 
-  const lastAssistant = [...msgs].reverse().find((m) => m.role === 'assistant')?.id;
+  const latest = [...msgs].reverse().find((m) => m.role === 'assistant');
+  const lastAssistant = latest?.id;
+  // Leave the composer in normal flow while a decision is pending, including with a mobile keyboard.
+  const reviewing = !!(latest?.result?.proposedActions.length && !latest.receipt && !latest.cancelled);
   const update = (id: string) => (p: Partial<Extract<Msg, { role: 'assistant' }>>) => setMsgs((ms) => ms.map((m) => (m.id === id ? ({ ...m, ...p } as Msg) : m)));
 
   function loadRun(r: Run) {
@@ -375,7 +378,7 @@ export default function Concierge() {
         <div ref={endRef} className="scroll-mb-[200px] min-[900px]:scroll-mb-[120px]" />
       </section>
 
-      <form className="sticky bottom-[96px] min-[900px]:bottom-4 mt-6 card card-shadow p-2 flex items-end gap-2 bg-card" onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+      <form className={`${reviewing ? '' : 'sticky bottom-[calc(96px+env(safe-area-inset-bottom))] min-[900px]:bottom-4'} mt-6 card card-shadow p-2 flex items-end gap-2 bg-card`} onSubmit={(e) => { e.preventDefault(); void send(input); }}>
         <label htmlFor="concierge-input" className="sr-only">{t('concierge.inputLabel')}</label>
         <textarea id="concierge-input" ref={inputRef} rows={1} maxLength={2000} className="input !border-0 !shadow-none resize-none placeholder:truncate [field-sizing:content] !min-h-[44px] max-h-40" placeholder={t('concierge.placeholder')}
           value={input} onChange={(e) => setInput(e.target.value)}

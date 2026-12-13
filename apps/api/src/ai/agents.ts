@@ -68,14 +68,16 @@ function createsEvent(m: string): boolean {
 }
 // OP-EVO-2026-12-10-01 §2: "alcohol-free" describes the event, "free admission" describes the price. Parsed independently in code,
 // so the model path and the rule-based path agree, and a "-free" compound (alcohol-, smoke-, sugar-, gluten-, step-free) never means price.
+// Mobile keyboards can substitute non-breaking hyphens and typographic dashes.
+const normalizeCompounds = (text: string) => text.toLowerCase().replace(/[‐‑‒–—−]/g, '-');
 const NOT_PRICE = /\b[\p{L}]+-free\b|\b(?:alcohol|smoke|gluten|sugar|step|barrier|drug|scent|nut|dairy|meat|cruelty|carbon) free\b|\bfree (?:of|from) [\p{L}]+|\bsem [\p{L}]+|\bsin [\p{L}]+|\blibres? de [\p{L}]+|\blivres? de [\p{L}]+/gu;
 const PRICE_WORDS = /\b(?:free|gr[aá]tis|gratuit[oa]s?|entrada livre|entrada libre|no cost|sem custo|sin coste|sin costo)\b/u;
 export function mentionsFreePrice(msg: string): boolean {
-  const m = msg.toLowerCase().replace(/\b(?:sem custo|sin coste|sin costo)\b/gu, ' free ');
+  const m = normalizeCompounds(msg).replace(/\b(?:sem custo|sin coste|sin costo)\b/gu, ' free ');
   return PRICE_WORDS.test(m.replace(NOT_PRICE, ' '));
 }
 export function mentionsAlcoholFree(msg: string): boolean {
-  return /\b(?:sober|alcohol[- ]free|no alcohol|without alcohol|non-alcoholic|sem [aá]lcool|sin alcohol|libre de alcohol|livre de [aá]lcool)\b/u.test(msg.toLowerCase());
+  return /\b(?:sober|alcohol[- ]free|no alcohol|without alcohol|non-alcoholic|sem [aá]lcool|sin alcohol|libre de alcohol|livre de [aá]lcool)\b/u.test(normalizeCompounds(msg));
 }
 export function mentionsFamily(msg: string): boolean {
   return /\b(?:family|families|kid|kids|child|children|famíli\w*|famili\w*|crianças|niños|niñas|infantil)\b/u.test(msg.toLowerCase());
