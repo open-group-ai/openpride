@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { trackServer } from '../lib/analytics.ts';
-import { loginSchema, profileSchema, signupSchema } from '@openpride/shared';
+import { emailSignupSchema, loginSchema, profileSchema, signupSchema } from '@openpride/shared';
 
 /** Map an Accept-Language header to a supported locale (pt-PT default for pt*). */
 export function pickLocale(h: unknown): string | null {
@@ -35,7 +35,7 @@ export async function meFor(userId: string) {
 export function authRoutes(app: FastifyInstance) {
   app.get('/api/v1/auth/methods', async () => ({
     password: true,
-    magicLink: mailEnabled(),
+    magicLink: mailEnabled(), emailSignup: mailEnabled(),
     // QA-20261209-OP-WEB-008: outside production testers can enter as the labelled demo member (no admin or moderator roles).
     demo: !!(await publicDemoMember()),
     google: false, apple: false, passkeys: false, whatsapp: false,
@@ -44,20 +44,28 @@ export function authRoutes(app: FastifyInstance) {
 
   app.post('/api/v1/auth/signup', async (req, reply) => {
     if (!(await rateLimit(`signup:${ip(req)}`, 8, 3600))) return reply.code(429).send({ error: 'rate_limited' });
-    const p = signupSchema.safeParse(req.body);
+    const p = (req.body && typeof req.body === "object" && "token" in req.body ? emailSignupSchema.strict() : signupSchema).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
     if (reservedDemoEmail(p.data.email)) return reply.code(400).send({ error: 'invalid', issues: ['email'] });
-    const exists = await one('SELECT 1 FROM users WHERE email = $1', [p.data.email]);
-    if (exists) return reply.code(409).send({ error: 'email_in_use' });
+    const data = p.data;
+    const passwordHash = 'password' in data ? await hashPassword(data.password) : null;
     const roles = ['member']; // Privileged roles require a separate operator grant.
     const accountType = /@(example\.(com|org)|test\.openpride\.run)$/.test(p.data.email) ? 'test' : 'real';
     const user = await tx(async (c) => {
-      const u = (await c.query(`INSERT INTO users(email, password_hash, display_name, roles, account_type, locale) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-        [p.data.email, await hashPassword(p.data.password), p.data.displayName, roles, accountType, pickLocale(req.headers['accept-language'])])).rows[0];
+      if ('token' in data) {
+        const verified = await c.query(`UPDATE login_tokens SET used_at = now()
+          WHERE token_hash = $1 AND email = $2 AND purpose = 'verify' AND used_at IS NULL AND expires_at > now() RETURNING email`,
+          [sha256(data.token), data.email]);
+        if (!verified.rowCount) return null;
+      }
+      const u = (await c.query(`INSERT INTO users(email, password_hash, display_name, roles, account_type, locale, email_verified_at) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (email) DO NOTHING RETURNING id`,
+        [p.data.email, passwordHash, p.data.displayName, roles, accountType, pickLocale(req.headers['accept-language']), passwordHash ? null : new Date()])).rows[0];
+      if (!u) return null;
       await c.query(`INSERT INTO consents(user_id, kind, granted) VALUES ($1,'terms_and_privacy',true)`, [u.id]);
       await audit(u.id, 'account.created', { kind: 'user', id: u.id }, {}, 'user', c);
       return u;
     });
+    if (!user) return 'token' in data ? reply.code(400).send({ error: 'expired' }) : reply.code(409).send({ error: 'email_in_use' });
     const csrf = await createSession(reply, user.id, req.headers['user-agent']);
     trackServer('signup_completed', user.id, req);
     return { user: await meFor(user.id), csrf };
@@ -87,6 +95,21 @@ export function authRoutes(app: FastifyInstance) {
 
   app.post('/api/v1/auth/logout', async (req, reply) => { await destroySession(req, reply); return { ok: true }; });
 
+  app.post('/api/v1/auth/email-signup', async (req, reply) => {
+    if (!mailEnabled()) return reply.code(503).send({ error: 'unavailable' });
+    const parsed = signupSchema.pick({ email: true }).safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'invalid' });
+    const { email } = parsed.data;
+    if (!(await rateLimit(`magic:${ip(req)}`, 6, 3600)) || !(await rateLimit(`magic:${email}`, 3, 900))) return reply.code(429).send({ error: 'rate_limited' });
+    if (reservedDemoEmail(email) || await one('SELECT 1 FROM users WHERE email = $1', [email])) return { ok: true };
+    const raw = token(24);
+    await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at)
+      VALUES ($1,$2,'verify', now() + interval '20 minutes')`, [sha256(raw), email]);
+    const m = template('join', pickLocale(req.headers['accept-language']) ?? 'pt-PT', `${config.publicUrl}/signup#join=${raw}`);
+    await queueMail(email, m.subject, m.text);
+    return { ok: true };
+  });
+
   app.post('/api/v1/auth/magic-link', async (req, reply) => {
     if (!mailEnabled()) return reply.code(503).send({ error: 'unavailable' });
     const p = z.object({ email: z.string().trim().toLowerCase().email() }).safeParse(req.body);
@@ -97,7 +120,7 @@ export function authRoutes(app: FastifyInstance) {
     if (u) { // Respond identically whether or not the account exists.
       const raw = token(24);
       await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at) VALUES ($1,$2,'magic', now() + interval '20 minutes')`, [sha256(raw), p.data.email]);
-      const m = template('magic', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/magic?token=${raw}`);
+      const m = template('magic', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/magic#token=${raw}`);
       await queueMail(p.data.email, m.subject, m.text);
     }
     return { ok: true };
@@ -124,7 +147,7 @@ export function authRoutes(app: FastifyInstance) {
     if (u) {
       const raw = token(24);
       await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at) VALUES ($1,$2,'reset', now() + interval '30 minutes')`, [sha256(raw), p.data.email]);
-      const m = template('reset', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/reset?token=${raw}`);
+      const m = template('reset', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/reset#token=${raw}`);
       await queueMail(p.data.email, m.subject, m.text);
     }
     return { ok: true };
