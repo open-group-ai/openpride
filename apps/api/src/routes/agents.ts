@@ -169,14 +169,15 @@ function docsHtml(start = false) {
   const tools = memberMcpTools();
   const rows = Object.entries(openApi().paths).flatMap(([p, ops]) => Object.entries(ops).map(([m, o]: [string, any]) => `<tr><td><code>${m.toUpperCase()}</code></td><td><code>${esc(p)}</code></td><td>${esc(o.summary)}</td></tr>`));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark">
-<title>${start ? 'Agents – Start here!' : 'API docs'} · OpenPride</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:0 auto;padding:24px 16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8884;padding:6px;text-align:left;vertical-align:top}code{word-break:break-word}</style></head>
+<title>${start ? 'Agents – Start here!' : 'API docs'} · OpenPride</title><style>body{overflow-wrap:anywhere;font:16px/1.5 system-ui,sans-serif;max-width:860px;margin:0 auto;padding:24px 16px}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #8884;padding:6px;text-align:left;vertical-align:top}code{word-break:break-word}</style></head>
 <body><main><a href="/">OpenPride</a><h1>${start ? 'Agents – Start here!' : 'OpenPride API docs'}</h1>
+<nav aria-label="Documentation"><a href="${start ? '/api/docs' : '/agents'}">${start ? 'API documentation' : 'Agents – Start here!'}</a> · <a href="#mcp">MCP tools</a></nav>
 <p>Discover public events, cities and resources. To start, send a JSON POST to <code>${esc(base())}/mcp</code> with <code>Content-Type: application/json</code>.</p>
 <code>{"jsonrpc":"2.0","id":1,"method":"tools/list"}</code>
 <p>${esc(memberHelp)}</p><p><a href="/me/privacy">Create or revoke a member token</a>. Never share a token in a URL or a prompt. Revoke individual tokens or all access from Privacy.</p><p>Read <a href="/AGENTS.md">Agents – Start here!</a> first. Machine-readable: <a href="/openapi.json">openapi.json</a>, <a href="/llms.txt">llms.txt</a>, <a href="/llms-full.txt">llms-full.txt</a>, <a href="/.well-known/agent-card.json">agent card</a>.</p>
 <h2>Choosing a series date</h2><p>${esc(seriesHelp)}</p>
 <h2>REST endpoints</h2><table><thead><tr><th>Method</th><th>Path</th><th>What</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-<h2>MCP tools (POST /mcp)</h2><ul>${tools.map((t) => `<li><code>${esc(t.name)}</code> (${esc(t.scope)}) — ${esc(t.description)}</li>`).join('')}</ul>
+<h2 id="mcp">MCP tools (POST /mcp)</h2><ul>${tools.map((t) => `<li><code>${esc(t.name)}</code> (${esc(t.scope)}) — ${esc(t.description)}</li>`).join('')}</ul>
 <p>Errors are JSON. Respect <code>429</code> and <code>Retry-After</code>.</p></main></body></html>`;
 }
 

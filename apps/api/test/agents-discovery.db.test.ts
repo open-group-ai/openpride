@@ -36,6 +36,12 @@ test('discovery documents use their own content types, not the SPA shell', { ski
     assert.match(String(r.headers['content-type']), ct, url);
     assert.doesNotMatch(r.body, /<div id="root">/, `${url} must not be the SPA shell`);
   }
+  const html = (await app.inject({ method: 'GET', url: '/agents' })).body;
+  for (const path of ['/AGENTS.md', '/llms.txt', '/openapi.json', '/api/docs', '#mcp']) {
+    assert.ok(html.includes(`href="${path}"`), path);
+  }
+  assert.ok(html.includes('<h2 id="mcp">MCP tools (POST /mcp)'));
+  assert.ok((await app.inject({ method: 'GET', url: '/api/docs' })).body.includes('href="/agents"'));
   const md = (await app.inject({ method: 'GET', url: '/AGENTS.md' })).body;
   assert.match(md, /^# Agents – Start here!/);
   assert.match(md, /plans\.series_search/);
