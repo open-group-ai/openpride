@@ -94,7 +94,8 @@ test('publication requires a reviewed draft, rights and the authorized editor, w
   const audit = (await pool.query("SELECT meta FROM audit_events WHERE target_id=$1 AND action='event.published'", [id])).rows;
   assert.equal(audit.length, 1);
   assert.equal(audit[0].meta.rightsConfirmed, true);
-  assert.ok(!JSON.stringify(audit).includes('example.org'));
+  assert.deepEqual(Object.keys(audit[0].meta).sort(), ['digest', 'duplicateCandidates', 'reviewedRevision', 'rightsConfirmed']);
+  assert.match(audit[0].meta.digest, /^[a-f0-9]{64}$/);
   await pool.query("UPDATE events SET status='cancelled' WHERE id=$1", [id]);
   assert.equal((await publication(me, id, decision)).statusCode, 409);
 });
