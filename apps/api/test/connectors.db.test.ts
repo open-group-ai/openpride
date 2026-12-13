@@ -108,6 +108,29 @@ test('calendar feed: create → public fetch → rotate → revoke (404); only t
   assert.match(r.headers['content-type'], /text\/calendar/);
   assert.match(r.body, /BEGIN:VCALENDAR/); assert.match(r.body, /SUMMARY:Feed test event/);
 
+  const read = async () => (await app.inject({ method: 'GET', url: path1 })).body;
+  assert.match(String(r.headers['cache-control']), /no-store/);
+  const uid = 'UID:' + ev + '@openpride.run';
+  assert.ok(r.body.includes(uid));
+  await pool.query("UPDATE events SET visibility='unlisted', title='Withdrawn title' WHERE id=$1", [ev]);
+  assert.doesNotMatch(await read(), /VEVENT|Withdrawn title/);
+  assert.doesNotMatch((await app.inject({ method:'GET', url:'/api/v1/me/calendar', headers:u.headers })).body, /Withdrawn title/);
+  await pool.query("UPDATE events SET visibility='public', starts_at=starts_at+interval '1 hour' WHERE id=$1", [ev]);
+  const moved = await read();
+  assert.ok(moved.includes(uid)); assert.match(moved, /SEQUENCE:2\r\n/);
+  await pool.query("UPDATE events SET status='cancelled' WHERE id=$1", [ev]);
+  const cancelled = await read();
+  assert.ok(cancelled.includes(uid)); assert.match(cancelled, /SEQUENCE:3\r\n/);
+  assert.match(cancelled, /STATUS:CANCELLED/);
+  const series = (await pool.query('INSERT INTO event_series DEFAULT VALUES RETURNING id')).rows[0].id;
+  try {
+    await pool.query('UPDATE events SET series_id=$1 WHERE id=$2', [series,ev]);
+    await pool.query('INSERT INTO series_follows(user_id,series_id) VALUES ($1,$2)', [u.id,series]);
+    await pool.query('DELETE FROM saved_items WHERE user_id=$1', [u.id]);
+    await pool.query("UPDATE events SET status='published' WHERE id=$1", [ev]);
+    assert.doesNotMatch(await read(), /VEVENT/);
+  } finally { await pool.query('DELETE FROM event_series WHERE id=$1', [series]); }
+
   // Export includes the feed status (not the token); rotation invalidates the old link.
   r = await app.inject({ method: 'GET', url: '/api/v1/me/export', headers: u.headers });
   assert.ok(r.json().calendar_feed?.created_at); assert.doesNotMatch(r.body, new RegExp(raw1));

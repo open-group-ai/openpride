@@ -976,6 +976,7 @@ export const en: Messages = {
     "saved": "Saved",
     "savedToast": "Saved to your list.",
     "unsaved": "Removed from saved.",
+    "calendarCopy": "Calendar copies won’t update. Subscribe in My Life for changes to saved dates. Following a series adds no dates.",
     "addToCalendar": "Add to calendar",
     "addToGoogle": "Google Calendar",
     "manage": "Manage event",

@@ -974,6 +974,7 @@ export const pt = {
     "saved": "Guardado",
     "savedToast": "Guardado na tua lista.",
     "unsaved": "Removido dos guardados.",
+    "calendarCopy": "As cópias não são atualizadas. Subscreve em A minha vida para receber alterações às datas guardadas. Seguir uma série não adiciona datas.",
     "addToCalendar": "Adicionar ao calendário",
     "addToGoogle": "Google Calendar",
     "manage": "Gerir evento",
