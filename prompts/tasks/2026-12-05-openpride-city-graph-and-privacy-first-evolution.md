@@ -1,8 +1,8 @@
 # OP-EVO-2026-12-05-01 — OpenPride Phase 2: City Graph, Pride Passport & Agentic Community OS
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-11T09:53:44Z
+STATUS: active
+OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
+UPDATED: 2026-12-13T18:48:46Z
 DONE: Prior work and original requirements retained below; execution state preserved during migration.
 NEXT: pilot-city data collection with human verification → open the first production hub; OpenParty/OpenMedia contracts; schedule the QA cadence; finish the iOS gaps alongside the App Store build.
 BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.

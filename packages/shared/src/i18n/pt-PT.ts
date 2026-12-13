@@ -2472,7 +2472,7 @@ export const pt = {
     },
     "capabilities": {
       "runCheck": "Verificar agora",
-      "hint": "Estado real de cada capacidade de integração; o último sucesso só muda quando a capacidade funciona mesmo.",
+      "hint": "A pesquisa da OpenParty verifica a lista pública. O detalhe também verifica se a ligação abre o evento indicado. Nenhuma destas verificações confirma a disponibilidade de bilhetes.",
       "app": "App",
       "capability": "Capacidade",
       "status": "Estado",

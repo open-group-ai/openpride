@@ -2474,7 +2474,7 @@ export const en: Messages = {
     },
     "capabilities": {
       "runCheck": "Run check",
-      "hint": "Real status of each integration capability; last success only moves when the capability actually works.",
+      "hint": "OpenParty discovery checks the public list. Event detail also checks that the link opens the listed event. Neither check confirms ticket availability.",
       "app": "App",
       "capability": "Capability",
       "status": "Status",
