@@ -89,7 +89,9 @@ export function memberRoutes(app: FastifyInstance) {
       q(`SELECT ${PUBLIC_EVENT_COLS} FROM follows f JOIN events e ON e.org_id = f.target_id LEFT JOIN organizations o ON o.id = e.org_id
          WHERE f.user_id = $1 AND f.target_kind = 'organization' AND e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() ORDER BY e.starts_at LIMIT 8`, [u.id]),
       memberGroupActivity(u.id),
-      q('SELECT id, kind, payload, read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 5', [u.id]),
+      q(`SELECT id, kind,
+      CASE WHEN kind = 'saved_search.match' THEN payload - 'eventId' - 'title' ELSE payload END AS payload,
+      read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 5`, [u.id]),
       forYou(u.id, 14, 8),
     ]);
     // Members with no active groups get clearly labelled public suggestions instead of an activity list (never other groups' posts).
@@ -376,7 +378,7 @@ export function memberRoutes(app: FastifyInstance) {
   /* Notifications */
   /* In-app alert history with filters (OP-EVO-2026-12-06-02 B1): by category and, for plan alerts, by plan. Parameters are bound, never interpolated. */
   const NOTIF_CATEGORIES: Record<string, string[]> = {
-    plans: ['plan.%'], events: ['event.%', 'rsvp.%', 'digest.%'], community: ['group.%', 'org.%', 'volunteer.%', 'source.%'], safety: ['report.%', 'moderation.%', 'appeal.%'],
+    plans: ['plan.%'], events: ['event.%', 'rsvp.%', 'digest.%', 'saved_search.match'], community: ['group.%', 'org.%', 'volunteer.%', 'source.%'], safety: ['report.%', 'moderation.%', 'appeal.%'],
   };
   app.get('/api/v1/me/notifications', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
@@ -384,7 +386,9 @@ export function memberRoutes(app: FastifyInstance) {
       .safeParse(req.query ?? {});
     if (!f.success) return reply.code(400).send({ error: 'invalid' });
     const { category, planId, unread } = f.data;
-    const notifications = await q(`SELECT id, kind, payload, read_at, created_at FROM notifications
+    const notifications = await q(`SELECT id, kind,
+      CASE WHEN kind = 'saved_search.match' THEN payload - 'eventId' - 'title' ELSE payload END AS payload,
+      read_at, created_at FROM notifications
       WHERE user_id = $1 AND ($2::text[] IS NULL OR kind LIKE ANY($2)) AND ($3::text IS NULL OR payload->>'planId' = $3) AND (NOT $4 OR read_at IS NULL)
       ORDER BY created_at DESC LIMIT 100`, [u.id, category === 'all' ? null : NOTIF_CATEGORIES[category], planId ?? null, !!unread]);
     // Plans that appear in this member's alert history, for the plan filter (only plans they can still see).

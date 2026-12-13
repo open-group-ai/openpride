@@ -798,7 +798,7 @@ export const pt = {
     "expires": "Parar após",
     "revoke": "Eliminar este alerta",
     "notSaved": "Só os critérios acima são guardados para alertas. Excluímos datas e horas exatas, texto, acessibilidade e filtros para famílias e sem álcool. Poderás receber outros resultados.",
-    "preview": "Só na aplicação. Verás: «{text}» Email ou push apenas se os tiveres ativado à parte.",
+    "preview": "Pré-visualização na aplicação “{text}”",
     "save": "Guardar alerta privado",
     "saved": "Alerta privado guardado. Gira-o em A minha vida → Guardados.",
     "sectionTitle": "Pesquisas guardadas",
@@ -812,11 +812,12 @@ export const pt = {
     "pause": "Pausar",
     "resume": "Retomar",
     "extend": "Prolongar 90 dias",
-    "open": "Abrir em Descobrir",
+    "open": "Ver resultados atuais",
     "delete": "Eliminar",
     "deleted": "Pesquisa guardada eliminada.",
     "limit": "Podes guardar até 10 pesquisas. Elimina uma primeiro.",
-    "notif": "{n} {n|evento novo ou alterado corresponde|eventos novos ou alterados correspondem} a uma das tuas pesquisas guardadas"
+    "notif": "{n} {n|evento novo ou alterado corresponde|eventos novos ou alterados correspondem} a uma das tuas pesquisas guardadas",
+    "changed": "Esta pesquisa mudou, expirou ou foi eliminada."
   },
   "attend": {
     "applyFuture": "Aplicar também às datas seguintes desta série (as datas incompatíveis ficam como estão)",
