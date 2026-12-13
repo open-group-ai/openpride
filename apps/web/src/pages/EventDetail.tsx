@@ -129,7 +129,7 @@ function dateLabel(d: Pick<SeriesDate, 'starts_at' | 'timezone' | 'all_day'>, lo
 }
 
 /** Other eligible dates of a recurring series, plus a private follow toggle. Each date keeps its own event URL. */
-function SeriesPanel({ s, following, onFollow, cancelled }: { s: SeriesSummary; following: boolean; onFollow: (v: boolean) => void; cancelled: boolean }) {
+function SeriesPanel({ currentId, s, following, onFollow, cancelled }: { currentId: string; s: SeriesSummary; following: boolean; onFollow: (v: boolean) => void; cancelled: boolean }) {
   const { t, locale, user } = useApp();
   const { run, pending } = useAction();
   const [extra, setExtra] = useState<SeriesDate[]>([]);
@@ -138,7 +138,7 @@ function SeriesPanel({ s, following, onFollow, cancelled }: { s: SeriesSummary; 
   async function more() {
     const r = await run('more', () => get<{ dates: SeriesDate[]; next_cursor: string | null }>(`/series/${s.public_id}/dates${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`));
     if (!r) return;
-    const seen = new Set(shown.map((x) => x.id));
+    const seen = new Set([currentId, ...shown.map((x) => x.id)]);
     setExtra((x) => [...x, ...r.dates.filter((d) => !seen.has(d.id))]);
     setCursor(r.next_cursor);
   }
@@ -157,7 +157,7 @@ function SeriesPanel({ s, following, onFollow, cancelled }: { s: SeriesSummary; 
       {shown.length > 0 && <ul className="flex flex-col gap-1">
         {shown.map((d) => <li key={d.id}><Link to={`/events/${d.slug}`} className="link text-[15px]">{dateLabel(d, locale, t)}</Link></li>)}
       </ul>}
-      {cursor !== null && s.upcoming_count > shown.length + 1 && <button type="button" className="btn btn-sm btn-ghost self-start" disabled={pending === 'more'} onClick={more}>{t('event.seriesMore')}</button>}
+      {(cursor === undefined ? (s.has_more ?? s.upcoming_count > shown.length + (cancelled ? 0 : 1)) : !!cursor) && <button type="button" className="btn btn-sm btn-ghost self-start" disabled={pending === 'more'} onClick={more}>{t('event.seriesMore')}</button>}
       {user ? <>
         <button type="button" className="btn btn-sm btn-outline self-start" aria-pressed={following} disabled={pending === 'follow'} onClick={toggle}>
           {following ? <BellRing size={16} aria-hidden /> : <Bell size={16} aria-hidden />}{following ? t('event.seriesFollowing') : t('event.seriesFollow')}</button>
@@ -281,7 +281,7 @@ export default function EventDetail() {
             <p className="text-sub">{t('event.safetyHint')} <Link to="/safety" className="link">{t('footer.safety')}</Link></p>
           </div>
           {e.status === 'published' && <AttendOptions eventId={e.id} startsAt={e.starts_at} eventTz={e.timezone} format={e.format ?? 'unknown'} options={e.attendance_options ?? []} withdrawn={e.withdrawn_options ?? []} />}
-          {d.series && <SeriesPanel s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
+          {d.series && <SeriesPanel key={e.id + (user?.id ?? '')} currentId={e.id} s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
           <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />
         </aside>
       </div>

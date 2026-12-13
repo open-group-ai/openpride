@@ -69,3 +69,18 @@ test('an obsolete page cannot append to a new search even if the transport compl
   t.mock.method(globalThis, 'fetch', async () => { controller.abort(); return response({ events: [row] }); });
   await assert.rejects(loadResults(params, controller.signal), { name: 'AbortError' });
 });
+
+test('only the first privately matching date represents a series across pages', async t => {
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    assertPrivate(url);
+    assert.match(url, /dates=all/);
+    return response({ events: [
+      { ...row, id: 'a', series_public_id: 's1', family_friendly: false },
+      { ...row, id: 'b', series_public_id: 's1' },
+      { ...row, id: 'c', series_public_id: 's1' },
+      { ...row, id: 'd', series_public_id: 's2' },
+    ] });
+  });
+  const result = await loadResults(params, signal, { events: [{ ...row, id: 'existing', series_public_id: 's2' }], more: true, offset: 100 });
+  assert.deepEqual(result.events.map(e => e.id), ['existing', 'b']);
+});

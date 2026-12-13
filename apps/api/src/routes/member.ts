@@ -251,12 +251,14 @@ export function memberRoutes(app: FastifyInstance) {
   app.get('/api/v1/me/series-follows', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const qs = req.query as { cursor?: string; limit?: string };
-    const limit = Math.min(Math.max(Number(qs.limit) || 20, 1), 50);
+    if (qs.limit !== undefined && !/^[1-9]\d?$/.test(qs.limit)) return reply.code(400).send({ error: 'invalid_limit' });
+    const limit = Math.min(Number(qs.limit ?? 20), 50);
     const cur = qs.cursor ? decodeCursor(qs.cursor) : null;
     if (qs.cursor && !cur) return reply.code(400).send({ error: 'invalid_cursor' });
     const rows = await q<any>(`SELECT s.public_id,
         CASE WHEN EXISTS (SELECT 1 FROM events e WHERE e.series_id=s.id AND e.status IN ('published','cancelled') AND ${allowedSeriesEvent})
           THEN s.title ELSE '' END AS title, f.alerts, f.muted_at, f.created_at, f.series_id,
+        to_char(f.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time,
         (SELECT json_build_object('slug', e.slug, 'starts_at', e.starts_at, 'timezone', e.timezone, 'all_day', e.all_day, 'city', e.city) FROM events e
           WHERE e.series_id = s.id AND e.status = 'published' AND ${allowedSeriesEvent}
           ORDER BY e.starts_at, e.id LIMIT 1) AS next
@@ -265,8 +267,8 @@ export function memberRoutes(app: FastifyInstance) {
       ORDER BY f.created_at DESC, f.series_id DESC LIMIT ${limit + 1}`, cur ? [u.id, cur.t, cur.id] : [u.id]);
     const page = rows.slice(0, limit); const last = page[page.length - 1];
     reply.header('cache-control', 'no-store');
-    return { follows: page.map(({ series_id, ...r }) => ({ ...r, muted: !!r.muted_at })),
-      next_cursor: rows.length > limit && last ? encodeCursor({ t: new Date(last.created_at).toISOString(), id: last.series_id }) : null };
+    return { follows: page.map(({ series_id, cursor_time, ...r }) => ({ ...r, muted: !!r.muted_at })),
+      next_cursor: rows.length > limit && last ? encodeCursor({ t: last.cursor_time, id: last.series_id }) : null };
   });
 
   app.post('/api/v1/events/:id/rsvp', async (req, reply) => {
