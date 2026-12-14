@@ -38,7 +38,7 @@ test('fixtures cover Lisbon, Porto, online-only, hybrid series, cancellation, pr
   const first = await counts();
   await fx.refreshDevFixtures();
   assert.deepEqual(await counts(), first);
-  assert.deepEqual(first, { events: fx.FIXTURES.length, options: 11, series: 1, posts: 2, authors: 2 });
+  assert.deepEqual(first, { events: fx.FIXTURES.length, options: 12, series: 1, posts: 2, authors: 2 });
   const online = (await pool.query(`SELECT city, country, venue_name, lat FROM events WHERE slug = 'fx-online-talk'`)).rows[0];
   assert.deepEqual(online, { city: null, country: null, venue_name: null, lat: null });
   const porto = (await pool.query(`SELECT city, price_status, cost_min FROM events WHERE slug = 'fx-porto-meetup'`)).rows[0];
@@ -47,6 +47,21 @@ test('fixtures cover Lisbon, Porto, online-only, hybrid series, cancellation, pr
   assert.deepEqual(cancelled, { status: 'cancelled', opt: 'cancelled' });
   const hybrid = (await pool.query(`SELECT count(DISTINCT series_id)::int AS s, count(*)::int AS n FROM events WHERE slug LIKE 'fx-hybrid-circle-%'`)).rows[0];
   assert.deepEqual(hybrid, { s: 1, n: 3 });
+});
+
+test('native attendance links resolve both hybrid options and a separate withdrawn notice', { skip }, async () => {
+  await fx.refreshDevFixtures();
+  await fx.refreshDevFixtures();
+  for (const slug of ['fx-hybrid-circle-1', 'fx-withdrawn-online']) {
+    const res = await app.inject({ method: 'GET', url: `/api/v1/events/${slug}` });
+    assert.equal(res.statusCode, 200);
+    const e = res.json().event;
+    const hybrid = slug === 'fx-hybrid-circle-1';
+    assert.deepEqual(e.attendance_options.map((o: any) => o.mode).sort(), hybrid ? ['in_person', 'online'] : ['in_person']);
+    assert.deepEqual(e.withdrawn_options.map((o: any) => o.mode), hybrid ? [] : ['online']);
+  }
+  const history = await pool.query(`SELECT w.id FROM event_option_withdrawals w JOIN events e ON e.id = w.event_id WHERE e.slug = 'fx-withdrawn-online'`);
+  assert.equal(history.rowCount, 1);
 });
 
 test('dates roll forward and member data on fixtures is never removed', { skip }, async () => {
