@@ -85,11 +85,12 @@ export async function refreshDevFixtures() {
             (SELECT 1 FROM event_option_withdrawals WHERE event_id = $1 AND mode = 'online')`, [ev]);
       }
       for (const o of f.options) {
-        await c.query(`INSERT INTO event_attendance_options(event_id, mode, registration, status, price_status, cost_min, currency, source, checked_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,'staff',now())
+        await c.query(`INSERT INTO event_attendance_options(event_id, mode, registration, status, price_status, cost_min, currency, action_url, source, checked_at)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'staff',now())
           ON CONFLICT (event_id, mode) DO UPDATE SET registration = EXCLUDED.registration, status = EXCLUDED.status, price_status = EXCLUDED.price_status,
-            cost_min = EXCLUDED.cost_min, currency = EXCLUDED.currency, checked_at = now()`,
-          [ev, o.mode, o.registration, f.status === 'cancelled' ? 'cancelled' : 'scheduled', o.price ? 'paid' : 'free', o.price ?? null, o.price ? 'EUR' : null]);
+            cost_min = EXCLUDED.cost_min, currency = EXCLUDED.currency, action_url = EXCLUDED.action_url, checked_at = now()`,
+          [ev, o.mode, o.registration, f.status === 'cancelled' ? 'cancelled' : 'scheduled', o.price ? 'paid' : 'free', o.price ?? null, o.price ? 'EUR' : null,
+            f.series !== undefined && o.mode === 'online' ? 'https://example.org/hybrid-circle' : null]);
       }
     }
     // Public group with one visible (approved) post per author.

@@ -58,6 +58,7 @@ test('native attendance links resolve both hybrid options and a separate withdra
     const e = res.json().event;
     const hybrid = slug === 'fx-hybrid-circle-1';
     assert.deepEqual(e.attendance_options.map((o: any) => o.mode).sort(), hybrid ? ['in_person', 'online'] : ['in_person']);
+    if (hybrid) assert.equal(e.attendance_options.find((o: any) => o.mode === 'online').action_url, 'https://example.org/hybrid-circle');
     assert.deepEqual(e.withdrawn_options.map((o: any) => o.mode), hybrid ? [] : ['online']);
   }
   const history = await pool.query(`SELECT w.id FROM event_option_withdrawals w JOIN events e ON e.id = w.event_id WHERE e.slug = 'fx-withdrawn-online'`);
