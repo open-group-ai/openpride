@@ -199,12 +199,12 @@ export default function Discover() {
                 {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}
               </select>
             </div>
-            <fieldset className="grid grid-cols-2 gap-2">
+            <fieldset className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2">
               <legend className="label mb-1.5">{t('discover.dates')}</legend>
-              <div className="field"><label className="hint" htmlFor="f-from">{t('discover.from')}</label>
-                <input id="f-from" type="date" className="input !px-2" value={from ?? ''} onChange={(e) => set('from', e.target.value || null)} /></div>
-              <div className="field"><label className="hint" htmlFor="f-to">{t('discover.to')}</label>
-                <input id="f-to" type="date" className="input !px-2" value={to ?? ''} min={from ?? undefined} onChange={(e) => set('to', e.target.value || null)} /></div>
+              <div className="field min-w-0"><label className="hint" htmlFor="f-from">{t('discover.from')}</label>
+                <input id="f-from" type="date" className="input min-w-0 !px-2" value={from ?? ''} onChange={(e) => set('from', e.target.value || null)} /></div>
+              <div className="field min-w-0"><label className="hint" htmlFor="f-to">{t('discover.to')}</label>
+                <input id="f-to" type="date" className="input min-w-0 !px-2" value={to ?? ''} min={from ?? undefined} onChange={(e) => set('to', e.target.value || null)} /></div>
             </fieldset>
             <label className="flex gap-2 py-2 items-center">
               <input type="checkbox" checked={sp.get('dates') === 'all'} onChange={e => set('dates', e.target.checked ? 'all' : null)} />
@@ -229,9 +229,9 @@ export default function Discover() {
             </fieldset>
             <fieldset className="grid grid-cols-2 gap-2 items-end">
               <legend className="label mb-1.5">{t('discover.window')}</legend>
-              <div className="field"><label className="hint" htmlFor="f-after">{t('discover.startAfter')}</label>
+              <div className="field min-w-0"><label className="hint" htmlFor="f-after">{t('discover.startAfter')}</label>
                 <input id="f-after" type="time" step={900} className="input !px-2" value={startAfter ?? ''} onChange={(e) => set('startAfter', e.target.value || null)} /></div>
-              <div className="field"><label className="hint" htmlFor="f-before">{t('discover.startBefore')}</label>
+              <div className="field min-w-0"><label className="hint" htmlFor="f-before">{t('discover.startBefore')}</label>
                 <input id="f-before" type="time" step={900} className="input !px-2" value={startBefore ?? ''} onChange={(e) => set('startBefore', e.target.value || null)} /></div>
               <p className="hint col-span-2">{t('discover.windowHint')}</p>
             </fieldset>
