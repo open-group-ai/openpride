@@ -196,7 +196,13 @@ img { max-width: 100%; }
   @media (width < 900px) {
     html { scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
     footer.site-footer { padding-bottom: calc(7rem + env(safe-area-inset-bottom)); }
-    .bottom-nav a { overflow-wrap: anywhere; text-align: center; }
+    .bottom-nav a { padding-inline: 2px; overflow-wrap: anywhere; text-align: center; }
+    .bottom-nav a span { max-width: 100%; }
+  }
+  @media (width < 440px) {
+    /* Reserve space for Comunidade and A minha vida while keeping every tab at least 44px wide at 320px. */
+    .bottom-nav { left: 6px; right: 6px; }
+    .bottom-nav ul { grid-template-columns: .85fr 1fr 1.5fr 1fr 1.45fr; }
   }
   @media (prefers-reduced-transparency: reduce) { .bottom-nav { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
   .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
