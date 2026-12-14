@@ -72,10 +72,10 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
       <p className="text-[14px] text-sub mt-1">{t('practical.shortlistIntro')}</p>
       <form className="mt-4 flex flex-col gap-4" onSubmit={submit} noValidate>
         <NeedsPicker value={needs} onChange={(v) => { invalidate(); setNeeds(v); }} legend={t('practical.whatMatters')} />
-        <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
+        <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
           <div><label htmlFor="sl-city" className="label">{t('practical.shortlistCity')}</label><input id="sl-city" className="input" maxLength={80} value={city} onChange={(e) => { invalidate(); setCity(e.target.value); }} autoComplete="address-level2" /></div>
-          <div><label htmlFor="sl-from" className="label">{t('practical.shortlistFrom')}</label><input id="sl-from" type="date" className="input" value={from} onChange={(e) => { invalidate(); setFrom(e.target.value); }} /></div>
-          <div><label htmlFor="sl-to" className="label">{t('practical.shortlistTo')}</label><input id="sl-to" type="date" className="input" value={to} min={from} onChange={(e) => { invalidate(); setTo(e.target.value); }} /></div>
+          <div><label htmlFor="sl-from" className="label">{t('practical.shortlistFrom')}</label><input id="sl-from" type="date" className="input min-w-0" value={from} onChange={(e) => { invalidate(); setFrom(e.target.value); }} /></div>
+          <div><label htmlFor="sl-to" className="label">{t('practical.shortlistTo')}</label><input id="sl-to" type="date" className="input min-w-0" value={to} min={from} onChange={(e) => { invalidate(); setTo(e.target.value); }} /></div>
         </div>
         {err && <p className="notice notice-danger" role="alert">{err}</p>}
         <button className="btn btn-primary self-start" disabled={busy}>{busy ? <Spinner label={t('common.loading')} /> : t('practical.shortlistRun')}</button>
@@ -93,8 +93,16 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
                     <p className="text-[14px] text-sub">{fmtRange(m.event.starts_at, m.event.ends_at, locale, m.event.timezone)} · {m.event.venue_name || m.event.city} · {priceLabel(m.event, locale, t)}</p>
                     <ul className="flex flex-col gap-1 text-[14px]">
                       {m.criteria.map((c) => (
-                        <li key={c.field} className="flex gap-2"><StatusIcon s={c.status} size={16} />
-                          <span>{t(`practical.field.${c.field}`)}: {c.match === 'match' ? t('practical.matchYes') : `${t('practical.matchUnsure')} — ${t(`practical.status.${c.status}`)}`}</span></li>
+                        <li key={c.field} className="flex flex-wrap items-center gap-2">
+                          <StatusIcon s={c.status} size={16} />
+                          <span>{t(`practical.field.${c.field}`)}</span>
+                          {c.match === 'match' ? <span className="badge badge-ok">{t('practical.matchYes')}</span> : (
+                            <>
+                              <span className="badge badge-warn">{t('practical.matchUnsure')}</span>
+                              <span>{t(`practical.status.${c.status}`)}</span>
+                            </>
+                          )}
+                        </li>
                       ))}
                     </ul>
                     <div className="flex flex-wrap items-center gap-3 mt-1">
