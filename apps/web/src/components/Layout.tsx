@@ -144,7 +144,7 @@ function BottomNav() {
   const { pathname } = useLocation();
   return (
     <nav aria-label={t('nav.primary')} className="bottom-nav min-[900px]:hidden">
-      <ul className="grid grid-cols-5">
+      <ul className="grid min-[440px]:grid-cols-5">
         {PRIMARY.map((n) => (
           <li key={n.to}>
             <NavLink to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `flex flex-col items-center justify-center gap-0.5 min-h-[58px] text-[11px] font-semibold rounded-[18px] ${navActive(n.key, isActive, pathname) ? 'text-accent' : 'text-sub'}`}>
