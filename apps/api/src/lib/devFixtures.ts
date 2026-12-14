@@ -12,7 +12,7 @@ import { pool } from '../db.ts';
 type Option = { mode: 'in_person' | 'online'; registration: 'required' | 'optional' | 'walk_in'; price?: number };
 type Fixture = {
   slug: string; title: string; category: string; city: 'Lisboa' | 'Porto' | null; day: number; hour: number; hours: number;
-  price?: number; status?: 'published' | 'cancelled'; options: Option[]; series?: number;
+  price?: number; status?: 'published' | 'cancelled'; options: Option[]; series?: number; withdrawnOnline?: boolean;
 };
 
 export const FIXTURE_SERIES_KEY = 'dev-fixture:hybrid-circle';
@@ -20,6 +20,8 @@ export const FIXTURES: Fixture[] = [
   { slug: 'fx-lisboa-social', title: 'Fixture: Lisboa social evening', category: 'community', city: 'Lisboa', day: 2, hour: 19, hours: 3, options: [{ mode: 'in_person', registration: 'walk_in' }] },
   { slug: 'fx-lisboa-workshop', title: 'Fixture: Lisboa zine workshop', category: 'culture', city: 'Lisboa', day: 6, hour: 18, hours: 2, price: 12, options: [{ mode: 'in_person', registration: 'required', price: 12 }] },
   { slug: 'fx-porto-meetup', title: 'Fixture: Porto meetup', category: 'community', city: 'Porto', day: 3, hour: 20, hours: 3, price: 5, options: [{ mode: 'in_person', registration: 'optional', price: 5 }] },
+  { slug: 'fx-withdrawn-online', title: 'Fixture: In person after online withdrawal', category: 'community', city: 'Lisboa', day: 8, hour: 19, hours: 2,
+    withdrawnOnline: true, options: [{ mode: 'in_person', registration: 'walk_in' }] },
   { slug: 'fx-online-talk', title: 'Fixture: Online talk', category: 'culture', city: null, day: 4, hour: 19, hours: 1, options: [{ mode: 'online', registration: 'optional' }] },
   ...[0, 1, 2].map((i) => ({
     slug: `fx-hybrid-circle-${i + 1}`, title: 'Fixture: Hybrid support circle', category: 'community', city: 'Lisboa' as const, day: 5 + 7 * i, hour: 18, hours: 2, price: 3,
@@ -76,6 +78,12 @@ export async function refreshDevFixtures() {
         WHERE events.is_demo AND events.org_id = EXCLUDED.org_id RETURNING id`,
         [f.day, f.hour, f.slug, org, authors[0], f.title, f.category, f.hours, f.city ? 'Fixture venue' : null, f.city, geo?.[2] ?? null, geo?.[0] ?? null, geo?.[1] ?? null,
           f.city ? cities[f.city === 'Lisboa' ? 'lisboa' : 'porto'] ?? null : null, f.status ?? 'published', !f.price, f.price ?? null, priceStatus, f.series === undefined ? null : series])).rows[0]);
+      if (f.withdrawnOnline) {
+        // Seed the historical notice once, without changing a current option or a member choice.
+        await c.query(`INSERT INTO event_option_withdrawals(event_id, mode, prior_revision, source)
+          SELECT $1, 'online', 1, 'staff' WHERE NOT EXISTS
+            (SELECT 1 FROM event_option_withdrawals WHERE event_id = $1 AND mode = 'online')`, [ev]);
+      }
       for (const o of f.options) {
         await c.query(`INSERT INTO event_attendance_options(event_id, mode, registration, status, price_status, cost_min, currency, source, checked_at)
           VALUES ($1,$2,$3,$4,$5,$6,$7,'staff',now())
@@ -104,6 +112,7 @@ export async function refreshDevFixtures() {
 /** Prerequisite check for UI tests: every fixture present, in the future, with the expected options and posts. */
 export async function checkDevFixtures() {
   const rows = (await pool.query(`SELECT e.slug, e.id, e.status, e.city, e.starts_at, e.series_id,
+      EXISTS (SELECT 1 FROM event_option_withdrawals w WHERE w.event_id = e.id AND w.mode = 'online') AS withdrawn_online,
       coalesce(array_agg(o.mode ORDER BY o.mode) FILTER (WHERE o.mode IS NOT NULL), '{}') AS modes
     FROM events e LEFT JOIN event_attendance_options o ON o.event_id = e.id
     WHERE e.slug = ANY($1) AND e.is_demo GROUP BY e.id`, [FIXTURES.map((f) => f.slug)])).rows;
@@ -115,6 +124,7 @@ export async function checkDevFixtures() {
     if (new Date(r.starts_at).getTime() <= Date.now()) missing.push(`${f.slug}:past`);
     if (r.status !== (f.status ?? 'published')) missing.push(`${f.slug}:status`);
     if ((r.city ?? null) !== f.city) missing.push(`${f.slug}:city`);
+    if (f.withdrawnOnline && !r.withdrawn_online) missing.push(`${f.slug}:withdrawal`);
     if (r.modes.join(',') !== f.options.map((o) => o.mode).sort().join(',')) missing.push(`${f.slug}:options`);
     if ((f.series !== undefined) !== Boolean(r.series_id)) missing.push(`${f.slug}:series`);
   }
