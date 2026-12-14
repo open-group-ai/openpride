@@ -1,12 +1,12 @@
 # QA QA-OPENPRIDE-IOS-20261211-03
 
-STATUS: active
-OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
-UPDATED: 2026-12-14T02:00:29Z
-DONE: Cancelled events suppress new commitments. Changed Swift files passed focused typechecks and reached main.
-NEXT: Retain device and accessibility acceptance for the next authorized native release.
-BLOCKER: The Apple review owner still needs physical evidence. The rejected binary predates these changes.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L200 https://github.com/open-group-ai/openpride-ios/pull/14 https://github.com/open-group-ai/openpride-ios/pull/20
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-14T02:03:09Z
+DONE: At iOS main af6ddd7, Mac128 type-checked the event model and detail view. A focused Swift check using the actual compact and expanded menu guards produced no Calendar actions for cancelled events and both variants for published events.
+NEXT: Confirm the cancelled fixture with VoiceOver on the next independently reviewed build after Apple delivery resumes.
+BLOCKER: The available screenshot predates the fix. The Apple review owner still needs the required physical device recording.
+REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L200 https://github.com/open-group-ai/openpride-ios/pull/14 https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-ios/blob/af6ddd7d47d071e8395251b3abb615c66a9a4ffc/ios/App/Sources/Features/Discover/EventDetailScreen.swift#L226-L231
 
 Finding ID `QA-OPENPRIDE-IOS-20261211-03` · openpride.run · ios
 
