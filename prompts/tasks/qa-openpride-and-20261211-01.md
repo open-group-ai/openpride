@@ -1,12 +1,12 @@
 # QA QA-OPENPRIDE-AND-20261211-01
 
-STATUS: active
-OWNER: codex-01a26e88-0424-7750-b794-c6b31b81b093
-UPDATED: 2026-12-14T01:35:11Z
-DONE: Event cards include online and hybrid attendance. Android main passed self-hosted unit checks. The production upload bundle was signed and validated.
-NEXT: Keep the original device acceptance criteria open through the shared Play release.
-BLOCKER: Publisher API returned package not found. The Console record, Play signing fingerprint and distribution remain unverified.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/android.md#L188 https://github.com/open-group-ai/openpride-android/pull/11 https://github.com/open-group-ai/openpride-android/pull/15
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-14T01:55:24Z
+DONE: Android main f30cdff keeps localized attendance chips and adds the online location fallback and series membership. All 54 focused card checks passed across three languages. Self-hosted tests, lint and assembly passed. Updated all three guides.
+NEXT: Confirm online and hybrid cards on API 35 once the Play administrator provides signing and distribution access and isolated staging is available.
+BLOCKER: Publisher lookup still returned package not found for versions 3 and 4. The staging hostname resolves to a reserved host.
+REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/android.md#L188 https://github.com/open-group-ai/openpride-android/pull/11 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/openpride-android/pull/26 https://github.com/open-group-ai/openpride-android/actions/runs/49194285879 https://github.com/open-group-ai/docs-dev-openpride/pull/42
 
 Finding ID `QA-OPENPRIDE-AND-20261211-01` · openpride.run · android
 
