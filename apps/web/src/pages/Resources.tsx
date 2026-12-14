@@ -14,12 +14,20 @@ import { SuggestCorrection, TrustBadge, resourceProvenance } from '../components
 
 export function CrisisBanner() {
   const { t } = useApp();
+  const message = t('resources.crisisBody');
+  const emergency = /\b112\b/.exec(message);
   return (
     <div className="notice notice-danger flex gap-3 items-start" role="note">
       <Phone size={20} className="text-danger shrink-0 mt-0.5" aria-hidden />
       <div>
         <p className="font-bold">{t('resources.crisisTitle')}</p>
-        <p className="mt-1">{t('resources.crisisBody')}</p>
+        <p className="mt-1">
+          {emergency ? <>
+            {message.slice(0, emergency.index)}
+            <a href="tel:112" className="link underline" aria-label={t('common.callNumber', { n: '112' })}>112</a>
+            {message.slice(emergency.index + emergency[0].length)}
+          </> : message}
+        </p>
       </div>
     </div>
   );
