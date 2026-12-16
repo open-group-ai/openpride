@@ -143,7 +143,9 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-[13px] font-semibold text-accent"><Sparkles size={15} aria-hidden />{t('nav.concierge')}
         {m.ai === false && <span className="badge badge-warn" title={t('concierge.basicModeHint')}>{t('concierge.basicMode')}</span>}</div>
-      <p className="text-[16px] whitespace-pre-line">{m.text || t('concierge.noReply')}</p>
+      <p className="text-[16px] whitespace-pre-line">{m.text
+        ? m.text.split(/(\*\*[^*\n]+\*\*)/g).map((part, i) => i % 2 ? <strong key={i}>{part.slice(2, -2)}</strong> : part)
+        : t('concierge.noReply')}</p>
       {m.ai === false && <p className="hint flex gap-1.5"><Info size={14} className="shrink-0 mt-0.5" aria-hidden />{t('concierge.basicModeHint')}</p>}
       {r && r.resources.some((x) => x.category === 'crisis') && <CrisisBanner />}
       {active && r && !r.events.length && r.steps.some(step => step.label === 'searched_events') && (
