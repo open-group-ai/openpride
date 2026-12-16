@@ -34,7 +34,7 @@ check_schema(){ sql 'select name from schema_migrations' | LC_ALL=C sort | diff 
 check_schema "$previous"
 test "$(manifest "$next" | wc -l)" = "$count"
 if [[ $before != "$count" ]]; then
-  test "$before:$count" = 36:42
+  test "$before:$count" = 36:43
   (cd "$next"; sha256sum -c <<'DIGESTS'
 77dc4216182ef1ac0f3d9e750554c0f1d2b12248d470a889de9c429c0910bf50  0037_mcp_oauth.sql
 bfa38bacccfc900f5d12ffdd7943c73f08fe7195d316c710f01a5c9195ed1ea7  0038_website_import.sql
