@@ -330,7 +330,9 @@ export function agentRoutes(app: FastifyInstance) {
   app.get('/api/v1/me/inbox', async (req, reply) => {
     const u = requireUser(req,reply); if (!u) return;
     reply.header('Cache-Control','no-store');
-    return {...await listPrivate(u.id), google:!!calendarClient()};
+    const parsed = z.object({focus:z.string().uuid().optional()}).safeParse(req.query ?? {});
+    if (!parsed.success) return reply.code(400).send({error:'invalid'});
+    return {...await listPrivate(u.id,parsed.data.focus), google:!!calendarClient()};
   });
   app.post('/api/v1/me/inbox', async (req, reply) => {
     const u = requireUser(req,reply); if (!u) return;
@@ -373,7 +375,10 @@ export function agentRoutes(app: FastifyInstance) {
   app.delete('/api/v1/me/inbox/:id', async (req,reply) => {
     const u = requireUser(req,reply); if (!u) return;
     const {id} = req.params as {id:string};
-    if (isUuid(id)) await q('DELETE FROM private_inbox WHERE id=$1 AND user_id=$2',[id,u.id]);
+    if (isUuid(id)) await tx(async c => {
+      const removed = await c.query('DELETE FROM private_inbox WHERE id=$1 AND user_id=$2',[id,u.id]);
+      if (removed.rowCount) await c.query("DELETE FROM notifications WHERE user_id=$1 AND kind='inbox.changed' AND payload->>'itemId'=$2",[u.id,id.toLowerCase()]);
+    });
     return reply.code(204).send();
   });
 

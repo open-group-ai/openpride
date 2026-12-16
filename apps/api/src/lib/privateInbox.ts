@@ -41,8 +41,8 @@ export function extractPrivate(kind: 'invite'|'poster'|'ics', value: string): Dr
 }
 
 const columns = 'id,kind,source_url,facts,revision,created_at,check_after,plan_id';
-export async function listPrivate(user: string) {
-  return { items: await q(`SELECT ${columns} FROM private_inbox WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50`, [user]) };
+export async function listPrivate(user: string, focus: string | null = null) {
+  return { items: await q(`SELECT ${columns} FROM private_inbox WHERE user_id=$1 ORDER BY (id=$2::uuid) DESC, created_at DESC LIMIT 50`, [user, focus]) };
 }
 
 export async function addPrivate(user: string, input: z.infer<typeof inboxInput>, mime?: string) {

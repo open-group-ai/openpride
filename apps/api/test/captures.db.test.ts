@@ -542,6 +542,19 @@ test('private inbox checks source changes once per revision and never shares acr
   const alerts = await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='inbox.changed'",[a.id]);
   assert.equal(alerts.rowCount,1);
   assert.deepEqual(alerts.rows[0].payload.fields,['venue','price']);
+  const history='/api/v1/me/notifications?category=events&unread=1';
+  const changes=async (user:typeof a) => (await call('GET',history,user)).json().notifications
+    .filter((n:{kind:string})=>n.kind==='inbox.changed');
+  assert.equal((await changes(a))[0].payload.itemId,saved.id);
+  assert.deepEqual(await changes(b),[]);
+  await pool.query(`INSERT INTO private_inbox(user_id,request_id,digest,kind,facts)
+    SELECT $1,gen_random_uuid(),i::text,'invite','{}' FROM generate_series(1,50) i`,[a.id]);
+  const focus=path+'?focus='+saved.id;
+  assert.equal((await call('GET',path+'?focus=bad',a)).statusCode,400);
+  assert.deepEqual((await call('GET',focus,b)).json().items,[]);
+  assert.equal((await call('GET',focus,a)).json().items[0].id,saved.id);
+  assert.equal((await call('DELETE',actions,a)).statusCode,204);
+  assert.deepEqual(await changes(a),[]);
   const ics = ['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:inbox','SUMMARY:Calendar fixture','DTSTART:20270612T190000Z','END:VEVENT','END:VCALENDAR'].join('\r\n');
   const calendar = await call('POST',path,a,{kind:'ics',value:ics,idempotencyKey:crypto.randomUUID()});
   assert.ok(calendar.json().id,calendar.body);

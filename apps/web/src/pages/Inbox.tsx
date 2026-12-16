@@ -1,6 +1,7 @@
+import { focusedItem } from '../lib/inbox-alert';
 import { receive } from '../lib/inbox-transfer';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { CalendarPlus, FileImage, Inbox, MapPin, Share2, Trash2 } from 'lucide-react';
 import { calendarDates } from '@openpride/shared';
 import { Async, RequireAuth } from '../components/ui';
@@ -35,7 +36,9 @@ export default function PrivateInbox() {
 function Cards() {
   const {t} = useApp();
   const nav = useNavigate();
-  const q = useQuery<{items:Card[];google:boolean}>(path);
+  const {hash} = useLocation();
+  const focus = focusedItem(hash);
+  const q = useQuery<{items:Card[];google:boolean}>(focus ? path+'?focus='+focus : path);
   const {run,pending} = useAction();
   const [input,setInput] = useState('');
   const [key,setKey] = useState(() => crypto.randomUUID());
@@ -52,8 +55,8 @@ function Cards() {
     },()=>setTransfer('failed'));
   },[]);
   useEffect(() => {
-    if (q.data && location.hash === '#season') document.getElementById('season')?.focus();
-  }, [q.data]);
+    if (q.data && (focus || hash === '#season')) document.getElementById(hash.slice(1))?.focus();
+  }, [q.data, focus, hash]);
   const result = new URLSearchParams(location.search).get("calendar");
   const label = (key:string) => t('inbox.'+key);
   useDocumentTitle(t('nav.inbox'));
@@ -93,6 +96,7 @@ function Cards() {
         </label>
       </div>
     </fieldset>
+    {focus && q.data && !q.data.items.some(i=>i.id===focus) && <p role="status">{label('missing')}</p>}
     {q.data && !q.data.items.some(i=>i.source_url===festival) &&
       <aside id="season" tabIndex={-1} className="card p-4 flex gap-3 items-center flex-wrap justify-between">
         <div><strong>Pride 2027</strong> · <a href={festival} rel="noreferrer" target="_blank" className="underline">Torino EuroPride</a></div>
@@ -117,7 +121,7 @@ function Cards() {
         .map(day=>day.replaceAll('-','')).join('/') : d.starts_at && valid(d.starts_at) && calendarDates({starts_at:d.starts_at,ends_at:valid(d.ends_at)?d.ends_at:null}).join('/');
       const share=[title,d.starts_at,d.venue,item.source_url].filter(Boolean).join('\n');
       const place=encodeURIComponent(d.venue||'');
-      return <article id={item.source_url===festival?"season":undefined} tabIndex={-1} className="card p-5 space-y-4 [overflow-wrap:anywhere]" key={item.id}>
+      return <article id={item.id===focus?hash.slice(1):item.source_url===festival?"season":undefined} tabIndex={-1} className="card scroll-mt-24 p-5 space-y-4 [overflow-wrap:anywhere]" key={item.id}>
         <div className="flex justify-between items-center gap-3 flex-wrap text-sm">
           {url ? <a className="underline" href={url.href} target="_blank" rel="noreferrer">{url.hostname}</a> : label(item.kind)}
           <span className="bg-bg2 rounded-full px-3 py-1">{label(status)}</span>
