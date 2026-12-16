@@ -46,9 +46,8 @@ jobs:
           python3 -B deploy/test_release.py
       - name: install (offline-first)
         if: steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1'
-        # Explicit per-runner store: the runner's own persistent, writable .pnpm-store. Never rely on the host-global
-        # pnpm config, which other jobs have pointed at another runner's sandboxed (read-only) temp dir.
-        run: corepack pnpm install --frozen-lockfile --prefer-offline --store-dir "${RUNNER_TEMP%/_work/_temp}/.pnpm-store"
+        # Keep package writes inside the job sandbox. The runner root is read-only.
+        run: corepack pnpm install --frozen-lockfile --prefer-offline --store-dir "$RUNNER_TEMP/.pnpm-store"
       - name: api typecheck + focused tests
         if: steps.changed.outputs.api == '1'
         run: |
