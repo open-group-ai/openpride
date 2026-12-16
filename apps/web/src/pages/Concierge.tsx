@@ -1,3 +1,6 @@
+import { BeforeYouGo } from '../components/BeforeYouGo';
+import { TravelInfo } from '../components/TravelInfo';
+import { MapLinks } from './cities/shared';
 import { PortugalContext } from '../components/PortugalContext';
 import { takeQuestion } from '../lib/conciergeHandoff';
 import { containsUnsafeLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
@@ -135,8 +138,13 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
       {r && r.events.length > 0 && (
         <ul className={r.intent.intent === 'plan' ? 'flex flex-col gap-3' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'} aria-label={t('concierge.matchedEvents')}>
           {r.events.map((e, i) => <li key={e.id}>
-            {r.intent.intent === 'plan' && i > 0 && <p className="hint mb-2">{t('concierge.transfer')}</p>}
+            {r.intent.intent === 'plan' && i > 0 && <p className="hint mb-2">{e.gapMinutes != null ? t('concierge.gap', { n: e.gapMinutes }) : t('concierge.transfer')}</p>}
             <EventCard e={e} compact={r.intent.intent !== 'plan'} />
+            {r.intent.intent === 'plan' && <>
+              {e.directionsAvailable && e.lat != null && e.lng != null && <MapLinks lat={e.lat} lng={e.lng} className="my-2" />}
+              <TravelInfo e={e} />
+              {e.practical && <details><summary className="link cursor-pointer">{t('practical.title')}</summary><BeforeYouGo p={e.practical} /></details>}
+            </>}
           </li>)}
         </ul>
       )}
