@@ -26,3 +26,22 @@ test('failure or arbitrary decisions leave the human review unchanged', async ()
   await reviewPublicPreview(rows, 'steward', async () => ({ flags: [{ index: 0, reason: 'publish' }] }));
   assert.deepEqual(rows, [row('update')]);
 });
+
+test('scheduled review is website-only and unchanged drafts retain their flags without another call', async () => {
+  const { organizerSnapshot, scheduledDrafts } = await import('../src/lib/sourceImport.ts');
+  const rows = [row('create')];
+  const snapshot = organizerSnapshot(rows);
+  let calls = 0;
+  const review = async (items: PlannedRow[], user: string | null) => {
+    calls++;
+    assert.equal(user, null);
+    items[0].warnings?.push('ai_time', 'unrelated');
+  };
+  await scheduledDrafts(rows, snapshot, 'ics', null, review);
+  assert.equal(calls, 0);
+  const drafts = await scheduledDrafts(rows, snapshot, 'jsonld', null, review);
+  assert.deepEqual(drafts[0].warnings, ['age_review', 'ai_time']);
+  assert.equal(organizerSnapshot(rows).fingerprint, snapshot.fingerprint);
+  assert.deepEqual(await scheduledDrafts([row('create')], snapshot, 'jsonld', { ...snapshot, drafts }, review), drafts);
+  assert.equal(calls, 1);
+});
