@@ -1,12 +1,12 @@
 # OpenPride — Autonomous Product Evolution: City Launch, Community Activation and Agentic Experience
 
-STATUS: active
-OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
-UPDATED: 2026-12-16T01:01:09Z
-DONE: Reviewed OSM candidates, Portugal safety links, public counts and web planning merged. Production had no reviewed enabled sources.
-NEXT: Operations to coordinate human source verification and appointment. Keep launch gated until qualifying Lisbon data exists.
-BLOCKER: Relay at 87% exceeds release gate. Dev host still fenced. No verified steward or qualifying inventory.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-autonomous-product-evolution.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379 https://github.com/open-group-ai/openpride/pull/381 https://github.com/open-group-ai/openpride/pull/382 https://github.com/open-group-ai/openpride/pull/383 https://github.com/open-group-ai/openpride/pull/384 https://github.com/open-group-ai/openpride/pull/385 https://github.com/open-group-ai/openpride/pull/386 https://github.com/open-group-ai/openpride/pull/387 https://github.com/open-group-ai/openpride-ios/pull/33 https://github.com/open-group-ai/openpride-android/pull/28 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/111 https://github.com/open-group-ai/prompts/pull/39
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T01:24:29Z
+DONE: City launch and partner regressions passed. Added reviewed OSM intake, dated safety links, real counts, online alternatives and organizer capture. No approved live sources were enabled.
+NEXT: Appoint a verified steward, review source rights and rerun the city counts on genuine published data.
+BLOCKER: Release relay /srv measured 87% against the below-85% gate. Development needs authorized infrastructure and isolated mail. No qualifying inventory.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-autonomous-product-evolution.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379 https://github.com/open-group-ai/openpride/pull/381 https://github.com/open-group-ai/openpride/pull/382 https://github.com/open-group-ai/openpride/pull/383 https://github.com/open-group-ai/openpride/pull/384 https://github.com/open-group-ai/openpride/pull/385 https://github.com/open-group-ai/openpride/pull/386 https://github.com/open-group-ai/openpride/pull/387 https://github.com/open-group-ai/openpride-ios/pull/33 https://github.com/open-group-ai/openpride-android/pull/28 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/111 https://github.com/open-group-ai/prompts/pull/39 https://github.com/open-group-ai/openpride/pull/389 https://github.com/open-group-ai/openpride/pull/390 https://github.com/open-group-ai/openpride/pull/391 https://github.com/open-group-ai/openpride/pull/392 https://github.com/open-group-ai/openpride/pull/393 https://github.com/open-group-ai/openpride/pull/394 https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/pull/396
 
 ## Requirements and retained context
 
