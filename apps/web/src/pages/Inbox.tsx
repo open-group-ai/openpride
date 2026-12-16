@@ -51,6 +51,9 @@ function Cards() {
       setImage(image); setInput(text); setTransfer(null);
     },()=>setTransfer('failed'));
   },[]);
+  useEffect(() => {
+    if (q.data && location.hash === '#season') document.getElementById('season')?.focus();
+  }, [q.data]);
   const label = (key:string) => t('inbox.'+key);
   useDocumentTitle(t('nav.inbox'));
   async function save(file?:File) {
@@ -89,7 +92,7 @@ function Cards() {
       </div>
     </fieldset>
     {q.data && !q.data.items.some(i=>i.source_url===festival) &&
-      <aside className="card p-4 flex gap-3 items-center flex-wrap justify-between">
+      <aside id="season" tabIndex={-1} className="card p-4 flex gap-3 items-center flex-wrap justify-between">
         <div><strong>Pride 2027</strong> · <a href={festival} rel="noreferrer" target="_blank" className="underline">Torino EuroPride</a></div>
         <button className="btn btn-outline" disabled={!!pending} onClick={()=>run('festival', async()=>{
           await post(path,{kind:'link',value:festival,idempotencyKey:crypto.randomUUID()});
@@ -110,7 +113,7 @@ function Cards() {
         .map(day=>day.replaceAll('-','')).join('/') : d.starts_at && valid(d.starts_at) && calendarDates({starts_at:d.starts_at,ends_at:valid(d.ends_at)?d.ends_at:null}).join('/');
       const share=[title,d.starts_at,d.venue,item.source_url].filter(Boolean).join('\n');
       const place=encodeURIComponent(d.venue||'');
-      return <article className="card p-5 space-y-4 [overflow-wrap:anywhere]" key={item.id}>
+      return <article id={item.source_url===festival?"season":undefined} tabIndex={-1} className="card p-5 space-y-4 [overflow-wrap:anywhere]" key={item.id}>
         <div className="flex justify-between items-center gap-3 flex-wrap text-sm">
           {url ? <a className="underline" href={url.href} target="_blank" rel="noreferrer">{url.hostname}</a> : label(item.kind)}
           <span className="bg-bg2 rounded-full px-3 py-1">{label(status)}</span>

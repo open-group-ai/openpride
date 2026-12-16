@@ -739,8 +739,8 @@ export const en: Messages = {
   "home": {
     "landingTitle": "Community, events and Pride Concierge",
     "eyebrow": "A public, safe LGBTQ+ platform with no adult content",
-    "heroTitle": "Find your community — and what to do this week.",
-    "heroBody": "Verified LGBTQ+ events, local groups, news with sources and support resources. With Pride Concierge, which only suggests what really exists and always asks for confirmation before acting.",
+    "heroTitle": "Drop an event, get a plan",
+    "heroBody": "Save a link, invitation or poster privately. Check the details and make your plan, wherever you are.",
     "planWeekend": "Plan my weekend",
     "weekendPrompt": "Plan my weekend in {city}",
     "ctaDiscover": "Discover events",
