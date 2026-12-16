@@ -115,6 +115,10 @@ export const es: Messages = {
     "scrollableTable": "Tabla (desplázate en horizontal para verla entera)"
   },
   "inbox": {
+    "draft": "Borrador",
+    "checked": "Verificado el",
+    "follow": "Seguir en privado",
+    "drop": "Añade un evento que recibiste",
     "title": "Añade un evento y crea un plan",
     "hint": "Pega un enlace público o una invitación",
     "file": "Cartel o calendario (.ics)",

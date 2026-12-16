@@ -522,3 +522,30 @@ test('untrusted source times cannot crash a private plan',async()=>{
   assert.equal(toInstant('2027-07-01T20:00','Bad/Zone'),null);
   assert.equal(toInstant('2027-07-01T20:00:30','Europe/Lisbon'),'2027-07-01T19:00:30.000Z');
 });
+
+test('EuroPride follows deduplicate across clients, isolate members and alert once per date change', {skip}, async()=>{
+  const {refreshPrivate} = await import('../src/lib/privateInbox.ts');
+  const {turin,seasonRange} = await import('../src/lib/season.ts');
+  routes.setCaptureFetcher(fakeFetch);
+  const a = await mkUser(), b = await mkUser();
+  const heading = (day:number) => '<span class="elementor-heading-title elementor-size-default">June 18 - '+day+', 2027</span>';
+  assert.equal(seasonRange(turin,heading(31)),null);
+  assert.equal(seasonRange('https://example.org/',heading(26)),null);
+  pages[turin] = {status:200,body:heading(26)};
+  const path = '/api/v1/me/inbox';
+  const follow = async () => (await call('POST',path,a,{kind:'link',value:turin,idempotencyKey:crypto.randomUUID()})).json().id;
+  const id = await follow();
+  assert.ok(id);
+  assert.equal(await follow(),id);
+  assert.deepEqual((await call('GET',path,b)).json().items,[]);
+  const card = (await call('GET',path,a)).json().items[0];
+  assert.equal(card.facts.ends_at,'2027-06-26');
+  pages[turin].body=heading(27);
+  for(let i=0;i<2;i++) {
+    await pool.query('UPDATE private_inbox SET check_after=now() WHERE id=$1',[id]);
+    await refreshPrivate();
+  }
+  const alerts=await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='inbox.changed'",[a.id]);
+  assert.equal(alerts.rowCount,1);
+  assert.deepEqual(alerts.rows[0].payload.fields,['ends_at']);
+});

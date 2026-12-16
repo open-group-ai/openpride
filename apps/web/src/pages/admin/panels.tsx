@@ -677,7 +677,7 @@ type CaptureHistory = { id: number; actor_kind: string; action: string; meta: Re
 
 /** Failed or stale member captures, redacted (host and a path fingerprint only), with a scoped source retry and the audit trail. */
 export function CapturesPanel() {
-  const links = useQuery<{items:{id:string;public_url:string;submitted_at:string}[]}>('/admin/source-suggestions');
+  const links = useQuery<{seasonDrafts?:{source:string;title:string;first:string;last:string;zone:string;checked:string}[];items:{id:string;public_url:string;submitted_at:string}[]}>('/admin/source-suggestions');
   const { t, locale, toast } = useApp();
   const [filter, setFilter] = useState<'failed' | 'stale'>('failed');
   const [open, setOpen] = useState<string | null>(null);
@@ -692,6 +692,12 @@ export function CapturesPanel() {
   };
   return (
     <>
+      {links.data?.seasonDrafts?.map(d => <section key={d.source} className="card p-4 mb-3">
+        <h3 className="font-bold">Pride 2027 · {t('inbox.draft')}</h3>
+        <a className="underline" href={d.source} target="_blank" rel="noreferrer">{d.title}</a>
+        <p>{d.first} – {d.last} · {d.zone}</p>
+        <small>{t('inbox.checked')} {d.checked}</small>
+      </section>)}
       <Async q={links}>{({items}) => items.length ? <section className="card p-4">
         <h3 className="font-bold">{t('inbox.queue')}</h3>
         {items.map(item => <p key={item.id} className="break-all">

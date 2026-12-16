@@ -1,3 +1,4 @@
+import { turin } from './season.ts';
 import { findPrivateAccess } from '@openpride/shared';
 import { addPlanItem } from '../routes/plans.ts';
 import { toInstant } from '../routes/captures.ts';
@@ -44,7 +45,7 @@ export async function listPrivate(user: string) {
 }
 
 export async function addPrivate(user: string, input: z.infer<typeof inboxInput>, mime?: string) {
-  const { kind, value, idempotencyKey } = input;
+  const {kind,value,idempotencyKey} = input;
   const digest = sha256((mime ?? '') + kind + ':' + value);
   const lookup = () => one<{id:string;digest:string}>('SELECT id,digest FROM private_inbox WHERE user_id=$1 AND request_id=$2',[user,idempotencyKey]);
   let row = await lookup();
@@ -54,10 +55,20 @@ export async function addPrivate(user: string, input: z.infer<typeof inboxInput>
     const watch = !!url && config.features.captureFetch;
     const facts = kind === 'link' ? (watch ? (await readSource(url!, captureFetcher()))?.draft : null) ?? emptyDraft()
       : mime ? await posterFacts(user,mime,value) : extractPrivate(kind, value);
-    await q(`INSERT INTO private_inbox(user_id,request_id,digest,kind,source_url,facts,check_after)
-      VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now()+interval '1 hour' END)
-      ON CONFLICT (user_id,request_id) DO NOTHING`, [user,idempotencyKey,digest,kind,url,facts,watch]);
-    row = await lookup();
+    row = await tx(async c => {
+      if (url === turin) {
+        // Serialize follows per member without holding locks during a network request.
+        await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['follow:'+user+url]);
+        const prior = await one<{id:string;digest:string}>(`SELECT id,digest FROM private_inbox
+          WHERE user_id=$1 AND (request_id=$2 OR source_url=$3)
+          ORDER BY (request_id=$2) DESC LIMIT 1`,[user,idempotencyKey,url],c);
+        if (prior) return prior;
+      }
+      return one<{id:string;digest:string}>(`INSERT INTO private_inbox(user_id,request_id,digest,kind,source_url,facts,check_after)
+        VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now()+interval '1 hour' END)
+        ON CONFLICT (user_id,request_id) DO NOTHING RETURNING id,digest`, [user,idempotencyKey,digest,kind,url,facts,watch],c);
+    });
+    if (!row) row = await lookup();
   }
   if (!row || row.digest !== digest) throw new CaptureError('key_conflict');
   return { id: row.id };
@@ -98,7 +109,8 @@ export async function actOnPrivate(user: string,id: string,action: 'plan'|'sugge
     if (item.plan_id) return { planId:item.plan_id };
     const d = item.facts;
     const title = (d.title || item.source_url && new URL(item.source_url).hostname || '').slice(0,120);
-    const note = [title,d.venue,d.city,item.source_url].filter(Boolean).join('\n').slice(0,1000);
+    const range = item.source_url === turin ? [d.starts_at,d.ends_at,d.timezone].filter(Boolean).join(' · ') : null;
+    const note = [title,d.venue,d.city,range,item.source_url].filter(Boolean).join('\n').slice(0,1000);
     if (!title || d.cancelled || findPrivateAccess(note)) throw new CaptureError('invalid');
     const startsAt = toInstant(d.starts_at,d.timezone);
     const end = toInstant(d.ends_at,d.timezone);
