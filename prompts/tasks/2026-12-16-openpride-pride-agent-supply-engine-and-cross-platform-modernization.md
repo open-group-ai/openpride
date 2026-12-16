@@ -1,8 +1,8 @@
 # OpenPride — Pride agent, real event supply and cross-platform modernization
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-16T03:30:00Z
+STATUS: active
+OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
+UPDATED: 2026-12-16T00:10:15Z
 DONE: Review on 2026-12-16 checked 68 task files (0 pending, 5 active, 44 blocked, 19 completed), QA report PR #370 and live state. Production 05fb01e8bcdf already matches develop code. Dev is stuck on 90bece0b12af because sessions retired dev deploys after mislabelling the shared dev host. Most blocked QA tasks only wait for independent QA, which the rules forbid. All blockers have been verified, and each has a preferred fix, a fallback and a verification step.
 NEXT: Run Milestone 0 first: restore dev deploys to the existing isolated openpride-dev services, re-seed the nine dev and reviewer logins, and release stale leases. Close QA tasks that only waited for QA. Then fix the 2026-12-15 QA findings. Then build the supply engine, the Pride agent planner, sign-in providers and integrations, and the UI pass across all five surfaces. Then ship iOS, Play and the shared Chrome release.
 BLOCKER: None blocks the start; every blocker has an authorized first action. Still external or retry-gated: Play app record creation (B4, Console UI only, may hit a creation limit), Apple acceptance of simulator footage (B3), shared Chrome Web Store review (B5), and APNs/FCM keys (B7). Each one's retry trigger, fallback and verification are in its section below.
