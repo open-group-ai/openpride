@@ -2305,6 +2305,13 @@ export const pt = {
       "checkNow": "Verificar agora",
       "checked": "Integrações verificadas.",
       "syncOpenParty": "Sincronizar OpenParty",
+      "providerTitle": "Configuração de serviços",
+      "providerHint": "A entrega e o consentimento dos organizadores exigem verificações separadas.",
+      "identity": "Início de sessão",
+      "sources": "Importações de organizadores",
+      "outputs": "Envios a membros",
+      "configured": "Configurado",
+      "off": "Desativado",
       "syncResult": "Resultado da sincronização"
     },
     "flags": {

@@ -7,6 +7,10 @@ import { rateLimit, sha256, token, verifyPassword } from '../lib/security.ts';
 import { reservedDemoEmail } from '../lib/demo.ts';
 import { audit } from '../lib/audit.ts';
 
+// Only the development back channel uses the TLS-verifying loopback relay.
+const identityServer = config.env === 'development' && process.env.OPENIDENTITY_DEV_RELAY === '1'
+  ? 'http://127.0.0.1:944' : 'https://openidentity.run';
+
 const providers = {
   instagram: {
     authorize: 'https://www.instagram.com/oauth/authorize',
@@ -20,10 +24,10 @@ const providers = {
   },
   openidentity: {
     issuer: ['https://openidentity.run'],
-    authorize: 'https://openidentity.run/oauth/authorize',
-    exchange: 'https://openidentity.run/oauth/token',
+    authorize: 'https://openidentity.run/oauth/consent',
+    exchange: identityServer + '/oauth/token',
     algorithms: ['EdDSA','ES256'],
-    keys: createRemoteJWKSet(new URL('https://openidentity.run/jwks.json')),
+    keys: createRemoteJWKSet(new URL(identityServer + '/jwks.json')),
   },
   google: {
     algorithms: ['RS256'],
@@ -182,6 +186,7 @@ export function identityRoutes(app:FastifyInstance, meFor:(id:string)=>Promise<u
     }
     if (verifier) {
       params.set('scope','openid');
+      if (provider === 'openidentity') params.set('app_name','OpenPride');
       if (provider === 'google') params.set('prompt','select_account');
       params.set('code_challenge_method','S256');
       params.set('code_challenge',Buffer.from(sha256(verifier),'hex').toString('base64url'));

@@ -2307,6 +2307,13 @@ export const en: Messages = {
       "checkNow": "Check now",
       "checked": "Integrations checked.",
       "syncOpenParty": "Sync OpenParty",
+      "providerTitle": "Provider setup",
+      "providerHint": "Configuration only. Delivery and organizer consent require separate checks.",
+      "identity": "Sign-in",
+      "sources": "Organizer imports",
+      "outputs": "Member deliveries",
+      "configured": "Configured",
+      "off": "Off",
       "syncResult": "Sync result"
     },
     "flags": {

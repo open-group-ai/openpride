@@ -431,7 +431,7 @@ export function NewsPanel() {
 
 /* ------------------------------ Integrations ------------------------------ */
 export function IntegrationsPanel() {
-  type Snapshot = { integrations: Integration[]; metro?: { active: boolean; state?: string; reviewedOn?: string; validFrom?: string; stations: number; version: string; validUntil: string } };
+  type Snapshot = { providers?: Record<'identity' | 'sources' | 'outputs', Record<string, boolean>>; integrations: Integration[]; metro?: { active: boolean; state?: string; reviewedOn?: string; validFrom?: string; stations: number; version: string; validUntil: string } };
   const { t } = useApp();
   const q = useQuery<Snapshot>('/admin/integrations');
   const { pending, run } = useAction();
@@ -454,6 +454,20 @@ export function IntegrationsPanel() {
           <Json v={sync} />
         </div>
       )}
+      {q.data?.providers && <section className="card p-4 mb-4">
+        <h3 className="font-semibold">{t('admin.integrations.providerTitle')}</h3>
+        <p className="hint">{t('admin.integrations.providerHint')}</p>
+        <div className="grid gap-4 mt-3 lg:grid-cols-3">
+          {(['identity', 'sources', 'outputs'] as const).map(group => <div key={group}>
+            <h4 className="font-semibold">{t(`admin.integrations.${group}`)}</h4>
+            <dl>{Object.entries(q.data!.providers![group]).map(([name, enabled]) =>
+              <div key={name} className="flex flex-wrap justify-between gap-x-2 py-1 text-sm">
+                <dt>{name}</dt>
+                <dd>{enabled ? t('admin.integrations.configured') : t('admin.integrations.off')}</dd>
+              </div>)}</dl>
+          </div>)}
+        </div>
+      </section>}
       {q.data?.metro && <section className="card p-4 mb-4">
         <h3 className="font-semibold">Metropolitano de Lisboa · GTFS {q.data.metro.version}</h3>
         <p className="hint">{t('metro.snapshot', { count: q.data.metro.stations, date: q.data.metro.validUntil })}</p>
