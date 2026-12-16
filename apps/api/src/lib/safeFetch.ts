@@ -28,7 +28,7 @@ export function isPublicAddress(addr: string): boolean {
 }
 
 /** DNS lookup that refuses non-public addresses at connect time (also defeats DNS rebinding). */
-function guardedLookup(hostname: string, options: any, cb: any) {
+export function guardedLookup(hostname: string, options: any, cb: any) {
   dnsLookup(hostname, { ...options, all: true }, (err, addrs: any) => {
     if (err) return cb(err);
     const list = (Array.isArray(addrs) ? addrs : [{ address: addrs, family: options?.family ?? 4 }]) as { address: string; family: number }[];

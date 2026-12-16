@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHmac, createHash, randomBytes } from 'node:crypto';
 // OP-EVO-2026-12-06-02 B1: plan continuity (change detection, opt-in alerts, alternatives, owner-checked replacement).
 const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
 process.env.OPENPRIDE_ENV ??= 'test';
@@ -89,9 +89,41 @@ test('plan continuity: change → one opt-in notice → inspect → replace with
 
   // Exactly one notice per subscriber, deduplicated across runs and further revisions until acknowledged.
   const countNotices = async (uid: string) => (await pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'plan.event_changed'`, [uid])).rows[0].n;
+  const { deliverPlanHook } = await import('../src/lib/planHooks.ts');
+  const endpoint = 'https://receiver.example/hooks';
+  process.env.PLAN_HOOK_SECRET = randomBytes(32).toString('hex');
+  process.env.PLAN_HOOK_URL = endpoint;
+  const token = (await call('POST', '/api/v1/me/agent-tokens', owner, {label:'Plan hooks', consent:true})).json().agentToken;
+  const hook = '/api/v1/me/agent-tokens/' + token.id + '/plan-hook';
+  const optIn = { consent:true, endpoint };
+  assert.equal((await call('PUT', hook, owner, { ...optIn, endpoint:'https://other.example/' })).statusCode,400);
+  assert.equal((await call('PUT', hook, friend, optIn)).statusCode,404);
+  const { subscription } = (await call('PUT', hook, owner, optIn)).json();
+  assert.ok(subscription);
+  assert.equal((await call('PUT', hook, owner, optIn)).json().subscription,subscription);
   await lib.runPlanChangeAlerts();
   await pool.query(`UPDATE events SET venue_name = 'Newer venue' WHERE id = $1`, [ev.id]);
   await lib.runPlanChangeAlerts();
+  const queued = await pool.query(`DELETE FROM outbox WHERE topic='plan.changed' AND payload->>'subscription'=$1 RETURNING payload`,[subscription]);
+  assert.equal(queued.rowCount,1);
+  let sends = 0;
+  const send = async (url:URL, body:string, sig:string) => {
+    sends++;
+    assert.equal(url.href,endpoint);
+    assert.equal(sig,createHmac('sha256',process.env.PLAN_HOOK_SECRET!).update(body).digest('hex'));
+    assert.deepEqual(Object.keys(JSON.parse(body)).sort(),['delivery','subscription','timestamp','type']);
+  };
+  const fire = () => deliverPlanHook(pool,queued.rows[0].payload,send);
+  await fire();
+  assert.equal(sends,1);
+  process.env.PLAN_HOOK_URL = 'https://new.example/';
+  await fire();
+  process.env.PLAN_HOOK_URL = endpoint;
+  assert.equal((await call('PUT',hook,owner,{consent:false})).statusCode,200);
+  await fire();
+  assert.equal(sends,1);
+  delete process.env.PLAN_HOOK_URL;
+  delete process.env.PLAN_HOOK_SECRET;
   assert.equal(await countNotices(owner.id), 1);
   assert.equal(await countNotices(friend.id), 1);
   assert.equal(await countNotices(other.id), 0);
