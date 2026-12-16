@@ -21,3 +21,14 @@ Once a development host is authorized, verify role/database separation, no produ
 The only permitted schema change from 96368427a55e is 0044_phone.sql. The helper checks the previous migration files and pins the new digest. It takes a private custom pg_dump and checks its table of contents before the transaction. The constraint change briefly locks linked_identities for validation. Activation serializes releases and applies the migration with its ledger entry under the migration advisory lock and a five-second lock timeout. A failure aborts both. No data is rewritten. Keep the wider constraint on application rollback and disable both flags. The prior release ignores unknown providers for sign-in. For disaster recovery stop writes, restore the retained dump into an isolated replacement database and verify the ledger, identities and subsequent writes before switching.
 
 Leave both channels off until the provider and sender have been verified with consenting test numbers. Store values in 1Password. Set PHONE_HMAC_KEY to a stable random secret of at least 32 bytes and PHONE_COUNTRY_CODES to allowed calling codes separated by commas without plus signs. Changing the key requires relinking existing numbers. SMS needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM and SMS_VERIFIED=true. WhatsApp needs WHATSAPP_TOKEN, WHATSAPP_PHONE_ID, WHATSAPP_GRAPH_VERSION, WHATSAPP_AUTH_TEMPLATE, WHATSAPP_LANGUAGE and WHATSAPP_VERIFIED=true with an approved copy-code authentication template. Set provider spending limits before enabling. Confirm a real password account in Privacy to link a number. Either channel authenticates the same linked number. No signup or automatic account merge occurs.
+
+### Facebook and Instagram linked sign-in
+
+Register separate HTTPS callbacks at `/api/v1/auth/identity/meta/callback` and
+`/api/v1/auth/identity/instagram/callback` on each configured origin. Supply
+`OAUTH_META_CLIENT_ID` and `OAUTH_META_CLIENT_SECRET` for Facebook or
+`OAUTH_INSTAGRAM_CLIENT_ID` and `OAUTH_INSTAGRAM_CLIENT_SECRET` for Instagram
+professional accounts. Keep the corresponding `_VERIFIED` flag (for example
+`OAUTH_META_VERIFIED`) off until provider review and a controlled link,
+sign-in and unlink succeed. Only the app-scoped subject hash is stored.
+Changing the app ID requires relinking. Keep password access available.

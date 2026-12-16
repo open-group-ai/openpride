@@ -32,21 +32,33 @@ test('explicit provider links require session, password, browser binding and a f
   const first = await account(), second = await account();
   const {privateKey,publicKey} = generateKeyPairSync('rsa',{modulusLength:2048});
   const methods = async ()=>(await app.inject('/api/v1/auth/methods')).json();
+  let socialId:unknown;
   let jwt = '', challenge = '';
   t.mock.method(globalThis,'fetch',async (url:URL|string, opts:RequestInit)=>{
     if (String(url).endsWith('/certs') || String(url).endsWith('/keys'))
       return Response.json({keys:[{...publicKey.export({format:'jwk'}),kid:'one'}]});
+    if (/instagram|facebook/.test(String(url))) {
+      if (String(url).includes('/me?')) {
+        assert.equal(new Headers(opts.headers).get('Authorization'),'Bearer temporary');
+        return Response.json({[String(url).includes('instagram')?'user_id':'id']:socialId});
+      }
+      assert.equal(opts.body instanceof FormData,String(url).includes('instagram'));
+      const data = {access_token:'temporary'};
+      return Response.json(opts.body instanceof FormData ? {data:[data]} : data);
+    }
     const body = opts.body as URLSearchParams;
     if (challenge) assert.equal(Buffer.from(sha256(body.get('code_verifier')!),'hex').toString('base64url'),challenge);
     return Response.json({id_token:jwt});
   });
-  for (const provider of ['google','apple']) {
-    const prefix = 'OIDC_'+provider.toUpperCase();
+  for (const provider of ['google','apple','meta','instagram']) {
+    await pool.query("DELETE FROM rate_limits WHERE bucket='identity:127.0.0.1'");
+    const social = provider==='meta' || provider==='instagram';
+    const prefix = (social?'OAUTH_':'OIDC_')+provider.toUpperCase();
     const id = token(), subject = token();
     const issuer = provider==='google' ? 'https://accounts.google.com' : 'https://appleid.apple.com';
     process.env[prefix+'_CLIENT_ID'] = id;
     process.env[prefix+'_VERIFIED'] = 'false';
-    process.env[prefix+'_CLIENT_SECRET'] = provider==='google' ? token() : await new SignJWT({})
+    process.env[prefix+'_CLIENT_SECRET'] = social || provider==='google' ? token() : await new SignJWT({})
       .setProtectedHeader({alg:'RS256'}).setAudience(issuer).setSubject(id).setExpirationTime('1h').sign(privateKey);
     assert.equal((await methods())[provider],false);
     process.env[prefix+'_VERIFIED'] = 'true';
@@ -61,6 +73,10 @@ test('explicit provider links require session, password, browser binding and a f
       const params = new URL(r.json().url).searchParams;
       challenge = params.get('code_challenge') ?? '';
       assert.equal(!!challenge,provider==='google');
+      if (social) {
+        assert.equal(params.get('scope'),provider==='meta'?'public_profile':'instagram_business_basic');
+        socialId = bad==='nonce' ? 123 : bad==='aud' ? 'other' : '99999999999999999';
+      }
       jwt = await new SignJWT({nonce:bad==='nonce' ? token() : params.get('nonce')})
         .setProtectedHeader({alg:'RS256',kid:'one'}).setIssuedAt().setExpirationTime('5m').setSubject(subject)
         .setIssuer(issuer).setAudience(bad==='aud' ? token() : id).sign(privateKey);
@@ -82,17 +98,19 @@ test('explicit provider links require session, password, browser binding and a f
     assert.equal((await login()).headers.location,loginFailed);
     const options = ()=>app.inject({method:'POST',url:url+'/native/options',payload:{}});
     assert.equal((await options()).statusCode,404);
-    const nativeId = token();
-    process.env[provider==='apple' ? 'OIDC_APPLE_BUNDLE_ID' : 'OIDC_GOOGLE_ANDROID_CLIENT_ID'] = nativeId;
-    process.env[prefix+'_NATIVE_VERIFIED'] = 'true';
-    const native = (await options()).json();
-    assert.equal(native.clientId,provider==='apple' ? nativeId : id);
-    const idToken = await new SignJWT({nonce:native.nonce,azp:nativeId})
-      .setProtectedHeader({alg:'RS256',kid:'one'}).setIssuedAt().setExpirationTime('5m').setSubject(subject)
-      .setIssuer(issuer).setAudience(native.clientId).sign(privateKey);
-    const finish = ()=>app.inject({method:'POST',url:url+'/native',payload:{ticket:native.ticket,idToken}});
-    assert.equal((await finish()).json().user.id,users[0]);
-    assert.equal((await finish()).statusCode,401);
+    if (!social) {
+      const nativeId = token();
+      process.env[provider==='apple' ? 'OIDC_APPLE_BUNDLE_ID' : 'OIDC_GOOGLE_ANDROID_CLIENT_ID'] = nativeId;
+      process.env[prefix+'_NATIVE_VERIFIED'] = 'true';
+      const native = (await options()).json();
+      assert.equal(native.clientId,provider==='apple' ? nativeId : id);
+      const idToken = await new SignJWT({nonce:native.nonce,azp:nativeId})
+        .setProtectedHeader({alg:'RS256',kid:'one'}).setIssuedAt().setExpirationTime('5m').setSubject(subject)
+        .setIssuer(issuer).setAudience(native.clientId).sign(privateKey);
+      const finish = ()=>app.inject({method:'POST',url:url+'/native',payload:{ticket:native.ticket,idToken}});
+      assert.equal((await finish()).json().user.id,users[0]);
+      assert.equal((await finish()).statusCode,401);
+    }
     const removed = await app.inject({method:'DELETE',url:'/api/v1/me/identities/'+provider,
       headers:{cookie:first,'x-csrf-token':csrf,origin}});
     assert.equal(removed.statusCode,200);

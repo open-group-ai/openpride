@@ -45,7 +45,7 @@ export function authRoutes(app: FastifyInstance) {
     // QA-20261209-OP-WEB-008: outside production testers can enter as the labelled demo member (no admin or moderator roles).
     demo: !!(await publicDemoMember()),
     googleAndroid: !!native("google"), appleIOS: !!native("apple"),
-    google: !!configured('google'), apple: !!configured('apple'), passkeys: passkeysEnabled, sms: phoneEnabled('sms'), instagram: false, meta: false, whatsapp: phoneEnabled('whatsapp'),
+    google: !!configured('google'), apple: !!configured('apple'), passkeys: passkeysEnabled, sms: phoneEnabled('sms'), instagram: !!configured('instagram'), meta: !!configured('meta'), whatsapp: phoneEnabled('whatsapp'),
     note: 'Google, Apple and WhatsApp sign-in are enabled only after their official provider configuration is verified.',
   }));
 

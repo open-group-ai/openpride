@@ -8,6 +8,16 @@ import { reservedDemoEmail } from '../lib/demo.ts';
 import { audit } from '../lib/audit.ts';
 
 const providers = {
+  instagram: {
+    authorize: 'https://www.instagram.com/oauth/authorize',
+    exchange: 'https://api.instagram.com/oauth/access_token',
+    scope: 'instagram_business_basic',
+  },
+  meta: {
+    authorize: 'https://www.facebook.com/v27.0/dialog/oauth',
+    exchange: 'https://graph.facebook.com/v27.0/oauth/access_token',
+    scope: 'public_profile',
+  },
   google: {
     issuer: ['https://accounts.google.com','accounts.google.com'],
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -27,8 +37,8 @@ const cookie = '__Host-op_identity';
 const options = {path:'/', secure:true, httpOnly:true, sameSite:'lax' as const};
 
 export function configured(name:string) {
-  if (!config.cookieSecure || !origin.startsWith('https://') || (name !== 'google' && name !== 'apple')) return;
-  const prefix = 'OIDC_'+name.toUpperCase();
+  if (!config.cookieSecure || !origin.startsWith('https://') || (name !== 'google' && name !== 'apple' && name !== 'meta' && name !== 'instagram')) return;
+  const prefix = (name === 'instagram' || name === 'meta' ? 'OAUTH_' : 'OIDC_')+name.toUpperCase();
   const id = process.env[prefix+'_CLIENT_ID']?.trim();
   const secret = process.env[prefix+'_CLIENT_SECRET']?.trim();
   if (!id || !secret || process.env[prefix+'_VERIFIED'] !== 'true') return;
@@ -46,6 +56,26 @@ async function exchange(p:NonNullable<ReturnType<typeof configured>>, code:strin
   const body = new URLSearchParams({client_id:p.id,client_secret:p.secret,code,
     redirect_uri:p.redirect,grant_type:'authorization_code'});
   if (verifier) body.set('code_verifier',verifier);
+  if ('scope' in p) {
+    const instagram = p.scope === 'instagram_business_basic';
+    const form = new FormData();
+    body.forEach((value,key)=>form.set(key,value));
+    const options = {redirect:'error' as const,signal:AbortSignal.timeout(8000)};
+    const result = await fetch(p.exchange,{...options,method:'POST',body:instagram ? form : body});
+    if (!result.ok) return;
+    const response = await result.json() as {access_token?:string,data?:{access_token:string}[]};
+    const access = instagram ? response.data?.[0]?.access_token ?? response.access_token : response.access_token;
+    if (typeof access !== 'string' || !access) return;
+    // Fetch the provider's canonical string ID to avoid rounding large numeric IDs.
+    const endpoint = instagram ? 'https://graph.instagram.com/v27.0/me?fields=user_id'
+      : 'https://graph.facebook.com/v27.0/me?fields=id';
+    const me = await fetch(endpoint,{...options,headers:{Authorization:'Bearer '+access}});
+    if (!me.ok) return;
+    const profile = await me.json() as Record<string,unknown>;
+    const subject = profile[instagram ? 'user_id' : 'id'];
+    if (typeof subject !== 'string' || !/^[1-9][0-9]{0,31}$/.test(subject)) return;
+    return sha256(p.id+':'+subject);
+  }
   const r = await fetch(p.exchange,{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(6000)});
   if (!r.ok) return;
   const {id_token} = await r.json() as {id_token:string};
@@ -53,6 +83,7 @@ async function exchange(p:NonNullable<ReturnType<typeof configured>>, code:strin
 }
 
 async function verifyIdentity(p:NonNullable<ReturnType<typeof configured>>, id_token:string, nonce:string, presenter=p.id) {
+  if (!('keys' in p)) return;
   const {payload} = await jwtVerify(id_token,p.keys,{algorithms:['RS256'],issuer:p.issuer,audience:p.id,
     requiredClaims:['exp','iat','sub','nonce'],maxTokenAge:300});
   if (payload.nonce !== nonce || !payload.sub || payload.sub.length > 255 || payload.aud !== p.id ||
@@ -67,6 +98,7 @@ function linkedUser(provider:string, subject:string) {
 }
 
 export function native(provider:string) {
+  if (provider !== 'google' && provider !== 'apple') return;
   const p = configured(provider);
   if (!p) return;
   const client = process.env[provider === 'apple' ? 'OIDC_APPLE_BUNDLE_ID' : 'OIDC_GOOGLE_ANDROID_CLIENT_ID']?.trim();
@@ -135,6 +167,10 @@ export function identityRoutes(app:FastifyInstance, meFor:(id:string)=>Promise<u
       [sha256(binding+':'+state),provider,u?.session_id ?? null,nonce,verifier]);
     reply.setCookie(cookie,binding,{...options,maxAge:300});
     const params = new URLSearchParams({client_id:p.id,redirect_uri:p.redirect,response_type:'code',state,nonce});
+    if ('scope' in p) {
+      params.delete('nonce');
+      params.set('scope',p.scope);
+    }
     if (verifier) {
       params.set('scope','openid');
       params.set('prompt','select_account');
