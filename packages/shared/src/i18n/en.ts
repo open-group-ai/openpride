@@ -115,6 +115,8 @@ export const en: Messages = {
     "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "inbox": {
+    "status": "Status",
+    "missing": "This card is no longer available.",
     "googleConfirm": "Send the title, time and venue to your primary Google Calendar as a private event? If there is no end time, allow two hours.",
     "googlesaved": "Added to Google Calendar.",
     "googleduplicate": "Already exported. Check Google Calendar for changes.",

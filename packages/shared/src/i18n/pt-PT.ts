@@ -113,6 +113,8 @@ export const pt = {
     "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "inbox": {
+    "status": "Estado",
+    "missing": "Este cartão já não está disponível.",
     "googleConfirm": "Enviar o título, a data e o local para o teu calendário principal da Google como evento privado? Sem hora de fim, ficam reservadas duas horas.",
     "googlesaved": "Adicionado ao Calendário Google.",
     "googleduplicate": "Já exportado. Consulta as alterações no Calendário Google.",
