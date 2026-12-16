@@ -1292,10 +1292,12 @@ export const en: Messages = {
       "budget": "Up to €{n} per person",
       "upTo": "Up to €{n}"
     },
+    "transfer": "At least 30 min between stops. Check the route before leaving.",
     "stepsTitle": "What I did",
     "steps": {
       "understood_request": "Understood the request",
       "understood_request_basic": "Understood the request (basic mode)",
+      "scheduled_stops": "Checked times and any admission limit",
       "searched_events": "Searched events",
       "searched_resources": "Searched support resources",
       "searched_news": "Searched news",

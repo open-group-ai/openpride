@@ -105,7 +105,7 @@ REST errors are JSON \`{ "error": "<code>" }\` with a matching HTTP status.
 }
 
 const seriesHelp = 'Use plans.series_search and plans.series_check with member:read only. Never put needs, private plans or calendar text into prompts. Ask the member to review the exact date, time zone and plan in the app. Saving adds one plan item without booking or sending an RSVP. The following endpoints require the signed-in app session and CSRF protection for writes. MCP tokens cannot write.';
-const memberHelp = 'Anonymous public:read needs no account. For member:read, create a token in Privacy and send Authorization: Bearer opat_… to /mcp only. Invalid, expired or revoked tokens return HTTP 401 (-32001 invalid_token). No OAuth or write access.';
+const memberHelp = 'Anonymous public:read needs no account. For member:read, create a token in Privacy and send Authorization: Bearer opat_… to /mcp only. Invalid, expired or revoked tokens return HTTP 401 (-32001 invalid_token). OAuth with PKCE also supports member:read, including plan_outing. No write access.';
 
 function llmsTxt(full: boolean) {
   const tools = memberMcpTools();

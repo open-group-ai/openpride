@@ -19,6 +19,15 @@ test('Concierge binds each turn to the reviewed events and replays one durable, 
       [createHash('sha256').update(raw).digest('hex'), user.id, tag]);
     const event = await one(`INSERT INTO events(slug,title,category,starts_at,timezone,city,country,status,visibility,last_verified_at)
       VALUES ($1,'Walk','community',date_trunc('day',now())+interval '2 days 12 hours','UTC',$2,'PT','published','public',now()) RETURNING id,starts_at`, [tag, city]);
+    const { memberMcpTools, publicMcpTools } = await import('../src/routes/agents.ts');
+    assert.ok(!publicMcpTools().some(t => t.name === 'plan_outing'));
+    const tool = memberMcpTools().find(t => t.name === 'plan_outing')!;
+    const input = tool.input.parse({ city, from: new Date().toISOString(), to: new Date(Date.now() + 4 * 86400000).toISOString() });
+    const draft = async () => tool.output.parse(await tool.run({ userId: user.id } as any, input));
+    assert.equal((await draft()).stops[0].id, event.id);
+    await pool.query('UPDATE events SET is_demo=true WHERE id=$1', [event.id]);
+    assert.deepEqual((await draft()).stops, []);
+    await pool.query('UPDATE events SET is_demo=false WHERE id=$1', [event.id]);
     const post = (path: string, payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/v1/concierge' + path, headers, payload });
     const propose = async (runId?: string) => {
       const r = await post('', { message: `plan in ${city} ${event.starts_at.toISOString().slice(0,10)}`, locale: 'en', runId });

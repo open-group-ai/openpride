@@ -121,7 +121,7 @@ export function conciergeRoutes(app: FastifyInstance) {
       const ids = referencedEvents(actions);
       const sources = await q(`SELECT id, revision FROM events WHERE id = ANY($1::uuid[]) AND status = 'published'
         AND visibility = 'public' AND stale_hidden_at IS NULL AND coalesce(ends_at,starts_at) >= now()
-        AND (NOT $2 OR NOT is_demo) ORDER BY id FOR UPDATE`, [ids, isProd], c);
+        AND (NOT $2 OR NOT is_demo) ORDER BY id FOR UPDATE`, [ids, isProd || actions.some(a => a.type === 'create_plan')], c);
       if (!run.fresh || sources.length !== ids.length || sources.some(e => run.output?.revisions?.[e.id] !== e.revision)) {
         await c.query("UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE id = $1", [runId]);
         return { error: 'proposal_changed' };

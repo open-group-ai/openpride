@@ -131,8 +131,11 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
       )}
       {active && watch && <WatchSearch sp={watch} />}
       {r && r.events.length > 0 && (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedEvents')}>
-          {r.events.map((e) => <li key={e.id}><EventCard e={e} compact /></li>)}
+        <ul className={r.intent.intent === 'plan' ? 'flex flex-col gap-3' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'} aria-label={t('concierge.matchedEvents')}>
+          {r.events.map((e, i) => <li key={e.id}>
+            {r.intent.intent === 'plan' && i > 0 && <p className="hint mb-2">{t('concierge.transfer')}</p>}
+            <EventCard e={e} compact={r.intent.intent !== 'plan'} />
+          </li>)}
         </ul>
       )}
       {r && r.resources.length > 0 && (
@@ -176,7 +179,7 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
         </div>
       )}
       {r && r.steps.length > 0 && (
-        <details className="text-[13px] text-sub">
+        <details open={r.intent.intent === 'plan'} className="text-[13px] text-sub">
           <summary className="cursor-pointer min-h-[32px] inline-flex items-center">{t('concierge.stepsTitle')}</summary>
           <ul className="mt-1 flex flex-col gap-0.5">
             {r.steps.map((s, i) => <li key={i}>{s.ok ? '✓' : '✗'} {t(`concierge.steps.${s.label}`)}</li>)}

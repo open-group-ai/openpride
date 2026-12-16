@@ -1,3 +1,4 @@
+import { bufferMinutes, itinerary } from './outing.ts';
 import { seriesSearchSchema, workflowInputSchemas } from '@openpride/shared';
 import { seriesChoices } from '../lib/seriesChoices.ts';
 import { z } from 'zod';
@@ -101,6 +102,28 @@ const searchCityEvents = defineTool({
         provenance: provenanceOf('event', prov.find((p) => p.id === e.id) ?? e),
       })),
     };
+  },
+});
+
+const planOuting = defineTool({
+  name: 'plan_outing', description: 'Draft up to four public stops. Budget covers admission per person in EUR. The buffer is not a travel estimate. Nothing is saved.',
+  provider: 'openpride', scope: 'member:read', capability: null, write: false, requiresConfirmation: false, timeoutMs: 5000, maxAttempts: 2,
+  input: z.object({
+    city: z.string().trim().min(1).max(80), from: z.string().datetime({ offset: true }), to: z.string().datetime({ offset: true }),
+    budgetMax: z.number().min(0).max(100000).optional(), accessibleOnly: z.boolean().optional(), category: z.enum(EVENT_CATEGORIES).optional(),
+  }).refine(i => Date.parse(i.from) < Date.parse(i.to) && Date.parse(i.to) - Date.parse(i.from) <= 31 * 86400000),
+  output: z.object({ bufferMinutes: z.number(), stops: z.array(z.object({
+    id: uuid, title: z.string(), starts_at: z.any(), ends_at: z.any(), timezone: z.string(), venue_name: z.string().nullable(),
+    accessibility: z.array(z.string()), admissionMax: z.number().nullable(), currency: z.string().nullable(), url: z.string(), source: z.string().nullable(),
+  })) }),
+  run: async (_ctx, i) => {
+    const rows = await searchEvents({ city: i.city, from: i.from, to: i.to, accessible: i.accessibleOnly, category: i.category,
+      publishedOnly: true, realOnly: true, limit: 30 });
+    return { bufferMinutes, stops: itinerary<any>(rows, i.budgetMax).map(e => ({
+      id: e.id, title: e.title, starts_at: e.starts_at, ends_at: e.ends_at, timezone: e.timezone, venue_name: e.venue_name,
+      accessibility: e.accessibility ?? [], admissionMax: e.is_free ? 0 : e.cost_max ?? null, currency: e.currency,
+      url: `${config.publicUrl}/events/${e.slug}`, source: e.source_url ?? null,
+    })) };
   },
 });
 
@@ -471,7 +494,7 @@ export class ToolError extends Error {
   constructor(code: string, retryable = true) { super(code); this.code = code; this.retryable = retryable; }
 }
 
-export const TOOLS = [resolveCity, searchCityEvents, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability, inspectCapture, decisionSummary, searchSeriesDates, checkSeriesDate, saveSeriesDate,
+export const TOOLS = [resolveCity, searchCityEvents, planOuting, searchCityPlaces, cityOverview, findResources, findDuplicates, extractDraft, campaignCapability, inspectCapture, decisionSummary, searchSeriesDates, checkSeriesDate, saveSeriesDate,
   createPrivatePlan, createInvite, saveEventDraft, saveLinkToPlan, decisionConfirm, publishCampaign] as const;
 export const TOOL_REGISTRY: Record<string, ToolDef<any, any>> = Object.fromEntries(TOOLS.map((t) => [t.name, t as ToolDef<any, any>]));
 export const getTool = (name: string) => TOOL_REGISTRY[name] ?? null;

@@ -4,6 +4,7 @@ import { q } from '../db.ts';
 import { attendWhere, deriveFormat, OPTION_COLS, optionsFor } from './attendance.ts';
 
 export type EventFilters = {
+  realOnly?: boolean;
   q?: string; city?: string; category?: string; from?: string; to?: string; free?: boolean; maxCost?: number;
   accessible?: boolean; alcoholFree?: boolean; family?: boolean; age?: string; language?: string;
   /** Wall-clock start window in each event's own time zone (HH:MM). A window past midnight (22:00–02:00) wraps. */
@@ -38,7 +39,7 @@ export const PUBLIC_EVENT_COLS = `e.id, e.revision, e.slug, e.title, e.summary, 
 /** Same WHERE clause powers list and map views so results stay consistent. */
 export function eventWhere(f: EventFilters, params: unknown[]) {
   const w = [`e.stale_hidden_at IS NULL`, `e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
-  if (isProd) w.push('e.is_demo = false');
+  if (isProd || f.realOnly) w.push('e.is_demo = false');
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
   if (f.dateSelection) {
     w.push("coalesce(e.ends_at, e.starts_at) >= now()");
