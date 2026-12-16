@@ -1,3 +1,4 @@
+import { draftFromJsonLd, jsonLdEvents } from './capture.ts';
 import { config } from '../config.ts';
 import { type FeedFetcher, fetchPublicCalendar, liveRights } from './publicCalendar.ts';
 import { createHash } from 'node:crypto';
@@ -713,7 +714,7 @@ const REFRESH_DUE = `NOT coalesce(s.last_refresh ?| array['paused','dead'],false
  */
 export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit = 10) {
   if (config.pauseImports) return { refreshed: 0, sources: [] };
-  const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.last_refresh, s.calendar_etag, s.updated_at::text AS version, c.timezone AS city_tz,
+  const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.last_refresh, s.calendar_etag, s.updated_at::text AS version, c.timezone AS city_tz, c.name AS city_name,
       latest.input_kind
     FROM graph_sources s JOIN cities c ON c.id = s.city_id
     CROSS JOIN LATERAL (
@@ -721,7 +722,7 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
       ORDER BY b.committed_at DESC LIMIT 1
     ) latest
     WHERE s.enabled AND NOT s.is_demo AND s.terms_reviewed_at IS NOT NULL AND s.refresh_policy <> 'manual' AND ${REFRESH_DUE} AND ${liveRights}
-      AND (latest.input_kind IN ('csv','agendalx') OR (NOT $2::boolean AND latest.input_kind='ics'))
+      AND (latest.input_kind IN ('csv','agendalx','jsonld') OR (NOT $2::boolean AND latest.input_kind='ics'))
     ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit, config.pauseExpansion]);
   const out: Record<string, unknown>[] = [];
   for (const src of due) {
@@ -745,7 +746,7 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
     let agx: Awaited<ReturnType<typeof fetchAgendaLx>> | null = null;
     const res = src.input_kind === 'agendalx' ? null
       : src.input_kind === 'ics' ? await fetchPublicCalendar(src.canonical_url, fetcher, src.calendar_etag)
-      : await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
+      : await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: src.input_kind === 'jsonld' ? 'text/html' : 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
     if (src.input_kind === 'agendalx') agx = await fetchAgendaLx(src.canonical_url, fetcher)
       .catch(() => ({ ok: false as const, error: 'invalid_feed', pages: 0, items: [] }));
     // Force a complete check on the next cycle. A 304 never renews individual records.
@@ -762,7 +763,9 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
     }
     let planned: PlannedRow[];
     try {
-      const rows = holdRows(agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics'
+      const rows = holdRows(src.input_kind === 'jsonld'
+        ? parseWebsite(res!.body, src.canonical_url, src.city_name, src.city_tz, 'community')
+        : agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics'
         ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows);
       planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
     } catch { await fail('fetch_failed'); continue; }
@@ -800,4 +803,38 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
   }
   if (out.some((r) => (r.confirmed as number) > 0)) await staleSweep();
   return { refreshed: out.length, sources: out };
+}
+
+// Reviewed websites supply public occurrence metadata only. Never persist the raw graph or join URLs.
+export function parseWebsite(html: string, page: string, city: string, timezone: string, category: string): Row[] {
+  const rows: Row[] = [];
+  const seen = new Map<string, Row>();
+  const instant = (s: string | null) => {
+    if (!s || !/T.*(Z|[+-]\d\d:?\d\d)$/.test(s) || !Number.isFinite(Date.parse(s))) return null;
+    const day = s.slice(0, 10);
+    return new Date(day).toISOString().startsWith(day) ? new Date(s).toISOString() : null;
+  };
+  for (const ev of jsonLdEvents(html)) {
+    if (rows.length >= 500) break;
+    const { draft: d } = draftFromJsonLd(ev);
+    const issues: string[] = [];
+    if (d.city && d.city.localeCompare(city, undefined, { sensitivity: 'base' })) issues.push('city_mismatch');
+    if (d.attendance === 'online' || d.attendance === 'hybrid') issues.push('attendance_review');
+    const endsAt = instant(d.ends_at);
+    if (ev.endDate != null && !endsAt) issues.push('invalid_end');
+    let url = page;
+    if (typeof ev.url === 'string' && ev.url.trim()) {
+      try { url = new URL(ev.url, page).href; } catch { issues.push('url'); }
+    }
+    const key = typeof ev['@id'] === 'string' && ev['@id'].trim() || (url !== page ? url : null);
+    const sourceRecordId = 'jsonld:' + (key ? hashId(key) : hashId(d.title ?? '', d.starts_at ?? ''));
+    const prior = seen.get(sourceRecordId);
+    if (prior) { prior.issues = ['ambiguous_identifier']; continue; }
+    const row = holdPrivateAccess({ sourceRecordId, title: d.title ?? '', startsAt: instant(d.starts_at) ?? '',
+      endsAt, timezone, venue: d.venue, url, description: '', category, isFree: null, costMin: null,
+      priceStatus: 'unknown', cancelled: d.cancelled, issues });
+    seen.set(sourceRecordId, row);
+    rows.push(row);
+  }
+  return rows;
 }

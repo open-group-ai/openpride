@@ -9,7 +9,7 @@ import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
-import { applyAllowedFields, holdRows, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
+import { applyAllowedFields, holdRows, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseWebsite, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
 import { config } from '../config.ts';
 import { EventbriteError, fetchEventbriteOrg, parseEventbrite } from '../lib/eventbrite.ts';
@@ -258,7 +258,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   /* Source imports: preview → human commit → rollback */
   const importSchema = z.object({
-    inputKind: z.enum(['ics', 'csv', 'agendalx', 'eventbrite', 'google_calendar']),
+    inputKind: z.enum(['jsonld', 'ics', 'csv', 'agendalx', 'eventbrite', 'google_calendar']),
     /** google_calendar: ignore the stored cursor and read the whole window again. */
     fullResync: z.boolean().optional(),
     text: z.string().max(900_000).optional(),
@@ -270,9 +270,11 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const a = requireHumanAdmin(req, reply); if (!a) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = importSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const src = await one<any>(`SELECT s.*, ${liveRights} AS live_rights, c.timezone AS city_tz FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id WHERE s.id = $1`, [id]);
+    const src = await one<any>(`SELECT s.*, ${liveRights} AS live_rights, c.name AS city_name, c.timezone AS city_tz FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id WHERE s.id = $1`, [id]);
     if (!src) return reply.code(404).send({ error: 'not_found' });
     if (!src.city_id) return reply.code(422).send({ error: 'city_required' });
+    if (p.data.inputKind === 'jsonld' && (!src.terms_reviewed_at || !p.data.fetch || p.data.text))
+      return reply.code(409).send({ error: 'reviewed_feed_required' });
     if (src.rights_until && (!src.live_rights || !src.terms_reviewed_at || !p.data.fetch || p.data.text || p.data.inputKind !== 'ics'))
       return reply.code(409).send({ error: 'reviewed_feed_required' });
     if (!src.enabled) return reply.code(409).send({ error: 'source_disabled' });
@@ -339,7 +341,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
         try { agxItems = JSON.parse(text); } catch { return reply.code(422).send({ error: 'invalid_json' }); }
       }
     } else if (p.data.fetch) {
-      const res = p.data.inputKind === 'ics' ? await fetchPublicCalendar(src.canonical_url) : await safeGetText(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: 'text/csv,text/plain,*/*;q=0.1' });
+      const res = p.data.inputKind === 'ics' ? await fetchPublicCalendar(src.canonical_url) : await safeGetText(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: p.data.inputKind === 'jsonld' ? 'text/html' : 'text/csv,text/plain,*/*;q=0.1' });
       if (!res || res.status !== 200) {
         await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, res ? `HTTP ${res.status}` : 'fetch_failed']);
         return reply.code(502).send({ error: 'fetch_failed', status: res?.status ?? null });
@@ -347,7 +349,9 @@ export function adminGraphRoutes(app: FastifyInstance) {
       text = res.body;
     }
     if (agxItems == null && !ebRows && !text.trim()) return reply.code(400).send({ error: 'empty_input' });
-    const parsed0 = ebRows ? { rows: ebRows.rows, mapping: {} } : agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
+    const parsed0 = p.data.inputKind === 'jsonld'
+      ? { rows: parseWebsite(text, src.canonical_url, src.city_name, src.city_tz, p.data.defaultCategory), mapping: {} }
+      : ebRows ? { rows: ebRows.rows, mapping: {} } : agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
     const parsed = { ...parsed0, rows: holdRows(parsed0.rows) };
     if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
     const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);
