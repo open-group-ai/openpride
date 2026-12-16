@@ -154,7 +154,11 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
       {r && r.events.length > 0 && (
         <ul className={r.intent.intent === 'plan' ? 'flex flex-col gap-3' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'} aria-label={t('concierge.matchedEvents')}>
           {r.events.map((e, i) => <li key={e.id}>
-            {r.intent.intent === 'plan' && i > 0 && <p className="hint mb-2">{e.gapMinutes != null ? t('concierge.gap', { n: e.gapMinutes }) : t('concierge.transfer')}</p>}
+            {r.intent.intent === 'plan' && i > 0 && <p className="hint mb-2">{e.gapMinutes != null ? t('concierge.gap', { n: e.gapMinutes }) : t('concierge.transfer')}
+              {e.leg && <a className="block underline" href={e.leg.directionsUrl} target="_blank" rel="noopener noreferrer">
+                {t('concierge.leg', { n: e.leg.straightLineKm })}
+              </a>}
+            </p>}
             <EventCard e={e} compact={r.intent.intent !== 'plan'} />
             {r.intent.intent === 'plan' && <>
               {e.directionsAvailable && e.lat != null && e.lng != null && <MapLinks lat={e.lat} lng={e.lng} className="my-2" />}

@@ -31,3 +31,24 @@ export function itinerary<T extends Stop>(rows: T[], budget?: number | null, now
   }
   return stops;
 }
+
+type Point = { directionsAvailable: boolean; lat: number; lng: number };
+function publicPoint(stop?: Point) {
+  if (!stop?.directionsAvailable || !Number.isFinite(stop.lat) || Math.abs(stop.lat) > 90 ||
+      !Number.isFinite(stop.lng) || Math.abs(stop.lng) > 180) return null;
+  return [Number(stop.lat.toFixed(2)), Number(stop.lng.toFixed(2))];
+}
+
+// Use only approximate public areas. Two venues can share a discovery cell.
+export function travelLeg(previous: Point | undefined, current: Point) {
+  const a = publicPoint(previous), b = publicPoint(current);
+  if (!a || !b || String(a) === String(b)) return null;
+  const rad = Math.PI / 180;
+  const h = Math.sin((a[0] - b[0]) * rad / 2) ** 2 +
+    Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((a[1] - b[1]) * rad / 2) ** 2;
+  const params = new URLSearchParams({ api: '1', origin: a.join(','), destination: b.join(',') });
+  return {
+    straightLineKm: Math.round(12742 * Math.asin(Math.min(1, Math.sqrt(h)))),
+    directionsUrl: 'https://www.google.com/maps/dir/?' + params,
+  };
+}

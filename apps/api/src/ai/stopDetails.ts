@@ -1,3 +1,4 @@
+import { travelLeg } from './outing.ts';
 import { q } from '../db.ts';
 import { eventForecast } from '../lib/forecast.ts';
 import { nearbyMetro } from '../lib/lisbonMetro.ts';
@@ -17,7 +18,7 @@ export async function describeStops(events: any[]) {
     practicalEnabled().then(on => on ? practicalFor(events) : null),
   ]);
   const publicVenues = new Map(venues.map(v => [v.id, v.outdoor]));
-  return Promise.all(events.map(async (event, i) => {
+  const stops = await Promise.all(events.map(async (event, i) => {
     const modes = options.get(event.id) ?? [];
     const physical = publicVenues.has(event.id) && event.matched_mode !== 'online' &&
       (!modes.length || modes.some(o => o.mode === 'in_person' && o.status === 'scheduled'));
@@ -26,4 +27,5 @@ export async function describeStops(events: any[]) {
       directionsAvailable: physical && Number.isFinite(event.lat) && Number.isFinite(event.lng),
       metro: nearbyMetro(event, physical), forecast: await eventForecast({ ...event, outdoor: publicVenues.get(event.id) === true }, physical) };
   }));
+  return stops.map((stop, i) => ({ ...stop, leg: travelLeg(stops[i - 1], stop) }));
 }

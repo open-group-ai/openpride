@@ -80,7 +80,7 @@ export type ProposedAction =
 
 export type ConciergeResult = {
   runId: string | null; reply: string; ai: boolean; signedIn: boolean; intent: Record<string, unknown>;
-  events: (EventItem & Pick<EventDetail, 'practical' | 'forecast' | 'metro'> & { gapMinutes?: number | null; directionsAvailable?: boolean })[];
+  events: (EventItem & Pick<EventDetail, 'practical' | 'forecast' | 'metro'> & { leg?: { straightLineKm: number; directionsUrl: string } | null; gapMinutes?: number | null; directionsAvailable?: boolean })[];
   resources: Resource[]; news: NewsItem[]; proposedActions: ProposedAction[]; missing: string[]; steps: { label: string; ok: boolean }[];
   resolved?: { attend: string | null; start_after: string | null; time_basis: string };
   suggestedWorkflow?: string | null;

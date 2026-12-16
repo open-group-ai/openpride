@@ -115,6 +115,7 @@ const planOuting = defineTool({
   }).refine(i => Date.parse(i.from) < Date.parse(i.to) && Date.parse(i.to) - Date.parse(i.from) <= 31 * 86400000),
   output: z.object({ bufferMinutes: z.number(), stops: z.array(z.object({
     id: uuid, title: z.string(), starts_at: z.any(), ends_at: z.any(), timezone: z.string(), venue_name: z.string().nullable(),
+    leg: z.object({ straightLineKm: z.number(), directionsUrl: z.string().url() }).nullable(),
     gapMinutes: z.number().nullable(), metro: z.object({ station: z.string(), lines: z.array(z.string()), url: z.string(), validUntil: z.string() }).nullable(),
     forecast: z.object({ temperature: z.number(), precipitation: z.number() }).nullable(),
     attribution: z.array(z.string()), accessibility: z.array(z.string()), admissionMax: z.number().nullable(), currency: z.string().nullable(), url: z.string(), source: z.string().nullable(),
@@ -124,7 +125,7 @@ const planOuting = defineTool({
       publishedOnly: true, realOnly: true, limit: 30 });
     return { bufferMinutes, stops: (await describeStops(itinerary<any>(rows, i.budgetMax))).map(e => ({
       id: e.id, title: e.title, starts_at: e.starts_at, ends_at: e.ends_at, timezone: e.timezone, venue_name: e.venue_name,
-      gapMinutes: e.gapMinutes, metro: e.metro, forecast: e.forecast,
+      leg: e.leg, gapMinutes: e.gapMinutes, metro: e.metro, forecast: e.forecast,
       attribution: [...(e.metro ? ['Metropolitano de Lisboa, EPE · GTFS · CC BY 4.0 https://creativecommons.org/licenses/by/4.0/'] : []),
         ...(e.forecast ? ['Open-Meteo https://open-meteo.com/'] : [])],
       accessibility: e.accessibility ?? [], admissionMax: e.is_free ? 0 : e.cost_max ?? null, currency: e.currency,
