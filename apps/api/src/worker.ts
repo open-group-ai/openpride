@@ -1,3 +1,4 @@
+import { refreshPrivate } from './lib/privateInbox.ts';
 import { deliverPlanHook } from "./lib/planHooks.ts";
 import { config, isProd } from './config.ts';
 import { staleSweep, scheduledRefresh } from './lib/sourceImport.ts';
@@ -88,7 +89,7 @@ const jobs: Job[] = [
   { name: 'reminders', everyMs: JOB_SCHEDULE.reminders, run: runReminders, last: 0, busy: false },
   { name: 'digests', everyMs: JOB_SCHEDULE.digests, run: runDigests, last: 0, busy: false },
   { name: 'stale_sweep', everyMs: JOB_SCHEDULE.stale_sweep, run: staleSweep, last: 0, busy: false },
-  { name: 'source_refresh', everyMs: JOB_SCHEDULE.source_refresh, run: () => scheduledRefresh(), last: 0, busy: false },
+  { name: 'source_refresh', everyMs: JOB_SCHEDULE.source_refresh, run: async () => { await scheduledRefresh(); await refreshPrivate(); }, last: 0, busy: false },
   { name: 'moderation_sla', everyMs: JOB_SCHEDULE.moderation_sla, run: escalateOverdueReports, last: 0, busy: false },
   { name: 'plan_changes', everyMs: JOB_SCHEDULE.plan_changes, run: runPlanChangeAlerts, last: 0, busy: false },
   { name: 'metric_baselines', everyMs: JOB_SCHEDULE.metric_baselines, run: () => weeklyBaseline(config.revision), last: 0, busy: false },

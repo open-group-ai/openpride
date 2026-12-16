@@ -107,6 +107,30 @@ test('full flow: consent → single-use code with PKCE → token in Agent access
   const audits = await pool.query(`SELECT action FROM audit_events WHERE target_id = $1 ORDER BY id`, [reg.client_id]);
   assert.deepEqual(audits.rows.map((r: any) => r.action), ['oauth.denied', 'oauth.approved', 'oauth.approved']);
 
+  const write = { ...request, scope: 'inbox:write' };
+  const grant = (await me('POST', '/api/v1/oauth/consent', { request: write, approve: true })).json();
+  const writer = (await exchange({ code: new URL(grant.redirect).searchParams.get('code')! })).json();
+  assert.equal(writer.scope, 'public:read inbox:write');
+  const tools = (await mcp(writer.access_token)).json().result.tools;
+  assert.equal(tools.find((x:any) => x.name === 'inbox.add').annotations.readOnlyHint,false);
+  assert.ok(!tools.some((x:any) => ['inbox.list','plans.decision_summary'].includes(x.name)));
+  const args = { idempotencyKey: crypto.randomUUID(), kind:'invite', value:'Invite\nVenue: Hall\nPrice: 5 EUR' };
+  const call = async (bearer:string) => (await app.inject({method:'POST',url:'/mcp',headers:{authorization:'Bearer '+bearer},
+    payload:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'inbox.add',arguments:args}}})).json();
+  assert.equal((await call(t.access_token)).error.code,-32602);
+  const item = (await call(writer.access_token)).result.structuredContent;
+  assert.ok(item.id);
+  assert.deepEqual((await call(writer.access_token)).result.structuredContent,item);
+  const saved = (await me('GET','/api/v1/me/inbox')).json().items.find((x:any)=>x.id===item.id);
+  assert.equal(saved.facts.venue,'Hall');
+  const { listPrivate } = await import('../src/lib/privateInbox.ts');
+  assert.deepEqual((await listPrivate(crypto.randomUUID())).items,[]);
+  await me('DELETE','/api/v1/me/inbox/'+item.id);
+  for (const url of ['/openapi.json','/llms-full.txt','/.well-known/agent-card.json']) {
+    const doc = (await app.inject({url})).body;
+    for (const term of ['inbox.add','inbox.list','inbox:write']) assert.ok(doc.includes(term),url+' '+term);
+  }
+
   assert.equal((await form('/oauth/revoke', { token: t.access_token })).statusCode, 200);
   assert.equal((await mcp(t.access_token)).statusCode, 401);
   assert.equal((await form('/oauth/revoke', { token: 'opat_unknown' })).statusCode, 200);
