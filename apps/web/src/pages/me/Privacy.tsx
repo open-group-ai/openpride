@@ -1,3 +1,4 @@
+import { Passkey } from './Passkey';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Download, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
@@ -102,6 +103,7 @@ export function PrivacyTab() {
         </Async>
       </section>
 
+      <Passkey />
       <AgentAccess />
 
       <section className="card p-5 flex flex-col gap-3">
