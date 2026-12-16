@@ -1,3 +1,5 @@
+import { TravelInfo } from '../components/TravelInfo';
+import { eventLinks } from '../lib/eventLinks';
 import { SeriesPlanner } from '../components/SeriesPlanner';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -190,8 +192,8 @@ export default function EventDetail() {
     if (!r) setViewer({ saved: was });
     else if (!was) track('event_saved');
   }
+  const { url, whatsapp } = eventLinks(window.location.origin, e.slug);
   async function share() {
-    const url = window.location.href;
     if (navigator.share) { try { await navigator.share({ title: e.title, url }); } catch { /* dismissed */ } return; }
     try { await navigator.clipboard.writeText(url); toast(t('common.linkCopied')); } catch { toast(t('common.copyFailed'), 'error'); }
   }
@@ -222,19 +224,7 @@ export default function EventDetail() {
               {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ')}</dd></div>}
           </dl>
 
-          {e.metro && (
-            <section className="card p-4 flex flex-col gap-2">
-              <h2 className="font-bold">{t('metro.title')}</h2>
-              <a className="link self-start" href={e.metro.url} target="_blank" rel="noopener noreferrer">
-                {e.metro.station} · {e.metro.lines.join(' / ')} <ExternalLink size={14} className="inline" aria-hidden />
-              </a>
-              <p className="hint">{t('metro.note', { date: e.metro.validUntil })}</p>
-              <p className="text-[13px] text-sub">
-                <a className="link" href="https://dados.gov.pt/en/datasets/gtfs-do-metropolitano-de-lisboa" target="_blank" rel="noopener noreferrer">Metropolitano de Lisboa, EPE</a>
-                {' · '}<a className="link" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
-              </p>
-            </section>
-          )}
+          <TravelInfo e={e} />
           {e.practical && <BeforeYouGo p={e.practical} />}
 
           <VolunteerRoles roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
@@ -274,8 +264,9 @@ export default function EventDetail() {
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
               <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
               <small className="basis-full text-sub">{t('event.calendarCopy')}</small>
-              </>}
+              <a className="btn btn-sm btn-outline" href={whatsapp} target="_blank" rel="noopener noreferrer">{t('common.share')} · WhatsApp<ExternalLink size={14} aria-hidden /></a>
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
+              </>}
               {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}
               <AddToPassport refKind="event" refId={e.id} title={e.title} />
               <ReportButton kind="event" id={e.id} />

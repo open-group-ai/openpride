@@ -154,7 +154,7 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
           </ul>
         )}
       </Async>
-      {imp && <ImportDialog src={imp} onClose={() => { setImp(null); q.reload(); }} />}
+      {imp?.kind === "osm" ? <PlaceImportDialog src={imp} onClose={() => { setImp(null); q.reload(); }} /> : imp && <ImportDialog src={imp} onClose={() => { setImp(null); q.reload(); }} />}
       <SourceDialog open={adding} slug={slug} onClose={() => setAdding(false)} onDone={() => { setAdding(false); done(t('admin.launch.s.created')); }} />
       <NoteDialog open={!!review} title={t('admin.launch.s.reviewTitle', { name: review?.name ?? '' })} body={t('admin.launch.s.reviewBody')}
         label={t('admin.launch.s.evidence')} confirm={t('admin.launch.s.review')} onClose={() => setReview(null)}
@@ -172,13 +172,43 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
   );
 }
 
-type ImpRow = { sourceRecordId: string; title: string; startsAt: string; action: string; reasons: string[]; matchTitle?: string };
-type Batch = { id: string; status: string; summary: Record<string, number>; created_at: string; rows?: ImpRow[] };
+type ImpRow = { warnings?: string[]; sourceRecordId: string; title: string; startsAt: string; action: string; reasons: string[]; matchTitle?: string };
+type Batch = { rejection?: string; id: string; status: string; summary: Record<string, number>; created_at: string; rows?: ImpRow[] };
 const ACTION_TONE: Record<string, string> = { create: 'badge-ok', update: 'badge-ok', duplicate: 'badge-warn', invalid: 'badge-danger', expired: '', unchanged: '' };
 
 /** Source import (§2.1): paste or fetch ICS/CSV → preview with dedup → human commit → rollback. */
-type ImpKind = 'ics' | 'csv' | 'agendalx' | 'eventbrite' | 'google_calendar';
+type ImpKind = 'ticketmaster' | 'jsonld' | 'ics' | 'csv' | 'agendalx' | 'eventbrite' | 'google_calendar';
 const PROVIDER_KINDS: ImpKind[] = ['eventbrite', 'google_calendar'];
+function PlaceImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
+  const { t, toast, errorText } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ digest: string; rows: { name: string; url: string }[] }>();
+  const path = `/admin/sources/${src.id}/places`;
+  async function run() {
+    setBusy(true);
+    try {
+      if (!preview) setPreview(await post<NonNullable<typeof preview>>(path, {}));
+      else {
+        const result = await post<{ created: number }>(path, { digest: preview.digest });
+        toast(t('admin.launch.imp.placesCreated', { n: result.created }));
+        onClose();
+      }
+    } catch (e) { setPreview(undefined); toast(humanErr(e, t, errorText), 'error'); }
+    finally { setBusy(false); }
+  }
+  return <Dialog open onClose={onClose} title={src.name} footer={<>
+    <button className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
+    <button className="btn btn-primary" disabled={busy || !src.terms_reviewed_at || preview?.rows.length === 0}
+      onClick={run}>{t(preview ? 'admin.launch.imp.placeDrafts' : 'admin.launch.imp.preview')}</button>
+  </>}>
+    <a className="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL 1.0</a>
+    {!src.terms_reviewed_at && <p>{t('admin.launch.imp.termsFirst')}</p>}
+    {preview && (preview.rows.length ? <ul>{preview.rows.map(row => <li key={row.url}>
+      <a className="link break-words" target="_blank" rel="noopener noreferrer" href={row.url}>{row.name}</a></li>)}</ul>
+      : <p>{t('admin.launch.imp.nothing')}</p>)}
+  </Dialog>;
+}
+
 function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, locale, toast, errorText } = useApp();
   const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);
@@ -188,12 +218,14 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const [category, setCategory] = useState('community');
   const [preview, setPreview] = useState<{ batch: Batch; termsReviewed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rejection, setRejection] = useState('');
   const [undo, setUndo] = useState<Batch | null>(null);
   const err = (e: unknown) => toast(humanErr(e, t, errorText), 'error');
   const run = async () => {
+    setRejection('');
     setBusy(true);
     try {
-      const r = await post<{ batch: Batch | null; termsReviewed?: boolean; noChanges?: boolean }>(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...(PROVIDER_KINDS.includes(kind) ? { text: '' } : fetchUrl ? { fetch: true } : { text }), defaultCategory: category });
+      const r = await post<{ batch: Batch | null; termsReviewed?: boolean; noChanges?: boolean }>(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...((kind === 'jsonld' || kind === 'ticketmaster') ? { fetch: true } : PROVIDER_KINDS.includes(kind) ? { text: '' } : fetchUrl ? { fetch: true } : { text }), defaultCategory: category });
       if (r.noChanges || !r.batch) toast(t('admin.launch.imp.noChanges')); else setPreview({ batch: r.batch, termsReviewed: !!r.termsReviewed });
     }
     catch (e) { err(e); } finally { setBusy(false); }
@@ -204,24 +236,24 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   return (
     <Dialog open onClose={onClose} wide title={t('admin.launch.imp.title', { name: src.name })}
       footer={preview ? <>
-        <button type="button" className="btn btn-ghost" onClick={() => setPreview(null)}>{t('admin.launch.imp.back')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || n === 0 || !preview.termsReviewed} onClick={async () => {
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setPreview(null)}>{t('admin.launch.imp.back')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !!rejection || n === 0 || !preview.termsReviewed} onClick={async () => {
           setBusy(true);
           try { await post(`/admin/imports/${preview.batch.id}/commit`); toast(t('admin.launch.imp.committed', { c: s.create ?? 0, u: s.update ?? 0 })); setPreview(null); setText(''); hist.reload(); }
           catch (e) { err(e); } finally { setBusy(false); }
         }}>{t('admin.launch.imp.commit', { n })}</button>
       </> : <>
         <button type="button" className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || (!PROVIDER_KINDS.includes(kind) && !fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || (kind !== 'ticketmaster' && kind !== 'jsonld' && !PROVIDER_KINDS.includes(kind) && !fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
       </>}>
       {!preview ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('admin.launch.imp.format')}>{(p) => (
-            <select disabled={!!src.rights_until} {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option><option value="google_calendar">{t('admin.launch.imp.googleCalendar')}</option></select>)}</Field>
+            <select disabled={!!src.rights_until} {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}><option value="ticketmaster">Ticketmaster · LGBTQ / Pride (PT / ES)</option><option value="jsonld">Schema.org Event (JSON-LD)</option><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option><option value="google_calendar">{t('admin.launch.imp.googleCalendar')}</option></select>)}</Field>
           <Field label={t('admin.launch.imp.category')}>{(p) => (
             <select {...p} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
               {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</select>)}</Field>
-          {kind === 'google_calendar' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.googleCalendarHint')}</p> : kind === 'eventbrite' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.eventbriteHint')}</p> : <>
+          {(kind === 'jsonld' || kind === 'ticketmaster') ? <p className="hint break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</p> : kind === 'google_calendar' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.googleCalendarHint')}</p> : kind === 'eventbrite' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.eventbriteHint')}</p> : <>
           <label className="check sm:col-span-2"><input disabled={!!src.rights_until} type="checkbox" checked={fetchUrl} onChange={(e) => setFetchUrl(e.target.checked)} /> <span className="min-w-0 break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</span></label>
           {!fetchUrl && <div className="sm:col-span-2"><Field label={t('admin.launch.imp.paste')} hint={t('admin.launch.imp.pasteHint')}>{(p) => (
             <textarea {...p} className="input font-mono text-[13px]" rows={8} maxLength={900000} value={text} onChange={(e) => setText(e.target.value)} />)}</Field></div>}
@@ -235,11 +267,28 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
           <p className={`text-[13px] mb-3 ${preview.termsReviewed ? 'text-sub' : 'text-[color:var(--danger)]'}`}>
             {!preview.termsReviewed ? t('admin.launch.imp.termsFirst') : n === 0 ? t('admin.launch.imp.nothing') : t('admin.launch.imp.commitHint')}</p>
           {(s.duplicate ?? 0) > 0 && <p className="hint mb-3">{t('admin.launch.imp.mergeHint')}</p>}
+          <div className="flex flex-wrap gap-2 mb-3">
+            <select className="input min-w-0 flex-1" aria-label={t('admin.launch.imp.rejectReason')} value={rejection} disabled={busy} onChange={e => setRejection(e.target.value)}>
+              <option value="">{t('admin.launch.imp.rejectReason')}</option>
+              {['age', 'safety', 'priceTime', 'rights', 'duplicate'].map(k => <option key={k} value={k}>{t(`admin.launch.imp.rejectFor.${k}`)}</option>)}
+            </select>
+            <button type="button" className="btn btn-outline" disabled={!rejection || busy} onClick={async () => {
+              setBusy(true);
+              try {
+                await post(`/admin/imports/${preview.batch.id}/reject`, { reason: rejection });
+                setPreview(null); setText(''); hist.reload();
+              } catch (e) { err(e); } finally { setBusy(false); }
+            }}>{t('admin.launch.imp.rejectBatch')}</button>
+          </div>
           <ul className="card divide-y divide-[color:var(--line)] max-h-[50vh] overflow-y-auto" tabIndex={0} aria-label={t('admin.launch.imp.rowsLabel')}>
             {(preview.batch.rows ?? []).map((r, i) => (
               <li key={`${r.sourceRecordId}-${i}`} className="p-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
                 <span className={`badge shrink-0 self-start ${ACTION_TONE[r.action] ?? ''}`}>{t(`admin.launch.imp.a.${r.action}`)}</span>
                 <div className="min-w-0">
+                  {['safety', 'age', 'price', 'time'].map(key => r.warnings?.includes('ai_' + key) &&
+                    <p key={key} className="font-bold">{t('admin.launch.imp.aiReview.' + key)}</p>)}
+                  {r.warnings?.includes('age_review') && <p className="font-bold">{t('admin.launch.imp.ageReview')}</p>}
+                  {r.warnings?.some(w => w.startsWith('price_')) && <p className="font-bold">{t('admin.launch.imp.priceReview')}</p>}
                   <p className="font-semibold break-words">{r.title || '—'}</p>
                   <p className="text-sub text-[13px]">{r.startsAt ? fmtDateTime(r.startsAt, locale) : '—'}{r.reasons.length > 0 && <> · <span className="break-words">{reason(r)}</span></>}</p>
                 </div>
@@ -253,7 +302,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
         <ul className="divide-y divide-[color:var(--line)]">
           {d.batches.filter((b) => b.status !== 'preview').map((b) => (
             <li key={b.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
-              <span><span className={`badge ${b.status === 'committed' ? 'badge-ok' : ''}`}>{t(`admin.launch.imp.st.${b.status}`)}</span>{' '}
+              <span><span className={`badge ${b.status === 'committed' ? 'badge-ok' : ''}`}>{b.rejection ? t('admin.launch.imp.rejected') + ' · ' + t(`admin.launch.imp.rejectFor.${b.rejection}`) : t(`admin.launch.imp.st.${b.status}`)}</span>{' '}
                 {fmtRelative(b.created_at, locale)} · {t('admin.launch.imp.a.create')} {b.summary.create ?? 0} · {t('admin.launch.imp.a.update')} {b.summary.update ?? 0}</span>
               {b.status === 'committed' && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setUndo(b)}>{t('admin.launch.imp.rollback')}</button>}
             </li>

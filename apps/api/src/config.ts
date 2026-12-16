@@ -25,6 +25,7 @@ export const config = {
     token: readToken(env.INFERENCE_TOKEN_FILE),
     timeoutMs: Number(env.INFERENCE_TIMEOUT_MS ?? 15000),
     /** Member-initiated gateway calls per user per rolling 24 h; above it, features fall back to deterministic behaviour. */
+    userMonthlyCalls: Number(env.INFERENCE_USER_MONTHLY_CALLS ?? 1800),
     userDailyCalls: Number(env.INFERENCE_USER_DAILY_CALLS ?? 60),
   },
   openparty: {
@@ -32,6 +33,7 @@ export const config = {
     webUrl: env.OPENPARTY_WEB_URL ?? 'https://app.openparty.run',
   },
   /** Organization-authorized, read-only Eventbrite token for this environment (server-side only; never logged). */
+  ticketmasterKey: env.TICKETMASTER_API_KEY ?? '',
   eventbrite: { token: env.EVENTBRITE_TOKEN ?? '' },
   // Organizer-authorized, read-only (calendar.events.readonly) grant held server-side; empty = not configured.
   googleCalendar: { clientId: env.GOOGLE_CALENDAR_CLIENT_ID ?? '', clientSecret: env.GOOGLE_CALENDAR_CLIENT_SECRET ?? '', refreshToken: env.GOOGLE_CALENDAR_REFRESH_TOKEN ?? '' },

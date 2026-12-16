@@ -103,6 +103,9 @@ export const en: Messages = {
     "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "nav": {
+    "plan": "Plan",
+    "saved": "Saved",
+    "personal": "Me",
     "skip": "Skip to content",
     "primary": "Main navigation",
     "homeAria": "OpenPride — home",
@@ -337,6 +340,18 @@ export const en: Messages = {
     "not_editable": "This can no longer be edited.",
     "plan_not_found": "That plan is no longer available."
   },
+  "oauth": {
+    "title": "Connect an AI assistant",
+    "signInFirst": "Sign in to decide whether this assistant may read your OpenPride data.",
+    "ask": "{client} ({host}) wants read-only access to your OpenPride account.",
+    "canRead": "It could use: {tools}, plus public events, places and resources.",
+    "cannot": "It cannot create, change, invite, publish, pay or moderate anything.",
+    "expiry": "Access ends after {days} days. You can revoke it any time under Privacy → Agent access.",
+    "signedInAs": "Signed in as {name}.",
+    "tooMany": "You already have {max} active agent tokens. Revoke one under Privacy first.",
+    "allow": "Allow read-only access",
+    "deny": "Deny"
+  },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
     "signInTitle": "Sign in to OpenPride",
@@ -376,7 +391,16 @@ export const en: Messages = {
     "displayNameRequired": "Enter a display name.",
     "demoNote": "This demo account is shared. Other people can see the changes you make. Use fictional information only.",
     "demoCta": "Continue as Demo Member",
-    "otherMethodsNote": "Google, Apple, passkeys and WhatsApp will only be enabled once each provider's official setup has been verified.",
+    "passkey": "Passkey",
+    "connections": "Linked accounts",
+    "link": "Link",
+    "unlink": "Unlink",
+    "signWith": "Sign in with",
+    "identityFailed": "Sign-in failed. Use your password and check linked accounts in Privacy.",
+    "addKey": "Add passkey",
+    "removeKey": "Remove passkey",
+    "useKey": "Sign in with a passkey",
+    "otherMethodsNote": "Google, Apple and WhatsApp will only be enabled once each provider's official setup has been verified.",
     "forgotTitle": "Recover password",
     "forgotIntro": "Enter your email and we'll send you a link to set a new password.",
     "forgotSubmit": "Send link",
@@ -656,6 +680,8 @@ export const en: Messages = {
     "eyebrow": "A public, safe LGBTQ+ platform with no adult content",
     "heroTitle": "Find your community — and what to do this week.",
     "heroBody": "Verified LGBTQ+ events, local groups, news with sources and support resources. With Pride Concierge, which only suggests what really exists and always asks for confirmation before acting.",
+    "planWeekend": "Plan my weekend",
+    "weekendPrompt": "Plan my weekend in {city}",
     "ctaDiscover": "Discover events",
     "ctaJoin": "Create a free account",
     "ask": "Ask",
@@ -814,9 +840,10 @@ export const en: Messages = {
     "recoveryUndo": "Undo"
   },
   "allowance": {
+    "month": "AI requests in the last 30 days · {used} of {limit}",
     "count": "AI requests in the last 24 hours · {used} of {limit}",
     "detail": "OpenPride covers the processing cost. One question can use several requests. Attempts sent to the AI service count, including failed attempts. Requests blocked before sending do not count. You will not be charged.",
-    "basic": "Basic search remains available. Capacity returns as earlier requests leave the 24-hour window."
+    "basic": "Basic search stays available. Both limits must have room for AI requests."
   },
   "watch": {
     "cta": "Get a private alert for this search",
@@ -860,6 +887,7 @@ export const en: Messages = {
   "attend": {
     "applyFuture": "Also apply to later dates of this series (dates that don't fit are left as they are)",
     "savedSeries": "Saved on {n} date(s). {s} date(s) left unchanged.",
+    "outdoor": "Outdoor event",
     "onlineOnly": "Online only (no venue)",
     "onlineOnlyHint": "No city, map or address is shown. Add how to register under Ways to attend after saving.",
     "placeOnline": "Online",
@@ -930,6 +958,8 @@ export const en: Messages = {
     "basisLocal": "Times shown in each event's local time",
   },
   "metro": {
+    "forecast": "City forecast at start time",
+    "rain": "Precipitation chance",
     "review": "Reviewed {date}. Service window starts {start}.",
     "paused": "Paused by operator. Check PAUSE_METRO before resuming.",
     "title": "Metro near the event area",
@@ -1036,6 +1066,7 @@ export const en: Messages = {
     "seriesTitle": "More dates",
     "seriesUpcoming": "{n} upcoming {n|date|dates}",
     "seriesNearest": "This date is cancelled. The nearest other date is {date}.",
+    "includeCancelled": "Include cancelled events",
     "allMatchingDates": "Show every matching date",
     "seriesListed": "Series · View listed dates",
     "seriesMore": "Show more dates",
@@ -1279,10 +1310,25 @@ export const en: Messages = {
       "budget": "Up to €{n} per person",
       "upTo": "Up to €{n}"
     },
+    "beforeTrip": "Before you go · Portugal",
+    "portugalPolicy": "December 2026 · Same-sex couples can marry in Portugal. ILGA-Europe scores national laws and policies at 67%. This score cannot guarantee safety at any venue.",
+    "quick": {
+      "title": "Pick three to draft a plan",
+      "when": "When",
+      "where": "Where",
+      "vibe": "Vibe",
+      "tonight": "Tonight",
+      "weekend": "This weekend",
+      "prompt": "Plan in {city} · {when} · {vibe}"
+    },
+    "leg": "About {n} km in a straight line · Compare areas on Google Maps",
+    "gap": "{n} min between stops. Check the route before leaving.",
+    "transfer": "At least 30 min between stops. Check the route before leaving.",
     "stepsTitle": "What I did",
     "steps": {
       "understood_request": "Understood the request",
       "understood_request_basic": "Understood the request (basic mode)",
+      "scheduled_stops": "Checked times and any admission limit",
       "searched_events": "Searched events",
       "searched_resources": "Searched support resources",
       "searched_news": "Searched news",
@@ -1524,6 +1570,7 @@ export const en: Messages = {
       "quietEnd": "Quiet until",
       "digest": "Email digest",
       "digestOpt": {
+        "weekend": "This weekend for you",
         "off": "Off",
         "daily": "Daily",
         "weekly": "Weekly"
@@ -2408,7 +2455,21 @@ export const en: Messages = {
         "category": "Default category",
         "preview": "Preview",
         "commit": "Publish {n} {n|event|events}",
+        "rejectReason": "Rejection reason",
+        "rejectBatch": "Reject batch",
+        "rejected": "Rejected",
+        "aiReview": {
+          "safety": "AI suggests checking safety",
+          "age": "AI suggests checking age restrictions",
+          "price": "AI suggests checking prices",
+          "time": "AI suggests checking times"
+        },
+        "ageReview": "Check the age restriction",
+        "priceReview": "Check the quoted price",
+        "rejectFor": {"age": "Age limit", "safety": "Safety or privacy", "priceTime": "Price or time", "rights": "Source rights", "duplicate": "Duplicate"},
         "commitHint": "Creates and updates events with this source's attribution and licence. You can roll it back.",
+        "placeDrafts": "Create place drafts",
+        "placesCreated": "Place drafts created ({n})",
         "termsFirst": "Review this source's terms before publishing.",
         "nothing": "Nothing to publish.",
         "committed": "Imported: {c} created, {u} updated.",
@@ -3549,6 +3610,8 @@ export const en: Messages = {
     "saved": "Preferences saved."
   },
   "digest": {
+    "weekend": "This weekend for you",
+    "weekendIntro": "Upcoming events based on your city, follows and active searches.",
     "subject": "OpenPride: {n} upcoming {n|event|events} you follow",
     "intro": "Upcoming events from the cities, topics and organisations you follow:",
     "why": "You get this because you turned on the digest. Change what you follow or how often:",

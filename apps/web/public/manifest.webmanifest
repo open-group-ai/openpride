@@ -5,6 +5,7 @@
   "description": "LGBTQ+ community, events and plans with checked sources.",
   "start_url": "/?source=pwa",
   "scope": "/",
+  "categories": ["lifestyle", "social", "travel"],
   "display": "standalone",
   "background_color": "#0E0F12",
   "theme_color": "#0E0F12",

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { pool } from '../db.ts';
+import { pool, tx, type Q } from '../db.ts';
 
 /**
  * Client for the shared Open Group In-Apps-Inference gateway (grow-ops/IN-APPS-INFERENCE-CONTRACT.md).
@@ -40,14 +40,31 @@ export async function inferenceDisabled(purpose?: Purpose) {
   const off = await disabledKeys();
   return off.has('inference') || (!!purpose && off.has(`inference.${purpose}`));
 }
-/** Same rolling window as the admin counter. Local refusals never extend an exhausted budget. */
-export async function memberAiUsage(userId: string) {
-  const r = await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ai_usage
-    WHERE user_id = $1 AND provider <> 'none' AND created_at > now() - interval '24 hours'`, [userId]);
-  const used = r.rows[0]?.n ?? 0;
-  const configured = config.inference.userDailyCalls;
-  const limit = Number.isSafeInteger(configured) && configured > 0 ? configured : 0;
-  return { used, limit, remaining: Math.max(0, limit - used), windowHours: 24 };
+function ceiling(n: number) { return Number.isSafeInteger(n) && n > 0 ? n : 0; }
+
+// Both windows include in-flight attempts. Local refusals never consume capacity.
+export async function memberAiUsage(userId: string, db: Q = pool) {
+  const r = await db.query<{ daily: number; monthly: number }>(`SELECT
+    count(*) FILTER (WHERE created_at > statement_timestamp() - interval '24 hours')::int AS daily,
+    count(*)::int AS monthly FROM ai_usage WHERE user_id = $1 AND provider <> 'none'
+    AND created_at > statement_timestamp() - interval '720 hours'`, [userId]);
+  const { daily: used, monthly: monthUsed } = r.rows[0]!;
+  const limit = ceiling(config.inference.userDailyCalls);
+  const monthLimit = ceiling(config.inference.userMonthlyCalls);
+  const remaining = Math.max(0, Math.min(limit - used, monthLimit - monthUsed));
+  return { used, limit, remaining, windowHours: 24, monthUsed, monthLimit };
+}
+
+// Serialize only the check and reservation. Never hold a DB connection over the network.
+async function reserve(userId: string, purpose: Purpose) {
+  return tx(async (db) => {
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 16001))', [userId]);
+    if (!(await memberAiUsage(userId, db)).remaining) return null;
+    const row = await db.query<{ id: string }>(`INSERT INTO ai_usage
+      (purpose, provider, model, ok, error, user_id, created_at)
+      VALUES ($1,'unknown','unknown',false,'pending',$2,statement_timestamp()) RETURNING id::text`, [purpose, userId]);
+    return row.rows[0]!.id;
+  });
 }
 /** Refusals that happen before any gateway call are recorded (no provider, no content) so operators can see them. */
 async function recordRefusal(purpose: Purpose, userId: string | null | undefined, reason: string) {
@@ -68,7 +85,8 @@ const receipt = z.object({
 export async function infer(purpose: Purpose, system: string, prompt: string, opts: InferOpts = {}): Promise<string> {
   if (!config.inference.token) throw new AiUnavailable('not_configured');
   if (await inferenceDisabled(purpose)) { await recordRefusal(purpose, opts.userId, 'disabled'); throw new AiUnavailable('disabled'); }
-  if (opts.userId && (await memberAiUsage(opts.userId)).remaining === 0) { await recordRefusal(purpose, opts.userId, 'user_budget'); throw new AiUnavailable('user_budget'); }
+  const reservation = opts.userId ? await reserve(opts.userId, purpose) : null;
+  if (opts.userId && !reservation) { await recordRefusal(purpose, opts.userId, 'user_budget'); throw new AiUnavailable('user_budget'); }
   const started = Date.now();
   let ok = false; let model = 'unknown'; let provider = 'unknown'; let tin = 0; let tout = 0; let fallback = false; let err: string | null = null;
   try {
@@ -106,8 +124,11 @@ export async function infer(purpose: Purpose, system: string, prompt: string, op
     if (!err) err = e?.name === 'AbortError' ? 'timeout' : 'network';
     throw e instanceof AiUnavailable ? e : new AiUnavailable(err);
   } finally {
-    // Awaited so the per-user budget counts this call before the next one is checked.
-    await pool.query(
+    if (reservation) {
+      await pool.query(`UPDATE ai_usage SET provider=$2, model=$3, tokens_in=$4, tokens_out=$5,
+        latency_ms=$6, ok=$7, fallback=$8, error=$9 WHERE id=$1`,
+        [reservation, provider, model, tin, tout, Date.now() - started, ok, fallback, err]).catch(() => {});
+    } else await pool.query(
       'INSERT INTO ai_usage(purpose, provider, model, tokens_in, tokens_out, latency_ms, ok, fallback, error, user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
       [purpose, provider, model, tin, tout, Date.now() - started, ok, fallback, err, opts.userId ?? null],
     ).catch(() => {});

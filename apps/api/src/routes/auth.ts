@@ -1,3 +1,5 @@
+import { identityRoutes, configured, native } from './identities.ts';
+import { passkeyRoutes, passkeysEnabled } from './passkeys.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { trackServer } from '../lib/analytics.ts';
@@ -33,13 +35,16 @@ export async function meFor(userId: string) {
 }
 
 export function authRoutes(app: FastifyInstance) {
+  passkeyRoutes(app,meFor);
+  identityRoutes(app,meFor);
   app.get('/api/v1/auth/methods', async () => ({
     password: true,
     magicLink: mailEnabled(), emailSignup: mailEnabled(),
     // QA-20261209-OP-WEB-008: outside production testers can enter as the labelled demo member (no admin or moderator roles).
     demo: !!(await publicDemoMember()),
-    google: false, apple: false, passkeys: false, whatsapp: false,
-    note: 'Google, Apple, passkeys and WhatsApp sign-in are enabled only after their official provider configuration is verified.',
+    googleAndroid: !!native("google"), appleIOS: !!native("apple"),
+    google: !!configured('google'), apple: !!configured('apple'), passkeys: passkeysEnabled, sms: false, instagram: false, meta: false, whatsapp: false,
+    note: 'Google, Apple and WhatsApp sign-in are enabled only after their official provider configuration is verified.',
   }));
 
   app.post('/api/v1/auth/signup', async (req, reply) => {
@@ -158,11 +163,15 @@ export function authRoutes(app: FastifyInstance) {
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
     const row = await one<{ email: string }>(`UPDATE login_tokens SET used_at = now() WHERE token_hash = $1 AND purpose = 'reset' AND used_at IS NULL AND expires_at > now() RETURNING email`, [sha256(p.data.token)]);
     if (!row || reservedDemoEmail(row.email)) return reply.code(400).send({ error: 'expired' });
-    const u = await one<{ id: string }>('UPDATE users SET password_hash = $2, updated_at = now() WHERE email = $1 RETURNING id', [row.email, await hashPassword(p.data.password)]);
-    if (u) {
-      await pool.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [u.id]); // sign out everywhere
-      await audit(u.id, 'account.password_reset', { kind: 'user', id: u.id });
-    }
+    const hash = await hashPassword(p.data.password);
+    await tx(async c => {
+      const u = await one('UPDATE users SET password_hash = $2, updated_at = now() WHERE email = $1 RETURNING id', [row.email,hash],c);
+      if (!u) return;
+      await c.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [u.id]);
+      await c.query('DELETE FROM passkeys WHERE user_id = $1', [u.id]);
+      await c.query('DELETE FROM linked_identities WHERE user_id = $1', [u.id]);
+      await audit(u.id, 'account.password_reset', { kind: 'user', id: u.id }, {}, 'user', c);
+    });
     return { ok: true };
   });
 

@@ -14,7 +14,8 @@ import { icsForEvents } from '../lib/ics.ts';
 import { triageReport } from '../ai/agents.ts';
 import { trackServer } from '../lib/analytics.ts';
 import { decodeCursor, encodeCursor, seriesByPublicId } from '../lib/series.ts';
-import { isProd } from '../config.ts';
+import { applePass, googleSave, walletIssuers } from '../lib/wallet.ts';
+import { config, isProd } from '../config.ts';
 import { changesSince, optionsFor, seenOf, withdrawnFor, ATTEND_MODES } from '../lib/attendance.ts';
 
 /** RSVP state machine with capacity + waitlist. Deterministic, transactional, idempotent. */
@@ -81,7 +82,35 @@ export async function suggestedPublicGroups(userId: string, city: string | null,
      ORDER BY (lower(coalesce(g.city, '')) = lower(coalesce($2, ''))) DESC, members DESC, g.name LIMIT $3`, [userId, city, limit]);
 }
 
+const walletEligible = `e.status='published' AND NOT e.is_demo AND NOT COALESCE(o.is_demo,false)
+  AND NOT e.all_day AND e.starts_at>now() AND ${calendarEventAllowed('$2')}`;
+
 export function memberRoutes(app: FastifyInstance) {
+  for (const provider of ['google', 'apple'] as const) {
+    app.route({
+      method: provider === 'google' ? 'POST' : 'GET',
+      url: '/api/v1/me/saved/event/:id/wallet/' + provider,
+      async handler(req, reply) {
+        reply.header('Cache-Control', 'private, no-store').header('Referrer-Policy', 'no-referrer');
+        const u = requireUser(req, reply); if (!u) return;
+        const { id } = req.params as { id: string };
+        const issuers = walletIssuers(process.env);
+        if (!isUuid(id) || !issuers[provider]) return reply.code(404).send({ error: 'not_found' });
+        if (!await rateLimit('wallet:' + u.id, 30, 3600)) return reply.code(429).send({ error: 'rate_limited' });
+        const event = await one(`SELECT e.slug,e.title,e.starts_at,e.ends_at,e.timezone FROM events e
+          JOIN saved_items s ON s.ref_id=e.id::text AND s.kind='event' AND s.user_id=$2
+          LEFT JOIN organizations o ON o.id=e.org_id WHERE e.id=$1 AND ${walletEligible}`, [id, u.id]);
+        if (!event) return reply.code(404).send({ error: 'not_found' });
+        try {
+          if (provider === 'google') return { url: googleSave(issuers.google!, event, config.publicUrl) };
+          const pass = applePass(issuers.apple!, event, config.publicUrl);
+          return reply.type('application/vnd.apple.pkpass').header('Content-Disposition', 'attachment; filename="OpenPride.pkpass"').send(pass);
+        } catch {
+          return reply.code(503).send({ error: 'wallet_unavailable' });
+        }
+      },
+    });
+  }
   app.get('/api/v1/me/home', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const me = await one<{ city: string | null; interests: string[] }>('SELECT city, interests FROM users WHERE id = $1', [u.id]);
@@ -110,12 +139,13 @@ export function memberRoutes(app: FastifyInstance) {
     const items = await q('SELECT kind, ref_id, created_at FROM saved_items WHERE user_id = $1 ORDER BY created_at DESC', [u.id]);
     const ids = (k: string) => items.filter((i) => i.kind === k).map((i) => i.ref_id).filter(isUuid);
     const [events, organizations, news, resources] = await Promise.all([
-      q(`SELECT ${PUBLIC_EVENT_COLS} FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = ANY($1::uuid[]) AND (e.visibility <> 'private' OR e.created_by = $2) ORDER BY e.starts_at`, [ids('event'), u.id]),
+      q(`SELECT ${PUBLIC_EVENT_COLS}, (${walletEligible}) AS wallet_eligible FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = ANY($1::uuid[]) AND (e.visibility <> 'private' OR e.created_by = $2) ORDER BY e.starts_at`, [ids('event'), u.id]),
       q('SELECT id, slug, name, kind, city, verification FROM organizations WHERE id = ANY($1::uuid[])', [ids('organization')]),
       q(`SELECT n.id, n.title, n.url, n.published_at, s.name AS source_name FROM news_items n JOIN news_sources s ON s.id = n.source_id WHERE n.id = ANY($1::uuid[]) AND n.status IN ('published','retracted')`, [ids('news')]),
       q('SELECT id, slug, name, provider, category, url FROM resources WHERE id = ANY($1::uuid[])', [ids('resource')]),
     ]);
-    return { events, organizations, news, resources };
+    const issuers = walletIssuers(process.env);
+    return { events, organizations, news, resources, wallets: { apple: !!issuers.apple, google: !!issuers.google } };
   });
   app.put('/api/v1/me/saved/:kind/:id', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;

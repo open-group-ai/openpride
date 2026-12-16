@@ -113,7 +113,7 @@ export function PlanAlerts({ planId, enabled, onSet }: { planId: string; enabled
   const { pending, run } = useAction();
   return (
     <section className="card p-5 flex flex-col gap-2" aria-labelledby="alerts-h">
-      <h2 id="alerts-h" className="font-bold text-[17px] flex items-center gap-2"><BellRing size={18} className="text-accent" aria-hidden />{t('plan.continuity.alertsTitle')}</h2>
+      <h2 id="alerts-h" tabIndex={-1} className="scroll-mt-24 font-bold text-[17px] flex items-center gap-2"><BellRing size={18} className="text-accent" aria-hidden />{t('plan.continuity.alertsTitle')}</h2>
       <label className="check"><input type="checkbox" checked={enabled} disabled={pending === 'alerts'} onChange={async (e) => {
         const on = e.target.checked;
         const r = await run('alerts', () => put<{ alerts: boolean }>(`/plans/${planId}/alerts`, { enabled: on }), t(on ? 'plan.continuity.alertsOn' : 'plan.continuity.alertsOff'));

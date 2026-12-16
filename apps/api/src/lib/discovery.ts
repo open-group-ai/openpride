@@ -4,6 +4,7 @@ import { q } from '../db.ts';
 import { attendWhere, deriveFormat, OPTION_COLS, optionsFor } from './attendance.ts';
 
 export type EventFilters = {
+  realOnly?: boolean;
   q?: string; city?: string; category?: string; from?: string; to?: string; free?: boolean; maxCost?: number;
   accessible?: boolean; alcoholFree?: boolean; family?: boolean; age?: string; language?: string;
   /** Wall-clock start window in each event's own time zone (HH:MM). A window past midnight (22:00–02:00) wraps. */
@@ -20,6 +21,7 @@ export type EventFilters = {
   /** Include online-only occurrences (no city). Off for clients that assume a venue; see geoOptional(). */
   geoOptional?: boolean;
   publishedOnly?: boolean;
+  includeCancelled?: boolean;
   dateSelection?: 'first' | 'all';
   /** Explicit "Also look online" widening: a city search also returns events elsewhere that offer an online option,
    * labelled `remote` (never given a place, pin or travel reason from host geography). */
@@ -37,9 +39,12 @@ export const PUBLIC_EVENT_COLS = `e.id, e.revision, e.slug, e.title, e.summary, 
 /** Same WHERE clause powers list and map views so results stay consistent. */
 export function eventWhere(f: EventFilters, params: unknown[]) {
   const w = [`e.stale_hidden_at IS NULL`, `e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`];
-  if (isProd) w.push('e.is_demo = false');
+  if (isProd || f.realOnly) w.push('e.is_demo = false');
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
-  if (f.dateSelection) w.push("e.status = 'published' AND coalesce(e.ends_at, e.starts_at) >= now()");
+  if (f.dateSelection) {
+    w.push("coalesce(e.ends_at, e.starts_at) >= now()");
+    if (!f.includeCancelled) w.push("e.status = 'published'");
+  }
   if (f.publishedOnly) w.push("e.status = 'published'");
   if (!f.geoOptional) w.push('e.city IS NOT NULL');
   if (f.ids?.length) w.push(`e.id = ANY(${p(f.ids)}::uuid[])`);

@@ -1,3 +1,8 @@
+import { planLinks } from '../lib/planLinks';
+import { BeforeYouGo } from '../components/BeforeYouGo';
+import { TravelInfo } from '../components/TravelInfo';
+import { MapLinks } from './cities/shared';
+import { PortugalContext } from '../components/PortugalContext';
 import { takeQuestion } from '../lib/conciergeHandoff';
 import { containsUnsafeLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
 import { useEffect, useRef, useState } from 'react';
@@ -33,6 +38,21 @@ function actionText(a: ProposedAction, t: (k: string, v?: Record<string, string 
   }
 }
 
+function SavedPlan({ detail }: { detail: Receipt['results'][number]['detail'] }) {
+  const { t } = useApp();
+  const links = planLinks(detail.planId);
+  const label = t('concierge.rc.plan', { title: detail.title, n: detail.items });
+  if (!links) return <>{label} <Link to="/me/plans" className="link">{t('concierge.rc.openPlans')}</Link></>;
+  return <>
+    <Link to={links.plan} className="link">{label}</Link>
+    <span className="mt-2 flex flex-wrap gap-2">
+      <a href={links.calendar} download className="btn btn-outline" title={t('day.calendarHint')}>{t('plan.ics')}</a>
+      <Link to={links.decision} className="btn btn-outline">{t('plan.decide.title')}</Link>
+      <Link to={links.alerts} className="btn btn-outline">{t('plan.continuity.alertsTitle')}</Link>
+    </span>
+  </>;
+}
+
 function ReceiptView({ r }: { r: Receipt }) {
   const { t, locale } = useApp();
   return (
@@ -47,7 +67,7 @@ function ReceiptView({ r }: { r: Receipt }) {
               {x.action === 'save_event' && (x.ok ? <>{t('concierge.rc.saved')} <Link to={`/events/${x.detail.slug}`} className="link">{x.detail.title}</Link></> : t('concierge.rc.saveFailed'))}
               {x.action === 'rsvp_event' && (x.ok ? <>{x.detail.status === 'waitlist' ? t('concierge.rc.waitlist') : t('concierge.rc.going')} <Link to={`/events/${x.detail.eventId}`} className="link">{t('concierge.rc.viewEvent')}</Link></>
                 : t('concierge.rc.rsvpFailed', { reason: x.detail.error ? t(`errors.${x.detail.error}`) : '' }))}
-              {x.action === 'create_plan' && (x.ok ? <>{t('concierge.rc.plan', { title: x.detail.title, n: x.detail.items })} <Link to="/me/plans" className="link">{t('concierge.rc.openPlans')}</Link></> : t('concierge.rc.planFailed'))}
+              {x.action === 'create_plan' && (x.ok ? <SavedPlan detail={x.detail} /> : t('concierge.rc.planFailed'))}
               {x.action === 'create_event_draft' && <>{t('concierge.rc.draft')} <Link to="/organize/events/new" className="link">{t('concierge.rc.openForm')}</Link></>}
               {x.action === 'unknown' && t('concierge.rc.invalid')}
             </span>
@@ -130,9 +150,22 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
         <Link className="btn btn-primary self-start" to="/resources">{t('footer.resources')}</Link>
       )}
       {active && watch && <WatchSearch sp={watch} />}
+      {r?.intent.intent === "plan" && r.events.some(e => e.country === "PT" || e.country === "Portugal") && <PortugalContext />}
       {r && r.events.length > 0 && (
-        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t('concierge.matchedEvents')}>
-          {r.events.map((e) => <li key={e.id}><EventCard e={e} compact /></li>)}
+        <ul className={r.intent.intent === 'plan' ? 'flex flex-col gap-3' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'} aria-label={t('concierge.matchedEvents')}>
+          {r.events.map((e, i) => <li key={e.id}>
+            {r.intent.intent === 'plan' && i > 0 && <p className="hint mb-2">{e.gapMinutes != null ? t('concierge.gap', { n: e.gapMinutes }) : t('concierge.transfer')}
+              {e.leg && <a className="block underline" href={e.leg.directionsUrl} target="_blank" rel="noopener noreferrer">
+                {t('concierge.leg', { n: e.leg.straightLineKm })}
+              </a>}
+            </p>}
+            <EventCard e={e} compact={r.intent.intent !== 'plan'} />
+            {r.intent.intent === 'plan' && <>
+              {e.directionsAvailable && e.lat != null && e.lng != null && <MapLinks lat={e.lat} lng={e.lng} className="my-2" />}
+              <TravelInfo e={e} />
+              {e.practical && <details><summary className="link cursor-pointer">{t('practical.title')}</summary><BeforeYouGo p={e.practical} /></details>}
+            </>}
+          </li>)}
         </ul>
       )}
       {r && r.resources.length > 0 && (
@@ -176,7 +209,7 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
         </div>
       )}
       {r && r.steps.length > 0 && (
-        <details className="text-[13px] text-sub">
+        <details open={r.intent.intent === 'plan'} className="text-[13px] text-sub">
           <summary className="cursor-pointer min-h-[32px] inline-flex items-center">{t('concierge.stepsTitle')}</summary>
           <ul className="mt-1 flex flex-col gap-0.5">
             {r.steps.map((s, i) => <li key={i}>{s.ok ? '✓' : '✗'} {t(`concierge.steps.${s.label}`)}</li>)}
@@ -225,16 +258,45 @@ function HistoryDialog({ open, onClose, onLoad }: { open: boolean; onClose: () =
 
 function AiAllowance() {
   const { t, errorText } = useApp();
-  const { data, error, reload } = useQuery<{ used: number; limit: number; remaining: number }>('/me/ai-usage');
+  const { data, error, reload } = useQuery<{ used: number; limit: number; monthUsed?: number; monthLimit?: number; remaining: number }>('/me/ai-usage');
   if (error) return <p className="hint mt-2">{errorText(error)} <button className="link" onClick={reload}>{t('common.retry')}</button></p>;
   if (!data) return null;
   return (
     <details className="mt-2 text-[14px] text-sub">
       <summary className="cursor-pointer py-2">{t('allowance.count', { used: data.used, limit: data.limit })}</summary>
+      {data.monthLimit != null && <p>{t('allowance.month', { used: data.monthUsed ?? 0, limit: data.monthLimit })}</p>}
       <p>{t('allowance.detail')}</p>
       {data.remaining === 0 && <p className="mt-1">{t('allowance.basic')}</p>}
     </details>
   );
+}
+
+function PlanChoices({ send }: { send: (text: string) => void }) {
+  const { t } = useApp();
+  const groups = [
+    { label: 'when', choices: ['tonight', 'weekend'] },
+    { label: 'where', choices: ['Lisboa', 'Porto'] },
+    { label: 'vibe', choices: ['culture', 'sports', 'party'] },
+  ];
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const name = (group: string, value: string) => group === 'where' ? value :
+    t(group === 'when' ? 'concierge.quick.' + value : 'categories.' + value);
+  function pick(group: string, value: string) {
+    const next = { ...selected, [group]: value };
+    setSelected(next);
+    if (next.when && next.where && next.vibe) {
+      send(t('concierge.quick.prompt', { when: name('when', next.when), city: next.where, vibe: name('vibe', next.vibe) }));
+    }
+  }
+  return <fieldset className="mb-5 grid gap-2">
+    <legend className="font-semibold mb-2">{t('concierge.quick.title')}</legend>
+    {groups.map(({ label, choices }) => <div key={label} role="group" aria-label={t('concierge.quick.' + label)}
+      className="flex flex-wrap gap-2 items-center">
+      <span className="text-sub min-w-20">{t('concierge.quick.' + label)}</span>
+      {choices.map(value => <button type="button" key={value} className="chip" aria-pressed={selected[label] === value}
+        onClick={() => pick(label, value)}>{name(label, value)}</button>)}
+    </div>)}
+  </fieldset>;
 }
 
 export default function Concierge() {
@@ -369,6 +431,7 @@ export default function Concierge() {
       <section className="mt-5 flex flex-col gap-5" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('concierge.conversation')}>
         {msgs.length === 0 && !busy && (
           <div className="card p-6">
+            <PlanChoices send={send} />
             <p className="font-semibold">{t('concierge.emptyTitle')}</p>
             <div className="flex flex-wrap gap-2 mt-3">{examples.map((k) => <button key={k} type="button" className="chip" onClick={() => send(t(k))}>{t(k)}</button>)}</div>
             {!user && <p className="hint mt-4">{t('concierge.signedOutNote')}</p>}

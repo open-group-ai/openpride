@@ -35,6 +35,7 @@ before(async () => {
   process.env.INFERENCE_TOKEN_FILE = join(dir, 'token');
   process.env.INFERENCE_URL = `http://127.0.0.1:${(srv.address() as any).port}/route`;
   process.env.INFERENCE_USER_DAILY_CALLS = '3';
+  process.env.INFERENCE_USER_MONTHLY_CALLS = '4';
   process.env.OPENPRIDE_ENV ??= 'test';
   ({ pool } = await import('../src/db.ts'));
   await (await import('../src/migrate.ts')).migrate();
@@ -78,8 +79,8 @@ test('per-user daily cap, deterministic fallback, kill switch (global and per pu
   assert.equal((await usage()).statusCode, 401);
   const mine = await usage(a.headers);
   assert.match(mine.headers['cache-control'], /no-store/);
-  assert.deepEqual(mine.json(), { used: 3, limit: 3, remaining: 0, windowHours: 24 });
-  assert.deepEqual((await usage(b.headers)).json(), { used: 0, limit: 3, remaining: 3, windowHours: 24 });
+  assert.deepEqual(mine.json(), { used: 3, limit: 3, remaining: 0, windowHours: 24, monthUsed: 3, monthLimit: 4 });
+  assert.deepEqual((await usage(b.headers)).json(), { used: 0, limit: 3, remaining: 3, windowHours: 24, monthUsed: 0, monthLimit: 4 });
   // Other members and system jobs are unaffected.
   assert.equal(await gw.infer('concierge.explain', 'sys', 'p', { userId: b.id }), 'ok');
   assert.equal(await gw.infer('news.summarize', 'sys', 'p'), 'ok');
@@ -119,7 +120,7 @@ test('per-user daily cap, deterministic fallback, kill switch (global and per pu
   assert.equal(hits, 7);
   // Prior refusal records remain available for operators, but they cannot strand the member after the window moves.
   await pool.query("UPDATE ai_usage SET created_at = now() - interval '25 hours' WHERE user_id = $1 AND provider <> 'none'", [a.id]);
-  assert.equal((await usage(a.headers)).json().remaining, 3);
+  assert.equal((await usage(a.headers)).json().remaining, 1); // Monthly usage still counts.
   assert.equal(await gw.infer('concierge.explain', 'sys', 'p', { userId: a.id }), 'ok');
   assert.equal((await usage(a.headers)).json().used, 1);
 });
@@ -169,4 +170,18 @@ test('assisted native suggestions preserve the requested city, dates and indepen
   assert.equal(p.city, 'Porto');
   assert.equal(p.free_only, true);
   assert.equal(p.family, true);
+});
+
+test('parallel calls respect both windows and only charged attempts consume capacity', { skip }, async () => {
+  const user = await mkUser();
+  const start = hits;
+  const burst = () => Promise.allSettled(Array.from({ length: 9 }, () =>
+    gw.infer('concierge.explain', 'sys', 'p', { userId: user.id })));
+  for (const [hours, allowed] of [[0, 3], [25, 1], [721, 3]]) {
+    await pool.query("UPDATE ai_usage SET created_at=now()-$2*interval '1 hour' WHERE user_id=$1", [user.id, hours]);
+    const results = await burst();
+    assert.equal(results.filter(r => r.status === 'fulfilled').length, allowed);
+    for (const r of results) if (r.status === 'rejected') assert.equal(r.reason.message, 'user_budget');
+  }
+  assert.equal(hits - start, 7);
 });

@@ -12,17 +12,17 @@ import { Async, Empty, Section } from '../components/ui';
 import { fmtDate, fmtRelative, presetRange } from '../lib/format';
 import { notificationText } from '../lib/notifications';
 
-function ConciergeBox({ big }: { big?: boolean }) {
+function ConciergeBox() {
   const { t, user } = useApp();
   const nav = useNavigate();
   const [msg, setMsg] = useState('');
   const examples = ['home.conciergeEx1', 'home.conciergeEx2', 'home.conciergeEx3'];
   const go = (m: string) => nav('/concierge', { state: prepareQuestion(m, user?.id ?? null) });
   return (
-    <div className={`card card-shadow ${big ? 'p-5 sm:p-7' : 'p-5'} relative overflow-hidden`}>
+    <div className="card card-shadow p-5 relative overflow-hidden">
       <div className="pride-bar absolute inset-x-0 top-0" aria-hidden />
       <div className="flex items-center gap-2 text-accent font-bold"><Sparkles size={18} aria-hidden />{t('nav.concierge')}</div>
-      <p className={`mt-2 ${big ? 'text-[20px]' : 'text-[17px]'} font-bold`}>{t('home.conciergeTitle')}</p>
+      <p className="mt-2 text-[17px] font-bold">{t('home.conciergeTitle')}</p>
       <p className="text-sub mt-1 text-[15px]">{t('home.conciergeBody')}</p>
       <form className="mt-4 flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim()) go(msg.trim()); }}>
         <label htmlFor="home-concierge" className="sr-only">{t('concierge.inputLabel')}</label>
@@ -38,19 +38,19 @@ function ConciergeBox({ big }: { big?: boolean }) {
 
 /** One clear discovery action: where and when, straight into Explore with shareable filters. */
 function HeroSearch() {
-  const { t } = useApp();
+  const { t, user } = useApp();
   const nav = useNavigate();
-  const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities');
+  const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities?real=true');
   const [city, setCity] = useState('');
   const [when, setWhen] = useState<'any' | 'today' | 'weekend'>('any');
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const p = new URLSearchParams();
+    const p = new URLSearchParams({ real: "true" });
     if (city.trim()) p.set('city', discoveryCity(city));
     const r = presetRange(when);
     if (r.from) p.set('from', r.from);
     if (r.to) p.set('to', r.to);
-    nav(`/discover${p.size ? `?${p}` : ''}`);
+    nav(`/discover?${p}`);
   }
   return (
     <form className="mt-7 card p-3 flex flex-col gap-3" onSubmit={submit} role="search" aria-label={t('home.search.label')} data-testid="hero-search">
@@ -69,6 +69,13 @@ function HeroSearch() {
           </label>
         ))}
       </fieldset>
+      <button type="button" className="btn btn-primary" onClick={() => {
+        const question = t('home.weekendPrompt', { city: city.trim() || 'Lisboa' });
+        nav('/concierge', { state: prepareQuestion(question, user?.id ?? null) });
+      }}>
+        <CalendarHeart size={18} aria-hidden />{t('home.planWeekend')}
+        {!city.trim() && <span>· Lisboa</span>}
+      </button>
     </form>
   );
 }
@@ -76,7 +83,7 @@ function HeroSearch() {
 function Landing() {
   const { t } = useApp();
   useDocumentTitle(t('home.landingTitle'));
-  const events = useQuery<{ events: EventItem[] }>('/events?dates=first&limit=6');
+  const events = useQuery<{ events: EventItem[] }>('/events?dates=first&limit=6&real=true');
   const promises = [
     { icon: ShieldCheck, k: 'p1' }, { icon: EyeOff, k: 'p2' }, { icon: Lock, k: 'p3' }, { icon: HeartHandshake, k: 'p4' },
   ];
@@ -93,19 +100,31 @@ function Landing() {
             <h1 className="text-[32px] min-[360px]:text-[36px] sm:text-[52px] break-words hyphens-none text-balance font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
             <HeroSearch />
+            <details className="mt-4">
+              <summary className="cursor-pointer font-bold text-accent">{t('home.conciergeTitle')}</summary>
+              <div className="mt-3"><ConciergeBox /></div>
+            </details>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
+              <Link to="/discover?attend=online&real=true" className="link">{t("discover.alsoOnline")}</Link>
+              <a href="/agents" className="link">{t('me.privacy.agents.start')}</a>
               <Link to="/signup" className="link">{t('home.ctaJoin')}</Link>
               <Link to="/organize" className="link inline-flex items-center gap-1.5"><Megaphone size={16} aria-hidden />{t('home.search.organizer')}</Link>
               <Link to="/capture" className="link inline-flex items-center gap-1.5"><Link2 size={16} aria-hidden />{t('home.captureLink')}</Link>
             </div>
             <p className="hint mt-2 flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden className="shrink-0" />{t('home.captureTrust')}</p>
           </div>
-          <ConciergeBox big />
+          <figure className="relative overflow-hidden rounded-[24px] bg-bg lg:self-stretch min-h-56">
+            <img src="/lisboa-august-dominus.jpg" width={960} height={1280} alt="" fetchPriority="high"
+              className="absolute inset-0 w-full h-full object-cover object-[center_36%]" />
+            <figcaption className="absolute bottom-3 left-3 right-3 w-fit rounded-xl bg-black/80 text-white text-[13px] px-3 py-2">
+              <a className="underline underline-offset-2" href="https://commons.wikimedia.org/wiki/File:Panorama_Lisabona_27.8.2024.jpg" rel="noreferrer" target="_blank">Lisboa · August Dominus · Wikimedia Commons · CC0</a>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
       <div className="container-op">
-        <Section title={t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+        <Section title={t('home.upcoming')} action={<Link to="/discover?real=true" className="link text-[15px]">{t('common.seeAll')}</Link>}>
           <Async q={events}>
             {(d) => d.events.length ? (
               <>
@@ -200,7 +219,7 @@ function MemberHome() {
   const { t, user, locale } = useApp();
   useDocumentTitle(t('nav.home'));
   const home = useQuery<HomeData>('/me/home');
-  const nearby = useQuery<{ events: EventItem[] }>(home.data ? `/events?dates=first&limit=6${home.data.city ? `&city=${encodeURIComponent(home.data.city)}` : ''}` : null);
+  const nearby = useQuery<{ events: EventItem[] }>(home.data ? `/events?dates=first&limit=6&real=true${home.data.city ? `&city=${encodeURIComponent(home.data.city)}` : ''}` : null);
   return (
     <div className="container-op">
       <header className="pt-6 pb-2 sm:pt-10">
@@ -229,7 +248,7 @@ function MemberHome() {
               {d.going.length ? <EventGrid events={d.going} compact /> : <Empty title={t('home.noRsvps')} action={<Link to="/discover" className="btn btn-outline">{t('home.ctaDiscover')}</Link>} />}
             </Section>
             {d.saved.length > 0 && <Section title={t('home.saved')}><EventGrid events={d.saved} compact /></Section>}
-            <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+            <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover?real=true" className="link text-[15px]">{t('common.seeAll')}</Link>}>
               {!d.city && <p className="notice mb-3 text-[14px]">{t('home.setCity')} <Link to="/welcome?next=%2F" className="link">{t('home.personaliseCta')}</Link></p>}
               <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <><Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />{d.city && <CityRecovery city={d.city} />}</>}</Async>
             </Section>

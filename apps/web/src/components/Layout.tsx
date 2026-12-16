@@ -1,8 +1,8 @@
 import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
-import { isExplorePath } from './ExploreNav';
-import { Bell, Building2, ChevronDown, Compass, Home, LogIn, LogOut, Monitor, Moon, Newspaper, Settings, Shield, Sparkles, Sun, User, UserPlus, Users, CalendarHeart } from 'lucide-react';
+import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
+import { primarySection } from '../lib/navigation';
+import { Bell, Building2, ChevronDown, Compass, Bookmark, LogIn, LogOut, Monitor, Moon, Settings, Shield, Sparkles, Sun, User, UserPlus, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
@@ -84,16 +84,11 @@ function AccountMenu() {
 }
 
 const PRIMARY = [
-  { to: '/', key: 'home', icon: Home, end: true },
-  { to: '/discover', key: 'explore', icon: Compass },
-  { to: '/community', key: 'community', icon: Users },
-  { to: '/news', key: 'news', icon: Newspaper },
-  { to: '/me', key: 'myLife', icon: CalendarHeart },
+  { to: '/discover', key: 'discover', icon: Compass },
+  { to: '/me/plans', key: 'plan', icon: CalendarHeart },
+  { to: '/me/saved', key: 'saved', icon: Bookmark },
+  { to: '/me', key: 'personal', icon: User },
 ] as const;
-
-/** Explore stays highlighted across its sections (events, cities, places, organizations, resources); News keeps its own tab. */
-const navActive = (key: string, isActive: boolean, pathname: string) =>
-  key === 'explore' ? isExplorePath(pathname) && !pathname.startsWith('/news') : isActive;
 
 function Header() {
   const { user, t, ready } = useApp();
@@ -106,9 +101,9 @@ function Header() {
         <Link to="/" className="shrink-0 rounded-lg inline-flex items-center min-h-[44px] max-[379px]:[&_.pride-ring]:hidden max-[379px]:[&>span]:!text-[16px]" aria-label={t('nav.homeAria')}><Logo /></Link>
         <nav aria-label={t('nav.primary')} className="hidden min-[900px]:flex items-center gap-0.5 min-[1200px]:gap-1 ml-1 min-[1200px]:ml-4">
           {PRIMARY.map((n) => (
-            <NavLink key={n.to} to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `${n.key === 'home' ? 'max-[1199px]:hidden ' : ''}px-2 min-[1200px]:px-3 min-h-[44px] inline-flex items-center rounded-full text-[14px] min-[1200px]:text-[15px] font-semibold whitespace-nowrap ${navActive(n.key, isActive, pathname) ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
+            <Link key={n.to} to={n.to} aria-current={primarySection(pathname) === n.key ? 'page' : undefined} className={`px-2 min-[1200px]:px-3 min-h-[44px] inline-flex items-center rounded-full text-[14px] min-[1200px]:text-[15px] font-semibold whitespace-nowrap ${primarySection(pathname) === n.key ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
               {t(`nav.${n.key}`)}
-            </NavLink>
+            </Link>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 max-[379px]:gap-0 min-w-0">
@@ -144,12 +139,12 @@ function BottomNav() {
   const { pathname } = useLocation();
   return (
     <nav aria-label={t('nav.primary')} className="bottom-nav min-[900px]:hidden">
-      <ul className="grid min-[440px]:grid-cols-5">
+      <ul className="grid grid-cols-4">
         {PRIMARY.map((n) => (
           <li key={n.to}>
-            <NavLink to={n.to} end={'end' in n} aria-current={navActive(n.key, false, pathname) ? 'page' : undefined} className={({ isActive }) => `flex flex-col items-center justify-center gap-0.5 min-h-[58px] text-[11px] font-semibold rounded-[18px] ${navActive(n.key, isActive, pathname) ? 'text-accent' : 'text-sub'}`}>
-              {({ isActive }) => (<><n.icon size={22} aria-hidden strokeWidth={navActive(n.key, isActive, pathname) ? 2.4 : 1.8} /><span>{t(`nav.${n.key}`)}</span></>)}
-            </NavLink>
+            <Link to={n.to} aria-current={primarySection(pathname) === n.key ? 'page' : undefined} className={`flex flex-col items-center justify-center gap-0.5 min-h-[58px] text-[11px] font-semibold rounded-[18px] ${primarySection(pathname) === n.key ? 'text-accent' : 'text-sub'}`}>
+              <n.icon size={22} aria-hidden strokeWidth={primarySection(pathname) === n.key ? 2.4 : 1.8} /><span>{t(`nav.${n.key}`)}</span>
+            </Link>
           </li>
         ))}
       </ul>

@@ -91,3 +91,15 @@ test('shared login disappears when the account gains organization access', { ski
   assert.equal((await post('demo',{})).statusCode,404);
   assert.equal((await get('me',cookie)).json().user,null);
 });
+test('reviewer reset uses a separate managed member identity', { skip }, async () => {
+  const reviewer = password();
+  const raw = JSON.stringify({...credentials, reviewer});
+  await seedDemo(raw);
+  await seedDemo(raw);
+  const email = 'appreview@openpride.run';
+  const rows = (await state()).filter(u => u.email === email);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].account_type, 'demo');
+  assert.deepEqual(rows[0].roles, ['member']);
+  assert.equal((await post('login', {email, password: reviewer})).statusCode, 200);
+});

@@ -77,7 +77,7 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const notificationPrefsSchema = z.object({
   quietStart: hhmm.nullable(),
   quietEnd: hhmm.nullable(),
-  digest: z.enum(['off', 'daily', 'weekly']),
+  digest: z.enum(['off', 'daily', 'weekly', 'weekend']),
   reminders: z.boolean().default(false),
   eventChanges: z.boolean().default(true),
 });
@@ -114,10 +114,11 @@ export const eventInputSchema = z.object({
   sourceUrl: publicUrl(500).nullable().optional(),
   orgId: z.string().uuid().nullable().optional(),
   imageUrl: z.string().url().max(500).nullable().optional(),
+  outdoor: z.boolean().default(false),
   imageAlt: z.string().max(240).nullable().optional(),
 }).superRefine((d, ctx) => {
   if (!d.city !== !d.country) ctx.addIssue({ code: 'custom', path: [d.city ? 'country' : 'city'], message: 'city_country_pair' });
-  if (!d.city && (d.venueName || d.lat != null || d.lng != null || d.addressPrivate)) ctx.addIssue({ code: 'custom', path: ['city'], message: 'place_needs_city' });
+  if (!d.city && (d.outdoor || d.venueName || d.lat != null || d.lng != null || d.addressPrivate)) ctx.addIssue({ code: 'custom', path: ['city'], message: 'place_needs_city' });
 });
 export type EventInput = z.infer<typeof eventInputSchema>;
 

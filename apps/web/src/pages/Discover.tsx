@@ -139,6 +139,7 @@ export default function Discover() {
     startAfter && { k: 'startAfter', label: `${t('discover.startAfter')} ${startAfter}` },
     startBefore && { k: 'startBefore', label: `${t('discover.startBefore')} ${startBefore}` },
     sp.get('maxCost') && { k: 'maxCost', label: t('discover.chip.maxCost', { n: sp.get('maxCost')! }) },
+    sp.get('cancelled') === 'true' && { k: 'cancelled', label: t('event.includeCancelled') },
     ...BOOL_KEYS.map((k) => sp.get(k) === 'true' && { k, label: t(`discover.opt.${k}`) }),
     sp.get('tz') && { k: 'tz', label: tz },
   ].filter(Boolean) as { k: string; label: string }[];
@@ -154,7 +155,7 @@ export default function Discover() {
   const nearby = cityQ ? cityList.filter((c) => c.events > 0 && c.city.toLowerCase() !== cityQ)
     .sort((a, b) => Number(b.country === homeCountry) - Number(a.country === homeCountry) || b.events - a.events).slice(0, 5) : [];
 
-  const activeCount = ['city', 'category', 'attend', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
+  const activeCount = ['city', 'category', 'attend', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', 'cancelled', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
   // Plain-language explanation of why these results are shown, built only from the filters the visitor chose.
   const why = [
     sp.get('city') && t('discover.why.city', { city: sp.get('city')! }),
@@ -199,7 +200,7 @@ export default function Discover() {
                 {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}
               </select>
             </div>
-            <fieldset className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-2">
               <legend className="label mb-1.5">{t('discover.dates')}</legend>
               <div className="field min-w-0"><label className="hint" htmlFor="f-from">{t('discover.from')}</label>
                 <input id="f-from" type="date" className="input min-w-0 !px-2" value={from ?? ''} onChange={(e) => set('from', e.target.value || null)} /></div>
@@ -209,6 +210,10 @@ export default function Discover() {
             <label className="flex gap-2 py-2 items-center">
               <input type="checkbox" checked={sp.get('dates') === 'all'} onChange={e => set('dates', e.target.checked ? 'all' : null)} />
               {t('event.allMatchingDates')}
+            </label>
+            <label className="flex gap-2 py-2 items-center">
+              <input type="checkbox" checked={sp.get('cancelled') === 'true'} onChange={e => set('cancelled', e.target.checked ? 'true' : null)} />
+              {t('event.includeCancelled')}
             </label>
             {/* Format sits next to the date (§5): one compact, reversible radio group; "Any" clears it. */}
             <fieldset data-testid="format-control">
@@ -227,7 +232,7 @@ export default function Discover() {
               </div>
               {sp.get('attend') === 'online' && <p className="hint mt-1">{t('attend.basisViewer')}</p>}
             </fieldset>
-            <fieldset className="grid grid-cols-2 gap-2 items-end">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-2 items-end">
               <legend className="label mb-1.5">{t('discover.window')}</legend>
               <div className="field min-w-0"><label className="hint" htmlFor="f-after">{t('discover.startAfter')}</label>
                 <input id="f-after" type="time" step={900} className="input !px-2" value={startAfter ?? ''} onChange={(e) => set('startAfter', e.target.value || null)} /></div>

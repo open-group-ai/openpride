@@ -101,6 +101,9 @@ export const pt = {
     "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "nav": {
+    "plan": "Plano",
+    "saved": "Guardados",
+    "personal": "Eu",
     "skip": "Saltar para o conteúdo",
     "primary": "Navegação principal",
     "homeAria": "OpenPride — início",
@@ -335,6 +338,18 @@ export const pt = {
     "not_editable": "Este item já não pode ser editado.",
     "plan_not_found": "Esse plano já não está disponível."
   },
+  "oauth": {
+    "title": "Ligar um assistente de IA",
+    "signInFirst": "Inicia sessão para decidir se este assistente pode ler os teus dados do OpenPride.",
+    "ask": "{client} ({host}) quer acesso só de leitura à tua conta OpenPride.",
+    "canRead": "Poderia usar: {tools}, além de eventos, locais e recursos públicos.",
+    "cannot": "Não pode criar, alterar, convidar, publicar, pagar nem moderar nada.",
+    "expiry": "O acesso termina ao fim de {days} dias. Podes revogá-lo a qualquer momento em Privacidade → Acesso de agentes.",
+    "signedInAs": "Sessão iniciada como {name}.",
+    "tooMany": "Já tens {max} tokens de agente ativos. Revoga um em Privacidade primeiro.",
+    "allow": "Permitir acesso só de leitura",
+    "deny": "Recusar"
+  },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
     "signInTitle": "Entrar no OpenPride",
@@ -374,7 +389,16 @@ export const pt = {
     "displayNameRequired": "Indica um nome a mostrar.",
     "demoNote": "Esta conta de demonstração é partilhada. Outras pessoas podem ver as tuas alterações. Usa apenas dados fictícios.",
     "demoCta": "Continuar como Membro Demo",
-    "otherMethodsNote": "Google, Apple, passkeys e WhatsApp só serão ativados depois de verificada a configuração oficial de cada fornecedor.",
+    "passkey": "Chave de acesso",
+    "connections": "Contas associadas",
+    "link": "Associar",
+    "unlink": "Desassociar",
+    "signWith": "Entrar com",
+    "identityFailed": "Não foi possível entrar. Usa a palavra-passe e verifica as contas associadas em Privacidade.",
+    "addKey": "Adicionar chave de acesso",
+    "removeKey": "Remover chave de acesso",
+    "useKey": "Entrar com chave de acesso",
+    "otherMethodsNote": "Google, Apple e WhatsApp só serão ativados depois de verificada a configuração oficial de cada fornecedor.",
     "forgotTitle": "Recuperar palavra-passe",
     "forgotIntro": "Indica o teu email e enviamos-te uma ligação para definires uma nova palavra-passe.",
     "forgotSubmit": "Enviar ligação",
@@ -654,6 +678,8 @@ export const pt = {
     "eyebrow": "Plataforma LGBTQ+ pública, segura e sem conteúdo adulto",
     "heroTitle": "Encontra a tua comunidade — e o que fazer esta semana.",
     "heroBody": "Eventos LGBTQ+ verificados, grupos locais, notícias com fonte e recursos de apoio. Com o Pride Concierge, que só sugere o que existe mesmo e pede sempre confirmação antes de agir.",
+    "planWeekend": "Planear o fim de semana",
+    "weekendPrompt": "Planeia o meu fim de semana em {city}",
     "ctaDiscover": "Descobrir eventos",
     "ctaJoin": "Criar conta gratuita",
     "ask": "Perguntar",
@@ -812,9 +838,10 @@ export const pt = {
     "recoveryUndo": "Anular"
   },
   "allowance": {
+    "month": "Pedidos de IA nos últimos 30 dias · {used} de {limit}",
     "count": "Pedidos de IA nas últimas 24 horas · {used} de {limit}",
     "detail": "A OpenPride cobre o custo de processamento. Uma pergunta pode gerar vários pedidos. As tentativas enviadas ao serviço de IA contam, mesmo que falhem. As bloqueadas antes do envio ficam de fora. Não pagas nada.",
-    "basic": "A pesquisa básica continua disponível. Recuperas capacidade à medida que os pedidos anteriores completam 24 horas."
+    "basic": "A pesquisa básica continua disponível. Os pedidos de IA exigem saldo nos dois limites."
   },
   "watch": {
     "cta": "Receber um alerta privado para esta pesquisa",
@@ -858,6 +885,7 @@ export const pt = {
   "attend": {
     "applyFuture": "Aplicar também às datas seguintes desta série (as datas incompatíveis ficam como estão)",
     "savedSeries": "Guardado em {n} data(s). {s} data(s) sem alteração.",
+    "outdoor": "Evento ao ar livre",
     "onlineOnly": "Apenas online (sem local)",
     "onlineOnlyHint": "Não é mostrada cidade, mapa nem morada. Depois de guardar, indica como te inscrever em Formas de participar.",
     "placeOnline": "Online",
@@ -928,6 +956,8 @@ export const pt = {
     "basisLocal": "Horas locais de cada evento",
   },
   "metro": {
+    "forecast": "Previsão local à hora de início",
+    "rain": "Probabilidade de precipitação",
     "review": "Revisão de {date}. Horários desde {start}.",
     "paused": "Pausa manual. Verifica PAUSE_METRO antes de retomar.",
     "title": "Metro na zona do evento",
@@ -1034,6 +1064,7 @@ export const pt = {
     "seriesTitle": "Mais datas",
     "seriesUpcoming": "{n} {n|data futura|datas futuras}",
     "seriesNearest": "Esta data foi cancelada. A data mais próxima é {date}.",
+    "includeCancelled": "Incluir eventos cancelados",
     "allMatchingDates": "Mostrar todas as datas que correspondem aos filtros",
     "seriesListed": "Série · Ver datas anunciadas",
     "seriesMore": "Mostrar mais datas",
@@ -1277,10 +1308,25 @@ export const pt = {
       "budget": "Até {n} € por pessoa",
       "upTo": "Até {n} €"
     },
+    "beforeTrip": "Antes de sair · Portugal",
+    "portugalPolicy": "Dezembro de 2026 · Em Portugal, casais do mesmo sexo podem casar. A ILGA-Europe atribui 67% às leis e políticas nacionais. Esta pontuação não garante a segurança em nenhum local.",
+    "quick": {
+      "title": "Escolhe três opções para criar um plano",
+      "when": "Quando",
+      "where": "Onde",
+      "vibe": "Ambiente",
+      "tonight": "Esta noite",
+      "weekend": "Este fim de semana",
+      "prompt": "Plano em {city} · {when} · {vibe}"
+    },
+    "leg": "Cerca de {n} km em linha reta · Comparar zonas no Google Maps",
+    "gap": "{n} min entre paragens. Confirma o percurso antes de sair.",
+    "transfer": "Pelo menos 30 min entre paragens. Confirma o percurso antes de sair.",
     "stepsTitle": "O que fiz",
     "steps": {
       "understood_request": "Percebi o pedido",
       "understood_request_basic": "Percebi o pedido (modo básico)",
+      "scheduled_stops": "Verifiquei os horários e o limite de gastos em entradas",
       "searched_events": "Pesquisei eventos",
       "searched_resources": "Pesquisei recursos de apoio",
       "searched_news": "Pesquisei notícias",
@@ -1522,6 +1568,7 @@ export const pt = {
       "quietEnd": "Silêncio até",
       "digest": "Resumo por email",
       "digestOpt": {
+        "weekend": "O teu fim de semana",
         "off": "Desligado",
         "daily": "Diário",
         "weekly": "Semanal"
@@ -2406,7 +2453,21 @@ export const pt = {
         "category": "Categoria por omissão",
         "preview": "Pré-visualizar",
         "commit": "Publicar {n} {n|evento|eventos}",
+        "rejectReason": "Motivo da rejeição",
+        "rejectBatch": "Rejeitar lote",
+        "rejected": "Rejeitado",
+        "aiReview": {
+          "safety": "A IA sugere verificar a segurança",
+          "age": "A IA sugere verificar as restrições de idade",
+          "price": "A IA sugere verificar os preços",
+          "time": "A IA sugere verificar os horários"
+        },
+        "ageReview": "Confirme a restrição de idade",
+        "priceReview": "Confirme o preço indicado",
+        "rejectFor": {"age": "Limite de idade", "safety": "Segurança ou privacidade", "priceTime": "Preço ou horário", "rights": "Direitos da fonte", "duplicate": "Duplicado"},
         "commitHint": "Cria e atualiza eventos com a atribuição e licença desta fonte. Pode ser revertido.",
+        "placeDrafts": "Criar rascunhos de locais",
+        "placesCreated": "Rascunhos de locais criados ({n})",
         "termsFirst": "Revê os termos desta fonte antes de publicar.",
         "nothing": "Nada para publicar.",
         "committed": "Importado: {c} criados, {u} atualizados.",
@@ -3547,6 +3608,8 @@ export const pt = {
     "saved": "Preferências guardadas."
   },
   "digest": {
+    "weekend": "O teu fim de semana",
+    "weekendIntro": "Eventos com base na tua cidade, no que segues e nas tuas pesquisas ativas.",
     "subject": "OpenPride: {n} {n|evento|eventos} do que segues",
     "intro": "Próximos eventos das cidades, temas e organizações que segues:",
     "why": "Recebes isto porque ativaste o resumo. Muda o que segues ou a frequência:",

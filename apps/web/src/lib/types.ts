@@ -4,7 +4,7 @@ export type Me = {
   id: string; email: string; display_name: string; chosen_name: string | null; pronouns: string | null; bio: string | null;
   interests: string[]; languages: string[]; city: string | null; avatar_url: string | null; locale: string | null;
   visibility: Record<string, 'public' | 'members' | 'private'>; onboarding: { goals?: string[]; done: boolean; skipped?: boolean; role?: string | null; accessibility?: string[] } | null;
-  notification_prefs: { quietStart: string | null; quietEnd: string | null; digest: 'off' | 'daily' | 'weekly'; reminders?: boolean; eventChanges?: boolean } | null;
+  notification_prefs: { quietStart: string | null; quietEnd: string | null; digest: 'off' | 'daily' | 'weekly' | 'weekend'; reminders?: boolean; eventChanges?: boolean } | null;
   roles: string[]; account_type: string; plan: string; email_verified_at: string | null; created_at: string;
   organizations: { id: string; slug: string; name: string; kind: string; verification: string; role: string }[];
   unreadNotifications: number;
@@ -30,6 +30,7 @@ export type EventItem = {
 };
 
 export type EventDetail = EventItem & {
+  forecast?: { temperature: number; precipitation: number } | null;
   metro?: { station: string; lines: string[]; url: string; validUntil: string } | null;
   description: string; org_id: string | null; address_private: string | null; has_private_address: boolean;
   volunteer_shift_cap?: number | null; stale_unlisted?: boolean; also_listed_by?: { name: string; url: string | null; last_seen_at: string }[]; practical?: import('@openpride/shared/src/practical.ts').PracticalSummary | null };
@@ -79,7 +80,8 @@ export type ProposedAction =
 
 export type ConciergeResult = {
   runId: string | null; reply: string; ai: boolean; signedIn: boolean; intent: Record<string, unknown>;
-  events: EventItem[]; resources: Resource[]; news: NewsItem[]; proposedActions: ProposedAction[]; missing: string[]; steps: { label: string; ok: boolean }[];
+  events: (EventItem & Pick<EventDetail, 'practical' | 'forecast' | 'metro'> & { leg?: { straightLineKm: number; directionsUrl: string } | null; gapMinutes?: number | null; directionsAvailable?: boolean })[];
+  resources: Resource[]; news: NewsItem[]; proposedActions: ProposedAction[]; missing: string[]; steps: { label: string; ok: boolean }[];
   resolved?: { attend: string | null; start_after: string | null; time_basis: string };
   suggestedWorkflow?: string | null;
   /** Prefill for the suggested workflow (save_link: the detected link and day word). */

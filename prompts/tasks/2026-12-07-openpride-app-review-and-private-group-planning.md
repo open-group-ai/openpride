@@ -1,12 +1,12 @@
 # OpenPride App Review recovery and private group planning
 
-STATUS: active
-OWNER: legacy-unconfirmed
-UPDATED: 2026-12-11T09:53:44Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: the device owner installs build `202612060001` through TestFlight and records the plan in the draft. The owner then sends the reply through the App Store Connect Resolution Center, which is not available through the API. The runner's browser route was denied on 2026-12-06.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T01:24:29Z
+DONE: Private decisions and continuity regressions passed. Native planning prompts and cancellation merged. Two iOS tests passed on Mac128. Production reviewer authentication returned 200.
+NEXT: Confirm review correspondence and attach the requested recording and answers for the exact candidate. Verify WAITING_FOR_REVIEW.
+BLOCKER: Apple still reports REJECTED with no recording attached. Both paired iPhones are unavailable and the second Mac has no paired hardware.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379 https://github.com/open-group-ai/openpride/pull/381 https://github.com/open-group-ai/openpride/pull/382 https://github.com/open-group-ai/openpride/pull/383 https://github.com/open-group-ai/openpride/pull/384 https://github.com/open-group-ai/openpride/pull/385 https://github.com/open-group-ai/openpride/pull/386 https://github.com/open-group-ai/openpride/pull/387 https://github.com/open-group-ai/openpride-ios/pull/33 https://github.com/open-group-ai/openpride-android/pull/28 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/111 https://github.com/open-group-ai/prompts/pull/39 https://github.com/open-group-ai/openpride/pull/389 https://github.com/open-group-ai/openpride/pull/390 https://github.com/open-group-ai/openpride/pull/391 https://github.com/open-group-ai/openpride/pull/392 https://github.com/open-group-ai/openpride/pull/393 https://github.com/open-group-ai/openpride/pull/394 https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/pull/396
 
 ## Requirements and retained context
 

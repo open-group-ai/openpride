@@ -97,8 +97,8 @@ export function ProfileTab() {
           </Field>
           <Field label={t('me.profile.digest')}>
             {(p) => (
-              <select {...p} className="input" value={prefs.digest} onChange={(e) => setPrefs({ ...prefs, digest: e.target.value as 'off' | 'daily' | 'weekly' })}>
-                {(['off', 'daily', 'weekly'] as const).map((d) => <option key={d} value={d}>{t(`me.profile.digestOpt.${d}`)}</option>)}
+              <select {...p} className="input" value={prefs.digest} onChange={(e) => setPrefs({ ...prefs, digest: e.target.value as 'off' | 'daily' | 'weekly' | 'weekend' })}>
+                {(['off', 'daily', 'weekly', 'weekend'] as const).map((d) => <option key={d} value={d}>{t(`me.profile.digestOpt.${d}`)}</option>)}
               </select>
             )}
           </Field>

@@ -169,6 +169,15 @@ img { max-width: 100%; }
   .link:hover { text-decoration-thickness: 2px; }
 
   .tabbar { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; scroll-padding-inline: 16px; }
+  @media (max-width: 1023px) {
+    .tabbar:not(nav):not([role="tablist"]) {
+      background:
+        linear-gradient(to right, var(--bg) 55%, transparent) left / 32px 100% local no-repeat,
+        linear-gradient(to left, var(--bg) 55%, transparent) right / 32px 100% local no-repeat,
+        linear-gradient(to right, var(--line), transparent) left / 14px 100% scroll no-repeat,
+        linear-gradient(to left, var(--line), transparent) right / 14px 100% scroll no-repeat;
+    }
+  }
   .tabbar::-webkit-scrollbar { display: none; }
   .tabbar > * { flex-shrink: 0; white-space: nowrap; }
   nav.tabbar, .tabbar[role="tablist"] { flex-wrap: wrap; overflow: visible; }
@@ -200,9 +209,7 @@ img { max-width: 100%; }
     .bottom-nav a span { max-width: 100%; }
   }
   @media (width < 440px) {
-    /* Reserve space for Comunidade and A minha vida while keeping every tab at least 44px wide at 320px. */
     .bottom-nav { left: 6px; right: 6px; }
-    .bottom-nav ul { grid-template-columns: .85fr 1fr 1.5fr 1fr 1.45fr; }
   }
   @media (prefers-reduced-transparency: reduce) { .bottom-nav { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; } }
   .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

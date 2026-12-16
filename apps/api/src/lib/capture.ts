@@ -126,14 +126,16 @@ function* walk(o: any, depth = 0): Generator<any> {
 
 /** Find the first schema.org Event in the page's JSON-LD blocks (bounded, never executed). */
 export function findJsonLdEvent(html: string): any | null {
+  return jsonLdEvents(html).next().value ?? null;
+}
+export function* jsonLdEvents(html: string) {
   const re = /<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
   let m: RegExpExecArray | null; let n = 0;
   while ((m = re.exec(html)) && n++ < 20) {
     let data: unknown;
     try { data = JSON.parse(m[1].trim()); } catch { continue; }
-    for (const o of walk(data)) if (isEventType(o)) return o;
+    for (const o of walk(data)) if (isEventType(o)) yield o;
   }
-  return null;
 }
 export function metaContent(html: string, prop: string): string | null {
   const re = new RegExp(`<meta[^>]+(?:property|name)\\s*=\\s*["']${prop.replace(/[:.]/g, '\\$&')}["'][^>]*>`, 'i');

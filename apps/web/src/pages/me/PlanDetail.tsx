@@ -1,6 +1,6 @@
 import { dayItinerary, savedDayValid, type OfflineDay } from '@openpride/shared';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Accessibility, ArrowLeft, CalendarPlus, Link2, LogOut, MapPin, Plus, Sparkles, StickyNote, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { del, get, patch, post, put, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
@@ -252,6 +252,14 @@ function PlanDetailInner({ saved, save, previous }: {
   const { t, locale, toast } = useApp();
   const nav = useNavigate();
   const q = useQuery<Detail>(`/plans/${id}`);
+  const { hash } = useLocation();
+  const loadedId = q.data?.plan.id;
+  useEffect(() => {
+    if (loadedId !== id || (hash !== '#decide-h' && hash !== '#alerts-h')) return;
+    const heading = document.getElementById(hash.slice(1));
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView();
+  }, [hash, id, loadedId]);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {

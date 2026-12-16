@@ -1,3 +1,5 @@
+import { describeStops } from './stopDetails.ts';
+import { itinerary } from './outing.ts';
 import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
 import { discoveryCity, ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, RESOURCE_CATEGORIES, classifyLink, isPublicLink, type ProposedAction } from '@openpride/shared';
@@ -90,7 +92,9 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
     : /(news|notícias|noticias)/.test(m) ? 'news'
     : createsEvent(m) ? 'create_event'
     : 'discover_events';
-  const cats = EVENT_CATEGORIES.filter(c => c !== 'family' && m.split(/[^a-z]+/).includes(c));
+  const words = m.replace(/\bcultura\b/g, 'culture').replace(/\b(?:deporte|desporto)\b/g, 'sports')
+    .replace(/\b(?:fiesta|festa)\b/g, 'party').split(/[^a-z]+/);
+  const cats = EVENT_CATEGORIES.filter(c => c !== 'family' && words.includes(c));
   const cityM = msg.match(/\b(?:[Ii]n|[Ee]m|[Ee]n|[Nn]o|[Nn]a|[Nn]ear|[Pp]erto de|[Cc]erca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
   const dates = msg.match(/\b\d{4}-\d{2}-\d{2}\b/g)?.filter(d => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d));
   const priceText = m.replace(/\s+/g, ' ');
@@ -136,6 +140,8 @@ export type ConciergeResult = {
 // A stated city outranks both a profile default and an inferred location.
 export function constrainIntent(message: string, model: Intent, defaultCity?: string): Intent {
   const stated = parseIntentFallback(message);
+  // The three choices specify the whole query, including the exact category.
+  if (/^(?:Plan in|Plano em|Plan en) (?:Lisboa|Porto) · (?:Tonight|This weekend|Esta noite|Este fim de semana|Esta noche|Este fin de semana) · (?:Culture|Cultura|Sports|Deporte|Desporto|Party|Fiesta|Festa)$/i.test(message)) return stated;
   const city = stated.city ?? model.city ?? defaultCity;
   return { ...model, city: city ? discoveryCity(city) : null,
     date_from: stated.date_from ?? model.date_from, date_to: stated.date_to ?? model.date_to,
@@ -164,7 +170,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   // Use the same local Saturday/Sunday as Discover for a plain weekend request.
   // A gateway can omit the range or interpret midnight on Sunday as its endpoint.
   if (/^(?:Lisboa|Porto)$/i.test(intent.city ?? '') && /\b(?:(?:my|this) weekend|(?:meu|este) fim de semana|(?:mi|este) fin de semana)\b/i.test(message)
-      && !/\d/.test(message) && ['plan', 'discover_events', 'other'].includes(intent.intent)) {
+      && !/\d{4}-\d{2}-\d{2}/.test(message) && ['plan', 'discover_events', 'other'].includes(intent.intent)) {
     const zone = 'Europe/Lisbon';
     const local = new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date());
     const day = new Date(local);
@@ -173,6 +179,10 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
     if (local !== intent.date_to) day.setUTCDate(day.getUTCDate() - 1);
     intent.date_from = day.toISOString().slice(0, 10);
     intent.intent = 'plan';
+  }
+  if (intent.intent === 'plan' && /^(?:Lisboa|Porto)$/i.test(intent.city ?? '') &&
+      /\b(?:tonight|esta noite|esta noche)\b/i.test(message) && !/\d{4}-\d{2}-\d{2}/.test(message)) {
+    intent.date_from = intent.date_to = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Lisbon' }).format(new Date());
   }
   const { from, to } = resolveDates(intent);
   const hints = attendHints(message);
@@ -186,10 +196,11 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
     // Calendar-day requests follow each event's wall clock, or the explicitly selected viewer basis.
     const calendar = intent.date_from?.length === 10 && (!intent.date_to || intent.date_to.length === 10)
       ? { first: from.slice(0, 10), last: to.slice(0, 10) } : undefined;
-    const base = { city: intent.city ?? undefined, accessible: intent.accessible, publishedOnly: true,
+    const planning = intent.intent === 'plan';
+    const base = { realOnly: planning, city: intent.city ?? undefined, accessible: intent.accessible, publishedOnly: true,
       from: calendar ? undefined : from, to: calendar ? undefined : to, calendar, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
-      family: intent.family, alcoholFree: intent.alcohol_free, limit: 6, geoOptional: true, attend: hints.attend ?? undefined,
-      startAfter: hints.startAfter ?? undefined, viewerTz: viewer ? tz : undefined };
+      family: intent.family, alcoholFree: intent.alcohol_free, limit: planning ? 30 : 6, geoOptional: true, attend: hints.attend ?? undefined,
+      startAfter: hints.startAfter ?? (planning && /\b(?:tonight|esta noite|esta noche)\b/i.test(message) ? '18:00' : undefined), viewerTz: viewer ? tz : undefined };
     const run = (b: typeof base) => (cats.length ? Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...b, category }))).then((r) => r.flat()) : searchEvents(b));
     events = await run(base);
     if (!events.length && hints.attend) {
@@ -197,8 +208,14 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
       if (base.startAfter) relaxation = { kind: 'any_time', count: (await run({ ...base, startAfter: undefined })).length };
       else if (base.free) relaxation = { kind: 'any_price', count: (await run({ ...base, free: undefined })).length };
     }
-    events = dedupeById(events).sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || String(a.id).localeCompare(String(b.id))).slice(0, 6);
+    events = planning
+      ? (intent.city || hints.attend === 'online' ? itinerary(events, intent.budget_max) : [])
+      : dedupeById(events).sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || String(a.id).localeCompare(String(b.id))).slice(0, 6);
     steps.push({ label: 'searched_events', ok: true });
+    if (planning && events.length) {
+      events = await describeStops(events);
+      steps.push({ label: 'scheduled_stops', ok: true });
+    }
   }
   if (intent.intent === 'find_resources' || /crisis|suic|danger|emergên|emergenc/.test(message.toLowerCase())) {
     resources = await searchResources({ category: intent.resource_category ?? undefined, q: intent.keywords ?? undefined, limit: 6 });
@@ -221,7 +238,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
     if (intent.intent === 'plan' && events.length) {
       proposedActions.push({
         type: 'create_plan', title: planTitle(ctx.locale, intent.city), notes: '', eventIds: events.slice(0, 4).map((e) => e.id),
-        startsOn: from.slice(0, 10), label: planTitle(ctx.locale, intent.city),
+        startsOn: new Date(events[0].starts_at).toLocaleDateString('sv-SE', { timeZone: events[0].timezone }), label: planTitle(ctx.locale, intent.city),
       });
     }
   }

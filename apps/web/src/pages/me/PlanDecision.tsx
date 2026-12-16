@@ -27,7 +27,7 @@ export function PlanDecision({ planId, items, onPlanChanged }: { planId: string;
   useEffect(() => { if (sig !== seen) { setSeen(sig); q.reload(); } }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="card p-5 flex flex-col gap-3" aria-labelledby="decide-h">
-      <h2 id="decide-h" className="font-bold text-[17px] flex items-center gap-2"><Scale size={18} className="text-accent" aria-hidden />{t('plan.decide.title')}</h2>
+      <h2 id="decide-h" tabIndex={-1} className="scroll-mt-24 font-bold text-[17px] flex items-center gap-2"><Scale size={18} className="text-accent" aria-hidden />{t('plan.decide.title')}</h2>
       {!d ? (q.error ? <p className="text-sub text-[14px]">{t('errors.generic')}</p> : <p className="text-sub text-[14px]" aria-busy="true">…</p>) : (
         <>
           {round && <RoundStatus d={d} />}

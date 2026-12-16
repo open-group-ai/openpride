@@ -1,3 +1,4 @@
+import { eventForecast } from '../lib/forecast.ts';
 import { nearbyMetro } from '../lib/lisbonMetro.ts';
 import { countableView, recordEventView } from '../lib/partner.ts';
 import type { FastifyInstance } from 'fastify';
@@ -65,7 +66,7 @@ export function projectProfile(u: any, viewer: { id: string } | null, isSelf: bo
 export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/events', async (req) => {
     const dates = (req.query as { dates?: string }).dates;
-    const f: EventFilters = { ...filtersFrom(req.query), dateSelection: dates === 'first' || dates === 'all' ? dates : undefined, geoOptional: geoOptional(req.headers) };
+    const f: EventFilters = { ...filtersFrom(req.query), realOnly: (req.query as { real?: string }).real === 'true', includeCancelled: (req.query as { cancelled?: string }).cancelled === 'true', dateSelection: dates === 'first' || dates === 'all' ? dates : undefined, geoOptional: geoOptional(req.headers) };
     return { events: await searchEvents(f), time_basis: f.viewerTz ? 'viewer' : 'event_local' };
   });
 
@@ -76,7 +77,7 @@ export function publicRoutes(app: FastifyInstance) {
    */
   app.get('/api/v1/events/recovery', async (req) => {
     const qs = req.query as any;
-    const base: EventFilters = { ...filtersFrom(qs), dateSelection: qs.dates === 'first' || qs.dates === 'all' ? qs.dates : undefined, geoOptional: geoOptional(req.headers), limit: undefined, offset: undefined, bbox: undefined };
+    const base: EventFilters = { ...filtersFrom(qs), realOnly: qs.real === 'true', dateSelection: qs.dates === 'first' || qs.dates === 'all' ? qs.dates : undefined, geoOptional: geoOptional(req.headers), limit: undefined, offset: undefined, bbox: undefined };
     const count = async (f: EventFilters) => { const params: unknown[] = []; return (await one<{ n: number }>(`SELECT count(${f.dateSelection === 'first' ? 'DISTINCT (e.series_id, CASE WHEN e.series_id IS NULL THEN e.id END)' : '*'})::int AS n FROM events e WHERE ${eventWhere(f, params)} AND e.status = 'published'`, params))!.n; };
     // Cancelled occurrences never count as a way out of an empty search.
     const total = await count(base);
@@ -102,7 +103,7 @@ export function publicRoutes(app: FastifyInstance) {
 
   app.get('/api/v1/events/:ref', async (req, reply) => {
     const { ref } = req.params as { ref: string };
-    const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private, e.volunteer_shift_cap, (e.stale_hidden_at IS NOT NULL) AS stale_unlisted FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+    const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private, e.outdoor, e.volunteer_shift_cap, (e.stale_hidden_at IS NOT NULL) AS stale_unlisted FROM events e LEFT JOIN organizations o ON o.id = e.org_id
                          WHERE ${isUuid(ref) ? 'e.id = $1' : 'e.slug = $1'} AND ${demoFilter('e')}`, [ref]);
     if (!e || (!e.city && !geoOptional(req.headers))) return reply.code(404).send({ error: 'not_found' });
     const viewer = req.user;
@@ -126,9 +127,11 @@ export function publicRoutes(app: FastifyInstance) {
     const series = seriesId ? await seriesSummary(seriesId, e.id) : null;
     const followingSeries = !!(viewer && series && await one(`SELECT 1 FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1 AND s.public_id = $2`, [viewer.id, series.public_id]));
     const options = (await optionsFor([e.id])).get(e.id) ?? [];
+    const physical = !options.length || options.some(o => o.mode === 'in_person' && o.status !== 'cancelled');
     return {
       event: { ...pub,
-        metro: nearbyMetro(e, !options.length || options.some(o => o.mode === 'in_person' && o.status !== 'cancelled')),
+        metro: nearbyMetro(e, physical),
+        forecast: await eventForecast(e, physical),
         address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id),
         format: deriveFormat(options, e.venue_name), attendance_options: options, withdrawn_options: (await withdrawnFor([e.id])).get(e.id) ?? [],
         practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },

@@ -109,7 +109,8 @@ function Overview() {
 }
 
 type SavedData = {
-  events: EventItem[]; organizations: { id: string; slug: string; name: string; kind: string; city: string | null }[];
+  wallets?: { apple: boolean; google: boolean };
+  events: (EventItem & { wallet_eligible?: boolean })[]; organizations: { id: string; slug: string; name: string; kind: string; city: string | null }[];
   news: { id: string; title: string; url: string; published_at: string; source_name: string }[];
   resources: { id: string; slug: string; name: string; provider: string; category: string; url: string }[];
 };
@@ -211,7 +212,22 @@ function Saved() {
             {d.events.length > 0 && (
               <Section className="!mt-0" title={t('me.saved.events')}>
                 <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                  {d.events.map((e) => <li key={e.id} className="flex flex-col gap-1"><EventCard e={e} compact /><div className="self-end"><Unsave kind="event" id={e.id} /></div></li>)}
+                  {d.events.map((e) => <li key={e.id} className="flex flex-col gap-1"><EventCard e={e} compact />
+                    {e.wallet_eligible && (d.wallets?.apple || d.wallets?.google) && (
+                      <div className="flex flex-wrap gap-2 px-2">
+                        <p className="w-full text-sm text-sub">{locale === 'es'
+                          ? 'El proveedor recibirá los datos públicos del evento. Es un recordatorio sin actualizaciones y no sirve de entrada.'
+                          : locale.startsWith('pt') ? 'O fornecedor recebe os dados públicos do evento. O lembrete não é atualizado e não serve de bilhete.'
+                          : 'The provider receives public event details. This reminder won’t update or grant admission.'}</p>
+                        {d.wallets.apple && <a className="btn btn-outline btn-sm" href={`/api/v1/me/saved/event/${e.id}/wallet/apple`}>Apple Wallet</a>}
+                        {d.wallets.google && <button type="button" className="btn btn-outline btn-sm" disabled={!!pending}
+                          onClick={() => run('wallet:' + e.id, async () => {
+                            const { url } = await post<{ url: string }>(`/me/saved/event/${e.id}/wallet/google`);
+                            if (url.startsWith('https://pay.google.com/gp/v/save/')) window.location.assign(url);
+                          })}>Google Wallet</button>}
+                      </div>
+                    )}
+                    <div className="self-end"><Unsave kind="event" id={e.id} /></div></li>)}
                 </ul>
               </Section>
             )}
