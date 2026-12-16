@@ -151,7 +151,8 @@ export function constrainIntent(message: string, model: Intent, defaultCity?: st
     accessible: stated.accessible || model.accessible };
 }
 
-export async function runConcierge(message: string, ctx: { locale: string; city?: string; userId?: string | null; tz?: string }): Promise<ConciergeResult> {
+export async function runConcierge(message: string, ctx: { locale: string; city?: string; userId?: string | null; tz?: string; signal?: AbortSignal }): Promise<ConciergeResult> {
+  ctx.signal?.throwIfAborted();
   const steps: { label: string; ok: boolean }[] = [];
   let intent: Intent; let ai = true;
   const today = new Date().toISOString().slice(0, 10);
@@ -167,6 +168,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
     steps.push({ label: 'understood_request_basic', ok: true });
   }
 
+  ctx.signal?.throwIfAborted();
   // Use the same local Saturday/Sunday as Discover for a plain weekend request.
   // A gateway can omit the range or interpret midnight on Sunday as its endpoint.
   if (/^(?:Lisboa|Porto)$/i.test(intent.city ?? '') && /\b(?:(?:my|this) weekend|(?:meu|este) fim de semana|(?:mi|este) fin de semana)\b/i.test(message)
@@ -202,6 +204,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
       family: intent.family, alcoholFree: intent.alcohol_free, limit: planning ? 30 : 6, geoOptional: true, attend: hints.attend ?? undefined,
       startAfter: hints.startAfter ?? (planning && /\b(?:tonight|esta noite|esta noche)\b/i.test(message) ? '18:00' : undefined), viewerTz: viewer ? tz : undefined };
     const run = (b: typeof base) => (cats.length ? Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...b, category }))).then((r) => r.flat()) : searchEvents(b));
+    ctx.signal?.throwIfAborted();
     events = await run(base);
     if (!events.length && hints.attend) {
       // Preview exactly one relaxation; the requested mode stays a hard limit.
@@ -213,6 +216,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
       : dedupeById(events).sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || String(a.id).localeCompare(String(b.id))).slice(0, 6);
     steps.push({ label: 'searched_events', ok: true });
     if (planning && events.length) {
+      ctx.signal?.throwIfAborted();
       events = await describeStops(events);
       steps.push({ label: 'scheduled_stops', ok: true });
     }
@@ -246,6 +250,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   // Explanation: AI may only reference items we retrieved; deterministic fallback otherwise.
   let reply = deterministicReply(ctx.locale, intent, events, resources, news, missing, { hints, viewer, relaxation });
   // Event claims come from structured evidence. Do not let free-form prose contradict badges or relax filters.
+  ctx.signal?.throwIfAborted();
   if (ai && !events.length && (resources.length || news.length)) {
     try {
       const listing = [

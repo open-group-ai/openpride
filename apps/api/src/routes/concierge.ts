@@ -70,13 +70,27 @@ export function conciergeRoutes(app: FastifyInstance) {
     }
     if (containsUnsafeLink(p.data.message)) return reply.code(422).send({ error: 'private_url' });
     const link = parseSaveLinkIntent(p.data.message);
-    const result: ConciergeResult = link
-      ? { reply: [`Posso guardar este link num plano. Abre “Guardar link num plano” para veres o que encontrei e confirmares.`,
-          `Puedo guardar este enlace en un plan. Abre “Guardar enlace en un plan” para ver lo que encontré y confirmar.`,
-          `I can save this link to a plan. Open “Save a link to a plan” to see what I found and confirm.`][L],
-        intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: uid ? [] : ['sign_in'],
-        steps: [{ label: 'link_detected', ok: true }] }
-      : await runConcierge(p.data.message, { locale, city, userId: uid, tz: p.data.tz });
+    // Skip remaining steps and history writes if the client leaves during planning.
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    reply.raw.once('close', stop);
+    if (reply.raw.destroyed) stop();
+    let result: ConciergeResult;
+    try {
+      result = link
+        ? { reply: [`Posso guardar este link num plano. Abre “Guardar link num plano” para veres o que encontrei e confirmares.`,
+            `Puedo guardar este enlace en un plan. Abre “Guardar enlace en un plan” para ver lo que encontré y confirmar.`,
+            `I can save this link to a plan. Open “Save a link to a plan” to see what I found and confirm.`][L],
+          intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: uid ? [] : ['sign_in'],
+          steps: [{ label: 'link_detected', ok: true }] }
+        : await runConcierge(p.data.message, { locale, city, userId: uid, tz: p.data.tz, signal: controller.signal });
+      controller.signal.throwIfAborted();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      throw error;
+    } finally {
+      reply.raw.off('close', stop);
+    }
     let runId: string | null = null;
     if (uid) {
       runId = await tx(async c => {

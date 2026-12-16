@@ -8,7 +8,7 @@ import { containsUnsafeLink, findPrivateAccess } from '@openpride/shared/src/lin
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { CheckCircle2, ExternalLink, PlayCircle, History, Info, LifeBuoy, RotateCcw, Send, Sparkles, Trash2, XCircle } from 'lucide-react';
-import { del, get, post } from '../lib/api';
+import { api, del, get, post } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtDateTime, fmtRelative } from '../lib/format';
@@ -318,7 +318,10 @@ export default function Concierge() {
 
   // Replies belong only to the conversation that sent the request.
   const conversation = useRef(0);
+  const search = useRef<AbortController | null>(null);
   function switchConversation() {
+    search.current?.abort();
+    search.current = null;
     conversation.current++;
     setBusy(false);
     setErr(null);
@@ -327,26 +330,33 @@ export default function Concierge() {
 
   async function send(text: string) {
     const message = text.trim();
-    if (!message || busy) return;
+    if (!message || busy || search.current) return;
     if (findPrivateAccess(message) || containsUnsafeLink(message)) { setErr(t('errors.private_url')); return; }
     setErr(null); setBusy(true); setInput('');
+    const controller = new AbortController();
+    search.current = controller;
     const origin = conversation.current;
     const pendingId = nid();
     setMsgs((m) => [...m, { id: pendingId, role: 'user', text: message }]);
     try {
       // The zone only resolves "my time" for this request; the API never stores it.
       const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return undefined; } })();
-      const r = await post<ConciergeResult>('/concierge', { message, locale, ...(tz ? { tz } : {}), ...(runId ? { runId } : {}) });
+      const r = await api<ConciergeResult>('/concierge', {
+        method: 'POST', signal: controller.signal,
+        body: { message, locale, ...(tz ? { tz } : {}), ...(runId ? { runId } : {}) },
+      });
+      controller.signal.throwIfAborted();
       if (origin !== conversation.current) return;
       setRunId(r.runId);
       setMsgs((m) => [...m, { id: nid(), role: 'assistant', text: r.reply, ai: r.ai, result: r, runId: r.runId }]);
     } catch (e) {
       if (origin !== conversation.current) return;
-      setErr(errorText(e));
+      if (!controller.signal.aborted) setErr(errorText(e));
       // Unsent: take the bubble back out and return the text to the box, so a retry is not a duplicate.
       setMsgs((m) => m.filter((x) => x.id !== pendingId));
-      setInput(message);
+      setInput(draft => draft || message);
     } finally {
+      if (search.current === controller) search.current = null;
       if (origin === conversation.current) setBusy(false);
     }
   }
@@ -456,7 +466,13 @@ export default function Concierge() {
             inputRef.current?.focus();
           }}>{t('concierge.editSearch')}</button>
         )}
-        {busy && <Spinner label={t('concierge.thinking')} />}
+        {busy && <div className="card flex flex-wrap items-center justify-between gap-3 p-3">
+          <Spinner label={t('concierge.thinking')} />
+          <button type="button" className="btn btn-outline" onClick={() => {
+            search.current?.abort();
+            inputRef.current?.focus();
+          }}>{t('common.cancel')}</button>
+        </div>}
         {/* Auto-scroll target keeps the newest card clear of the sticky composer (and the mobile tab bar under it). */}
         <div ref={endRef} className="scroll-mb-[200px] min-[900px]:scroll-mb-[120px]" />
       </section>
