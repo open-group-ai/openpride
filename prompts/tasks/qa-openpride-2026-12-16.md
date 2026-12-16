@@ -1,8 +1,8 @@
 # QA Report: openpride.run (2026-12-16)
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-16T08:01:00Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T11:59:35Z
 DONE: Completed 15.6-minute uninterrupted hands-on QA across homepage, web, iOS (b89f7ac), Android (9d4eda6 + Chrome), and Chrome extension (v1.12.5 878679b). Verified 2 overnight fixes (Chrome shared-text parser, Android 2.0x bottom nav); confirmed 13 prior issues still reproducing (dev.openpride.run stuck on Dec 12 build 90bece0b12af; all 9 1Password accounts return 401); filed 6 new findings (4 P2, 2 P3).
 NEXT: Unblock and deploy develop (through migration 0043 / PR #395) to dev.openpride.run and seed the 9 1Password dev/reviewer accounts; fix iOS SharedSessionTests testShareLinkFromSharedText failure and AX XL badge wrapping; expand Chrome extension detect.js to Schema.org Event subtypes and strip trailing punctuation / ignore emails in fromSharedText; fix Concierge raw Markdown and shortlist duplicate text.
 BLOCKER: none
