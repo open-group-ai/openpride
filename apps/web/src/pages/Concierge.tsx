@@ -1,3 +1,4 @@
+import { planLinks } from '../lib/planLinks';
 import { BeforeYouGo } from '../components/BeforeYouGo';
 import { TravelInfo } from '../components/TravelInfo';
 import { MapLinks } from './cities/shared';
@@ -37,6 +38,21 @@ function actionText(a: ProposedAction, t: (k: string, v?: Record<string, string 
   }
 }
 
+function SavedPlan({ detail }: { detail: Receipt['results'][number]['detail'] }) {
+  const { t } = useApp();
+  const links = planLinks(detail.planId);
+  const label = t('concierge.rc.plan', { title: detail.title, n: detail.items });
+  if (!links) return <>{label} <Link to="/me/plans" className="link">{t('concierge.rc.openPlans')}</Link></>;
+  return <>
+    <Link to={links.plan} className="link">{label}</Link>
+    <span className="mt-2 flex flex-wrap gap-2">
+      <a href={links.calendar} download className="btn btn-outline" title={t('day.calendarHint')}>{t('plan.ics')}</a>
+      <Link to={links.decision} className="btn btn-outline">{t('plan.decide.title')}</Link>
+      <Link to={links.alerts} className="btn btn-outline">{t('plan.continuity.alertsTitle')}</Link>
+    </span>
+  </>;
+}
+
 function ReceiptView({ r }: { r: Receipt }) {
   const { t, locale } = useApp();
   return (
@@ -51,7 +67,7 @@ function ReceiptView({ r }: { r: Receipt }) {
               {x.action === 'save_event' && (x.ok ? <>{t('concierge.rc.saved')} <Link to={`/events/${x.detail.slug}`} className="link">{x.detail.title}</Link></> : t('concierge.rc.saveFailed'))}
               {x.action === 'rsvp_event' && (x.ok ? <>{x.detail.status === 'waitlist' ? t('concierge.rc.waitlist') : t('concierge.rc.going')} <Link to={`/events/${x.detail.eventId}`} className="link">{t('concierge.rc.viewEvent')}</Link></>
                 : t('concierge.rc.rsvpFailed', { reason: x.detail.error ? t(`errors.${x.detail.error}`) : '' }))}
-              {x.action === 'create_plan' && (x.ok ? <>{t('concierge.rc.plan', { title: x.detail.title, n: x.detail.items })} <Link to="/me/plans" className="link">{t('concierge.rc.openPlans')}</Link></> : t('concierge.rc.planFailed'))}
+              {x.action === 'create_plan' && (x.ok ? <SavedPlan detail={x.detail} /> : t('concierge.rc.planFailed'))}
               {x.action === 'create_event_draft' && <>{t('concierge.rc.draft')} <Link to="/organize/events/new" className="link">{t('concierge.rc.openForm')}</Link></>}
               {x.action === 'unknown' && t('concierge.rc.invalid')}
             </span>
