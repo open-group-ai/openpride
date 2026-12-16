@@ -1,8 +1,8 @@
 # OpenPride — Find an event online or in person and know how to take part
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T09:10:48Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T14:44:18Z
 DONE: The relay passed its revised capacity gate. Online discovery, attendance, saved search and recovery changes are live. Development 43c4bab12c93 passed readiness after the fleet move and nine account checks. Production 5b33ea8d577f passed readiness with 45 migrations.
 NEXT: Include the native changes in coordinated store releases and verify provider status.
 BLOCKER: Apple requires physical review evidence. Play cannot find the package. Chrome has no submitted revision.

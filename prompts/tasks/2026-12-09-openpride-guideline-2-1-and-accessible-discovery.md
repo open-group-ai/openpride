@@ -1,8 +1,8 @@
 # OpenPride App Review recovery and accessible discovery
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T18:48:46Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T14:44:17Z
 DONE: Deployed incomplete feed protection and local shortlist fixes through d9c31f2661f4. Fifteen focused checks, component, types, CI, backups and readiness passed. Reviewed all five GitHub logs. AgendaLX returned 380 records, none eligible with confirmed time. Updated the Apple draft and pilot evidence.
 NEXT: The December 7 owner must verify the live thread, territories and footage before replying. Retry the pilot after source review, organizer confirmation and steward assignment.
 BLOCKER: Apple still rejected build 202612060001. Tester invited, neither Mac has online hardware. Drive needs reauthentication. Publisher, native distribution and partner grants remain outstanding.

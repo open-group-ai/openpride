@@ -1,8 +1,8 @@
 # OpenPride — Autonomous product evolution, trusted discovery and cross-platform delivery
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T01:24:29Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T14:44:19Z
 DONE: iOS #33 merged editable localized planner prompts, cancellation and real event guards. Mac128 passed two targeted tests. Production reviewer login returned 200.
 NEXT: Retry when paired hardware comes online. Confirm the correspondence, submit the recording and six answers with the updated candidate and verify WAITING_FOR_REVIEW.
 BLOCKER: Apple still reports REJECTED with no recording attached. Both paired iPhones are unavailable and the second Mac has no paired hardware.
