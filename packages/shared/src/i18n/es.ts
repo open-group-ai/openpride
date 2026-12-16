@@ -668,6 +668,8 @@ export const es: Messages = {
     "eyebrow": "Plataforma LGBTQ+ pública, segura y sin contenido para adultos",
     "heroTitle": "Encuentra tu comunidad y qué hacer esta semana.",
     "heroBody": "Eventos LGBTQ+ verificados, grupos locales, noticias con fuente y recursos de apoyo. Con Pride Concierge, que solo sugiere lo que existe de verdad y siempre pide confirmación antes de actuar.",
+    "planWeekend": "Planificar mi fin de semana",
+    "weekendPrompt": "Planifica mi fin de semana en {city}",
     "ctaDiscover": "Descubrir eventos",
     "ctaJoin": "Crear cuenta gratuita",
     "ask": "Preguntar",

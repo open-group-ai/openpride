@@ -38,9 +38,9 @@ function ConciergeBox({ big }: { big?: boolean }) {
 
 /** One clear discovery action: where and when, straight into Explore with shareable filters. */
 function HeroSearch() {
-  const { t } = useApp();
+  const { t, user } = useApp();
   const nav = useNavigate();
-  const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities');
+  const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities?real=true');
   const [city, setCity] = useState('');
   const [when, setWhen] = useState<'any' | 'today' | 'weekend'>('any');
   function submit(e: React.FormEvent) {
@@ -69,6 +69,13 @@ function HeroSearch() {
           </label>
         ))}
       </fieldset>
+      <button type="button" className="btn btn-primary" onClick={() => {
+        const question = t('home.weekendPrompt', { city: city.trim() || 'Lisboa' });
+        nav('/concierge', { state: prepareQuestion(question, user?.id ?? null) });
+      }}>
+        <CalendarHeart size={18} aria-hidden />{t('home.planWeekend')}
+        {!city.trim() && <span>· Lisboa</span>}
+      </button>
     </form>
   );
 }
@@ -76,7 +83,7 @@ function HeroSearch() {
 function Landing() {
   const { t } = useApp();
   useDocumentTitle(t('home.landingTitle'));
-  const events = useQuery<{ events: EventItem[] }>('/events?dates=first&limit=6');
+  const events = useQuery<{ events: EventItem[] }>('/events?dates=first&limit=6&real=true');
   const promises = [
     { icon: ShieldCheck, k: 'p1' }, { icon: EyeOff, k: 'p2' }, { icon: Lock, k: 'p3' }, { icon: HeartHandshake, k: 'p4' },
   ];
@@ -94,6 +101,7 @@ function Landing() {
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
             <HeroSearch />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
+              <a href="/agents" className="link">{t('me.privacy.agents.start')}</a>
               <Link to="/signup" className="link">{t('home.ctaJoin')}</Link>
               <Link to="/organize" className="link inline-flex items-center gap-1.5"><Megaphone size={16} aria-hidden />{t('home.search.organizer')}</Link>
               <Link to="/capture" className="link inline-flex items-center gap-1.5"><Link2 size={16} aria-hidden />{t('home.captureLink')}</Link>
@@ -200,7 +208,7 @@ function MemberHome() {
   const { t, user, locale } = useApp();
   useDocumentTitle(t('nav.home'));
   const home = useQuery<HomeData>('/me/home');
-  const nearby = useQuery<{ events: EventItem[] }>(home.data ? `/events?dates=first&limit=6${home.data.city ? `&city=${encodeURIComponent(home.data.city)}` : ''}` : null);
+  const nearby = useQuery<{ events: EventItem[] }>(home.data ? `/events?dates=first&limit=6&real=true${home.data.city ? `&city=${encodeURIComponent(home.data.city)}` : ''}` : null);
   return (
     <div className="container-op">
       <header className="pt-6 pb-2 sm:pt-10">

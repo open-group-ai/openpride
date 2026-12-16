@@ -17,10 +17,11 @@ export function cityRoutes(app: FastifyInstance) {
    * City list. `cities` keeps the legacy event-derived shape used by existing clients;
    * `hubs` lists registered City Graph cities (production: pilot/live only, never demo).
    */
-  app.get('/api/v1/cities', async () => {
+  app.get('/api/v1/cities', async (req) => {
+    const realOnly = (req.query as { real?: string }).real === 'true';
     const launch = isProd ? `AND c.launch_status IN ('pilot','live')` : '';
     const [cities, hubs] = await Promise.all([
-      q(`SELECT city, country, count(*)::int AS events FROM events e WHERE e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${demoFilter('e')}
+      q(`SELECT city, country, count(*)::int AS events FROM events e WHERE e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${realOnly ? 'e.is_demo = false' : demoFilter('e')}
          -- Online-only occurrences have no city; they are not a place to list (and older clients assume a name).
            AND e.city IS NOT NULL
          GROUP BY city, country ORDER BY events DESC LIMIT 50`),
