@@ -6,7 +6,11 @@ For a single target, supply the last verified **release** digest from the engine
 
 The helper rejects migration and seed changes. For schema work require a separate reviewed migration plan covering backup, restore, compatibility, concurrency and rollback. Never seed live data. Preserve every release and backup. Before activation require 10 GiB free and under 90% use on both hosts and keep the existing release available. Automatic rollback restores the previous symlink and restarts both units on failed verification. If interrupted after merge, reconcile main, the active revision and the recorded archive before resuming under the host lock. Never rebuild during recovery.
 
-Development needs separately approved isolated infrastructure. The legacy dev/prod helper and host overrides are retired.
+## Development deployment
+
+The fleet assignment must be resolved before activation. Configure the pinned SSH alias `openpride-dev-deploy` for the isolated openpride-dev account. Set up peer authentication for its dedicated openpride_dev database, deny access to production databases, production files, personal paths and mail spools, and block outbound mail. Confirm the service units use only the generated current/REVISION.env and the current release under /srv/openpride/dev. Check key names and confirm no production credentials are present. SMTP is disabled. Grant only the restart command in activate-dev.sh. After verifying isolation, provision /etc/openpride/dev-host owned by root with mode 0644 containing the assigned hostname.
+
+Dispatch ci.yml on develop. Pipe the development JSON described below to `bash deploy/deploy-dev.sh RUN_ID` from the clean tip after CI passes. This verifies the GitHub artifact and migration contents, runs the idempotent seed and migration under a clean environment, switches the units and compares local and public readiness to the full commit. A local readiness failure restores the previous release when available. Check routing separately on public failure.
 
 Development readiness runs hourly on the self-hosted pool. A failed run alerts on unhealthy or unrecognized development revisions and runtime changes outstanding for over an hour. Reproduce with `bash deploy/check-dev-drift.sh` from a full develop checkout. Compare the failed revision to the release receipt before redeploying.
 
