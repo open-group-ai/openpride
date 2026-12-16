@@ -25,6 +25,7 @@ export const config = {
     token: readToken(env.INFERENCE_TOKEN_FILE),
     timeoutMs: Number(env.INFERENCE_TIMEOUT_MS ?? 15000),
     /** Member-initiated gateway calls per user per rolling 24 h; above it, features fall back to deterministic behaviour. */
+    userMonthlyCalls: Number(env.INFERENCE_USER_MONTHLY_CALLS ?? 1800),
     userDailyCalls: Number(env.INFERENCE_USER_DAILY_CALLS ?? 60),
   },
   openparty: {
