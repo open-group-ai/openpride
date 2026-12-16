@@ -1,8 +1,8 @@
 # OpenPride — Pride agent, real event supply and cross-platform modernization
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T09:14:28Z
+STATUS: active
+OWNER: codex-01a27c2e-play
+UPDATED: 2026-12-16T09:32:36Z
 DONE: Production 5b33ea8d577f passed readiness with 45 migrations. Development is isolated on prod-n-r. All nine development logins and the production reviewer passed. Shipped linked Meta sign-in and scheduled website draft checks. Reconciled the default-branch queue.
 NEXT: Resume distribution when physical evidence and publisher access arrive. Recount after steward approval and activate integrations individually after provider verification.
 BLOCKER: Missing store access, physical review recording, live provider grants, verified supply, accountable steward and licensed assets.
