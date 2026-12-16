@@ -24,7 +24,11 @@ test('Concierge binds each turn to the reviewed events and replays one durable, 
     const tool = memberMcpTools().find(t => t.name === 'plan_outing')!;
     const input = tool.input.parse({ city, from: new Date().toISOString(), to: new Date(Date.now() + 4 * 86400000).toISOString() });
     const draft = async () => tool.output.parse(await tool.run({ userId: user.id } as any, input));
-    assert.equal((await draft()).stops[0].id, event.id);
+    const first = (await draft()).stops[0];
+    assert.equal(first.id, event.id);
+    assert.equal(first.gapMinutes, null);
+    assert.equal(first.metro, null);
+    assert.equal(first.forecast, null);
     await pool.query('UPDATE events SET is_demo=true WHERE id=$1', [event.id]);
     assert.deepEqual((await draft()).stops, []);
     await pool.query('UPDATE events SET is_demo=false WHERE id=$1', [event.id]);
@@ -33,6 +37,7 @@ test('Concierge binds each turn to the reviewed events and replays one durable, 
       const r = await post('', { message: `plan in ${city} ${event.starts_at.toISOString().slice(0,10)}`, locale: 'en', runId });
       assert.equal(r.statusCode, 200, r.body);
       assert.equal(r.json().proposedActions[1]?.type, 'create_plan', r.body);
+      assert.equal(r.json().events[0].directionsAvailable, false);
       return r.json().runId;
     };
     const confirm = (id: string) => post('/' + id + '/confirm', { actions: [1, 1] });

@@ -1296,6 +1296,7 @@ export const pt = {
     },
     "beforeTrip": "Antes de sair · Portugal",
     "portugalPolicy": "Dezembro de 2026 · Em Portugal, casais do mesmo sexo podem casar. A ILGA-Europe atribui 67% às leis e políticas nacionais. Esta pontuação não garante a segurança em nenhum local.",
+    "gap": "{n} min entre paragens. Confirma o percurso antes de sair.",
     "transfer": "Pelo menos 30 min entre paragens. Confirma o percurso antes de sair.",
     "stepsTitle": "O que fiz",
     "steps": {

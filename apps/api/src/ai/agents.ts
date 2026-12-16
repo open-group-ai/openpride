@@ -1,3 +1,4 @@
+import { describeStops } from './stopDetails.ts';
 import { itinerary } from './outing.ts';
 import { htmlToText, safeGetText } from '../lib/safeFetch.ts';
 import { z } from 'zod';
@@ -207,7 +208,10 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
       ? (intent.city || hints.attend === 'online' ? itinerary(events, intent.budget_max) : [])
       : dedupeById(events).sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || String(a.id).localeCompare(String(b.id))).slice(0, 6);
     steps.push({ label: 'searched_events', ok: true });
-    if (planning && events.length) steps.push({ label: 'scheduled_stops', ok: true });
+    if (planning && events.length) {
+      events = await describeStops(events);
+      steps.push({ label: 'scheduled_stops', ok: true });
+    }
   }
   if (intent.intent === 'find_resources' || /crisis|suic|danger|emergên|emergenc/.test(message.toLowerCase())) {
     resources = await searchResources({ category: intent.resource_category ?? undefined, q: intent.keywords ?? undefined, limit: 6 });
