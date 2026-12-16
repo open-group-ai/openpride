@@ -1,12 +1,12 @@
 # OpenPride — Find the next meeting and follow a series privately
 
-STATUS: active
-OWNER: codex-01a27c2e-inbox
-UPDATED: 2026-12-16T17:20:40Z
-DONE: Released grouped discovery, confirmed Concierge choices, exact capture receipts, reviewed calendar proposals, retry controls, private feed fixes, organizer previews and independent pause switches. Verified CI artifacts, migration 0036, both services, focused regressions, search benchmarks and isolated rollback. Shared extension #96 merged.
-NEXT: Resume live provider, signed device and accessibility checks after grants and distribution. Compare consented timing, corrections and repeat saves against a dated pilot when inventory qualifies.
-BLOCKER: Lisbon and Porto recount found zero qualifying dates. Municipal rights, organizer grants, partner contracts, publisher capacity and connected signed hardware remain unavailable after provider and device rechecks.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-09-openpride-recurring-events-and-private-series-follows.md https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-series.md https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/96 https://github.com/open-group-ai/openpride/pull/290
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T17:22:28Z
+DONE: Grouped discovery, private series feeds and reviewed proposals remain released. Production 1674df18786c has one past event ending December 8, zero upcoming events, zero graph sources and no stewards. The cities API returned empty city and hub arrays.
+NEXT: Repeat the pilot after the steward accepts and organizers provide licensed dated listings. Revisit provider delivery on signed devices.
+BLOCKER: Municipal rights, scoped partner access and consented pilot measurements are missing. Play commit returned 403.
+REF: https://openpride.run/api/v1/cities https://github.com/open-group-ai/openpride/pull/469 https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-09-openpride-recurring-events-and-private-series-follows.md https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-series.md https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/96 https://github.com/open-group-ai/openpride/pull/290
 
 ## Requirements and retained context
 
