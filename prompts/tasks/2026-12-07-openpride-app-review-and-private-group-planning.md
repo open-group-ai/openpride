@@ -2,11 +2,11 @@
 
 STATUS: active
 OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
-UPDATED: 2026-12-16T00:33:21Z
-DONE: Plan decisions and continuity regressions passed in the 43-test handoff run. Production review login succeeded. App Store review detail includes demo credentials.
-NEXT: Retain private vote and plan flows. Obtain required device evidence and resubmit the updated candidate.
-BLOCKER: ASC returned REJECTED and zero attachments. Mac48 physical devices unavailable. Mac128 has simulators only.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379
+UPDATED: 2026-12-16T01:01:09Z
+DONE: Private decision and continuity regression tests passed. Native planner prompts and cancellation merged. Two iOS tests passed on Mac128.
+NEXT: Check the review correspondence and attach the required candidate recording before submission.
+BLOCKER: Apple review rejected. No attachment, physical device or authenticated Resolution Center access available. Production still on 05fb01e8bcdf.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379 https://github.com/open-group-ai/openpride/pull/381 https://github.com/open-group-ai/openpride/pull/382 https://github.com/open-group-ai/openpride/pull/383 https://github.com/open-group-ai/openpride/pull/384 https://github.com/open-group-ai/openpride/pull/385 https://github.com/open-group-ai/openpride/pull/386 https://github.com/open-group-ai/openpride/pull/387 https://github.com/open-group-ai/openpride-ios/pull/33 https://github.com/open-group-ai/openpride-android/pull/28 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/111 https://github.com/open-group-ai/prompts/pull/39
 
 ## Requirements and retained context
 

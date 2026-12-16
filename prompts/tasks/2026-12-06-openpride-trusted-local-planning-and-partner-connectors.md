@@ -2,11 +2,11 @@
 
 STATUS: active
 OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
-UPDATED: 2026-12-16T00:33:21Z
-DONE: Partner review, decision and continuity checks passed within 43 targeted tests. Website imports now have a reviewed preview and scheduled refresh proposal in #378.
-NEXT: Resolve partner contracts and named steward access before any import.
-BLOCKER: OpenPride Operations (Fortune Comet Unipessoal Lda) owns Lisbon and Porto interim coordination because it operates the service. Appointment requires a real person and human admin. No launch claim.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-trusted-local-planning-and-partner-connectors.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379
+UPDATED: 2026-12-16T01:01:09Z
+DONE: Reviewed website import, bounded OSM drafts and plan travel details merged. Ticketmaster preview passed 21 targeted checks with import regressions.
+NEXT: Connect reviewed provider accounts, verify rights and obtain human approval for candidates.
+BLOCKER: Relay at 87% exceeds release gate. Dev host still fenced. Ticketmaster key and verified steward missing. No production import.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-trusted-local-planning-and-partner-connectors.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379 https://github.com/open-group-ai/openpride/pull/381 https://github.com/open-group-ai/openpride/pull/382 https://github.com/open-group-ai/openpride/pull/383 https://github.com/open-group-ai/openpride/pull/384 https://github.com/open-group-ai/openpride/pull/385 https://github.com/open-group-ai/openpride/pull/386 https://github.com/open-group-ai/openpride/pull/387 https://github.com/open-group-ai/openpride-ios/pull/33 https://github.com/open-group-ai/openpride-android/pull/28 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/111 https://github.com/open-group-ai/prompts/pull/39
 
 ## Requirements and retained context
 
