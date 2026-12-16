@@ -1,8 +1,8 @@
 # QA OP-LP-001
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T20:05:52Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T17:20:40Z
 DONE: Deployed resource recovery and distinct series and organizer counts at 2e177eb691ec. Both typechecks and seven isolated launch tests passed. Public revision, archive, backup and read-only recount verified. Lisbon and Porto each have zero dates, series and organizers. Municipal preview found no eligible timed listing.
 NEXT: Recount after partners provide verified inventory and a local steward accepts responsibility. Require all launch criteria before publishing a day plan or promoting the hub.
 BLOCKER: Neither city has qualifying inventory, eligible reviewed sources or an accountable steward.

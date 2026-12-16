@@ -1,8 +1,8 @@
 # OpenPride — Find the next meeting and follow a series privately
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T21:19:10Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T17:20:40Z
 DONE: Released grouped discovery, confirmed Concierge choices, exact capture receipts, reviewed calendar proposals, retry controls, private feed fixes, organizer previews and independent pause switches. Verified CI artifacts, migration 0036, both services, focused regressions, search benchmarks and isolated rollback. Shared extension #96 merged.
 NEXT: Resume live provider, signed device and accessibility checks after grants and distribution. Compare consented timing, corrections and repeat saves against a dated pilot when inventory qualifies.
 BLOCKER: Lisbon and Porto recount found zero qualifying dates. Municipal rights, organizer grants, partner contracts, publisher capacity and connected signed hardware remain unavailable after provider and device rechecks.

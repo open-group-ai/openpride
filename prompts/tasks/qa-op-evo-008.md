@@ -1,8 +1,8 @@
 # QA OP-EVO-008
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T19:49:08Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T17:20:40Z
 DONE: Read-only production comparison at 8e330ab72c8b found zero qualifying events, verified local entities, reviewed sources and stewards in both Lisbon and Porto. Repeated municipal preview returned 380 unique records and one relevant listing without a confirmed time. Seven isolated gate tests passed.
 NEXT: Retry after a partner provides authorized, timed inventory and a human reviewer confirms rights and stewardship. Verify all seven thresholds before pilot activation.
 BLOCKER: No accountable local partner, qualifying inventory or approved independent sources. Both cities stay in development.
