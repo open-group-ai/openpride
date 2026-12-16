@@ -285,6 +285,8 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
               <li key={`${r.sourceRecordId}-${i}`} className="p-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
                 <span className={`badge shrink-0 self-start ${ACTION_TONE[r.action] ?? ''}`}>{t(`admin.launch.imp.a.${r.action}`)}</span>
                 <div className="min-w-0">
+                  {['safety', 'age', 'price', 'time'].map(key => r.warnings?.includes('ai_' + key) &&
+                    <p key={key} className="font-bold">{t('admin.launch.imp.aiReview.' + key)}</p>)}
                   {r.warnings?.includes('age_review') && <p className="font-bold">{t('admin.launch.imp.ageReview')}</p>}
                   {r.warnings?.some(w => w.startsWith('price_')) && <p className="font-bold">{t('admin.launch.imp.priceReview')}</p>}
                   <p className="font-semibold break-words">{r.title || '—'}</p>
