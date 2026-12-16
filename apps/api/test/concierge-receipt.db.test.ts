@@ -46,6 +46,11 @@ test('Concierge binds each turn to the reviewed events and replays one durable, 
     const cancelled = await propose();
     await pool.query("UPDATE events SET status = 'cancelled' WHERE id = $1", [event.id]);
     assert.equal((await confirm(cancelled)).json().error, 'proposal_changed');
+    const result = (await post('', { message: `plan in ${city} ${day}`, locale: 'en' })).json();
+    assert.deepEqual(result.events, []);
+    assert.deepEqual(result.proposedActions, []);
+    assert.equal((await searchEvents({ city, dateSelection: 'all' })).length, 0);
+    assert.equal((await searchEvents({ city, dateSelection: 'all', includeCancelled: true })).length, 1);
     await pool.query("UPDATE events SET status = 'published' WHERE id = $1", [event.id]);
     assert.deepEqual(await q('SELECT id FROM plans WHERE owner_id = $1', [user.id]), []);
     const id = await propose();

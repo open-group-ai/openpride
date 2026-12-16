@@ -65,7 +65,7 @@ export function projectProfile(u: any, viewer: { id: string } | null, isSelf: bo
 export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/events', async (req) => {
     const dates = (req.query as { dates?: string }).dates;
-    const f: EventFilters = { ...filtersFrom(req.query), dateSelection: dates === 'first' || dates === 'all' ? dates : undefined, geoOptional: geoOptional(req.headers) };
+    const f: EventFilters = { ...filtersFrom(req.query), includeCancelled: (req.query as { cancelled?: string }).cancelled === 'true', dateSelection: dates === 'first' || dates === 'all' ? dates : undefined, geoOptional: geoOptional(req.headers) };
     return { events: await searchEvents(f), time_basis: f.viewerTz ? 'viewer' : 'event_local' };
   });
 

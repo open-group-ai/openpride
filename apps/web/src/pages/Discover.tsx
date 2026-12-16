@@ -199,7 +199,7 @@ export default function Discover() {
                 {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}
               </select>
             </div>
-            <fieldset className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,10.5rem),1fr))] gap-2">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-2">
               <legend className="label mb-1.5">{t('discover.dates')}</legend>
               <div className="field min-w-0"><label className="hint" htmlFor="f-from">{t('discover.from')}</label>
                 <input id="f-from" type="date" className="input min-w-0 !px-2" value={from ?? ''} onChange={(e) => set('from', e.target.value || null)} /></div>
@@ -209,6 +209,10 @@ export default function Discover() {
             <label className="flex gap-2 py-2 items-center">
               <input type="checkbox" checked={sp.get('dates') === 'all'} onChange={e => set('dates', e.target.checked ? 'all' : null)} />
               {t('event.allMatchingDates')}
+            </label>
+            <label className="flex gap-2 py-2 items-center">
+              <input type="checkbox" checked={sp.get('cancelled') === 'true'} onChange={e => set('cancelled', e.target.checked ? 'true' : null)} />
+              {t('event.includeCancelled')}
             </label>
             {/* Format sits next to the date (§5): one compact, reversible radio group; "Any" clears it. */}
             <fieldset data-testid="format-control">
@@ -227,7 +231,7 @@ export default function Discover() {
               </div>
               {sp.get('attend') === 'online' && <p className="hint mt-1">{t('attend.basisViewer')}</p>}
             </fieldset>
-            <fieldset className="grid grid-cols-2 gap-2 items-end">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-2 items-end">
               <legend className="label mb-1.5">{t('discover.window')}</legend>
               <div className="field min-w-0"><label className="hint" htmlFor="f-after">{t('discover.startAfter')}</label>
                 <input id="f-after" type="time" step={900} className="input !px-2" value={startAfter ?? ''} onChange={(e) => set('startAfter', e.target.value || null)} /></div>

@@ -1048,6 +1048,7 @@ export const es: Messages = {
     "seriesTitle": "Más fechas",
     "seriesUpcoming": "{n} {n|fecha próxima|fechas próximas}",
     "seriesNearest": "Esta fecha está cancelada. La fecha más cercana es {date}.",
+    "includeCancelled": "Incluir eventos cancelados",
     "allMatchingDates": "Mostrar todas las fechas que coincidan",
     "seriesListed": "Serie · Ver fechas anunciadas",
     "seriesMore": "Mostrar más fechas",
