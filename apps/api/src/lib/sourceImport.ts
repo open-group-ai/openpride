@@ -437,7 +437,7 @@ export function validateRow(r: Row, now = new Date()): string[] {
   if (why.length) return why;
   if (r.title.length < 2 || r.title.length > 200) why.push('title');
   if (!r.startsAt || isNaN(Date.parse(r.startsAt))) why.push('start');
-  if (r.endsAt && r.startsAt && Date.parse(r.endsAt) < Date.parse(r.startsAt)) why.push('end_before_start');
+  if (r.endsAt && r.startsAt && (!Number.isFinite(Date.parse(r.endsAt)) || Date.parse(r.endsAt) < Date.parse(r.startsAt))) why.push('end_before_start');
   if (r.url && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(r.url)) why.push('url');
   if (!validTimeZone(r.timezone)) why.push('timezone');
   if (!why.length && Date.parse(r.endsAt ?? r.startsAt) < now.getTime()) why.push('past');
@@ -464,6 +464,11 @@ export async function planRows(rows: Row[], sourceId: string, cityId: string): P
   for (const r of rows) if (r.seriesKey && r.issues?.length) blocked.set(r.seriesKey, [...new Set([...(blocked.get(r.seriesKey) ?? []), ...r.issues])]);
   if (rows.length > MAX_IMPORT_ROWS) out.push({ ...rows[MAX_IMPORT_ROWS], action: 'invalid', reasons: [`partial_input_row_limit_${MAX_IMPORT_ROWS}`] });
   for (const r of rows.slice(0, MAX_IMPORT_ROWS)) {
+    // Advisory only. Never infer an admission policy or safety guarantee from copy.
+    const copy = r.title + ' ' + r.description;
+    if (/(?:\b(?:16|18|21)\s*\+|\+\s*(?:16|18|21)\b|\b(?:adults? only|maiores de|mayores de|só adultos|solo adultos|age limit)\b)/iu.test(copy)) {
+      r.warnings = [...new Set([...(r.warnings ?? []), 'age_review'])];
+    }
     const reasons = validateRow(r);
     if (r.seriesKey && blocked.has(r.seriesKey) && !r.issues?.length) { out.push({ ...r, action: 'invalid', reasons: ['series_needs_review', ...blocked.get(r.seriesKey)!] }); continue; }
     if (seen.has(r.sourceRecordId)) { out.push({ ...r, action: 'invalid', reasons: ['duplicate_in_file'] }); continue; }
@@ -687,7 +692,7 @@ export async function alsoListedBy(eventId: string) {
 }
 
 export async function recentBatches(sourceId: string) {
-  return q(`SELECT b.id, b.status, b.input_kind, b.summary, b.created_at, b.committed_at, b.rolled_back_at FROM import_batches b WHERE b.source_id = $1 ORDER BY b.created_at DESC LIMIT 20`, [sourceId]);
+  return q(`SELECT b.id, b.status, b.input_kind, b.summary, b.summary->>'rejection' AS rejection, b.created_at, b.committed_at, b.rolled_back_at FROM import_batches b WHERE b.source_id = $1 ORDER BY b.created_at DESC LIMIT 20`, [sourceId]);
 }
 
 /* ------------------------------ scheduled refresh ------------------------------ */

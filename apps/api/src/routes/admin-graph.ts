@@ -426,6 +426,19 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     return { batches: await recentBatches(id) };
   });
+  app.post('/api/v1/admin/imports/:id/reject', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const input = z.object({ reason: z.enum(['age', 'safety', 'priceTime', 'rights', 'duplicate']) }).strict().safeParse(req.body);
+    if (!input.success) return reply.code(400).send({ error: 'invalid' });
+    // Competes with commit on the same preview row. Never retain reviewer free text.
+    const batch = await one<{ source_id: string }>(`UPDATE import_batches SET status='expired',
+      summary=summary || jsonb_build_object('rejection', $2::text)
+      WHERE id=$1 AND status='preview' RETURNING source_id`, [id, input.data.reason]);
+    if (!batch) return reply.code(409).send({ error: 'not_preview' });
+    await audit(a.id, 'import.rejected', { kind: 'graph_source', id: batch.source_id }, { batchId: id, reason: input.data.reason }, 'admin');
+    return { rejected: true };
+  });
   app.post('/api/v1/admin/imports/:id/commit', async (req, reply) => {
     const a = requireHumanAdmin(req, reply); if (!a) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });

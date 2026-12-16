@@ -172,8 +172,8 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
   );
 }
 
-type ImpRow = { sourceRecordId: string; title: string; startsAt: string; action: string; reasons: string[]; matchTitle?: string };
-type Batch = { id: string; status: string; summary: Record<string, number>; created_at: string; rows?: ImpRow[] };
+type ImpRow = { warnings?: string[]; sourceRecordId: string; title: string; startsAt: string; action: string; reasons: string[]; matchTitle?: string };
+type Batch = { rejection?: string; id: string; status: string; summary: Record<string, number>; created_at: string; rows?: ImpRow[] };
 const ACTION_TONE: Record<string, string> = { create: 'badge-ok', update: 'badge-ok', duplicate: 'badge-warn', invalid: 'badge-danger', expired: '', unchanged: '' };
 
 /** Source import (§2.1): paste or fetch ICS/CSV → preview with dedup → human commit → rollback. */
@@ -218,9 +218,11 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const [category, setCategory] = useState('community');
   const [preview, setPreview] = useState<{ batch: Batch; termsReviewed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [rejection, setRejection] = useState('');
   const [undo, setUndo] = useState<Batch | null>(null);
   const err = (e: unknown) => toast(humanErr(e, t, errorText), 'error');
   const run = async () => {
+    setRejection('');
     setBusy(true);
     try {
       const r = await post<{ batch: Batch | null; termsReviewed?: boolean; noChanges?: boolean }>(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...((kind === 'jsonld' || kind === 'ticketmaster') ? { fetch: true } : PROVIDER_KINDS.includes(kind) ? { text: '' } : fetchUrl ? { fetch: true } : { text }), defaultCategory: category });
@@ -234,8 +236,8 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   return (
     <Dialog open onClose={onClose} wide title={t('admin.launch.imp.title', { name: src.name })}
       footer={preview ? <>
-        <button type="button" className="btn btn-ghost" onClick={() => setPreview(null)}>{t('admin.launch.imp.back')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || n === 0 || !preview.termsReviewed} onClick={async () => {
+        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setPreview(null)}>{t('admin.launch.imp.back')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || !!rejection || n === 0 || !preview.termsReviewed} onClick={async () => {
           setBusy(true);
           try { await post(`/admin/imports/${preview.batch.id}/commit`); toast(t('admin.launch.imp.committed', { c: s.create ?? 0, u: s.update ?? 0 })); setPreview(null); setText(''); hist.reload(); }
           catch (e) { err(e); } finally { setBusy(false); }
@@ -265,11 +267,26 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
           <p className={`text-[13px] mb-3 ${preview.termsReviewed ? 'text-sub' : 'text-[color:var(--danger)]'}`}>
             {!preview.termsReviewed ? t('admin.launch.imp.termsFirst') : n === 0 ? t('admin.launch.imp.nothing') : t('admin.launch.imp.commitHint')}</p>
           {(s.duplicate ?? 0) > 0 && <p className="hint mb-3">{t('admin.launch.imp.mergeHint')}</p>}
+          <div className="flex flex-wrap gap-2 mb-3">
+            <select className="input min-w-0 flex-1" aria-label={t('admin.launch.imp.rejectReason')} value={rejection} disabled={busy} onChange={e => setRejection(e.target.value)}>
+              <option value="">{t('admin.launch.imp.rejectReason')}</option>
+              {['age', 'safety', 'priceTime', 'rights', 'duplicate'].map(k => <option key={k} value={k}>{t(`admin.launch.imp.rejectFor.${k}`)}</option>)}
+            </select>
+            <button type="button" className="btn btn-outline" disabled={!rejection || busy} onClick={async () => {
+              setBusy(true);
+              try {
+                await post(`/admin/imports/${preview.batch.id}/reject`, { reason: rejection });
+                setPreview(null); setText(''); hist.reload();
+              } catch (e) { err(e); } finally { setBusy(false); }
+            }}>{t('admin.launch.imp.rejectBatch')}</button>
+          </div>
           <ul className="card divide-y divide-[color:var(--line)] max-h-[50vh] overflow-y-auto" tabIndex={0} aria-label={t('admin.launch.imp.rowsLabel')}>
             {(preview.batch.rows ?? []).map((r, i) => (
               <li key={`${r.sourceRecordId}-${i}`} className="p-3 flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
                 <span className={`badge shrink-0 self-start ${ACTION_TONE[r.action] ?? ''}`}>{t(`admin.launch.imp.a.${r.action}`)}</span>
                 <div className="min-w-0">
+                  {r.warnings?.includes('age_review') && <p className="font-bold">{t('admin.launch.imp.ageReview')}</p>}
+                  {r.warnings?.some(w => w.startsWith('price_')) && <p className="font-bold">{t('admin.launch.imp.priceReview')}</p>}
                   <p className="font-semibold break-words">{r.title || '—'}</p>
                   <p className="text-sub text-[13px]">{r.startsAt ? fmtDateTime(r.startsAt, locale) : '—'}{r.reasons.length > 0 && <> · <span className="break-words">{reason(r)}</span></>}</p>
                 </div>
@@ -283,7 +300,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
         <ul className="divide-y divide-[color:var(--line)]">
           {d.batches.filter((b) => b.status !== 'preview').map((b) => (
             <li key={b.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-[13px]">
-              <span><span className={`badge ${b.status === 'committed' ? 'badge-ok' : ''}`}>{t(`admin.launch.imp.st.${b.status}`)}</span>{' '}
+              <span><span className={`badge ${b.status === 'committed' ? 'badge-ok' : ''}`}>{b.rejection ? t('admin.launch.imp.rejected') + ' · ' + t(`admin.launch.imp.rejectFor.${b.rejection}`) : t(`admin.launch.imp.st.${b.status}`)}</span>{' '}
                 {fmtRelative(b.created_at, locale)} · {t('admin.launch.imp.a.create')} {b.summary.create ?? 0} · {t('admin.launch.imp.a.update')} {b.summary.update ?? 0}</span>
               {b.status === 'committed' && <button type="button" className="btn btn-sm btn-ghost" onClick={() => setUndo(b)}>{t('admin.launch.imp.rollback')}</button>}
             </li>
