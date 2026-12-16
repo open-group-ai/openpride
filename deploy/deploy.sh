@@ -56,8 +56,9 @@ test "$(getent ahostsv4 openpride.run | awk 'NR==1{print $1}')" = 51.79.96.92
 curl -fsS --max-time 15 https://openpride.run/readyz |
   jq -e --arg prev "${base:0:12}" --argjson count "$before" '.ok and .revision==$prev and (.migrations|length)==$count'
 remote() { ssh -o StrictHostKeyChecking=yes "$@"; }
+# Each release writes a few MiB. Require 10 GiB free and keep shared hosts below 90%.
 for host in release-eu-01 prod-n-r; do
-  remote "$host" "test \$(hostname) = $host && test \$(df --output=pcent /srv | tail -1 | tr -dc 0-9) -lt 85"
+  remote "$host" "test \$(hostname) = $host && df -k --output=avail,pcent /srv | tail -1 | tr -d % | awk '{exit !(\$1 >= 10485760 && \$2 < 90)}'"
 done
 dir=$(mktemp -d)
 echo "Retaining release evidence in $dir"
