@@ -12,9 +12,10 @@ import { activeAgentTokenCount, issueAgentToken, MAX_AGENT_TOKENS, memberMcpTool
  * OAuth 2.1 for MCP clients (task 2026-12-10 §4, member-scope MCP with consent and revocation).
  * Public clients only: dynamic registration (RFC 7591), authorization code + PKCE S256, no client secrets, no refresh
  * tokens. Consent happens on an OpenPride page while signed in; the issued access token is an ordinary agent token
- * (member:read, 30 days) that the member sees and revokes under Privacy → Agent access. Write scopes do not exist here.
+ * (member:read, 30 days) that the member sees and revokes under Privacy → Agent access. Private inbox access is separately scoped.
  */
 const SCOPE = 'member:read';
+const supported = ['public:read', SCOPE, 'inbox:read', 'inbox:write'];
 const TOKEN_DAYS = 30;
 const CODE_TTL_S = 300;
 const base = () => config.publicUrl.replace(/\/$/, '');
@@ -55,9 +56,9 @@ async function checkAuthorize(input: unknown) {
   if (!client) return { error: 'invalid_client' as const };
   if (!client.redirect_uris.includes(p.data.redirect_uri)) return { error: 'invalid_redirect_uri' as const };
   const scopes = (p.data.scope ?? SCOPE).split(/\s+/).filter(Boolean);
-  if (scopes.some((sc) => sc !== SCOPE && sc !== 'public:read')) return { error: 'invalid_scope' as const, req: p.data, client };
+  if (scopes.some((sc) => !supported.includes(sc))) return { error: 'invalid_scope' as const, req: p.data, client };
   if (p.data.resource && p.data.resource.replace(/\/$/, '') !== `${base()}/mcp`) return { error: 'invalid_target' as const, req: p.data, client };
-  return { req: p.data, client };
+  return { req: p.data, client, scopes: supported.filter(sc => sc === 'public:read' || scopes.includes(sc)) };
 }
 function redirectWith(req: AuthorizeReq, params: Record<string, string>) {
   const u = new URL(req.redirect_uri);
@@ -70,7 +71,7 @@ function redirectWith(req: AuthorizeReq, params: Record<string, string>) {
 export function oauthRoutes(app: FastifyInstance) {
   const json = (reply: FastifyReply) => reply.header('Cache-Control', 'public, max-age=300').header('Access-Control-Allow-Origin', '*');
   const resourceMeta = () => ({
-    resource: `${base()}/mcp`, authorization_servers: [base()], scopes_supported: ['public:read', SCOPE],
+    resource: `${base()}/mcp`, authorization_servers: [base()], scopes_supported: supported,
     bearer_methods_supported: ['header'], resource_documentation: `${base()}/AGENTS.md`,
   });
   app.get('/.well-known/oauth-protected-resource', async (_r, reply) => { json(reply); return resourceMeta(); });
@@ -80,7 +81,7 @@ export function oauthRoutes(app: FastifyInstance) {
     return {
       issuer: base(), authorization_endpoint: `${base()}/oauth/authorize`, token_endpoint: `${base()}/oauth/token`,
       registration_endpoint: `${base()}/oauth/register`, revocation_endpoint: `${base()}/oauth/revoke`,
-      scopes_supported: ['public:read', SCOPE], response_types_supported: ['code'], grant_types_supported: ['authorization_code'],
+      scopes_supported: supported, response_types_supported: ['code'], grant_types_supported: ['authorization_code'],
       code_challenge_methods_supported: ['S256'], token_endpoint_auth_methods_supported: ['none'],
       authorization_response_iss_parameter_supported: true, service_documentation: `${base()}/AGENTS.md`,
     };
@@ -126,7 +127,7 @@ export function oauthRoutes(app: FastifyInstance) {
     if (!c.req || !c.client || c.error) return reply.code(400).send({ error: c.error ?? 'invalid_request' });
     return {
       client: { id: c.client.id, name: c.client.name, redirectHost: new URL(c.req.redirect_uri).host },
-      tools: memberMcpTools().filter((t) => t.scope !== 'public:read').map((t) => t.name),
+      tools: memberMcpTools().filter((t) => t.scope !== 'public:read' && c.scopes!.includes(t.scope)).map((t) => t.name),
       days: TOKEN_DAYS, activeTokens: await activeAgentTokenCount(u.id), maxTokens: MAX_AGENT_TOKENS,
     };
   });
@@ -142,8 +143,8 @@ export function oauthRoutes(app: FastifyInstance) {
     if ((await activeAgentTokenCount(u.id)) >= MAX_AGENT_TOKENS) return reply.code(409).send({ error: 'too_many_tokens', max: MAX_AGENT_TOKENS });
     const code = token(32);
     await pool.query(`INSERT INTO oauth_codes(code_hash, client_id, user_id, redirect_uri, code_challenge, scope, expires_at)
-      VALUES ($1,$2,$3,$4,$5,$6, now() + make_interval(secs => $7))`, [sha256(code), c.client.id, u.id, c.req.redirect_uri, c.req.code_challenge, SCOPE, CODE_TTL_S]);
-    await audit(u.id, 'oauth.approved', { kind: 'oauth_client', id: c.client.id }, { scope: SCOPE });
+      VALUES ($1,$2,$3,$4,$5,$6, now() + make_interval(secs => $7))`, [sha256(code), c.client.id, u.id, c.req.redirect_uri, c.req.code_challenge, c.scopes!.join(" "), CODE_TTL_S]);
+    await audit(u.id, 'oauth.approved', { kind: 'oauth_client', id: c.client.id }, { scope: c.scopes });
     return { redirect: redirectWith(c.req, { code }) };
   });
 
@@ -163,15 +164,15 @@ export function oauthRoutes(app: FastifyInstance) {
       if (b.grant_type !== 'authorization_code') return oauthError(reply, 400, 'unsupported_grant_type');
       if (!b.code || !b.client_id || !b.redirect_uri || !b.code_verifier || !/^[A-Za-z0-9._~-]{43,128}$/.test(b.code_verifier)) return oauthError(reply, 400, 'invalid_request');
       // Single use: the code is consumed atomically before any check, so a replay can never mint a second token.
-      const row = await one<{ client_id: string; user_id: string; redirect_uri: string; code_challenge: string; expires_at: string; name: string; suspended_at: string | null }>(
+      const row = await one<{ scope:string; client_id: string; user_id: string; redirect_uri: string; code_challenge: string; expires_at: string; name: string; suspended_at: string | null }>(
         `UPDATE oauth_codes oc SET used_at = now() FROM oauth_clients c, users u
           WHERE oc.code_hash = $1 AND oc.used_at IS NULL AND c.id = oc.client_id AND u.id = oc.user_id
-        RETURNING oc.client_id, oc.user_id, oc.redirect_uri, oc.code_challenge, oc.expires_at, c.name, u.suspended_at`, [sha256(b.code)]);
+        RETURNING oc.scope, oc.client_id, oc.user_id, oc.redirect_uri, oc.code_challenge, oc.expires_at, c.name, u.suspended_at`, [sha256(b.code)]);
       if (!row || row.client_id !== b.client_id || row.redirect_uri !== b.redirect_uri || new Date(row.expires_at) < new Date()
         || row.suspended_at || s256(b.code_verifier) !== row.code_challenge) return oauthError(reply, 400, 'invalid_grant');
-      const issued = await issueAgentToken(row.user_id, row.name, TOKEN_DAYS, row.client_id);
+      const issued = await issueAgentToken(row.user_id, row.name, TOKEN_DAYS, row.client_id, [...new Set(["public:read", ...row.scope.split(" ")])]);
       if (!issued) return oauthError(reply, 400, 'invalid_grant');
-      return { access_token: issued.raw, token_type: 'Bearer', expires_in: TOKEN_DAYS * 86400, scope: `public:read ${SCOPE}` };
+      return { access_token: issued.raw, token_type: 'Bearer', expires_in: TOKEN_DAYS * 86400, scope: issued.row.scopes.join(' ') };
     });
     // RFC 7009: always 200, whether or not the token existed.
     sub.post('/oauth/revoke', async (req: FastifyRequest, reply) => {

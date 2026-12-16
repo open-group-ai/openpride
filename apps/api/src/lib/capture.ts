@@ -115,7 +115,7 @@ const clean = (v: unknown, max = 200): string | null => {
   return s ? s.slice(0, max) : null;
 };
 const typeOf = (o: any): string[] => (Array.isArray(o?.['@type']) ? o['@type'] : [o?.['@type']]).filter((t: unknown) => typeof t === 'string');
-const isEventType = (o: any) => typeOf(o).some((t) => t === 'Event' || /Event$/.test(t));
+const isEventType = (o: any) => typeOf(o).some((t) => /(?:Event|EventSeries|Festival|Hackathon|CourseInstance|EducationEvent|SaleEvent|UserInteraction)$/.test(t));
 
 function* walk(o: any, depth = 0): Generator<any> {
   if (!o || typeof o !== 'object' || depth > 6) return;
