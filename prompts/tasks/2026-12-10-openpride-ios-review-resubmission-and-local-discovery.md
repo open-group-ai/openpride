@@ -1,12 +1,12 @@
 # OpenPride — Autonomous product evolution, trusted discovery and cross-platform delivery
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-16T00:13:52Z
-DONE: Production 8028da643509 verified against CI artifacts, backup, readiness and 34 migrations. Delivered private search alerts, organizer publication review, group privacy and isolated demo roles. Native changes reached main. Android 0.1.0 (3) signed. Eight development logins staged. Docs updated.
-NEXT: Resume under 2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md (B8 handoff following GitHub and session inactivity checks). Continue accessible client parity, licensed demo population and sandbox entitlement handling. Preserve free discovery and safety.
-BLOCKER: Apple review owner needs the live thread and physical recording. Play needs Console setup and signing certificate. Shared extension release, organizer grants, Lisbon steward, partner contracts, safe development routing and scoped billing credentials remain outstanding.
-REF: https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36 https://github.com/open-group-ai/index-openpride/pull/5 https://github.com/open-group-ai/docs-openpride/pull/4 https://github.com/open-group-ai/openpride/pull/225 https://github.com/open-group-ai/openpride/pull/227 https://github.com/open-group-ai/openpride/pull/229 https://github.com/open-group-ai/openpride-ios/pull/22 https://github.com/open-group-ai/openpride-android/pull/17 https://github.com/open-group-ai/docs-openpride/pull/5 https://github.com/open-group-ai/docs-dev-openpride/pull/13 https://github.com/open-group-ai/index-openpride/pull/6
+STATUS: active
+OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
+UPDATED: 2026-12-16T00:20:58Z
+DONE: Reclaimed the released handoff under OP-EVO-2026-12-16-01 B8. Existing implementation history and outstanding acceptance criteria remain below.
+NEXT: Check the last handoff against current code and focused tests, then reconcile remaining partner, inventory and distribution dependencies with the December 16 release work.
+BLOCKER: No blocker to source review. Store and deployment gates require current evidence.
+REF: https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/36 https://github.com/open-group-ai/index-openpride/pull/5 https://github.com/open-group-ai/docs-openpride/pull/4 https://github.com/open-group-ai/openpride/pull/225 https://github.com/open-group-ai/openpride/pull/227 https://github.com/open-group-ai/openpride/pull/229 https://github.com/open-group-ai/openpride-ios/pull/22 https://github.com/open-group-ai/openpride-android/pull/17 https://github.com/open-group-ai/docs-openpride/pull/5 https://github.com/open-group-ai/docs-dev-openpride/pull/13 https://github.com/open-group-ai/index-openpride/pull/6 https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md
 
 ## Current delivery brief — 2026-12-13
 
