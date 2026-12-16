@@ -16,7 +16,7 @@ type Source = {
   rights_until: string | null; withdrawal_url: string; live_rights: boolean; geography: string; allowed_fields: string[]; attribution: string;
   id: string; city_slug: string | null; name: string; kind: string; owner: string; canonical_url: string; license: string; license_url: string | null;
   terms_reviewed_at: string | null; refresh_policy: string; enabled: boolean; disabled_reason: string | null; health: string; last_success_at: string | null;
-  last_commit?: string | null; last_refresh_at?: string | null; last_refresh?: { ok: boolean; paused?: boolean; dead?: boolean; oldestPendingAt?: string; retryAt?: string; error?: string; confirmed?: number; pending?: { create: number; update: number; duplicate: number } } | null;
+  last_commit?: string | null; last_refresh_at?: string | null; last_refresh?: { decision?: 'approved' | 'held'; ok: boolean; paused?: boolean; dead?: boolean; oldestPendingAt?: string; retryAt?: string; error?: string; confirmed?: number; pending?: { create: number; update: number; duplicate: number } } | null;
 };
 type Steward = { id: string; role: string; note: string; appointed_at: string; revoked_at: string | null; display_name: string; org_name: string | null };
 
@@ -128,6 +128,7 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
                       {t(`admin.launch.auto.${s.refresh_policy}`)} · {!s.last_refresh_at ? t('admin.launch.auto.never')
                         : s.last_refresh?.ok === false ? <span className="text-danger">{t('admin.launch.auto.failed', { t: fmtRelative(s.last_refresh_at, locale), error: s.last_refresh.error ?? '' })}</span>
                         : t('admin.launch.auto.ok', { t: fmtRelative(s.last_refresh_at, locale), n: s.last_refresh?.confirmed ?? 0 })}
+                      {s.last_refresh?.decision && <span className="badge">{t('proposal.' + s.last_refresh.decision)}</span>}
                       {s.last_refresh?.oldestPendingAt && <> · {t('admin.launch.auto.oldest', { t: fmtRelative(s.last_refresh.oldestPendingAt, locale) })}</>}
                       {s.last_refresh?.retryAt && <> · {t('admin.launch.auto.retry', { t: fmtRelative(s.last_refresh.retryAt, locale) })}</>}
                       {(s.last_refresh?.paused || s.last_refresh?.dead) && <span className="badge badge-danger ml-2">{t(s.last_refresh.paused ? 'admin.launch.auto.paused' : 'admin.launch.auto.dead')}</span>}

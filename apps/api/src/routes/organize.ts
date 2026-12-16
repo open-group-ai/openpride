@@ -1,4 +1,4 @@
-import { publicFeedUrl } from '../lib/publicCalendar.ts';
+import { liveRights, publicFeedUrl } from '../lib/publicCalendar.ts';
 import { staleSweep } from '../lib/sourceImport.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -160,8 +160,11 @@ export function organizeRoutes(app: FastifyInstance) {
     if (!isUuid(id) || !['owner','admin'].includes(await orgRole(id, u.id) ?? '')) return reply.code(403).send({ error: 'forbidden' });
     return { calendars: await q(`SELECT id, name, rights_until, withdrawn_at, enabled, terms_reviewed_at,
         CASE WHEN kind='partner_feed' THEN 'jsonld' ELSE 'ics' END AS format,
-        CASE WHEN enabled AND rights_until > now() AND withdrawn_at IS NULL THEN last_refresh->'pending' END AS pending
-      FROM graph_sources WHERE owner_org_id=$1 AND rights_until IS NOT NULL ORDER BY created_at DESC`, [id]) };
+        CASE WHEN enabled AND ${liveRights} THEN last_refresh->'pending' END AS pending,
+        CASE WHEN enabled AND ${liveRights} AND last_refresh->>'ok'='true' AND last_refresh ? 'drafts'
+          THEN jsonb_build_object('drafts',last_refresh->'drafts','fingerprint',last_refresh->'fingerprint',
+            'decision',last_refresh->'decision') END AS inbox
+      FROM graph_sources s WHERE owner_org_id=$1 AND rights_until IS NOT NULL ORDER BY created_at DESC`, [id]) };
   });
   app.post(calendarPath, async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
@@ -183,6 +186,23 @@ export function organizeRoutes(app: FastifyInstance) {
     if (!r) return reply.code(409).send({ error: 'proposal_unavailable' });
     await audit(u.id, 'calendar.proposed', { kind: 'graph_source', id: r.id });
     return reply.code(201).send({ id: r.id });
+  });
+  app.post(calendarPath + '/:source/review', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id, source } = req.params as any;
+    const body = z.object({ fingerprint: z.string().regex(/^[a-f0-9]{64}$/), decision: z.enum(['approved','held']) }).strict().safeParse(req.body);
+    if (!body.success || !isUuid(id) || !isUuid(source)) return reply.code(400).send({ error: 'invalid' });
+    const { fingerprint, decision } = body.data;
+    const r = await one(`UPDATE graph_sources s SET updated_at=clock_timestamp(),
+        last_refresh=last_refresh || jsonb_build_object('decision',$5::text)
+      WHERE id=$1 AND owner_org_id=$2 AND enabled AND rights_until IS NOT NULL AND ${liveRights}
+        AND terms_reviewed_at IS NOT NULL AND last_refresh->>'ok'='true' AND last_refresh ? 'drafts'
+        AND last_refresh->>'fingerprint'=$4 AND NOT (last_refresh ? 'leaseUntil')
+        AND EXISTS (SELECT 1 FROM org_members WHERE org_id=$2 AND user_id=$3 AND role IN ('owner','admin'))
+      RETURNING id`, [source,id,u.id,fingerprint,decision]);
+    if (!r) return reply.code(409).send({ error: 'proposal_changed' });
+    await audit(u.id, 'calendar.reviewed', { kind: 'graph_source', id: source }, { fingerprint, decision });
+    return { decision };
   });
   app.post(calendarPath + '/:source/withdraw', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;

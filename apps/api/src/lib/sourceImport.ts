@@ -520,6 +520,18 @@ export async function planRows(rows: Row[], sourceId: string, cityId: string): P
   }
   return out;
 }
+// PostgreSQL jsonb reorders keys. Bind approval to the same data after a preview round trip,
+// excluding advisory warnings which can differ between manual and scheduled checks.
+export function organizerSnapshot(rows: PlannedRow[]) {
+  const changes = rows.filter(r => ['create', 'update', 'duplicate'].includes(r.action));
+  const records = changes.map(({ warnings, ...row }) => JSON.stringify(row, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v));
+  const fingerprint = createHash('sha256').update(JSON.stringify(records.sort())).digest('hex');
+  const drafts = changes.map(({ action, title, startsAt, endsAt, venue, url, cancelled, timezone, allDay }) =>
+    ({ action, title, startsAt, endsAt, venue, url, cancelled, timezone, allDay }));
+  return { fingerprint, drafts };
+}
+
 /** What a reviewer approved: per row, its identity, decision, target and reasons. Re-planned at commit to detect stale previews. */
 export function planDigest(rows: PlannedRow[]) {
   return createHash('sha256').update(JSON.stringify(rows.map((r) => [r.sourceRecordId, r.action, r.matchId ?? null, [...r.reasons].sort(), r.startsAt, rowPriceStatus(r), r.costMin ?? null, r.cancelled]))).digest('hex');
@@ -713,18 +725,20 @@ const REFRESH_DUE = `NOT coalesce(s.last_refresh ?| array['paused','dead'],false
 
 /**
  * Scheduled refresh (§2.1 refresh policy). For enabled, terms-reviewed sources with a daily/weekly/monthly policy
- * and at least one human-committed import, re-fetch the canonical URL in the same format. Records the source still
+ * and a reviewed organizer format or a human-committed import, re-fetch the canonical URL in the same format. Records the source still
  * lists unchanged are confirmed (freshness, stale relist). New, changed and duplicate records are never published
  * automatically: they are counted and human admins are told a reviewed import is waiting.
  */
 export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit = 10) {
   if (config.pauseImports) return { refreshed: 0, sources: [] };
-  const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.last_refresh, s.calendar_etag, s.updated_at::text AS version, c.timezone AS city_tz, c.name AS city_name,
+  const due = await q<any>(`SELECT s.id, s.name, s.city_id, s.canonical_url, s.allowed_fields, s.rights_until, s.last_refresh, s.calendar_etag, s.updated_at::text AS version, c.timezone AS city_tz, c.name AS city_name,
       latest.input_kind
     FROM graph_sources s JOIN cities c ON c.id = s.city_id
     CROSS JOIN LATERAL (
-      SELECT b.input_kind FROM import_batches b WHERE b.source_id=s.id AND b.status='committed'
-      ORDER BY b.committed_at DESC LIMIT 1
+      SELECT CASE WHEN s.rights_until IS NOT NULL THEN
+        CASE WHEN s.kind='partner_feed' THEN 'jsonld' ELSE 'ics' END
+        ELSE (SELECT b.input_kind FROM import_batches b WHERE b.source_id=s.id AND b.status='committed'
+          ORDER BY b.committed_at DESC LIMIT 1) END AS input_kind
     ) latest
     WHERE s.enabled AND NOT s.is_demo AND s.terms_reviewed_at IS NOT NULL AND s.refresh_policy <> 'manual' AND ${REFRESH_DUE} AND ${liveRights}
       AND (latest.input_kind IN ('csv','agendalx','jsonld') OR (NOT $2::boolean AND latest.input_kind='ics'))
@@ -776,6 +790,8 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
     } catch { await fail('fetch_failed'); continue; }
     // An undated municipal listing is intentionally held for review even in a complete snapshot.
     const malformed = planned.some(r => r.action === 'invalid' &&
+      // An unseen cancellation has no listing to modify. Keep it invalid without blocking unrelated drafts.
+      !(src.rights_until && r.reasons.length === 1 && r.reasons[0] === 'cancelled_new') &&
       !(agx && r.reasons.length === 1 && r.reasons[0] === 'time_not_stated'));
     if (!planned.length || malformed) { await fail('invalid_snapshot'); continue; }
     const confirm = planned.filter((r) => r.action === 'unchanged' && r.matchId);
@@ -783,18 +799,21 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
     const pending = s.create + s.update + s.duplicate;
     const summary = { ok: true, confirmed: confirm.length, pending: { create: s.create, update: s.update, duplicate: s.duplicate }, expired: s.expired, invalid: s.invalid, inputKind: src.input_kind };
     // Fingerprint the waiting changes so a different change with the same count still reaches review.
-    const fingerprint = createHash('sha256').update(JSON.stringify(planned.filter((r) => ['create', 'update', 'duplicate'].includes(r.action))
+    const snapshot = src.rights_until && pending ? organizerSnapshot(planned) : null;
+    const fingerprint = snapshot?.fingerprint ?? createHash('sha256').update(JSON.stringify(planned.filter((r) => ['create', 'update', 'duplicate'].includes(r.action))
       .map((r) => JSON.stringify(r)).sort())).digest('hex').slice(0, 16);
     const before = src.last_refresh?.pending ? src.last_refresh.pending.create + src.last_refresh.pending.update + src.last_refresh.pending.duplicate : 0;
     const beforeFp = src.last_refresh?.fingerprint ?? null;
     Object.assign(summary, { fingerprint, oldestPendingAt: pending ? src.last_refresh?.oldestPendingAt ?? new Date().toISOString() : null });
+    const stored = snapshot ? { ...summary, drafts: snapshot.drafts,
+      decision: beforeFp === fingerprint ? src.last_refresh?.decision : null } : summary;
     const etag = src.input_kind === 'ics' && res?.etag && /^(?:W\/)?"[!#-~]{1,200}"$/.test(res.etag) ? res.etag : null;
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
       const lock = await c.query(`UPDATE graph_sources s SET health='ok', last_error=NULL, last_success_at=now(),
         last_refresh_at=now(), last_refresh=$2, calendar_etag=$3, updated_at=now()
-        WHERE id=$1 AND updated_at=$4 AND enabled AND ${liveRights}`, [src.id, JSON.stringify(summary), etag, src.version]);
+        WHERE id=$1 AND updated_at=$4 AND enabled AND ${liveRights}`, [src.id, JSON.stringify(stored), etag, src.version]);
       if (!lock.rowCount) { await c.query('ROLLBACK'); continue; }
       await commitRows(c, { id: '', rows: confirm }, src, null);
       await c.query('COMMIT');
