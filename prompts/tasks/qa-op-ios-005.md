@@ -1,8 +1,8 @@
 # QA OP-IOS-005
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-14T00:54:46Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: Checked the write-only permission declaration, explicit EventKit request, commit and rollback paths, and Settings recovery. Focused simulator SDK typechecking passed for the writer, alert and seven mapping test methods. No calendar data was written.
 NEXT: When an authorized device is available, have the independent tester verify denial, Settings recovery and grant, then confirm a synthetic event saves with the expected time zone.
 BLOCKER: Xcode reports the paired iPhone and iPad unavailable on Mac48 and no physical iOS device on Mac128.

@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-IOS-20261211-03
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-14T02:03:09Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: At iOS main af6ddd7, Mac128 type-checked the event model and detail view. A focused Swift check using the actual compact and expanded menu guards produced no Calendar actions for cancelled events and both variants for published events.
 NEXT: Confirm the cancelled fixture with VoiceOver on the next independently reviewed build after Apple delivery resumes.
 BLOCKER: The available screenshot predates the fix. The Apple review owner still needs the required physical device recording.

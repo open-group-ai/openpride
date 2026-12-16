@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-IOS-20261211-04
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-14T00:51:34Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: Verified both seeded venue endpoints in an isolated database. The existing API strips legacy demo address suffixes and returns Príncipe Real and Cais do Sodré separately. Mac128 executed the Swift formatter for both tags in Portuguese, English and Spanish. Place and localization typechecks passed on iOS main 72982c3.
 NEXT: Confirm both deep links in three languages during independent acceptance of the next authorized build.
 BLOCKER: The screenshots show older code. The Apple release owner still needs physical evidence.

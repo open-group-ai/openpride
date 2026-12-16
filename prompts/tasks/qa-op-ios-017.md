@@ -1,8 +1,8 @@
 # QA OP-IOS-017
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T23:36:33Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: Added iPhone date sheet, iPad list and detail view, refresh after dismissal and VoiceOver follow feedback on iOS main 95bae142. Verified both changed Swift files on Mac128 and 15 translations. Rechecked Apple and physical devices.
 NEXT: When hardware reconnects, the existing Apple owner should obtain signed device and accessibility evidence and confirm distribution of a build containing these changes.
 BLOCKER: Mac48 reports both paired devices unavailable and Mac128 lists none. Apple still shows only rejected 202612060001 with no review attachment.

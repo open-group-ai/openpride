@@ -1,8 +1,8 @@
 # QA Report: openpride.run (2026-12-16)
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T12:08:44Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: All six fixes merged. Web #416 is in ready revisions 7d5a0aef and 5b33ea8d. iOS #37 corrected public-link fixtures and badge wrapping with two passing checks. Chrome #115 corrected subtypes and punctuation with twelve passing tests and reached shared main d072952.
 NEXT: Record Apple and shared Chrome delivery under B3 and B5 when store status changes.
 BLOCKER: The corrected native build and extension have no replacement store releases yet. No independent QA gate remains.
