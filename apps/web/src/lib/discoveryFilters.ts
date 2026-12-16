@@ -55,13 +55,13 @@ export async function loadResults(sp: URLSearchParams, signal: AbortSignal, prev
   const key = discoveryQuery(sp);
   const limit = hasPrivate(sp) ? 100 : 24;
   // Private criteria stay on device. Group only after applying them, including across pages.
-  const group = (e: EventItem) => sp.get('dates') === 'all' ? e.id : e.series_public_id || e.id;
+  const group = (e: EventItem) => sp.get('dates') === 'all' ? e.id : e.status === 'cancelled' ? e.id : e.series_public_id || e.id;
   const events = new Map(previous?.events.map(e => [group(e), e]));
   let offset = previous?.offset ?? 0;
   let more = false;
   // Bound the work per click. An empty filtered page is never proof that later pages have no matches.
   for (let page = 0; page < 2; page++) {
-    const data = await get<{ events: EventItem[] }>(`/events${key}${key ? '&' : '?'}dates=${hasPrivate(sp) || sp.get('dates') === 'all' ? 'all' : 'first'}&limit=${limit}&offset=${offset}`, signal);
+    const data = await get<{ events: EventItem[] }>(`/events${key}${key ? '&' : '?'}cancelled=${sp.get('cancelled') === 'true'}&dates=${sp.get('cancelled') === 'true' || hasPrivate(sp) || sp.get('dates') === 'all' ? 'all' : 'first'}&limit=${limit}&offset=${offset}`, signal);
     signal.throwIfAborted();
     offset += data.events.length;
     more = data.events.length === limit;
