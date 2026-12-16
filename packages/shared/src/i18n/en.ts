@@ -1312,6 +1312,15 @@ export const en: Messages = {
     },
     "beforeTrip": "Before you go · Portugal",
     "portugalPolicy": "December 2026 · Same-sex couples can marry in Portugal. ILGA-Europe scores national laws and policies at 67%. This score cannot guarantee safety at any venue.",
+    "quick": {
+      "title": "Pick three to draft a plan",
+      "when": "When",
+      "where": "Where",
+      "vibe": "Vibe",
+      "tonight": "Tonight",
+      "weekend": "This weekend",
+      "prompt": "Plan in {city} · {when} · {vibe}"
+    },
     "leg": "About {n} km in a straight line · Compare areas on Google Maps",
     "gap": "{n} min between stops. Check the route before leaving.",
     "transfer": "At least 30 min between stops. Check the route before leaving.",

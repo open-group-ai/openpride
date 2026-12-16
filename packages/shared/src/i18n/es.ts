@@ -1312,6 +1312,15 @@ export const es: Messages = {
     },
     "beforeTrip": "Antes de salir · Portugal",
     "portugalPolicy": "Diciembre de 2026 · Las parejas del mismo sexo pueden casarse en Portugal. ILGA-Europe otorga un 67% a las leyes y políticas nacionales. Esta puntuación no garantiza la seguridad en ningún lugar.",
+    "quick": {
+      "title": "Elige tres opciones para crear un plan",
+      "when": "Cuándo",
+      "where": "Dónde",
+      "vibe": "Ambiente",
+      "tonight": "Esta noche",
+      "weekend": "Este fin de semana",
+      "prompt": "Plan en {city} · {when} · {vibe}"
+    },
     "leg": "Unos {n} km en línea recta · Comparar zonas en Google Maps",
     "gap": "{n} min entre paradas. Comprueba el trayecto antes de salir.",
     "transfer": "Al menos 30 min entre paradas. Comprueba el trayecto antes de salir.",

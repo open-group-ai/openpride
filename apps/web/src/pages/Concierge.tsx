@@ -271,6 +271,34 @@ function AiAllowance() {
   );
 }
 
+function PlanChoices({ send }: { send: (text: string) => void }) {
+  const { t } = useApp();
+  const groups = [
+    { label: 'when', choices: ['tonight', 'weekend'] },
+    { label: 'where', choices: ['Lisboa', 'Porto'] },
+    { label: 'vibe', choices: ['culture', 'sports', 'party'] },
+  ];
+  const [selected, setSelected] = useState<Record<string, string>>({});
+  const name = (group: string, value: string) => group === 'where' ? value :
+    t(group === 'when' ? 'concierge.quick.' + value : 'categories.' + value);
+  function pick(group: string, value: string) {
+    const next = { ...selected, [group]: value };
+    setSelected(next);
+    if (next.when && next.where && next.vibe) {
+      send(t('concierge.quick.prompt', { when: name('when', next.when), city: next.where, vibe: name('vibe', next.vibe) }));
+    }
+  }
+  return <fieldset className="mb-5 grid gap-2">
+    <legend className="font-semibold mb-2">{t('concierge.quick.title')}</legend>
+    {groups.map(({ label, choices }) => <div key={label} role="group" aria-label={t('concierge.quick.' + label)}
+      className="flex flex-wrap gap-2 items-center">
+      <span className="text-sub min-w-20">{t('concierge.quick.' + label)}</span>
+      {choices.map(value => <button type="button" key={value} className="chip" aria-pressed={selected[label] === value}
+        onClick={() => pick(label, value)}>{name(label, value)}</button>)}
+    </div>)}
+  </fieldset>;
+}
+
 export default function Concierge() {
   const { t, locale, user, errorText } = useApp();
   useDocumentTitle(t('nav.concierge'));
@@ -403,6 +431,7 @@ export default function Concierge() {
       <section className="mt-5 flex flex-col gap-5" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('concierge.conversation')}>
         {msgs.length === 0 && !busy && (
           <div className="card p-6">
+            <PlanChoices send={send} />
             <p className="font-semibold">{t('concierge.emptyTitle')}</p>
             <div className="flex flex-wrap gap-2 mt-3">{examples.map((k) => <button key={k} type="button" className="chip" onClick={() => send(t(k))}>{t(k)}</button>)}</div>
             {!user && <p className="hint mt-4">{t('concierge.signedOutNote')}</p>}
