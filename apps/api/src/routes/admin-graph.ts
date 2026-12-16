@@ -1,3 +1,5 @@
+import { attribution, overpass } from "../lib/overpass.ts";
+import { rateLimit, sha256 } from "../lib/security.ts";
 import { liveRights, publicFeedUrl, fetchPublicCalendar } from '../lib/publicCalendar.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { cityLaunchSchema, correctionResolveSchema, graphEdgeInputSchema, graphSourceInputSchema, graphSourcePatchSchema, placeInputSchema, placeVerifySchema, stewardInputSchema } from '@openpride/shared';
@@ -31,6 +33,49 @@ function requireHumanAdmin(req: FastifyRequest, reply: FastifyReply, role: 'admi
 const page = (qs: any) => ({ limit: Math.min(Number(qs.limit) || 50, 200), offset: Math.max(Number(qs.offset) || 0, 0) });
 
 export function adminGraphRoutes(app: FastifyInstance) {
+  // Preview by default. A commit re-fetches and pins the exact source version and candidate list.
+  app.post('/api/v1/admin/sources/:id/places', async (req, reply) => {
+    const a = requireHumanAdmin(req, reply); if (!a) return;
+    const { id } = req.params as any;
+    const input = z.object({ digest: z.string().regex(/^[a-f0-9]{64}$/).optional() }).strict().safeParse(req.body);
+    if (!isUuid(id) || !input.success) return reply.code(400).send({ error: 'invalid' });
+    const src = await one(`SELECT s.updated_at::text AS version, s.city_id, c.slug, s.allowed_fields
+      FROM graph_sources s JOIN cities c ON s.city_id=c.id WHERE s.id=$1 AND s.kind='osm' AND s.enabled
+      AND s.terms_reviewed_at IS NOT NULL AND s.rights_until IS NULL AND s.withdrawn_at IS NULL
+      AND s.canonical_url='https://overpass-api.de/api/interpreter'`, [id]);
+    if (!src || (src.allowed_fields.length && !['name','kind','lat','lng','canonical_url','source_id'].every(k => src.allowed_fields.includes(k))))
+      return reply.code(409).send({ error: 'reviewed_feed_required' });
+    if (!(await rateLimit('overpass:' + src.slug, 6, 600))) return reply.code(429).send({ error: 'rate_limited' });
+    let rows;
+    try { rows = await overpass(src.slug); }
+    catch {
+      await pool.query("UPDATE graph_sources SET health='failing', last_error='overpass_unavailable' WHERE id=$1 AND updated_at::text=$2", [id,src.version]);
+      return reply.code(502).send({ error: 'fetch_failed' });
+    }
+    if (!rows) return reply.code(422).send({ error: 'unsupported_city' });
+    const digest = sha256(JSON.stringify([id,src.version,rows]));
+    if (!input.data.digest) return { rows, digest, attribution, license: 'ODbL 1.0' };
+    if (input.data.digest !== digest) return reply.code(409).send({ error: 'preview_changed' });
+    const created = await tx(async cx => {
+      if (!await one(`SELECT id FROM graph_sources WHERE id=$1 AND updated_at::text=$2 AND enabled
+        AND terms_reviewed_at IS NOT NULL AND withdrawn_at IS NULL FOR UPDATE`, [id,src.version], cx)) return null;
+      let count = 0;
+      for (const row of rows) {
+        const result = await cx.query(`INSERT INTO places(slug,name,kind,city_id,lat,lng,source_provider,source_id,
+          canonical_url,source_attribution,data_license,last_checked_at,created_by)
+          SELECT $1,$2,$3,$4,$5,$6,'osm',$7,$8,$9,'ODbL 1.0',now(),$10
+          WHERE NOT EXISTS (SELECT 1 FROM places WHERE canonical_url=$8 OR (source_provider='osm' AND source_id=$7))
+          ON CONFLICT DO NOTHING`, ['osm-' + row.key.replace('/','-'),row.name,row.kind,src.city_id,row.lat,row.lng,row.key,row.url,attribution,a.id]);
+        count += result.rowCount ?? 0;
+      }
+      await cx.query("UPDATE graph_sources SET health='ok', last_error=NULL, last_success_at=now() WHERE id=$1", [id]);
+      return count;
+    });
+    if (created === null) return reply.code(409).send({ error: 'preview_changed' });
+    await audit(a.id, 'places.imported', { kind: 'graph_source', id }, { created, digest }, 'admin');
+    return { created, status: 'draft', attribution };
+  });
+
   /* Corrections queue */
   app.get('/api/v1/admin/corrections', async (req, reply) => {
     if (!requireRole(req, reply, 'moderator')) return;

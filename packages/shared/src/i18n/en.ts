@@ -1292,6 +1292,8 @@ export const en: Messages = {
       "budget": "Up to €{n} per person",
       "upTo": "Up to €{n}"
     },
+    "beforeTrip": "Before you go · Portugal",
+    "portugalPolicy": "December 2026 · Same-sex couples can marry in Portugal. ILGA-Europe scores national laws and policies at 67%. This score cannot guarantee safety at any venue.",
     "transfer": "At least 30 min between stops. Check the route before leaving.",
     "stepsTitle": "What I did",
     "steps": {
@@ -2425,6 +2427,8 @@ export const en: Messages = {
         "preview": "Preview",
         "commit": "Publish {n} {n|event|events}",
         "commitHint": "Creates and updates events with this source's attribution and licence. You can roll it back.",
+        "placeDrafts": "Create place drafts",
+        "placesCreated": "Place drafts created ({n})",
         "termsFirst": "Review this source's terms before publishing.",
         "nothing": "Nothing to publish.",
         "committed": "Imported: {c} created, {u} updated.",

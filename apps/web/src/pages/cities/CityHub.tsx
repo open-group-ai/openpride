@@ -1,3 +1,4 @@
+import { PortugalContext } from '../../components/PortugalContext';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { del, put } from '../../lib/api';
@@ -142,6 +143,7 @@ export default function CityHub() {
                   ) : <Empty title={t('cities.noOrgs')} />}
                 </Section>
                 <Section id="resources" title={t('cities.sec.resources')} action={<Link to="/resources" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+                  {d.city.country === "PT" && <PortugalContext />}
                   {d.resources.length ? (
                     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {d.resources.map((r) => (
