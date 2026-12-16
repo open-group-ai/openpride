@@ -1,12 +1,12 @@
 # QA OP-WEB-004
 
-STATUS: active
-OWNER: codex-01a27c2e-inbox
-UPDATED: 2026-12-16T13:06:23Z
-DONE: Merged iOS plan states, source differences, travel conflicts, group acknowledgment, owner replacement previews, opt-in alerts, quiet hours and filtered history to main at eaa5852. Mac128 typechecked affected sources and passed three XCTest cases. Five API tests passed.
-NEXT: Include this commit in the coordinated iOS release and record distribution and independent acceptance evidence.
-BLOCKER: The current Apple submission owner controls delivery. The older rejected binary does not contain this work.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/web.md#L29 https://github.com/open-group-ai/openpride-ios/pull/25 https://github.com/open-group-ai/openpride-ios/pull/26
+STATUS: completed
+OWNER: none
+UPDATED: 2026-12-16T13:13:17Z
+DONE: Merged iOS plan states, source differences, travel conflicts, group acknowledgment, owner replacement previews, opt-in alerts, quiet hours and filtered history to main at eaa5852.
+NEXT: Apple received version 1.0.0 build 202612160001 from 694c18a with one processed simulator recording. The submission reached Waiting for Review on December 16. This satisfies the specified submission gate. Track Apple feedback separately under OP-EVO-2026-12-16-02.
+BLOCKER: None.
+REF: https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/447 https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/web.md#L29 https://github.com/open-group-ai/openpride-ios/pull/25 https://github.com/open-group-ai/openpride-ios/pull/26
 
 Finding ID `OP-WEB-004` · openpride.run · web
 
