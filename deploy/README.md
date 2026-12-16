@@ -14,7 +14,7 @@ Dispatch ci.yml on develop. Pipe the development JSON described below to `bash d
 
 Development readiness runs hourly on the self-hosted pool. A failed run alerts on unhealthy or unrecognized development revisions and runtime changes outstanding for over an hour. Reproduce with `bash deploy/check-dev-drift.sh` from a full develop checkout. Compare the failed revision to the release receipt before redeploying.
 
-Once a development host is authorized, verify role/database separation, no production secrets, denied personal paths and a sink-only mail route. On that host pipe the eight existing vault role values and a distinct development-only `reviewer` password as one JSON object into `seed --demo --role-passwords-stdin` using the development configuration. The reviewer address is appreview@openpride.run. Never copy production secrets into development. Verify each login by HTTP status only.
+Use the eight OpenPride development demo items and the designated OpenPride iOS App Review test login for the reviewer field. Pass the JSON only through stdin with keys member, organizer, nonprofit, creator, moderator, admin, aiMember, aiOrganizer and reviewer. Keep all passwords out of release files, service configuration, command arguments and logs. Verify each login by HTTP status only.
 
 ### Phone sign-in rollout
 

@@ -20,7 +20,7 @@ rel=$(mktemp -d "$PWD/release.XXXXXXXX")
 tar xzf "$stage/app.tgz" --no-same-owner -C "$rel"
 test "$(cat "$rel/source-tree")" = "$tree"
 db='postgresql:///openpride_dev?host=/var/run/postgresql'
-clean=(env -i PATH=/opt/node/24/bin:/usr/bin:/bin DEV_MAIL_SINK=1 PAUSE_SOURCE_IMPORTS=1 OPENPRIDE_ENV=development DATABASE_URL="$db"
+clean=(env -i PGUSER=openpride-dev PATH=/opt/node/24/bin:/usr/bin:/bin DEV_MAIL_SINK=1 PAUSE_SOURCE_IMPORTS=1 OPENPRIDE_ENV=development DATABASE_URL="$db"
   HOST=127.0.0.1 PORT=29911 PUBLIC_URL=https://dev.openpride.run)
 test "$("${clean[@]}" psql -XAtq "$db" -c "select current_database(),current_user,rolsuper,rolcreaterole,rolcreatedb,rolreplication,rolbypassrls,pg_has_role('openpride','MEMBER') from pg_roles where rolname=current_user")" = 'openpride_dev|openpride-dev|f|f|f|f|f|f'
 printf '%s\n' "${clean[@]:2}" "REVISION=$head" "BUILT_AT=$(date -u +%FT%TZ)" > "$rel/REVISION.env"
