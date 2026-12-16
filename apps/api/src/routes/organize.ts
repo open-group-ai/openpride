@@ -148,6 +148,7 @@ export function organizeRoutes(app: FastifyInstance) {
   // Organizer calendar proposals
   const calendarPath = '/api/v1/orgs/:id/calendars';
   const proposal = z.object({
+    format: z.enum(['ics', 'jsonld']).default('ics'),
     citySlug: z.string().min(1).max(100), name: z.string().trim().min(2).max(120),
     feed: publicUrl().refine(publicFeedUrl), license: z.string().trim().min(3).max(500),
     evidence: publicUrl().refine(publicFeedUrl), withdrawal: publicUrl().refine(publicFeedUrl),
@@ -157,7 +158,9 @@ export function organizeRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const { id } = req.params as any;
     if (!isUuid(id) || !['owner','admin'].includes(await orgRole(id, u.id) ?? '')) return reply.code(403).send({ error: 'forbidden' });
-    return { calendars: await q(`SELECT id, name, rights_until, withdrawn_at, enabled, terms_reviewed_at
+    return { calendars: await q(`SELECT id, name, rights_until, withdrawn_at, enabled, terms_reviewed_at,
+        CASE WHEN kind='partner_feed' THEN 'jsonld' ELSE 'ics' END AS format,
+        CASE WHEN enabled AND rights_until > now() AND withdrawn_at IS NULL THEN last_refresh->'pending' END AS pending
       FROM graph_sources WHERE owner_org_id=$1 AND rights_until IS NOT NULL ORDER BY created_at DESC`, [id]) };
   });
   app.post(calendarPath, async (req, reply) => {
@@ -170,13 +173,13 @@ export function organizeRoutes(app: FastifyInstance) {
     const r = await one<{ id: string }>(`INSERT INTO graph_sources(owner_org_id, owner, city_id, geography, name, kind,
         canonical_url, license, license_url, withdrawal_url, rights_until, attribution, created_by, allowed_fields,
         refresh_policy, enabled, disabled_reason)
-      SELECT o.id, o.name, c.id, c.name || ', ' || c.country, $4, 'ics', $5, $6, $7, $8, $9, $10, m.user_id,
+      SELECT o.id, o.name, c.id, c.name || ', ' || c.country, $4, $12, $5, $6, $7, $8, $9, $10, m.user_id,
         '{title,start,end,venue,url}', 'daily', false, 'Pending calendar review'
       FROM organizations o JOIN org_members m ON m.org_id=o.id JOIN cities c ON c.slug=$3 AND NOT c.is_demo AND ($11 OR c.launch_status IN ('pilot','live'))
       WHERE o.id=$1 AND m.user_id=$2 AND m.role IN ('owner','admin') AND o.verification='verified'
         AND NOT o.is_demo AND o.hidden_at IS NULL
       ON CONFLICT DO NOTHING RETURNING id`, [id, u.id, d.citySlug, d.name, new URL(d.feed).href,
-        d.license, d.evidence, d.withdrawal, d.until, d.attribution, !isProd]);
+        d.license, d.evidence, d.withdrawal, d.until, d.attribution, !isProd, d.format === 'jsonld' ? 'partner_feed' : 'ics']);
     if (!r) return reply.code(409).send({ error: 'proposal_unavailable' });
     await audit(u.id, 'calendar.proposed', { kind: 'graph_source', id: r.id });
     return reply.code(201).send({ id: r.id });

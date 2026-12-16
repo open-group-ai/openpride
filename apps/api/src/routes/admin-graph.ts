@@ -322,7 +322,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
     if (!src.city_id) return reply.code(422).send({ error: 'city_required' });
     if (p.data.inputKind === 'jsonld' && (!src.terms_reviewed_at || !p.data.fetch || p.data.text))
       return reply.code(409).send({ error: 'reviewed_feed_required' });
-    if (src.rights_until && (!src.live_rights || !src.terms_reviewed_at || !p.data.fetch || p.data.text || p.data.inputKind !== 'ics'))
+    if (src.rights_until && (!src.live_rights || !src.terms_reviewed_at || !p.data.fetch || p.data.text || p.data.inputKind !== (src.kind === 'partner_feed' ? 'jsonld' : 'ics')))
       return reply.code(409).send({ error: 'reviewed_feed_required' });
     if (!src.enabled) return reply.code(409).send({ error: 'source_disabled' });
     if (src.allowed_fields.length && !(src.allowed_fields.includes('title') && src.allowed_fields.includes('start'))) return reply.code(422).send({ error: 'fields_not_allowed' });

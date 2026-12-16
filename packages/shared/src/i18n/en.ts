@@ -5,12 +5,15 @@ import type { Messages } from './core.ts';
 export const en: Messages = {
   "proposal": {
     "title": "Submit a calendar",
-    "intro": "Verified team owners and admins can propose a public iCalendar feed for daily review. Use public HTTPS links with no tokens or query strings. Staff check rights and preview dates before publishing.",
+    "intro": "Verified team owners and admins can propose a public calendar for daily review. Use public HTTPS links with no tokens or query strings. Staff check rights and preview dates before publishing.",
     "login": "Sign in to submit",
     "team": "Organisation",
     "city": "City covered by the license",
     "name": "Calendar name",
-    "feed": "Public iCalendar URL (up to 1 MB)",
+    "format": "Calendar format",
+    "website": "Website (schema.org Event)",
+    "waiting": "Changes awaiting staff review · {n}",
+    "feed": "Public calendar URL (up to 1 MB)",
     "license": "Republication terms",
     "evidence": "Public proof of permission (URL)",
     "attribution": "Publisher credit",
