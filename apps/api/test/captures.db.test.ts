@@ -515,3 +515,10 @@ test('private inbox checks source changes once per revision and never shares acr
   const calendar = await call('POST',path,a,{kind:'ics',value:ics,idempotencyKey:crypto.randomUUID()});
   assert.ok(calendar.json().id,calendar.body);
 });
+
+test('untrusted source times cannot crash a private plan',async()=>{
+  const {toInstant}=await import('../src/routes/captures.ts');
+  assert.equal(toInstant('invalidZ',null),null);
+  assert.equal(toInstant('2027-07-01T20:00','Bad/Zone'),null);
+  assert.equal(toInstant('2027-07-01T20:00:30','Europe/Lisbon'),'2027-07-01T19:00:30.000Z');
+});

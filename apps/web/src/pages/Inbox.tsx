@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { receive } from '../lib/inbox-transfer';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { CalendarPlus, FileImage, Inbox, MapPin, Share2, Trash2 } from 'lucide-react';
 import { calendarDates } from '@openpride/shared';
@@ -37,10 +38,23 @@ function Cards() {
   const {run,pending} = useAction();
   const [input,setInput] = useState('');
   const [key,setKey] = useState(() => crypto.randomUUID());
+  const [image,setImage] = useState('');
+  const [transfer,setTransfer] = useState<'loading'|'failed'|null>(null);
+  useEffect(()=>{
+    const hash = location.hash;
+    if (!hash.startsWith('#pride=')) return;
+    history.replaceState(history.state,'',location.pathname+location.search);
+    setTransfer('loading');
+    const browser = window as Window & {chrome?:{runtime?:Parameters<typeof receive>[1]}};
+    receive(hash,browser.chrome?.runtime).then(({image,text})=>{
+      setImage(image); setInput(text); setTransfer(null);
+    },()=>setTransfer('failed'));
+  },[]);
   const label = (key:string) => t('inbox.'+key);
   useDocumentTitle(t('nav.inbox'));
   async function save(file?:File) {
     const saved = await run('save',async () => {
+      if (image && !file) return post(path+'/poster',{mime:'image/jpeg',value:image,idempotencyKey:key});
       if (file && !/\.ics$/i.test(file.name)) {
         return post(path+'/poster',{mime:'image/jpeg',value:await poster(file),idempotencyKey:crypto.randomUUID()});
       }
@@ -49,18 +63,22 @@ function Cards() {
       return post(path,{value,kind,idempotencyKey:file ? crypto.randomUUID() : key});
     },label('saved'));
     if (saved) {
-      if (!file) { setInput(''); setKey(crypto.randomUUID()); }
+      if (!file) { setImage(''); setInput(''); setKey(crypto.randomUUID()); }
       q.reload();
     }
   }
   return <main className="mx-auto max-w-3xl px-4 py-8 space-y-5">
     <h1 className="text-3xl font-bold">{label('title')}</h1>
-    <fieldset disabled={!!pending} className="card p-4 space-y-3 min-w-0">
-      <textarea className="w-full bg-bg rounded-xl border border-line p-3" rows={3} maxLength={64000}
+    {transfer==='failed' && <p role="alert">{t('errors.generic')}</p>}
+    <fieldset disabled={!!pending || transfer==='loading'} aria-busy={transfer==='loading'} className="card p-4 space-y-3 min-w-0">
+      {image ? <div>
+        <img alt={label('poster')} className="max-h-72" src={'data:image/jpeg;base64,'+image}/>
+        <button className="btn" onClick={()=>setImage('')}>{label('remove')}</button>
+      </div> : <textarea className="w-full bg-bg rounded-xl border border-line p-3" rows={3} maxLength={64000}
         aria-label={label('hint')} placeholder={label('hint')} value={input}
-        onChange={e=>{setInput(e.target.value);setKey(crypto.randomUUID());}} />
+        onChange={e=>{setInput(e.target.value);setKey(crypto.randomUUID());}} />}
       <div className="flex gap-3 flex-wrap">
-        <button className="btn btn-primary" disabled={!input.trim()} onClick={()=>save()}>{label('save')}</button>
+        <button className="btn btn-primary" disabled={!image && !input.trim()} onClick={()=>save()}>{label('save')}</button>
         <label className="btn btn-secondary cursor-pointer focus-within:ring-2">
           <FileImage size={18}/>{label('file')}
           <input type="file" className="sr-only" accept="image/jpeg,image/webp,image/png,.ics" onChange={e=>{
@@ -106,7 +124,7 @@ function Cards() {
         </div>
         {d.venue && <div className="flex flex-wrap items-center gap-3 text-sm">
           <MapPin size={16}/>
-          {Object.entries({'Apple Maps':'https://maps.apple.com/?daddr=','Google Maps':'https://www.google.com/maps/dir/?api=1&destination='}).map(([name,base])=>
+          {Object.entries({'Citymapper':'https://citymapper.com/directions?endname=','Apple Maps':'https://maps.apple.com/?daddr=','Google Maps':'https://www.google.com/maps/dir/?api=1&destination='}).map(([name,base])=>
             <a className="underline" key={name} href={base+place} target="_blank" rel="noreferrer">{name}</a>)}
         </div>}
         <div className="flex flex-wrap items-center gap-3">
