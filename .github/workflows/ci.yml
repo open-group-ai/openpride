@@ -3,6 +3,7 @@
 # never scheduled. Runner-local caches only.
 name: ci
 on:
+  workflow_dispatch:
   pull_request:
     branches: [develop, main]
   push:
@@ -28,6 +29,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$GITHUB_REF" = refs/heads/develop
+            printf 'api=1\nweb=1\nrelease=1\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           bash deploy/targets.sh "$BASE" >> "$GITHUB_OUTPUT"
           git diff --name-only "$BASE" HEAD -- deploy/ .github/workflows/ci.yml > "$RUNNER_TEMP/release-files"
           if test -s "$RUNNER_TEMP/release-files"; then echo 'release=1' >> "$GITHUB_OUTPUT"; fi
@@ -50,7 +56,7 @@ jobs:
         if: steps.changed.outputs.web == '1'
         run: corepack pnpm --filter @openpride/web build
       - name: Seal changed targets for promotion
-        if: github.base_ref == 'main' && (steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1')
+        if: (github.base_ref == 'main' || github.event_name == 'workflow_dispatch') && (steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1')
         env:
           API: ${{ steps.changed.outputs.api }}
           WEB: ${{ steps.changed.outputs.web }}
@@ -66,7 +72,7 @@ jobs:
           sha256sum openpride.tar.gz > openpride.sha256
           cat openpride.sha256
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.base_ref == 'main' && (steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1')
+        if: (github.base_ref == 'main' || github.event_name == 'workflow_dispatch') && (steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1')
         with:
           name: openpride-${{ github.run_id }}-${{ github.run_attempt }}
           path: |

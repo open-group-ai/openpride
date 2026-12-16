@@ -10,7 +10,7 @@ type Calendar = {
   format: 'ics' | 'jsonld';
   inbox: null | { fingerprint: string; decision?: 'approved' | 'held'; drafts: {
     title: string; startsAt: string; endsAt?: string; venue?: string; cancelled: boolean;
-    timezone: string; url?: string; action: string; allDay?: boolean;
+    timezone: string; url?: string; action: string; allDay?: boolean; warnings?: string[];
   }[] };
   pending: { create: number; update: number; duplicate: number } | null;
   id: string; name: string; rights_until: string; enabled: boolean; withdrawn_at: string | null };
@@ -59,6 +59,9 @@ function Schedule({ team }: { team: Team }) {
               { timeZone: d.timezone, dateStyle: 'medium', timeStyle: d.allDay ? undefined : 'short' });
             return <li key={index} className="my-3">
               <strong>{t('proposal.' + d.action)} · {d.title}</strong>
+              {['safety', 'age', 'price', 'time'].map(key => d.warnings?.includes('ai_' + key) &&
+                <p key={key} className="font-bold">{t('admin.launch.imp.aiReview.' + key)}</p>)}
+              {d.warnings?.includes('age_review') && <p>{t('admin.launch.imp.ageReview')}</p>}
               {d.cancelled && <span className="badge badge-danger">{t('proposal.cancelled')}</span>}
               <p>{format(d.startsAt)}{d.endsAt && ' – ' + format(d.endsAt)} · {d.timezone}</p>
               {d.venue && <p>{d.venue}</p>}{d.url && <p>{d.url}</p>}
