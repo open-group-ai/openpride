@@ -11,6 +11,7 @@ export function publicFilters(sp: URLSearchParams) {
     const value = sp.get(k);
     if (value) result.set(k, value);
   }
+  for (const flag of ['cancelled', 'real']) if (sp.get(flag) === 'true') result.set(flag, 'true');
   if (sp.get('dates') === 'all') result.set('dates', 'all');
   return result;
 }
@@ -40,6 +41,7 @@ export function discoveryQuery(sp: URLSearchParams) {
   const attend = attendance(sp);
   const end = sp.get('to');
   return qs({
+    real: sp.get('real') === 'true',
     city: sp.get('city'), category: sp.get('category'), attend,
     from: sp.get('from') ? localInputToIso(sp.get('from') + 'T00:00', tz) : null,
     to: end ? localInputToIso(end + 'T23:59', tz)?.replace('T23:59:00', 'T23:59:59.999999') : null,

@@ -139,6 +139,7 @@ export default function Discover() {
     startAfter && { k: 'startAfter', label: `${t('discover.startAfter')} ${startAfter}` },
     startBefore && { k: 'startBefore', label: `${t('discover.startBefore')} ${startBefore}` },
     sp.get('maxCost') && { k: 'maxCost', label: t('discover.chip.maxCost', { n: sp.get('maxCost')! }) },
+    sp.get('cancelled') === 'true' && { k: 'cancelled', label: t('event.includeCancelled') },
     ...BOOL_KEYS.map((k) => sp.get(k) === 'true' && { k, label: t(`discover.opt.${k}`) }),
     sp.get('tz') && { k: 'tz', label: tz },
   ].filter(Boolean) as { k: string; label: string }[];
@@ -154,7 +155,7 @@ export default function Discover() {
   const nearby = cityQ ? cityList.filter((c) => c.events > 0 && c.city.toLowerCase() !== cityQ)
     .sort((a, b) => Number(b.country === homeCountry) - Number(a.country === homeCountry) || b.events - a.events).slice(0, 5) : [];
 
-  const activeCount = ['city', 'category', 'attend', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
+  const activeCount = ['city', 'category', 'attend', 'from', 'to', 'startAfter', 'startBefore', 'maxCost', 'cancelled', ...BOOL_KEYS].filter((k) => sp.get(k)).length;
   // Plain-language explanation of why these results are shown, built only from the filters the visitor chose.
   const why = [
     sp.get('city') && t('discover.why.city', { city: sp.get('city')! }),
