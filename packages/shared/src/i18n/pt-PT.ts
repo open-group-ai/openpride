@@ -101,6 +101,9 @@ export const pt = {
     "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "nav": {
+    "plan": "Plano",
+    "saved": "Guardados",
+    "personal": "Eu",
     "skip": "Saltar para o conteúdo",
     "primary": "Navegação principal",
     "homeAria": "OpenPride — início",
