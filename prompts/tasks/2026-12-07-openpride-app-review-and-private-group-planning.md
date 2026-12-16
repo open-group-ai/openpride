@@ -1,10 +1,10 @@
 # OpenPride App Review recovery and private group planning
 
-STATUS: active
-OWNER: legacy-unconfirmed
-UPDATED: 2026-12-11T09:53:44Z
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-16T00:13:52Z
 DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: the device owner installs build `202612060001` through TestFlight and records the plan in the draft. The owner then sends the reply through the App Store Connect Resolution Center, which is not available through the API. The runner's browser route was denied on 2026-12-06.
+NEXT: Resume under 2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md (B8 handoff following GitHub and session inactivity checks). the device owner installs build `202612060001` through TestFlight and records the plan in the draft. The owner then sends the reply through the App Store Connect Resolution Center, which is not available through the API. The runner's browser route was denied on 2026-12-06.
 BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
 REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md
 
