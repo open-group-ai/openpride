@@ -30,6 +30,7 @@ export type EventItem = {
 };
 
 export type EventDetail = EventItem & {
+  forecast?: { temperature: number; precipitation: number } | null;
   metro?: { station: string; lines: string[]; url: string; validUntil: string } | null;
   description: string; org_id: string | null; address_private: string | null; has_private_address: boolean;
   volunteer_shift_cap?: number | null; stale_unlisted?: boolean; also_listed_by?: { name: string; url: string | null; last_seen_at: string }[]; practical?: import('@openpride/shared/src/practical.ts').PracticalSummary | null };

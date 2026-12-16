@@ -1,3 +1,4 @@
+import { eventForecast } from '../lib/forecast.ts';
 import { nearbyMetro } from '../lib/lisbonMetro.ts';
 import { countableView, recordEventView } from '../lib/partner.ts';
 import type { FastifyInstance } from 'fastify';
@@ -126,9 +127,11 @@ export function publicRoutes(app: FastifyInstance) {
     const series = seriesId ? await seriesSummary(seriesId, e.id) : null;
     const followingSeries = !!(viewer && series && await one(`SELECT 1 FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1 AND s.public_id = $2`, [viewer.id, series.public_id]));
     const options = (await optionsFor([e.id])).get(e.id) ?? [];
+    const physical = !options.length || options.some(o => o.mode === 'in_person' && o.status !== 'cancelled');
     return {
       event: { ...pub,
-        metro: nearbyMetro(e, !options.length || options.some(o => o.mode === 'in_person' && o.status !== 'cancelled')),
+        metro: nearbyMetro(e, physical),
+        forecast: await eventForecast(e, physical),
         address_private: canSeeAddress ? address_private : null, has_private_address: !!address_private, provenance: await provenanceFor('event', 'events', e.id), also_listed_by: await alsoListedBy(e.id),
         format: deriveFormat(options, e.venue_name), attendance_options: options, withdrawn_options: (await withdrawnFor([e.id])).get(e.id) ?? [],
         practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },
