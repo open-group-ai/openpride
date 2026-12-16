@@ -175,14 +175,19 @@ const DEMO_ACCOUNTS: [key: string, email: string, name: string, type: 'demo' | '
   ['aiMember', 'demo-ai-member@openpride.invalid', 'Demo AI-operated Member', 'ai', ['member']],
   ['aiOrganizer', 'demo-ai-organizer@openpride.invalid', 'Demo AI-operated Organizer', 'ai', ['member']],
 ];
+function managedAccounts(data?: Record<string, string> | null): typeof DEMO_ACCOUNTS {
+  return data && Object.hasOwn(data, 'reviewer')
+    ? [...DEMO_ACCOUNTS, ['reviewer', 'appreview@openpride.run', 'Demo Reviewer', 'demo', ['member']]]
+    : DEMO_ACCOUNTS;
+}
 /** Demo data: every row is is_demo = true / account_type = 'demo' and labelled in the UI. Never in production. */
 // Feed the complete role map over stdin from a secret manager. Never put credentials in argv or logs.
 export function parseDemoPasswords(raw: string): Record<string, string> {
   const invalid = new Error('invalid_demo_credentials');
   let data;
   try { data = JSON.parse(raw); } catch { throw invalid; }
-  if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length !== DEMO_ACCOUNTS.length) throw invalid;
-  const values = DEMO_ACCOUNTS.map(([key]) => data[key]);
+  if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).length !== managedAccounts(data).length) throw invalid;
+  const values = managedAccounts(data).map(([key]) => data[key]);
   if (values.some(v => typeof v !== 'string' || !/^[!-~]{24,128}$/.test(v)) || new Set(values).size !== values.length) throw invalid;
   return data;
 }
@@ -193,7 +198,7 @@ export async function seedDemo(credentials?: string) {
     await requireDemoDatabase(db);
     await db.query(`SELECT pg_advisory_xact_lock(hashtext('openpride:demo_roles'))`);
     const acct: Record<string, string> = {};
-    for (const [key, email, name, type, roles] of DEMO_ACCOUNTS) {
+    for (const [key, email, name, type, roles] of managedAccounts(passwords)) {
       const password = passwords?.[key] ?? token();
       const prior = (await db.query('SELECT id, password_hash FROM users WHERE email = $1 FOR UPDATE', [email])).rows[0];
       const rotate = !!prior && !!passwords && !(await verifyPassword(password, prior.password_hash));
