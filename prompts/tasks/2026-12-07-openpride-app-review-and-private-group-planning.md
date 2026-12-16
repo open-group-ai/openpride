@@ -1,12 +1,12 @@
 # OpenPride App Review recovery and private group planning
 
-STATUS: active
-OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
-UPDATED: 2026-12-16T01:01:09Z
-DONE: Private decision and continuity regression tests passed. Native planner prompts and cancellation merged. Two iOS tests passed on Mac128.
-NEXT: Check the review correspondence and attach the required candidate recording before submission.
-BLOCKER: Apple review rejected. No attachment, physical device or authenticated Resolution Center access available. Production still on 05fb01e8bcdf.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379 https://github.com/open-group-ai/openpride/pull/381 https://github.com/open-group-ai/openpride/pull/382 https://github.com/open-group-ai/openpride/pull/383 https://github.com/open-group-ai/openpride/pull/384 https://github.com/open-group-ai/openpride/pull/385 https://github.com/open-group-ai/openpride/pull/386 https://github.com/open-group-ai/openpride/pull/387 https://github.com/open-group-ai/openpride-ios/pull/33 https://github.com/open-group-ai/openpride-android/pull/28 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/111 https://github.com/open-group-ai/prompts/pull/39
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T01:24:29Z
+DONE: Private decisions and continuity regressions passed. Native planning prompts and cancellation merged. Two iOS tests passed on Mac128. Production reviewer authentication returned 200.
+NEXT: Confirm review correspondence and attach the requested recording and answers for the exact candidate. Verify WAITING_FOR_REVIEW.
+BLOCKER: Apple still reports REJECTED with no recording attached. Both paired iPhones are unavailable and the second Mac has no paired hardware.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379 https://github.com/open-group-ai/openpride/pull/381 https://github.com/open-group-ai/openpride/pull/382 https://github.com/open-group-ai/openpride/pull/383 https://github.com/open-group-ai/openpride/pull/384 https://github.com/open-group-ai/openpride/pull/385 https://github.com/open-group-ai/openpride/pull/386 https://github.com/open-group-ai/openpride/pull/387 https://github.com/open-group-ai/openpride-ios/pull/33 https://github.com/open-group-ai/openpride-android/pull/28 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/111 https://github.com/open-group-ai/prompts/pull/39 https://github.com/open-group-ai/openpride/pull/389 https://github.com/open-group-ai/openpride/pull/390 https://github.com/open-group-ai/openpride/pull/391 https://github.com/open-group-ai/openpride/pull/392 https://github.com/open-group-ai/openpride/pull/393 https://github.com/open-group-ai/openpride/pull/394 https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/pull/396
 
 ## Requirements and retained context
 
