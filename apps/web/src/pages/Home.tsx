@@ -12,17 +12,17 @@ import { Async, Empty, Section } from '../components/ui';
 import { fmtDate, fmtRelative, presetRange } from '../lib/format';
 import { notificationText } from '../lib/notifications';
 
-function ConciergeBox({ big }: { big?: boolean }) {
+function ConciergeBox() {
   const { t, user } = useApp();
   const nav = useNavigate();
   const [msg, setMsg] = useState('');
   const examples = ['home.conciergeEx1', 'home.conciergeEx2', 'home.conciergeEx3'];
   const go = (m: string) => nav('/concierge', { state: prepareQuestion(m, user?.id ?? null) });
   return (
-    <div className={`card card-shadow ${big ? 'p-5 sm:p-7' : 'p-5'} relative overflow-hidden`}>
+    <div className="card card-shadow p-5 relative overflow-hidden">
       <div className="pride-bar absolute inset-x-0 top-0" aria-hidden />
       <div className="flex items-center gap-2 text-accent font-bold"><Sparkles size={18} aria-hidden />{t('nav.concierge')}</div>
-      <p className={`mt-2 ${big ? 'text-[20px]' : 'text-[17px]'} font-bold`}>{t('home.conciergeTitle')}</p>
+      <p className="mt-2 text-[17px] font-bold">{t('home.conciergeTitle')}</p>
       <p className="text-sub mt-1 text-[15px]">{t('home.conciergeBody')}</p>
       <form className="mt-4 flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); if (msg.trim()) go(msg.trim()); }}>
         <label htmlFor="home-concierge" className="sr-only">{t('concierge.inputLabel')}</label>
@@ -45,12 +45,12 @@ function HeroSearch() {
   const [when, setWhen] = useState<'any' | 'today' | 'weekend'>('any');
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    const p = new URLSearchParams();
+    const p = new URLSearchParams({ real: "true" });
     if (city.trim()) p.set('city', discoveryCity(city));
     const r = presetRange(when);
     if (r.from) p.set('from', r.from);
     if (r.to) p.set('to', r.to);
-    nav(`/discover${p.size ? `?${p}` : ''}`);
+    nav(`/discover?${p}`);
   }
   return (
     <form className="mt-7 card p-3 flex flex-col gap-3" onSubmit={submit} role="search" aria-label={t('home.search.label')} data-testid="hero-search">
@@ -100,6 +100,10 @@ function Landing() {
             <h1 className="text-[32px] min-[360px]:text-[36px] sm:text-[52px] break-words hyphens-none text-balance font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
             <HeroSearch />
+            <details className="mt-4">
+              <summary className="cursor-pointer font-bold text-accent">{t('home.conciergeTitle')}</summary>
+              <div className="mt-3"><ConciergeBox /></div>
+            </details>
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
               <Link to="/discover?attend=online&real=true" className="link">{t("discover.alsoOnline")}</Link>
               <a href="/agents" className="link">{t('me.privacy.agents.start')}</a>
@@ -109,7 +113,13 @@ function Landing() {
             </div>
             <p className="hint mt-2 flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden className="shrink-0" />{t('home.captureTrust')}</p>
           </div>
-          <ConciergeBox big />
+          <figure className="relative overflow-hidden rounded-[24px] bg-bg lg:self-stretch min-h-56">
+            <img src="/lisboa-august-dominus.jpg" width={960} height={1280} alt="" fetchPriority="high"
+              className="absolute inset-0 w-full h-full object-cover object-[center_36%]" />
+            <figcaption className="absolute bottom-3 left-3 right-3 w-fit rounded-xl bg-black/80 text-white text-[13px] px-3 py-2">
+              <a className="underline underline-offset-2" href="https://commons.wikimedia.org/wiki/File:Panorama_Lisabona_27.8.2024.jpg" rel="noreferrer" target="_blank">Lisboa · August Dominus · Wikimedia Commons · CC0</a>
+            </figcaption>
+          </figure>
         </div>
       </section>
 
