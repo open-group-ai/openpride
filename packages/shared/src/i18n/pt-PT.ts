@@ -666,6 +666,8 @@ export const pt = {
     "eyebrow": "Plataforma LGBTQ+ pública, segura e sem conteúdo adulto",
     "heroTitle": "Encontra a tua comunidade — e o que fazer esta semana.",
     "heroBody": "Eventos LGBTQ+ verificados, grupos locais, notícias com fonte e recursos de apoio. Com o Pride Concierge, que só sugere o que existe mesmo e pede sempre confirmação antes de agir.",
+    "planWeekend": "Planear o fim de semana",
+    "weekendPrompt": "Planeia o meu fim de semana em {city}",
     "ctaDiscover": "Descobrir eventos",
     "ctaJoin": "Criar conta gratuita",
     "ask": "Perguntar",

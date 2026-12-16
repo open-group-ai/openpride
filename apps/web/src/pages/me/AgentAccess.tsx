@@ -45,7 +45,7 @@ export function AgentAccess() {
           <>
             <p className="text-[13px] text-sub">{t('me.privacy.agents.tools', { tools: d.tools.join(', ') })}</p>
             <div className="flex min-w-0 flex-wrap gap-2 items-center">
-              <code className="min-w-0 max-w-full overflow-x-auto whitespace-nowrap select-all" tabIndex={0}>{d.endpoint}</code>
+              <code className="min-w-0 max-w-full whitespace-normal break-all select-all" tabIndex={0}>{d.endpoint}</code>
               <CopyButton text={d.endpoint} label={t('me.privacy.agents.copyEndpoint')} />
             </div>
             {created && (
@@ -63,13 +63,13 @@ export function AgentAccess() {
                 {d.tokens.map((tok) => (
                   <li key={tok.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-bg2 px-4 py-3">
                     <div className="min-w-0">
-                      <p className="font-semibold">{tok.label} <span className="text-sub font-normal text-[13px]">{tok.prefix}…</span></p>
+                      <p className="font-semibold break-all">{tok.label} <span className="text-sub font-normal text-[13px]">{tok.prefix}…</span></p>
                       <p className="text-sub text-[13px]">{t('me.privacy.agents.meta', {
                         expires: fmtDateTime(tok.expires_at, locale),
                         used: tok.last_used_at ? fmtRelative(tok.last_used_at, locale) : t('me.privacy.agents.neverUsed'),
                       })}</p>
                     </div>
-                    <button type="button" className="btn btn-sm btn-outline" disabled={pending === `agent:${tok.id}`} onClick={() => revoke(tok)}>
+                    <button type="button" className="btn btn-sm btn-outline !whitespace-normal max-w-full" disabled={pending === `agent:${tok.id}`} onClick={() => revoke(tok)}>
                       <Trash2 size={16} aria-hidden />{t('me.privacy.agents.revoke')}
                     </button>
                   </li>
