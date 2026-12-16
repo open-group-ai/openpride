@@ -1,3 +1,4 @@
+import { identityRoutes, configured, native } from './identities.ts';
 import { passkeyRoutes, passkeysEnabled } from './passkeys.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -35,12 +36,14 @@ export async function meFor(userId: string) {
 
 export function authRoutes(app: FastifyInstance) {
   passkeyRoutes(app,meFor);
+  identityRoutes(app,meFor);
   app.get('/api/v1/auth/methods', async () => ({
     password: true,
     magicLink: mailEnabled(), emailSignup: mailEnabled(),
     // QA-20261209-OP-WEB-008: outside production testers can enter as the labelled demo member (no admin or moderator roles).
     demo: !!(await publicDemoMember()),
-    google: false, apple: false, passkeys: passkeysEnabled, sms: false, instagram: false, meta: false, whatsapp: false,
+    googleAndroid: !!native("google"), appleIOS: !!native("apple"),
+    google: !!configured('google'), apple: !!configured('apple'), passkeys: passkeysEnabled, sms: false, instagram: false, meta: false, whatsapp: false,
     note: 'Google, Apple and WhatsApp sign-in are enabled only after their official provider configuration is verified.',
   }));
 
@@ -166,6 +169,7 @@ export function authRoutes(app: FastifyInstance) {
       if (!u) return;
       await c.query('UPDATE sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL', [u.id]);
       await c.query('DELETE FROM passkeys WHERE user_id = $1', [u.id]);
+      await c.query('DELETE FROM linked_identities WHERE user_id = $1', [u.id]);
       await audit(u.id, 'account.password_reset', { kind: 'user', id: u.id }, {}, 'user', c);
     });
     return { ok: true };
