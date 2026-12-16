@@ -1,3 +1,4 @@
+import { directions } from '../../lib/eventLinks';
 import { Link } from 'react-router';
 import { Accessibility, ExternalLink, MapPin } from 'lucide-react';
 import { useApp } from '../../lib/app';
@@ -7,13 +8,10 @@ import { TrustBadge } from '../../components/Provenance';
 import { DemoBadge } from '../../components/ui';
 
 export const osmUrl = (lat: number, lng: number, zoom = 17) => `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=${zoom}/${lat}/${lng}`;
-export const appleMapsUrl = (lat: number, lng: number, label?: string | null) => `https://maps.apple.com/?ll=${lat},${lng}${label ? `&q=${encodeURIComponent(label)}` : ''}`;
-export const googleMapsUrl = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
-
-/** Public venue map links (OpenStreetMap, Apple Maps, Google Maps). Opening one is the member's choice; nothing is shared from OpenPride. */
-export function MapLinks({ lat, lng, label, className = '' }: { lat: number; lng: number; label?: string | null; className?: string }) {
+export function MapLinks({ lat, lng, className = '' }: { lat: number; lng: number; label?: string | null; className?: string }) {
   const { t } = useApp();
-  const links: [string, string][] = [[osmUrl(lat, lng), t('maps.osm')], [appleMapsUrl(lat, lng, label), t('maps.apple')], [googleMapsUrl(lat, lng), t('maps.google')]];
+  const route = directions(lat, lng);
+  const links: [string, string][] = [[osmUrl(lat, lng), t('maps.osm')], [route.apple, t('maps.apple')], [route.google, t('maps.google')], [route.citymapper, 'Citymapper']];
   return (
     <span className={`flex flex-wrap gap-x-3 gap-y-1 text-[14px] ${className}`} aria-label={t('maps.label')} role="group">
       {links.map(([href, text]) => <a key={text} href={href} target="_blank" rel="noopener noreferrer" className="link inline-flex items-center gap-1">{text}<ExternalLink size={12} aria-hidden /></a>)}

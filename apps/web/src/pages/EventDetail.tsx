@@ -1,3 +1,4 @@
+import { eventLinks } from '../lib/eventLinks';
 import { SeriesPlanner } from '../components/SeriesPlanner';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
@@ -190,8 +191,8 @@ export default function EventDetail() {
     if (!r) setViewer({ saved: was });
     else if (!was) track('event_saved');
   }
+  const { url, whatsapp } = eventLinks(window.location.origin, e.slug);
   async function share() {
-    const url = window.location.href;
     if (navigator.share) { try { await navigator.share({ title: e.title, url }); } catch { /* dismissed */ } return; }
     try { await navigator.clipboard.writeText(url); toast(t('common.linkCopied')); } catch { toast(t('common.copyFailed'), 'error'); }
   }
@@ -274,8 +275,9 @@ export default function EventDetail() {
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
               <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
               <small className="basis-full text-sub">{t('event.calendarCopy')}</small>
-              </>}
+              <a className="btn btn-sm btn-outline" href={whatsapp} target="_blank" rel="noopener noreferrer">{t('common.share')} · WhatsApp<ExternalLink size={14} aria-hidden /></a>
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
+              </>}
               {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}
               <AddToPassport refKind="event" refId={e.id} title={e.title} />
               <ReportButton kind="event" id={e.id} />
