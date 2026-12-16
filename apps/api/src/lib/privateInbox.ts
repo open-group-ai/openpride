@@ -84,7 +84,7 @@ export async function refreshPrivate() {
   for (const item of due) {
     const source = await readSource(item.source_url,captureFetcher()).catch(() => null);
     if (!source || (!source.draft.starts_at && !source.draft.cancelled)) continue;
-    const fields = (['starts_at','ends_at','venue','price','currency','is_free','cancelled'] as const)
+    const fields = (['starts_at','ends_at','timezone','venue','price','currency','is_free','cancelled'] as const)
       .filter(key => item.facts[key] !== source.draft[key]);
     if (!fields.length) continue;
     await tx(async c => {

@@ -1,3 +1,4 @@
+import { travelLeg } from '../../lib/trip';
 import { dayItinerary, savedDayValid, type OfflineDay } from '@openpride/shared';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
@@ -5,7 +6,7 @@ import { Accessibility, ArrowLeft, CalendarPlus, Link2, LogOut, MapPin, Plus, Sp
 import { del, get, patch, post, put, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
-import { browserTz, fmtDate, fmtDateTime, fmtMoney, localInputToIso } from '../../lib/format';
+import { TIMEZONES, browserTz, fmtDate, fmtDateTime, fmtMoney, localInputToIso } from '../../lib/format';
 import type { EventItem, Place, PlanDetail as Detail, PlanInvite, PlanItem } from '../../lib/types';
 import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/ui';
 import { placeKind } from '../cities/shared';
@@ -130,6 +131,7 @@ function ItemRow({ i, planId, canRemove, isOwner, bufferMin, onVote, onRemove, o
         <p className="font-semibold text-[16px] break-words">{to ? <Link to={to} className="hover:underline">{i.title}</Link> : (i.title ?? i.note)}</p>
         <p className="text-sub text-[14px]">
           {when ? fmtDateTime(when, locale) : t('plan.noTime')}
+          {i.kind === 'note' && when && i.ends_at && <> – {fmtDateTime(i.ends_at, locale)}</>}
           {(i.venue_name || i.place_address) && <> · <MapPin size={12} className="inline" aria-hidden /> {i.venue_name ?? i.place_address}</>}
         </p>
         {i.note && i.kind !== 'note' && <p className="text-[14px] whitespace-pre-line break-words">{i.note}</p>}
@@ -148,10 +150,11 @@ function AddItem({ planId, onAdded }: { planId: string; onAdded: () => void }) {
   const { t, locale } = useApp();
   const { pending, run } = useAction();
   const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<'event' | 'place' | 'note'>('event');
+  const [mode, setMode] = useState<'event' | 'place' | 'note' | 'trip'>('event');
   const [qText, setQText] = useState('');
   const [results, setResults] = useState<{ id: string; label: string; sub: string }[] | null>(null);
   const [note, setNote] = useState('');
+  const [invalidTrip, setInvalidTrip] = useState(false);
   const [when, setWhen] = useState('');
   const search = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -169,10 +172,31 @@ function AddItem({ planId, onAdded }: { planId: string; onAdded: () => void }) {
       <button type="button" className="btn btn-outline" onClick={() => setOpen(true)}><Plus size={18} aria-hidden />{t('plan.suggest')}</button>
       <Dialog open={open} onClose={() => setOpen(false)} title={t('plan.suggestTitle')}>
         <div className="flex flex-col gap-4">
-          <div className="tabbar" role="group" aria-label={t('plan.suggestKind')}>
-            {(['event', 'place', 'note'] as const).map((m) => <button key={m} type="button" className="chip" aria-pressed={mode === m} onClick={() => { setMode(m); setResults(null); }}>{t(`plan.add.${m}`)}</button>)}
+          <div className="tabbar flex-wrap" role="group" aria-label={t('plan.suggestKind')}>
+            {(['event', 'place', 'note', 'trip'] as const).map((m) => <button key={m} type="button" className="chip" aria-pressed={mode === m} onClick={() => { setMode(m); setResults(null); }}>{t(m === 'trip' ? 'plan.trip' : `plan.add.${m}`)}</button>)}
           </div>
-          {mode === 'note' ? (
+          {mode === 'trip' ? (
+            <form className="flex flex-col gap-3" onChange={() => setInvalidTrip(false)} onSubmit={e => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              const read = (key: string) => String(data.get(key) ?? '');
+              const leg = travelLeg(read('from'), read('to'), read('depart'), read('arrive'), read('zone'));
+              setInvalidTrip(!leg);
+              if (leg) void add(leg);
+            }}>
+              <p className="hint">{t('plan.tripPrivacy')}</p>
+              {(['from','to','depart','arrive'] as const).map(key =>
+                <Field key={key} label={t('plan.trip_' + key)} required>{props =>
+                  <input {...props} required name={key} type={key === 'from' || key === 'to' ? 'text' : 'datetime-local'}
+                    maxLength={160} className="input min-w-0" />}</Field>)}
+              <Field label={t('plan.tripZone')}>{props =>
+                <select {...props} name="zone" className="input" defaultValue={browserTz()}>
+                  {[...new Set([browserTz(), 'UTC', ...TIMEZONES])].map(zone => <option key={zone}>{zone}</option>)}
+                </select>}</Field>
+              {invalidTrip && <p role="alert">{t('plan.tripError')}</p>}
+              <button type="submit" disabled={!!pending} className="btn btn-primary">{t('plan.tripSave')}</button>
+            </form>
+          ) : mode === 'note' ? (
             <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void add({ kind: 'note', note: note.trim(), startsAt: when ? localInputToIso(when, browserTz()) : null }); }}>
               <Field label={t('plan.noteLabel')} required>{(p) => <textarea {...p} className="input" rows={3} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
               <Field label={t('plan.timeLabel')} hint={t('plan.timeHint', { tz: browserTz() })}>{(p) => <input {...p} type="datetime-local" className="input" value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
@@ -305,6 +329,12 @@ function PlanDetailInner({ saved, save, previous }: {
                 </div>
                 <h1 className="text-[28px] sm:text-[36px] font-extrabold break-words">{p.title}</h1>
                 <p className="text-sub">{p.starts_on ? (p.ends_on && p.ends_on !== p.starts_on ? `${fmtDate(p.starts_on, locale, 'UTC')} – ${fmtDate(p.ends_on, locale, 'UTC')}` : fmtDate(p.starts_on, locale, 'UTC', { dateStyle: 'full' })) : t('me.plans.noDate')}</p>
+                <details className="my-3 text-sm">
+                  <summary className="cursor-pointer font-semibold py-2">{t('plan.tripBefore')}</summary>
+                  <ul className="list-disc ps-5 space-y-1">
+                    {['Dates','Access','Return'].map(key => <li key={key}>{t('plan.tripCheck' + key)}</li>)}
+                  </ul>
+                </details>
                 {p.notes && <p className="whitespace-pre-line max-w-2xl">{p.notes}</p>}
                 <div className="flex flex-wrap gap-2 mt-2">
                   <AddItem planId={p.id} onAdded={q.reload} />

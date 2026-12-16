@@ -16,9 +16,9 @@ async function mkUser(roles = '{member}') {
   users.push(id);
   const raw = randomBytes(24).toString('base64url'); const csrf = randomBytes(12).toString('base64url');
   await pool.query(`INSERT INTO sessions(id, user_id, csrf, expires_at) VALUES ($1,$2,$3, now() + interval '1 day')`, [sha(raw), id, csrf]);
-  return { id, headers: { cookie: `__Host-op_session=${raw}`, 'x-csrf-token': csrf } };
+  return { id, address: "192.0.2." + users.length, headers: { cookie: `__Host-op_session=${raw}`, 'x-csrf-token': csrf } };
 }
-const call = (method: string, url: string, u: any, payload?: unknown) => app.inject({ method, url, headers: u?.headers, payload });
+const call = (method: string, url: string, u: any, payload?: unknown) => app.inject({ method, url, remoteAddress: u?.address ?? "127.0.0.1", headers: u?.headers, payload });
 const skip = !enabled && 'no local test database';
 
 const PAGE = `<html><head><meta property="og:title" content="Fallback"><script type="application/ld+json">
@@ -571,12 +571,31 @@ test('EuroPride follows deduplicate across clients, isolate members and alert on
   assert.deepEqual((await call('GET',path,b)).json().items,[]);
   const card = (await call('GET',path,a)).json().items[0];
   assert.equal(card.facts.ends_at,'2027-06-26');
+  const created=await call('POST',path+'/'+id+'/plan',a,{});
+  const planId=created.json().planId;
+  assert.ok(planId,created.body);
+  const trip='/api/v1/plans/'+planId;
+  const leg={kind:'note',note:'Torino → Milano',startsAt:'2027-06-18T23:45:00+02:00',endsAt:'2027-06-19T01:00:00+02:00'};
+  assert.equal((await call('POST',trip+'/items',b,leg)).statusCode,404);
+  const added=await call('POST',trip+'/items',a,leg);
+  assert.ok(added.json().id,added.body);
+  const saved=(await call('GET',trip,a)).json().items.find((i:{id:string})=>i.id===added.json().id);
+  assert.equal(saved.note,leg.note);
+  assert.equal(Date.parse(saved.starts_at),Date.parse(leg.startsAt));
+  assert.equal(Date.parse(saved.ends_at),Date.parse(leg.endsAt));
+  assert.doesNotMatch((await call('GET',trip+'/calendar.ics',a)).body,/Milano/);
+  // A correction to the zone alone can move a trip by hours.
+  await pool.query("UPDATE private_inbox SET facts=facts || jsonb_build_object('timezone','Europe/Lisbon'), check_after=now() WHERE id=$1",[id]);
+  await refreshPrivate();
+  const correction=await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='inbox.changed'",[a.id]);
+  assert.equal(correction.rowCount,1);
+  assert.deepEqual(correction.rows[0].payload.fields,['timezone']);
   pages[turin].body=heading(27);
   for(let i=0;i<2;i++) {
     await pool.query('UPDATE private_inbox SET check_after=now() WHERE id=$1',[id]);
     await refreshPrivate();
   }
   const alerts=await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='inbox.changed'",[a.id]);
-  assert.equal(alerts.rowCount,1);
-  assert.deepEqual(alerts.rows[0].payload.fields,['ends_at']);
+  assert.equal(alerts.rowCount,2);
+  assert.deepEqual(alerts.rows.find((r:{payload:{revision:number}})=>r.payload.revision===3)?.payload.fields,['ends_at']);
 });
