@@ -107,11 +107,13 @@ function Cards() {
       const title=d.title || (url && url.hostname) || label(item.kind);
       const status=d.cancelled?'cancelled':item.revision>1?'changed':item.check_after?'watching':'private';
       const price=d.is_free ? label('free') : d.price && [d.price,d.currency].filter(Boolean).join(' ');
-      const range = item.source_url===festival && d.starts_at && d.ends_at && /^2027-06-\d{2}$/.test(d.starts_at) && /^2027-06-\d{2}$/.test(d.ends_at);
-      const fields={time:range ? d.starts_at+' – '+d.ends_at : d.starts_at,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
+      const last = d.ends_at || d.starts_at;
+      const range = d.starts_at && last && /^\d{4}-\d{2}-\d{2}$/.test(d.starts_at) && /^\d{4}-\d{2}-\d{2}$/.test(last)
+        && last >= d.starts_at && Number.isFinite(Date.parse(last));
+      const fields={time:range && d.ends_at && d.starts_at!==d.ends_at ? d.starts_at+' – '+d.ends_at : d.starts_at,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
       const endpoint=path+'/'+item.id;
       const valid=(v:string|null)=>v && /(Z|[+-]\d\d:?\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
-      const dates=range ? [d.starts_at!,new Date(Date.parse(d.ends_at!)+86400000).toISOString().slice(0,10)]
+      const dates=range ? [d.starts_at!,new Date(Date.parse(last!)+86400000).toISOString().slice(0,10)]
         .map(day=>day.replaceAll('-','')).join('/') : d.starts_at && valid(d.starts_at) && calendarDates({starts_at:d.starts_at,ends_at:valid(d.ends_at)?d.ends_at:null}).join('/');
       const share=[title,d.starts_at,d.venue,item.source_url].filter(Boolean).join('\n');
       const place=encodeURIComponent(d.venue||'');
