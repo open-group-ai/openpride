@@ -26,6 +26,7 @@ apps/api/migrations/0039_ticketmaster.sql
 apps/api/migrations/0040_plan_hooks.sql
 apps/api/migrations/0041_passkeys.sql
 apps/api/migrations/0042_outdoor.sql
+apps/api/migrations/0043_identities.sql
 apps/api/src/seed.ts
 FILES
   )
@@ -36,6 +37,7 @@ bfa38bacccfc900f5d12ffdd7943c73f08fe7195d316c710f01a5c9195ed1ea7  apps/api/migra
 06b47f1260e929afb352a80dc86b6342be63e6c317a967326ac71aa2778a672a  apps/api/migrations/0040_plan_hooks.sql
 0aa414afe213b2e1e90cfaf486b3b6f0ca531eec85da438f3d85216380a00e37  apps/api/migrations/0041_passkeys.sql
 41645887dff3da64f7a3b986ee864896dc97d1164841133cc76c57e91653d33c  apps/api/migrations/0042_outdoor.sql
+0295ea9b6c30e6adc2d9aedb713876bc3200092686506f8d96ac523e876c28d3  apps/api/migrations/0043_identities.sql
 7caf0b67d7cfff72ba120d0b7cbf3ec89513f7ebc2e703572fd982bb989a24ca  apps/api/src/seed.ts
 DIGESTS
 fi

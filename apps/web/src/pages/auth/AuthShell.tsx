@@ -48,4 +48,4 @@ export function FormError({ msg }: { msg: string | null }) {
   return <div aria-live="assertive" role="alert">{msg && <p className="notice notice-danger">{msg}</p>}</div>;
 }
 
-export type AuthMethods = { passkeys?: boolean; password: boolean; magicLink: boolean; emailSignup?: boolean; demo?: boolean; note?: string };
+export type AuthMethods = { google?:boolean; apple?:boolean; passkeys?: boolean; password: boolean; magicLink: boolean; emailSignup?: boolean; demo?: boolean; note?: string };

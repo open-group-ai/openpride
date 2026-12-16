@@ -1,3 +1,4 @@
+import { Identities } from './Identities';
 import { Passkey } from './Passkey';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -104,6 +105,7 @@ export function PrivacyTab() {
       </section>
 
       <Passkey />
+      <Identities />
       <AgentAccess />
 
       <section className="card p-5 flex flex-col gap-3">
