@@ -442,7 +442,7 @@ export function memberRoutes(app: FastifyInstance) {
   /* Notifications */
   /* In-app alert history with filters (OP-EVO-2026-12-06-02 B1): by category and, for plan alerts, by plan. Parameters are bound, never interpolated. */
   const NOTIF_CATEGORIES: Record<string, string[]> = {
-    plans: ['plan.%'], events: ['event.%', 'rsvp.%', 'digest.%', 'saved_search.match'], community: ['group.%', 'org.%', 'volunteer.%', 'source.%'], safety: ['report.%', 'moderation.%', 'appeal.%'],
+    plans: ['plan.%'], events: ['event.%', 'rsvp.%', 'digest.%', 'inbox.changed', 'saved_search.match'], community: ['group.%', 'org.%', 'volunteer.%', 'source.%'], safety: ['report.%', 'moderation.%', 'appeal.%'],
   };
   app.get('/api/v1/me/notifications', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;

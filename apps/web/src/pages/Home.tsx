@@ -1,3 +1,4 @@
+import { inboxAlertLink } from '../lib/inbox-alert';
 import { Anywhere } from '../components/Anywhere';
 import { discoveryCity } from '@openpride/shared';
 import { prepareQuestion } from '../lib/conciergeHandoff';
@@ -300,12 +301,15 @@ function MemberHome() {
                 <h2 className="font-bold text-[18px] mb-3">{t('nav.notifications')}</h2>
                 {d.notifications.length ? (
                   <ul className="flex flex-col divide-y divide-line">
-                    {d.notifications.map((n) => (
+                    {d.notifications.map((n) => {
+                      const link = inboxAlertLink(n);
+                      const text = notificationText(n, t, locale);
+                      return (
                       <li key={n.id} className="py-2 text-[14px]">
-                        <span className={n.read_at ? 'text-sub' : 'font-semibold'}>{notificationText(n, t, locale)}</span>
+                        <span className={n.read_at ? 'text-sub' : 'font-semibold'}>{link ? <Link className="underline" to={link}>{text}</Link> : text}</span>
                         <p className="text-sub text-[12px]">{fmtRelative(n.created_at, locale)}</p>
                       </li>
-                    ))}
+                    );})}
                   </ul>
                 ) : <p className="text-sub text-[15px]">{t('home.noNotifications')}</p>}
                 <Link to="/me/notifications" className="btn btn-sm btn-outline mt-3">{t('common.seeAll')}</Link>

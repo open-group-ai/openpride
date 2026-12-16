@@ -1,3 +1,4 @@
+import { inboxAlertLink } from '../../lib/inbox-alert';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { Bell, CalendarDays, Download } from 'lucide-react';
@@ -336,6 +337,7 @@ function Calendar() {
 
 
 function notificationLink(n: Notification): string | null {
+  if (n.kind === 'inbox.changed') return inboxAlertLink(n);
   const p = n.payload ?? {};
   if (n.kind === 'saved_search.match' || n.kind === 'event.series_update') return '/me/saved';
   if (p.eventId) return `/events/${p.eventId}`;
