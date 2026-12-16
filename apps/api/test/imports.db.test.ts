@@ -156,6 +156,15 @@ test('import: disabled sources, national sources and allowed fields are enforced
   const lim = (await call('POST', '/api/v1/admin/sources', admin, { citySlug: slug, name: 'Limited', kind: 'csv', owner: 'Lim', canonicalUrl: 'https://l.example.org/x.csv', allowedFields: ['title', 'start'] })).json().id;
   let r = await call('POST', `/api/v1/admin/sources/${lim}/imports`, admin, { inputKind: 'csv', text: `title,start,venue,description\nPride quiz,${y}-09-01 20:00,Bar X,Long text` });
   assert.equal(r.statusCode, 201); assert.equal(r.json().batch.rows[0].venue, null); assert.equal(r.json().batch.rows[0].description, '');
+  const review = (await call('POST', `/api/v1/admin/sources/${lim}/imports`, admin, { inputKind: 'csv', text: `title,start\nQuiz 18+,${y}-09-01 20:00` })).json().batch;
+  assert.ok(review.rows[0].warnings.includes('age_review'));
+  const url = `/api/v1/admin/imports/${review.id}`;
+  assert.equal((await call('POST', url + '/reject', admin, { reason: 'free text' })).statusCode, 400);
+  assert.equal((await call('POST', url + '/reject', admin, { reason: 'age' })).statusCode, 200);
+  assert.equal((await call('POST', url + '/reject', admin, { reason: 'rights' })).statusCode, 409);
+  assert.equal((await call('POST', url + '/commit', admin)).json().error, 'not_preview');
+  const history = (await call('GET', `/api/v1/admin/sources/${lim}/imports`, admin)).json().batches;
+  assert.equal(history.find((b: any) => b.id === review.id).rejection, 'age');
   await call('PATCH', `/api/v1/admin/sources/${lim}`, admin, { enabled: false, disabledReason: 'Paused' });
   assert.equal((await call('POST', `/api/v1/admin/sources/${lim}/imports`, admin, { inputKind: 'csv', text: 'title,start\nA,2099-01-01' })).json().error, 'source_disabled');
   assert.equal((await call('POST', `/api/v1/admin/imports/${r.json().batch.id}/commit`, admin)).json().error, 'source_disabled');
