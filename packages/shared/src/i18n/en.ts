@@ -103,6 +103,9 @@ export const en: Messages = {
     "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "nav": {
+    "plan": "Plan",
+    "saved": "Saved",
+    "personal": "Me",
     "skip": "Skip to content",
     "primary": "Main navigation",
     "homeAria": "OpenPride — home",

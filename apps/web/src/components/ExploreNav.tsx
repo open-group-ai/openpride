@@ -8,6 +8,7 @@ export const EXPLORE = [
   { to: '/places', key: 'places' },
   { to: '/organizations', key: 'organizations' },
   { to: '/resources', key: 'resources' },
+  { to: '/community', key: 'community' },
   { to: '/news', key: 'news' },
 ] as const;
 
@@ -23,7 +24,7 @@ export function ExploreNav() {
     <nav aria-label={t('explore.label')} className="tabbar pt-4 -mb-2">
       {EXPLORE.map((x) => (
         <Link key={x.to} to={x.to} aria-current={exploreActive(x.to, pathname) ? 'page' : undefined}
-          className={`chip ${exploreActive(x.to, pathname) ? 'is-active' : ''}`}>{t(`explore.${x.key}`)}</Link>
+          className={`chip ${exploreActive(x.to, pathname) ? 'is-active' : ''}`}>{t(x.key === 'community' ? 'nav.community' : `explore.${x.key}`)}</Link>
       ))}
     </nav>
   );
