@@ -2,11 +2,11 @@
 
 STATUS: blocked
 OWNER: none
-UPDATED: 2026-12-13T20:05:52Z
-DONE: Deployed resource recovery and distinct series and organizer counts at 2e177eb691ec. Both typechecks and seven isolated launch tests passed. Public revision, archive, backup and read-only recount verified. Lisbon and Porto each have zero dates, series and organizers. Municipal preview found no eligible timed listing.
-NEXT: Recount after partners provide verified inventory and a local steward accepts responsibility. Require all launch criteria before publishing a day plan or promoting the hub.
-BLOCKER: Neither city has qualifying inventory, eligible reviewed sources or an accountable steward.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/homepage.md#L9 https://github.com/open-group-ai/openpride/pull/269 https://github.com/open-group-ai/docs-dev-openpride/pull/23 https://github.com/open-group-ai/docs-openpride/pull/10 https://github.com/open-group-ai/index-openpride/pull/11
+UPDATED: 2026-12-16T17:22:28Z
+DONE: Resource recovery and separate series and organizer counts shipped. Production 1674df18786c has one past event ending December 8, zero upcoming events, zero graph sources and no stewards. The cities API returned empty city and hub arrays.
+NEXT: Recount after a steward accepts and partners provide verified events. Require all launch thresholds before featuring a hub or publishing a day plan.
+BLOCKER: No qualifying future listings, approved local sources or accepted stewardship in either pilot.
+REF: https://openpride.run/api/v1/cities https://github.com/open-group-ai/openpride/pull/469 https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/homepage.md#L9 https://github.com/open-group-ai/openpride/pull/269 https://github.com/open-group-ai/docs-dev-openpride/pull/23 https://github.com/open-group-ai/docs-openpride/pull/10 https://github.com/open-group-ai/index-openpride/pull/11
 
 Finding ID `OP-LP-001` · openpride.run · homepage
 

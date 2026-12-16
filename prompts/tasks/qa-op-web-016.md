@@ -2,11 +2,11 @@
 
 STATUS: blocked
 OWNER: none
-UPDATED: 2026-12-13T22:18:05Z
-DONE: Confirmed the capture handler commit ec4fffe is in iOS main. Focused association tests passed. Production still omits /capture/* as intended. App Store Connect lists only build 202612060001 for rejected 1.0.0 and the internal group.
-NEXT: Once the Apple release owner distributes a capture-capable build, enable FEATURE_AASA_CAPTURE in that coordinated release and verify the published association.
-BLOCKER: No distributed build with the capture handler exists. Enabling routing now would send links to an unsupported client.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/web.md#L30 https://github.com/open-group-ai/openpride/pull/36 https://openpride.run/.well-known/apple-app-site-association
+UPDATED: 2026-12-16T17:22:28Z
+DONE: The capture handler is in iOS. Apple build 202612160001 is waiting for review. The live production association lists event and plan routes and still excludes capture.
+NEXT: Enable FEATURE_AASA_CAPTURE alongside distribution of a compatible signed build and verify the published association.
+BLOCKER: Apple has not approved the submitted version. Enabling capture now could route links to unsupported clients.
+REF: https://github.com/open-group-ai/openpride/pull/446 https://github.com/open-group-ai/openpride-ios/pull/38 https://openpride.run/.well-known/apple-app-site-association https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/web.md#L30 https://github.com/open-group-ai/openpride/pull/36
 
 Finding ID `OP-WEB-016` · openpride.run · web
 
