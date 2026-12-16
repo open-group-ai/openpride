@@ -2307,6 +2307,13 @@ export const es: Messages = {
       "checkNow": "Verificar ahora",
       "checked": "Integraciones verificadas.",
       "syncOpenParty": "Sincronizar OpenParty",
+      "providerTitle": "Configuración de servicios",
+      "providerHint": "La entrega y el consentimiento de los organizadores requieren comprobaciones independientes.",
+      "identity": "Inicio de sesión",
+      "sources": "Importaciones de organizadores",
+      "outputs": "Envíos a miembros",
+      "configured": "Configurado",
+      "off": "Desactivado",
       "syncResult": "Resultado de la sincronización"
     },
     "flags": {
