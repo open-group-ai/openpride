@@ -1,6 +1,6 @@
 # nginx for openpride.run
 
-The checked-in vhost is historical. Production runs on prod-n-r at 127.0.0.1:29901. The old development upstream on 29911 has no verified service. Keep development off production and the personal fleet until an isolated host, DNS and TLS are approved.
+The checked-in vhost is historical. On prod-n-r, production uses 127.0.0.1:29901 and isolated development uses 127.0.0.1:29911. Follow the [deployment guide](../README.md) for database, service and mail isolation.
 
 Every OpenPride server block writes `/var/log/nginx/openpride.access.log` in the `openpride_privacy` JSON format:
 

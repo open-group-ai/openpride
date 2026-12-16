@@ -57,6 +57,7 @@ export const router = createBrowserRouter([
       { path: 'capture/r/:token', lazy: async () => ({ Component: (await import('./pages/Capture')).CaptureResume }) },
       { path: 'me', ...page(() => import('./pages/me/MyLife')) },
       { path: 'me/plans/:id', ...page(() => import('./pages/me/PlanDetail')) },
+      { path: 'me/inbox', ...page(() => import('./pages/Inbox')) },
       { path: 'me/:tab', ...page(() => import('./pages/me/MyLife')) },
       { path: 'organize', ...page(() => import('./pages/organize/Organize')) },
       { path: 'organize/events/new', ...page(() => import('./pages/organize/EventEditor')) },

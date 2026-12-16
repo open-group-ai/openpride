@@ -106,5 +106,11 @@ test('one revocation preserves other grants and revoke-all ends remaining access
   assert.equal(await latest(), false);
   const rejected = await rpc(list, b.token);
   assert.equal(rejected.statusCode, 401);
-  assert.doesNotMatch(rejected.headers['www-authenticate'], /resource_metadata/);
+  // The OAuth server now publishes protected resource metadata, including after revoke.
+  const challenge = rejected.headers['www-authenticate'];
+  assert.match(challenge, /error="invalid_token"/);
+  const metadata = new URL(challenge.match(/resource_metadata="([^"]+)"/)[1]);
+  assert.equal(metadata.pathname, '/.well-known/oauth-protected-resource');
+  const discovery = await app.inject({ method:'GET', url:metadata.pathname });
+  assert.equal(discovery.json().resource, metadata.origin+'/mcp');
 });

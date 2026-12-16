@@ -8,7 +8,7 @@ import { Async } from '../components/ui';
 
 type Consent = { client: { id: string; name: string; redirectHost: string }; tools: string[]; days: number; activeTokens: number; maxTokens: number };
 
-/** OAuth consent for MCP clients (task 2026-12-10 §4): explicit, read-only, expiring, revocable from Privacy. */
+/** OAuth consent for MCP clients (task 2026-12-10 §4): explicit, scoped, expiring, revocable from Privacy. */
 export default function OAuthConsent() {
   const { t, user, ready, errorText, toast } = useApp();
   const loc = useLocation();
@@ -38,19 +38,20 @@ export default function OAuthConsent() {
           <Async q={q} rows={3}>
             {(d) => (
               <>
-                <p className="text-[16px]">{t('oauth.ask', { client: d.client.name, host: d.client.redirectHost })}</p>
+                <p className="text-[16px]">{t(d.tools.includes('inbox.add') ? 'oauth.askWrite' : 'oauth.ask', { client: d.client.name, host: d.client.redirectHost })}</p>
                 <div className="notice notice-accent flex gap-2 items-start">
                   <ShieldCheck size={18} className="shrink-0 mt-0.5 text-accent" aria-hidden />
                   <div className="flex flex-col gap-1 text-[14px]">
                     <p>{t('oauth.canRead', { tools: d.tools.join(', ') })}</p>
-                    <p>{t('oauth.cannot')}</p>
+                    {d.tools.includes('inbox.list') && <p>{t('oauth.readInbox')}</p>}
+                    <p>{t(d.tools.includes('inbox.add') ? 'oauth.canAdd' : 'oauth.cannot')}</p>
                     <p>{t('oauth.expiry', { days: d.days })}</p>
                   </div>
                 </div>
                 <p className="text-sub text-[13px]">{t('oauth.signedInAs', { name: user.display_name })}</p>
                 {d.activeTokens >= d.maxTokens && <p className="notice" role="alert">{t('oauth.tooMany', { max: d.maxTokens })}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className="btn btn-primary" disabled={busy || d.activeTokens >= d.maxTokens} onClick={() => decide(true)}>{t('oauth.allow')}</button>
+                  <button type="button" className="btn btn-primary" disabled={busy || d.activeTokens >= d.maxTokens} onClick={() => decide(true)}>{t(d.tools.includes('inbox.add') ? 'oauth.allowListed' : 'oauth.allow')}</button>
                   <button type="button" className="btn btn-outline" disabled={busy} onClick={() => decide(false)}>{t('oauth.deny')}</button>
                 </div>
               </>

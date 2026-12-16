@@ -476,3 +476,49 @@ test('shared schedule chooses first eligible date, exact choice and receipt stay
     await pool.query('DELETE FROM event_series WHERE id=$1',[series.id]);
   }
 });
+
+test('private inbox checks source changes once per revision and never shares across members', { skip }, async () => {
+  const { refreshPrivate } = await import('../src/lib/privateInbox.ts');
+  routes.setCaptureFetcher(fakeFetch);
+  const a = await mkUser(), b = await mkUser();
+  const url = 'https://example.org/pride/private';
+  pages[url] = { status:200, body:PAGE };
+  const path = '/api/v1/me/inbox';
+  const request = {kind:'link', value:url, idempotencyKey:crypto.randomUUID()};
+  const saved = (await call('POST',path,a,request)).json();
+  assert.ok(saved.id);
+  assert.deepEqual((await call('GET',path,b)).json().items,[]);
+  await call('DELETE',path+'/'+saved.id,b);
+  assert.equal((await call('POST',path,a,{...request,value:'https://example.org/other'})).statusCode,409);
+  assert.equal((await call('POST',path,a,{...request,idempotencyKey:crypto.randomUUID(),value:'https://127.0.0.1/'})).statusCode,400);
+  pages[url] = { status:200, body:PAGE.replace('Lux Frágil','Changed venue').replace('"12"','"19"') };
+  for (let i=0;i<2;i++) {
+    await pool.query('UPDATE private_inbox SET check_after=now() WHERE id=$1',[saved.id]);
+    await refreshPrivate();
+  }
+  const [card] = (await call('GET',path,a)).json().items;
+  const actions = path+'/'+saved.id;
+  assert.equal((await call('POST',actions+'/suggest',a,{})).statusCode,400);
+  assert.equal((await call('POST',actions+'/suggest',b,{consent:true})).statusCode,404);
+  assert.equal((await call('POST',actions+'/suggest',a,{consent:true})).json().suggested,true);
+  assert.equal((await call('POST',actions+'/plan',b,{})).statusCode,404);
+  const plan = await call('POST',actions+'/plan',a,{});
+  assert.ok(plan.json().planId,plan.body);
+  assert.deepEqual((await call('POST',actions+'/plan',a,{})).json(),plan.json());
+  assert.equal((await call('POST',path+'/poster',a,{idempotencyKey:crypto.randomUUID(),mime:'image/jpeg',value:'YWJj'})).statusCode,400);
+  assert.equal(card.revision,2);
+  assert.equal(card.facts.venue,'Changed venue');
+  const alerts = await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='inbox.changed'",[a.id]);
+  assert.equal(alerts.rowCount,1);
+  assert.deepEqual(alerts.rows[0].payload.fields,['venue','price']);
+  const ics = ['BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:inbox','SUMMARY:Calendar fixture','DTSTART:20270612T190000Z','END:VEVENT','END:VCALENDAR'].join('\r\n');
+  const calendar = await call('POST',path,a,{kind:'ics',value:ics,idempotencyKey:crypto.randomUUID()});
+  assert.ok(calendar.json().id,calendar.body);
+});
+
+test('untrusted source times cannot crash a private plan',async()=>{
+  const {toInstant}=await import('../src/routes/captures.ts');
+  assert.equal(toInstant('invalidZ',null),null);
+  assert.equal(toInstant('2027-07-01T20:00','Bad/Zone'),null);
+  assert.equal(toInstant('2027-07-01T20:00:30','Europe/Lisbon'),'2027-07-01T19:00:30.000Z');
+});

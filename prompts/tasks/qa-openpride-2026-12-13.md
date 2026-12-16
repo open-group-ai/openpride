@@ -2,11 +2,11 @@
 
 STATUS: blocked
 OWNER: none
-UPDATED: 2026-12-16T07:55:29Z
-DONE: Production 1e765a7355c3 includes atomic language changes and isolated Concierge replies. Verified sealed files, backup 20261213084417, migration 0035, both services and public readiness. Passed 40 isolated database, 13 policy/discovery, four component and five shared extension checks. Confirmed native layout fixes on both main branches. Disabled the legacy QA timer.
-NEXT: Web and landing fixes are live in production 0b720199273f. Close the remaining native, Chrome and dev-only items when B1, B3, B4 and B5 in OP-EVO-2026-12-16-01 clear.
-BLOCKER: Development DNS still targets the personal production address. Visual, keyboard, large-text and store acceptance remain unverified. The shared module remains absent from main.
-REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/pull/210 https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/pull/236 https://github.com/open-group-ai/openpride/pull/234 https://github.com/open-group-ai/openpride/actions/runs/49088210802 https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/actions/runs/49747241959 https://github.com/open-group-ai/openpride/pull/410 https://github.com/open-group-ai/openpride/pull/411
+UPDATED: 2026-12-16T09:10:48Z
+DONE: The web fixes for metadata, MCP, cancellations and mobile navigation are deployed. The shared Chrome module reached main d072952. Development 43c4bab12c93 passed readiness after the fleet move and nine account checks. Production 5b33ea8d577f passed readiness with 45 migrations.
+NEXT: Record the remaining native and shared extension distribution evidence under B3–B5.
+BLOCKER: Apple still requires the recording. Play cannot locate the package. Chrome has no submitted or published version.
+REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/pull/210 https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/pull/236 https://github.com/open-group-ai/openpride/pull/234 https://github.com/open-group-ai/openpride/actions/runs/49088210802 https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/actions/runs/49747241959 https://github.com/open-group-ai/openpride/pull/410 https://github.com/open-group-ai/openpride/pull/411 https://github.com/open-group-ai/openpride/pull/429 https://github.com/open-group-ai/openpride/actions/runs/49759499891 https://github.com/open-group-ai/openpride/pull/430 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/120
 
 ## Delivery evidence · 13 December 2026
 

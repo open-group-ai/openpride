@@ -1,4 +1,4 @@
-# OpenPride CI — self-hosted ONLY (open-group-super-cluster runner group); never GitHub-hosted runners.
+# OpenPride CI — self-hosted ONLY (isolated prod-n-r runners); never GitHub-hosted runners.
 # Incremental by policy: typecheck + focused unit tests only for the packages a change touches. Never the full suite,
 # never scheduled. Runner-local caches only.
 name: ci
@@ -11,13 +11,15 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   affected:
     # Never run fork code on a persistent self-hosted runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, grow-ci, open-group-super-cluster]
+    runs-on:
+      group: prod-n-r
+      labels: prod-n-r
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -44,9 +46,8 @@ jobs:
           python3 -B deploy/test_release.py
       - name: install (offline-first)
         if: steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1'
-        # Explicit per-runner store: the runner's own persistent, writable .pnpm-store. Never rely on the host-global
-        # pnpm config, which other jobs have pointed at another runner's sandboxed (read-only) temp dir.
-        run: corepack pnpm install --frozen-lockfile --prefer-offline --store-dir "${RUNNER_TEMP%/_work/_temp}/.pnpm-store"
+        # Keep package writes inside the job sandbox. The runner root is read-only.
+        run: corepack pnpm install --frozen-lockfile --prefer-offline --store-dir "$RUNNER_TEMP/.pnpm-store"
       - name: api typecheck + focused tests
         if: steps.changed.outputs.api == '1'
         run: |

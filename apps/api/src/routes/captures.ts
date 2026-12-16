@@ -51,14 +51,22 @@ export async function eventFacts(id: string | null, client?: import('../db.ts').
 }
 
 /** Convert a draft wall-clock time to an ISO instant for the plan note item, when a zone is known. */
-function toInstant(local: string | null, tz: string | null): string | null {
+export function toInstant(local: string | null, tz: string | null): string | null {
+  try {
+    return parseInstant(local, tz);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+function parseInstant(local:string|null, tz:string|null) {
   if (!local) return null;
   if (/(Z|[+-]\d{2}:?\d{2})$/.test(local)) return new Date(local).toISOString();
   if (!tz || !/T\d{2}:\d{2}/.test(local)) return null;
   const guess = new Date(local + 'Z');
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(guess);
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second:'2-digit' }).formatToParts(guess);
   const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
-  const asTz = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'));
+  const asTz = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second'));
   return new Date(guess.getTime() - (asTz - guess.getTime())).toISOString();
 }
 

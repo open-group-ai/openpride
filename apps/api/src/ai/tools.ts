@@ -24,7 +24,7 @@ import { captureFetcher, eventFacts, saveCaptureToPlan } from '../routes/capture
  * member's explicit confirmation. Write tools always require confirmation and run inside the
  * engine's transaction so the write and its step record commit together (idempotent).
  */
-export type ToolScope = 'public:read' | 'member:read' | 'plan:write' | 'plan:invite' | 'organizer:draft' | 'openmedia:campaign';
+export type ToolScope = 'inbox:read' | 'inbox:write' | 'public:read' | 'member:read' | 'plan:write' | 'plan:invite' | 'organizer:draft' | 'openmedia:campaign';
 export type Provider = 'openpride' | 'openparty' | 'openmedia' | 'inference';
 export type ToolCtx = { userId: string; locale: string; runId: string; client: Q; onAiCall?: () => void };
 export type Verification = { ok: boolean; evidence: Record<string, unknown> };
