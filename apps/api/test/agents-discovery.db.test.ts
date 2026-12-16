@@ -64,8 +64,8 @@ test('discovery documents use their own content types, not the SPA shell', { ski
   assert.deepEqual(card.authentication.schemes, ['none', 'Bearer']);
   assert.match(full, /plans\.decision_summary/);
   assert.match(md, /-32001/);
-  assert.deepEqual(oa.paths['/mcp'].post.security, [{}, { memberToken: [] }]);
-  assert.equal((await app.inject({ method: 'GET', url: '/.well-known/oauth-protected-resource' })).statusCode, 404);
+  assert.deepEqual(oa.paths['/mcp'].post.security, [{}, { memberToken: [] }, { oauth: ['member:read'] }]);
+  assert.equal((await app.inject({ method: 'GET', url: '/.well-known/oauth-protected-resource' })).statusCode, 200);
 });
 
 test('MCP: initialize, tools/list scoped to public reads, and a real tools/call round trip', { skip }, async () => {
