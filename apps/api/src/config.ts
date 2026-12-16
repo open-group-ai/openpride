@@ -32,6 +32,7 @@ export const config = {
     webUrl: env.OPENPARTY_WEB_URL ?? 'https://app.openparty.run',
   },
   /** Organization-authorized, read-only Eventbrite token for this environment (server-side only; never logged). */
+  ticketmasterKey: env.TICKETMASTER_API_KEY ?? '',
   eventbrite: { token: env.EVENTBRITE_TOKEN ?? '' },
   // Organizer-authorized, read-only (calendar.events.readonly) grant held server-side; empty = not configured.
   googleCalendar: { clientId: env.GOOGLE_CALENDAR_CLIENT_ID ?? '', clientSecret: env.GOOGLE_CALENDAR_CLIENT_SECRET ?? '', refreshToken: env.GOOGLE_CALENDAR_REFRESH_TOKEN ?? '' },
