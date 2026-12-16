@@ -115,6 +115,10 @@ export const en: Messages = {
     "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "inbox": {
+    "draft": "Draft",
+    "checked": "Checked on",
+    "follow": "Follow privately",
+    "drop": "Drop an event you got",
     "title": "Drop an event, get a plan",
     "hint": "Paste a public link or invitation",
     "file": "Poster or calendar (.ics)",

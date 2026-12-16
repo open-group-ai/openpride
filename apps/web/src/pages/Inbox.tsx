@@ -13,6 +13,7 @@ type Card = {
   facts:Record<'title'|'starts_at'|'ends_at'|'timezone'|'venue'|'price'|'currency'|'accessibility',string|null> &
     {cancelled:boolean;is_free:boolean|null};
 };
+const festival = 'https://www.europride2027.eu/en/';
 const path = '/me/inbox';
 async function poster(file:File) {
   const bmp = await createImageBitmap(file);
@@ -87,16 +88,26 @@ function Cards() {
         </label>
       </div>
     </fieldset>
+    {q.data && !q.data.items.some(i=>i.source_url===festival) &&
+      <aside className="card p-4 flex gap-3 items-center flex-wrap justify-between">
+        <div><strong>Pride 2027</strong> · <a href={festival} rel="noreferrer" target="_blank" className="underline">Torino EuroPride</a></div>
+        <button className="btn btn-outline" disabled={!!pending} onClick={()=>run('festival', async()=>{
+          await post(path,{kind:'link',value:festival,idempotencyKey:crypto.randomUUID()});
+          q.reload();
+        },label('saved'))}>{label('follow')}</button>
+      </aside>}
     <Async q={q}>{({items})=>items.length ? items.map(item=>{
       const d=item.facts;
       const url=item.source_url && new URL(item.source_url);
       const title=d.title || (url && url.hostname) || label(item.kind);
       const status=d.cancelled?'cancelled':item.revision>1?'changed':item.check_after?'watching':'private';
       const price=d.is_free ? label('free') : d.price && [d.price,d.currency].filter(Boolean).join(' ');
-      const fields={time:d.starts_at,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
+      const range = item.source_url===festival && d.starts_at && d.ends_at && /^2027-06-\d{2}$/.test(d.starts_at) && /^2027-06-\d{2}$/.test(d.ends_at);
+      const fields={time:range ? d.starts_at+' – '+d.ends_at : d.starts_at,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
       const endpoint=path+'/'+item.id;
       const valid=(v:string|null)=>v && /(Z|[+-]\d\d:?\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
-      const dates=d.starts_at && valid(d.starts_at) && calendarDates({starts_at:d.starts_at,ends_at:valid(d.ends_at)?d.ends_at:null}).join('/');
+      const dates=range ? [d.starts_at!,new Date(Date.parse(d.ends_at!)+86400000).toISOString().slice(0,10)]
+        .map(day=>day.replaceAll('-','')).join('/') : d.starts_at && valid(d.starts_at) && calendarDates({starts_at:d.starts_at,ends_at:valid(d.ends_at)?d.ends_at:null}).join('/');
       const share=[title,d.starts_at,d.venue,item.source_url].filter(Boolean).join('\n');
       const place=encodeURIComponent(d.venue||'');
       return <article className="card p-5 space-y-4 [overflow-wrap:anywhere]" key={item.id}>

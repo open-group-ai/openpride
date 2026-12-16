@@ -113,6 +113,10 @@ export const pt = {
     "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "inbox": {
+    "draft": "Rascunho",
+    "checked": "Verificado em",
+    "follow": "Seguir em privado",
+    "drop": "Adiciona um evento que recebeste",
     "title": "Adiciona um evento e cria um plano",
     "hint": "Cola uma ligação pública ou um convite",
     "file": "Cartaz ou calendário (.ics)",

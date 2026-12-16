@@ -1,3 +1,4 @@
+import { seasonRange } from './season.ts';
 import { isIP } from 'node:net';
 import { one, pool, type Q } from '../db.ts';
 import { isPublicAddress, safeGetText } from './safeFetch.ts';
@@ -214,6 +215,8 @@ export async function readSource(url: string, fetcher: Fetcher = safeGetText): P
       return null;
     });
   if (!r || r.status < 200 || r.status >= 300 || !/html/i.test(r.contentType)) return null;
+  const range = seasonRange(url, r.body);
+  if (range) return { draft: { ...emptyDraft(), ...range }, evidence: [] };
   const ev = findJsonLdEvent(r.body);
   if (ev) {
     const out = draftFromJsonLd(ev);
