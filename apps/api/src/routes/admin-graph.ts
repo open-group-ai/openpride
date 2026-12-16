@@ -1,3 +1,4 @@
+import { reviewPublicPreview } from '../ai/sourceReview.ts';
 import { reviewedMarket, ticketmaster } from '../lib/ticketmaster.ts';
 import { attribution, overpass } from "../lib/overpass.ts";
 import { rateLimit, sha256 } from "../lib/security.ts";
@@ -414,6 +415,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const parsed = { ...parsed0, rows: holdRows(parsed0.rows) };
     if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
     const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);
+    if (p.data.inputKind === 'jsonld') await reviewPublicPreview(planned, a.id);
     const summary = { ...summarize(planned), total: parsed.rows.length, truncated: parsed.rows.length > planned.length };
     if (gcalInfo) Object.assign(summary, { sync: gcalInfo });
     const b = await one(`INSERT INTO import_batches(source_id, city_id, input_kind, rows, summary, created_by, sync_cursor) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, created_at`,

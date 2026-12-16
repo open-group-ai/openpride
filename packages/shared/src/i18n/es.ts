@@ -2458,6 +2458,12 @@ export const es: Messages = {
         "rejectReason": "Motivo del rechazo",
         "rejectBatch": "Rechazar lote",
         "rejected": "Rechazado",
+        "aiReview": {
+          "safety": "La IA sugiere comprobar la seguridad",
+          "age": "La IA sugiere comprobar las restricciones de edad",
+          "price": "La IA sugiere comprobar los precios",
+          "time": "La IA sugiere comprobar los horarios"
+        },
         "ageReview": "Comprueba la restricción de edad",
         "priceReview": "Comprueba el precio indicado",
         "rejectFor": {"age": "Límite de edad", "safety": "Seguridad o privacidad", "priceTime": "Precio u horario", "rights": "Derechos de la fuente", "duplicate": "Duplicado"},

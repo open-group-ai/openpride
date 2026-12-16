@@ -2456,6 +2456,12 @@ export const pt = {
         "rejectReason": "Motivo da rejeição",
         "rejectBatch": "Rejeitar lote",
         "rejected": "Rejeitado",
+        "aiReview": {
+          "safety": "A IA sugere verificar a segurança",
+          "age": "A IA sugere verificar as restrições de idade",
+          "price": "A IA sugere verificar os preços",
+          "time": "A IA sugere verificar os horários"
+        },
         "ageReview": "Confirme a restrição de idade",
         "priceReview": "Confirme o preço indicado",
         "rejectFor": {"age": "Limite de idade", "safety": "Segurança ou privacidade", "priceTime": "Preço ou horário", "rights": "Direitos da fonte", "duplicate": "Duplicado"},
