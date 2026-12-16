@@ -1,3 +1,4 @@
+import { calendarClient, inboxCalendarRoutes } from './inboxCalendar.ts';
 import { CaptureError } from '../lib/capture.ts';
 import { IntakeError } from "../lib/intake.ts";
 import { actOnPrivate, addPrivate, inboxInput, listPrivate } from '../lib/privateInbox.ts';
@@ -285,6 +286,7 @@ async function handleRpc(msg: any, auth: McpAuth = null): Promise<object | null>
 }
 
 export function agentRoutes(app: FastifyInstance) {
+  inboxCalendarRoutes(app);
   const cache = (reply: FastifyReply) => reply.header('Cache-Control', 'public, max-age=300').header('Access-Control-Allow-Origin', '*');
   app.get('/agents', async (_req, reply) => cache(reply).type('text/html; charset=utf-8').send(docsHtml(true)));
   for (const p of ['/AGENTS.md', '/agents.md']) {
@@ -328,7 +330,7 @@ export function agentRoutes(app: FastifyInstance) {
   app.get('/api/v1/me/inbox', async (req, reply) => {
     const u = requireUser(req,reply); if (!u) return;
     reply.header('Cache-Control','no-store');
-    return listPrivate(u.id);
+    return {...await listPrivate(u.id), google:!!calendarClient()};
   });
   app.post('/api/v1/me/inbox', async (req, reply) => {
     const u = requireUser(req,reply); if (!u) return;
