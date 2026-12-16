@@ -2,11 +2,11 @@
 
 STATUS: active
 OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
-UPDATED: 2026-12-16T00:20:58Z
-DONE: Nine Chrome tests passed and #108 merged. Web build and isolated cancellation regression passed for #375. Android #27 wraps navigation labels at large font sizes. Production reviewer returned 200.
-NEXT: Verify remaining CI, delivery and earlier fixes. Resume development provisioning when B1 clears.
-BLOCKER: Fleet policy reserves 51.77.85.58. Standby permission and sink isolation remain unresolved. Development stays at 90bece0b12af. Nine dev logins await provisioning.
-REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride/pull/27 https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/372 https://github.com/open-group-ai/openpride/pull/373 https://github.com/open-group-ai/openpride/pull/374 https://github.com/open-group-ai/prompts/pull/35 https://github.com/open-group-ai/openpride/pull/375 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/108 https://github.com/open-group-ai/openpride-android/pull/27
+UPDATED: 2026-12-16T00:33:21Z
+DONE: Web #375 and Android #27 merged. Production App Links verified with the upload certificate. Chrome #108 passed nine focused tests. Planner, reviewed websites and weekend digest have focused coverage.
+NEXT: Reconcile remaining December findings with exact deployments and releases.
+BLOCKER: Dev remains fenced. Release relay disk use is 87% against a limit below 85%. Play package missing. Chrome fetchStatus has no submitted or published revision.
+REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-13.md https://github.com/open-group-ai/openpride/pull/27 https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/372 https://github.com/open-group-ai/openpride/pull/373 https://github.com/open-group-ai/openpride/pull/374 https://github.com/open-group-ai/prompts/pull/35 https://github.com/open-group-ai/openpride/pull/375 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/108 https://github.com/open-group-ai/openpride-android/pull/27 https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379
 
 ---
 

@@ -2,11 +2,11 @@
 
 STATUS: active
 OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
-UPDATED: 2026-12-16T00:20:58Z
-DONE: Reclaimed the released handoff under OP-EVO-2026-12-16-01 B8. Existing implementation history and outstanding acceptance criteria remain below.
-NEXT: Check the last handoff against current code and focused tests, then reconcile remaining partner, inventory and distribution dependencies with the December 16 release work.
-BLOCKER: No blocker to source review. Store and deployment gates require current evidence.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-autonomous-product-evolution.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md
+UPDATED: 2026-12-16T00:33:21Z
+DONE: City launch and partner review checks passed within 43 isolated regression tests. #378 adds a reviewed website intake path.
+NEXT: Continue source review and prepare verified store releases.
+BLOCKER: OpenPride Operations (Fortune Comet Unipessoal Lda) owns Lisbon and Porto interim coordination because it operates the service. Appointment requires a real person and human admin. No launch claim.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-06-openpride-autonomous-product-evolution.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md https://github.com/open-group-ai/openpride/pull/376 https://github.com/open-group-ai/openpride/pull/377 https://github.com/open-group-ai/openpride/pull/378 https://github.com/open-group-ai/openpride/pull/379
 
 ## Requirements and retained context
 
