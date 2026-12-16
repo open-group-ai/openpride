@@ -173,3 +173,24 @@ test('digest: only when opted in and something matches, once per period, unsubsc
   const p = (await pool.query('SELECT notification_prefs AS p FROM users WHERE id = $1', [weekly.id])).rows[0].p;
   assert.equal(p.digest, 'off');
 });
+
+test('weekend digest respects quiet time, combines searches and follows once and excludes demo and Monday', { skip }, async () => {
+  const city = await mkCity('wk');
+  const u = await mkUser({ prefs: { digest: 'weekend', quietStart: '08:00', quietEnd: '12:00' } });
+  await pool.query("INSERT INTO saved_searches(user_id,city,expires_at) VALUES ($1,$2,'2100-01-01')", [u.id, city.name]);
+  const at = new Date('2099-01-02T13:00:00Z'); // Friday
+  assert.equal(at.getUTCDay(), 5);
+  for (const [i, hours] of [2, 4, 80].entries()) {
+    const id = await mkEvent(city, 'Weekend fixture', 'community', 10);
+    await pool.query('UPDATE events SET starts_at=$2, is_demo=$3 WHERE id=$1', [id, new Date(+at + hours * 3600000), i === 1]);
+  }
+  const { weekendMatches } = await import('../src/lib/savedSearches.ts');
+  assert.equal((await weekendMatches(u.id, at, 'Europe/Lisbon')).length, 1);
+  await call('PUT', `/api/v1/me/follows/city/${city.slug}`, u);
+  const deliveries = async () => (await pool.query("SELECT items FROM alert_deliveries WHERE user_id=$1 AND kind='digest'", [u.id])).rows;
+  await act.runDigests(new Date(+at - 86400000));
+  await act.runDigests(new Date(+at - 7200000));
+  assert.deepEqual(await deliveries(), []);
+  await act.runDigests(at); await act.runDigests(at);
+  assert.deepEqual(await deliveries(), [{ items: 1 }]);
+});

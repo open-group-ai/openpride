@@ -77,7 +77,7 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export const notificationPrefsSchema = z.object({
   quietStart: hhmm.nullable(),
   quietEnd: hhmm.nullable(),
-  digest: z.enum(['off', 'daily', 'weekly']),
+  digest: z.enum(['off', 'daily', 'weekly', 'weekend']),
   reminders: z.boolean().default(false),
   eventChanges: z.boolean().default(true),
 });

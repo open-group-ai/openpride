@@ -1537,6 +1537,7 @@ export const pt = {
       "quietEnd": "Silêncio até",
       "digest": "Resumo por email",
       "digestOpt": {
+        "weekend": "O teu fim de semana",
         "off": "Desligado",
         "daily": "Diário",
         "weekly": "Semanal"
@@ -3562,6 +3563,8 @@ export const pt = {
     "saved": "Preferências guardadas."
   },
   "digest": {
+    "weekend": "O teu fim de semana",
+    "weekendIntro": "Eventos com base na tua cidade, no que segues e nas tuas pesquisas ativas.",
     "subject": "OpenPride: {n} {n|evento|eventos} do que segues",
     "intro": "Próximos eventos das cidades, temas e organizações que segues:",
     "why": "Recebes isto porque ativaste o resumo. Muda o que segues ou a frequência:",
