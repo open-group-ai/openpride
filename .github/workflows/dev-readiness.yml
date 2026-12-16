@@ -7,7 +7,9 @@ permissions:
   contents: read
 jobs:
   drift:
-    runs-on: [self-hosted, Linux, X64, prod-n-r]
+    runs-on:
+      group: prod-n-r
+      labels: prod-n-r
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
