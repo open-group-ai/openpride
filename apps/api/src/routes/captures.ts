@@ -51,7 +51,7 @@ export async function eventFacts(id: string | null, client?: import('../db.ts').
 }
 
 /** Convert a draft wall-clock time to an ISO instant for the plan note item, when a zone is known. */
-function toInstant(local: string | null, tz: string | null): string | null {
+export function toInstant(local: string | null, tz: string | null): string | null {
   if (!local) return null;
   if (/(Z|[+-]\d{2}:?\d{2})$/.test(local)) return new Date(local).toISOString();
   if (!tz || !/T\d{2}:\d{2}/.test(local)) return null;

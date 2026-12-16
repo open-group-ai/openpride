@@ -392,6 +392,11 @@ export function adminRoutes(app: FastifyInstance) {
   });
 
   /* Captures: failed or stale intakes, redacted, with a scoped retry and the audit trail. */
+  app.get('/api/v1/admin/source-suggestions', async (req,reply) => {
+    if (!requireRole(req,reply,'moderator')) return;
+    return {items: await q('SELECT id,public_url,provenance,submitted_at FROM source_suggestions ORDER BY submitted_at DESC LIMIT 100')};
+  });
+
   app.get('/api/v1/admin/captures', async (req, reply) => {
     if (!requireRole(req, reply, 'moderator')) return;
     const qs = req.query as any; const { limit, offset } = page(qs);

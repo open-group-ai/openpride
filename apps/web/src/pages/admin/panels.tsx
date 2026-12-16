@@ -677,6 +677,7 @@ type CaptureHistory = { id: number; actor_kind: string; action: string; meta: Re
 
 /** Failed or stale member captures, redacted (host and a path fingerprint only), with a scoped source retry and the audit trail. */
 export function CapturesPanel() {
+  const links = useQuery<{items:{id:string;public_url:string;submitted_at:string}[]}>('/admin/source-suggestions');
   const { t, locale, toast } = useApp();
   const [filter, setFilter] = useState<'failed' | 'stale'>('failed');
   const [open, setOpen] = useState<string | null>(null);
@@ -691,6 +692,13 @@ export function CapturesPanel() {
   };
   return (
     <>
+      <Async q={links}>{({items}) => items.length ? <section className="card p-4">
+        <h3 className="font-bold">{t('inbox.queue')}</h3>
+        {items.map(item => <p key={item.id} className="break-all">
+          {fmtDateTime(item.submitted_at,locale)} · <a className="underline" href={item.public_url} target="_blank" rel="noreferrer">{item.public_url}</a>
+        </p>)}
+      </section> : null}</Async>
+
       <p className="hint mb-3">{t('admin.captures.note')}</p>
       <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label={t('admin.captures.filter')}>
         {(['failed', 'stale'] as const).map((f) => (
