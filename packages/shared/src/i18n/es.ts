@@ -5,12 +5,15 @@ import type { Messages } from './core.ts';
 export const es: Messages = {
   "proposal": {
     "title": "Enviar un calendario",
-    "intro": "Los propietarios y administradores de equipos verificados pueden proponer un calendario iCalendar público para revisión diaria. Usa enlaces HTTPS públicos sin claves ni parámetros. El personal revisa los derechos y las fechas antes de publicar.",
+    "intro": "Los propietarios y administradores de equipos verificados pueden proponer un calendario público para revisión diaria. Usa enlaces HTTPS públicos sin claves ni parámetros. El personal revisa los derechos y las fechas antes de publicar.",
     "login": "Inicia sesión para enviar",
     "team": "Organización",
     "city": "Ciudad cubierta por la licencia",
     "name": "Nombre del calendario",
-    "feed": "URL pública de iCalendar (hasta 1 MB)",
+    "format": "Formato del calendario",
+    "website": "Sitio web (schema.org Event)",
+    "waiting": "Cambios pendientes de revisión · {n}",
+    "feed": "URL pública del calendario (hasta 1 MB)",
     "license": "Condiciones de republicación",
     "evidence": "Prueba pública de autorización (URL)",
     "attribution": "Crédito del editor",
