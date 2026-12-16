@@ -35,7 +35,10 @@ check_schema "$previous"
 test "$(manifest "$next" | wc -l)" = "$count"
 if [[ $before != "$count" ]]; then
   test "$before:$count" = 43:44
-  (cd "$next"; echo "bb24814480ebe4acd533a739d69536b5ab837629fd05d6aa8b31b2d59adfb721  0044_phone.sql" | sha256sum -c)
+  (cd "$next"; sha256sum -c <<'DIGESTS'
+bb24814480ebe4acd533a739d69536b5ab837629fd05d6aa8b31b2d59adfb721  0044_phone.sql
+DIGESTS
+)
 fi
 printf 'REVISION=%s\nBUILT_AT=%s\n' "$sha" "$(date -u +%FT%TZ)" > "$rel/REVISION.env"
 sudo chgrp -R openpride "$rel"

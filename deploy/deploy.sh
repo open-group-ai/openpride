@@ -19,7 +19,10 @@ before=$(git ls-tree --name-only "$base:apps/api/migrations" | grep -c '\.sql$')
 if ! git diff --quiet "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts; then
   test "$base" = 96368427a55e3b8682eb97e2ad93a3344728f5b0
   test "$(git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts)" = apps/api/migrations/0044_phone.sql
-  echo "bb24814480ebe4acd533a739d69536b5ab837629fd05d6aa8b31b2d59adfb721  apps/api/migrations/0044_phone.sql" | sha256sum -c
+  sha256sum -c <<'DIGESTS'
+bb24814480ebe4acd533a739d69536b5ab837629fd05d6aa8b31b2d59adfb721  apps/api/migrations/0044_phone.sql
+DIGESTS
+
 fi
 count=$(git ls-tree --name-only "$head:apps/api/migrations" | grep -c '\.sql$')
 check_pr() {
