@@ -115,6 +115,7 @@ export const en: Messages = {
     "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "inbox": {
+    "onlineWeek": "Online this week",
     "draft": "Draft",
     "checked": "Checked on",
     "follow": "Follow privately",
