@@ -33,8 +33,10 @@ unpack(Path(sys.argv[1]),sys.argv[2],sys.argv[3],TARGETS,Path(sys.argv[4]))
 PY
 diff -qr apps/api/migrations "$dir/check/apps/api/dist/migrations"
 test -s "$dir/check/apps/api/dist/seed.js"
-target=openpride-dev-deploy
-remote(){ ssh -o BatchMode=yes -o StrictHostKeyChecking=yes "$target" "$@"; }
+remote(){
+  ssh -o BatchMode=yes -o StrictHostKeyChecking=yes prod-n-r \
+    "sudo -n -u openpride-dev -- bash -c $(printf %q "$1")"
+}
 stage=$(remote 'umask 077; mktemp -d /tmp/opdev.XXXXXXXXXX' </dev/null)
 [[ $stage =~ ^/tmp/opdev\.[a-zA-Z0-9]{10}$ ]]
 trap 'rm -rf "$dir"; remote "rm -rf $stage" </dev/null' EXIT
