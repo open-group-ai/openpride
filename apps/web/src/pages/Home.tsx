@@ -100,6 +100,23 @@ function Landing() {
             <p className="badge badge-accent mb-4 !whitespace-normal">{t('home.eyebrow')}</p>
             <h1 className="text-[32px] min-[360px]:text-[36px] sm:text-[52px] break-words hyphens-none text-balance font-extrabold leading-[1.05] tracking-tight">{t('home.heroTitle')}</h1>
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
+            <div className="mt-6 flex flex-wrap gap-4 items-center">
+              <Link to="/me/inbox" className="btn btn-primary"><Link2 size={18} aria-hidden />{t('inbox.drop')}</Link>
+              <Link to="/me/inbox#season" className="link">Pride 2027</Link>
+            </div>
+          </div>
+          <figure className="relative overflow-hidden rounded-[24px] bg-bg lg:self-stretch min-h-56">
+            <img src="/lisboa-august-dominus.jpg" width={960} height={1280} alt="" fetchPriority="high"
+              className="absolute inset-0 w-full h-full object-cover object-[center_36%]" />
+            <figcaption className="absolute bottom-3 left-3 right-3 w-fit rounded-xl bg-black/80 text-white text-[13px] px-3 py-2">
+              <a className="underline underline-offset-2" href="https://commons.wikimedia.org/wiki/File:Panorama_Lisabona_27.8.2024.jpg" rel="noreferrer" target="_blank">Lisboa · August Dominus · Wikimedia Commons · CC0</a>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <div className="container-op">
+        <section className="max-w-3xl mx-auto">
             <HeroSearch />
             <details className="mt-4">
               <summary className="cursor-pointer font-bold text-accent">{t('home.conciergeTitle')}</summary>
@@ -113,18 +130,7 @@ function Landing() {
               <Link to="/capture" className="link inline-flex items-center gap-1.5"><Link2 size={16} aria-hidden />{t('home.captureLink')}</Link>
             </div>
             <p className="hint mt-2 flex items-center gap-1.5"><ShieldCheck size={14} aria-hidden className="shrink-0" />{t('home.captureTrust')}</p>
-          </div>
-          <figure className="relative overflow-hidden rounded-[24px] bg-bg lg:self-stretch min-h-56">
-            <img src="/lisboa-august-dominus.jpg" width={960} height={1280} alt="" fetchPriority="high"
-              className="absolute inset-0 w-full h-full object-cover object-[center_36%]" />
-            <figcaption className="absolute bottom-3 left-3 right-3 w-fit rounded-xl bg-black/80 text-white text-[13px] px-3 py-2">
-              <a className="underline underline-offset-2" href="https://commons.wikimedia.org/wiki/File:Panorama_Lisabona_27.8.2024.jpg" rel="noreferrer" target="_blank">Lisboa · August Dominus · Wikimedia Commons · CC0</a>
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <div className="container-op">
+        </section>
         <Section title={t('home.upcoming')} action={<Link to="/discover?real=true" className="link text-[15px]">{t('common.seeAll')}</Link>}>
           <Async q={events}>
             {(d) => d.events.length ? (
