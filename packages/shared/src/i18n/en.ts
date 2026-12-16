@@ -2516,6 +2516,7 @@ export const en: Messages = {
         "category": "Default category",
         "preview": "Preview",
         "commit": "Publish {n} {n|event|events}",
+        "approveReason": "Why approve this batch? (8–500 characters)",
         "rejectReason": "Rejection reason",
         "rejectBatch": "Reject batch",
         "rejected": "Rejected",

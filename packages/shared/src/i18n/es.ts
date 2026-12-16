@@ -2516,6 +2516,7 @@ export const es: Messages = {
         "category": "Categoría por defecto",
         "preview": "Vista previa",
         "commit": "Publicar {n} {n|evento|eventos}",
+        "approveReason": "¿Por qué aprobar este lote? (8–500 caracteres)",
         "rejectReason": "Motivo del rechazo",
         "rejectBatch": "Rechazar lote",
         "rejected": "Rechazado",
