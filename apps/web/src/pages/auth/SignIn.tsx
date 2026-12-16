@@ -84,9 +84,9 @@ export default function SignIn() {
           {(p) => <PasswordInput p={p} value={password} onChange={setPassword} autoComplete="current-password" />}
         </Field>
         <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? t('auth.signingIn') : t('auth.submitSignIn')}</button>
-        {(['google','apple','meta','instagram'] as const).map(k=>methods.data?.[k] &&
+        {(['openidentity','google','apple','meta','instagram'] as const).map(k=>methods.data?.[k] &&
           <button key={k} type="button" className="btn btn-outline w-full" disabled={busy} onClick={()=>identity(k)}>
-            {t('auth.signWith')} {({google:'Google',apple:'Apple',meta:'Facebook',instagram:'Instagram'})[k]}
+            {t('auth.signWith')} {({openidentity:'OpenIdentity',google:'Google',apple:'Apple',meta:'Facebook',instagram:'Instagram'})[k]}
           </button>)}
         {methods.data?.passkeys && typeof PublicKeyCredential !== 'undefined' &&
           <button type="button" className="btn btn-outline w-full" disabled={busy} onClick={passkey}>{t('auth.useKey')}</button>}

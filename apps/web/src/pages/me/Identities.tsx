@@ -5,7 +5,7 @@ import { del, post } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useQuery } from '../../lib/hooks';
 
-const providers = {google:'Google',apple:'Apple',meta:'Facebook',instagram:'Instagram'};
+const providers = {openidentity:'OpenIdentity',google:'Google',apple:'Apple',meta:'Facebook',instagram:'Instagram'};
 export function Identities() {
   const { t, toast, errorText } = useApp();
   const [query] = useSearchParams();
