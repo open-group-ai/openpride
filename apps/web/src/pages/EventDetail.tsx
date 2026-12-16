@@ -223,6 +223,13 @@ export default function EventDetail() {
               {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ')}</dd></div>}
           </dl>
 
+          {e.forecast && (
+            <aside className="card p-4">
+              <h2 className="font-bold">{t('metro.forecast')}</h2>
+              <p>{e.forecast.temperature} °C · {t('metro.rain')} {e.forecast.precipitation}%</p>
+              <a className="link" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>
+            </aside>
+          )}
           {e.metro && (
             <section className="card p-4 flex flex-col gap-2">
               <h2 className="font-bold">{t('metro.title')}</h2>

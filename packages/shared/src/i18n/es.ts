@@ -944,6 +944,8 @@ export const es: Messages = {
     "basisLocal": "Hora local de cada evento",
   },
   "metro": {
+    "forecast": "Previsión local al inicio",
+    "rain": "Probabilidad de precipitación",
     "review": "Revisión del {date}. Horarios desde el {start}.",
     "paused": "Pausa manual. Comprueba PAUSE_METRO antes de reanudar.",
     "title": "Metro en la zona del evento",

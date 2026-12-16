@@ -942,6 +942,8 @@ export const pt = {
     "basisLocal": "Horas locais de cada evento",
   },
   "metro": {
+    "forecast": "Previsão local à hora de início",
+    "rain": "Probabilidade de precipitação",
     "review": "Revisão de {date}. Horários desde {start}.",
     "paused": "Pausa manual. Verifica PAUSE_METRO antes de retomar.",
     "title": "Metro na zona do evento",
