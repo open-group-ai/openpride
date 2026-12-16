@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-AND-20261211-01
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-14T01:55:24Z
+STATUS: active
+OWNER: codex-01a27c2e-cards
+UPDATED: 2026-12-16T10:17:14Z
 DONE: Android main f30cdff keeps localized attendance chips and adds the online location fallback and series membership. All 54 focused card checks passed across three languages. Self-hosted tests, lint and assembly passed. Updated all three guides.
 NEXT: Confirm online and hybrid cards on API 35 once the Play administrator provides signing and distribution access and isolated staging is available.
 BLOCKER: Publisher lookup still returned package not found for versions 3 and 4. The staging hostname resolves to a reserved host.
