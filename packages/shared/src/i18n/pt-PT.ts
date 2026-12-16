@@ -1310,6 +1310,15 @@ export const pt = {
     },
     "beforeTrip": "Antes de sair · Portugal",
     "portugalPolicy": "Dezembro de 2026 · Em Portugal, casais do mesmo sexo podem casar. A ILGA-Europe atribui 67% às leis e políticas nacionais. Esta pontuação não garante a segurança em nenhum local.",
+    "quick": {
+      "title": "Escolhe três opções para criar um plano",
+      "when": "Quando",
+      "where": "Onde",
+      "vibe": "Ambiente",
+      "tonight": "Esta noite",
+      "weekend": "Este fim de semana",
+      "prompt": "Plano em {city} · {when} · {vibe}"
+    },
     "leg": "Cerca de {n} km em linha reta · Comparar zonas no Google Maps",
     "gap": "{n} min entre paragens. Confirma o percurso antes de sair.",
     "transfer": "Pelo menos 30 min entre paragens. Confirma o percurso antes de sair.",

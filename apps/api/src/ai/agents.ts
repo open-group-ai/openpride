@@ -92,7 +92,9 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
     : /(news|notícias|noticias)/.test(m) ? 'news'
     : createsEvent(m) ? 'create_event'
     : 'discover_events';
-  const cats = EVENT_CATEGORIES.filter(c => c !== 'family' && m.split(/[^a-z]+/).includes(c));
+  const words = m.replace(/\bcultura\b/g, 'culture').replace(/\b(?:deporte|desporto)\b/g, 'sports')
+    .replace(/\b(?:fiesta|festa)\b/g, 'party').split(/[^a-z]+/);
+  const cats = EVENT_CATEGORIES.filter(c => c !== 'family' && words.includes(c));
   const cityM = msg.match(/\b(?:[Ii]n|[Ee]m|[Ee]n|[Nn]o|[Nn]a|[Nn]ear|[Pp]erto de|[Cc]erca de)\s+([A-ZÀ-Ý][\p{L}'-]+(?:\s(?:(?:de|do|da|del)\s)?[A-ZÀ-Ý][\p{L}'-]+){0,3})/u);
   const dates = msg.match(/\b\d{4}-\d{2}-\d{2}\b/g)?.filter(d => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d));
   const priceText = m.replace(/\s+/g, ' ');
@@ -138,6 +140,8 @@ export type ConciergeResult = {
 // A stated city outranks both a profile default and an inferred location.
 export function constrainIntent(message: string, model: Intent, defaultCity?: string): Intent {
   const stated = parseIntentFallback(message);
+  // The three choices specify the whole query, including the exact category.
+  if (/^(?:Plan in|Plano em|Plan en) (?:Lisboa|Porto) · (?:Tonight|This weekend|Esta noite|Este fim de semana|Esta noche|Este fin de semana) · (?:Culture|Cultura|Sports|Deporte|Desporto|Party|Fiesta|Festa)$/i.test(message)) return stated;
   const city = stated.city ?? model.city ?? defaultCity;
   return { ...model, city: city ? discoveryCity(city) : null,
     date_from: stated.date_from ?? model.date_from, date_to: stated.date_to ?? model.date_to,

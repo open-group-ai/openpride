@@ -91,3 +91,18 @@ test('a model cannot turn alcohol-free into a zero budget, but an explicit zero 
   assert.equal(constrainIntent(text + ' under €0', model).budget_max, 0);
   assert.equal(parseIntentFallback('Events in Lisbon Falls').city, 'Lisbon Falls');
 });
+
+test('quick plan choices survive unavailable or inconsistent inference', async () => {
+  const { constrainIntent } = await import('../src/ai/agents.ts');
+  for (const [message, city, category] of [
+    ['Plan in Lisboa · Tonight · Party', 'Lisboa', 'party'],
+    ['Plano em Porto · Este fim de semana · Desporto', 'Porto', 'sports'],
+    ['Plan en Lisboa · Esta noche · Cultura', 'Lisboa', 'culture'],
+  ]) {
+    const parsed = parseIntentFallback(message);
+    assert.equal(parsed.intent, 'plan');
+    assert.equal(parsed.city, city);
+    assert.deepEqual(parsed.categories, [category]);
+    assert.deepEqual(constrainIntent(message, parseIntentFallback('news')), parsed);
+  }
+});
