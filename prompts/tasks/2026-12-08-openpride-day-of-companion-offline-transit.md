@@ -1,12 +1,12 @@
 # OpenPride — Day-of companion, offline plans and transit context
 
-STATUS: active
-OWNER: codex-01a27c2e-inbox
-UPDATED: 2026-12-16T14:44:15Z
-DONE: Released opt-in tab-only offline plans, private calendar filtering and Metro operator controls at db1af23f2b1b. Verified 19 planning and four station checks, bundled digest, both type checks, production revision and service health. Compared public Meetup, Partiful and Citymapper guidance.
-NEXT: Resume after the privacy owner reviews native retention, provider owners grant push access and a Lisbon steward supplies eligible venues and consented participants. Verify authorized signed builds and distribution.
-BLOCKER: No reachable physical devices, approved live alert coverage, APNs or FCM grants, shared extension publication or qualifying pilot cohort.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-08-openpride-day-of-companion-offline-transit.md https://github.com/open-group-ai/openpride/pull/294 https://github.com/open-group-ai/openpride/pull/296 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-day.md
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T16:46:48Z
+DONE: Submitted Apple build 202612160001 with updated notes and simulator recording. Submission readback returned WAITING_FOR_REVIEW. Play accepted bundle 5 into an edit. Production 82f5e766a4e2 passed readiness with 49 migrations.
+NEXT: Recheck the Apple decision and retry Play validation after publisher permissions change.
+BLOCKER: Native tokens, APNs, retention review and eligible coverage remain outstanding. Play validation and commit returned 403.
+REF: https://github.com/open-group-ai/openpride/pull/459 https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/446 https://github.com/open-group-ai/prompts/pull/46 https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-08-openpride-day-of-companion-offline-transit.md https://github.com/open-group-ai/openpride/pull/294 https://github.com/open-group-ai/openpride/pull/296 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-day.md
 
 ## Requirements and retained context
 

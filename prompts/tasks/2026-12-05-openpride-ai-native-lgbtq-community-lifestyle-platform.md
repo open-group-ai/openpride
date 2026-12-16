@@ -1,12 +1,12 @@
 # OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
 
-STATUS: active
-OWNER: codex-01a27c2e-inbox
-UPDATED: 2026-12-16T14:44:13Z
-DONE: Released affected-only promotion, member-only registration, sign-in confirmation and consented email link signup. Verified isolated tests, archive integrity, backups, services and revision. Rechecked production, Apple, vault metadata and integration sources.
-NEXT: Resume each integration on scoped OpenParty write and OpenMedia account grants, login provider registrations, approved sandbox billing and support terms, or a routed development host. Enable pilots after verified inventory and stewards arrive.
-BLOCKER: Both cities still have zero qualifying upcoming events. Provider prerequisites remain unavailable. Apple rejected build 202612060001 and requires physical evidence. Neither Mac had an available device. Coordinate resubmission with the active owner.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md https://github.com/open-group-ai/openpride/pull/301 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-registration.md https://github.com/open-group-ai/openpride/pull/307
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T16:46:48Z
+DONE: Submitted Apple build 202612160001 with updated notes and simulator recording. Submission readback returned WAITING_FOR_REVIEW. Play accepted bundle 5 into an edit. Production 82f5e766a4e2 passed readiness with 49 migrations.
+NEXT: Recheck the Apple decision and retry Play validation after publisher permissions change.
+BLOCKER: Provider grants and qualifying supply remain outstanding. Play validation and commit returned 403.
+REF: https://github.com/open-group-ai/openpride/pull/459 https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/446 https://github.com/open-group-ai/prompts/pull/46 https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-ai-native-lgbtq-community-lifestyle-platform.md https://github.com/open-group-ai/openpride/pull/301 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-registration.md https://github.com/open-group-ai/openpride/pull/307
 
 ## Requirements and retained context
 
