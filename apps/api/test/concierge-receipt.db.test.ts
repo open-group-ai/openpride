@@ -78,6 +78,29 @@ test('Concierge binds each turn to the reviewed events and replays one durable, 
     assert.deepEqual(await q(`SELECT p.id, p.event_ids, i.ref_id, i.ack_revision = e.revision AS synced FROM plans p
       LEFT JOIN plan_items i ON p.id = i.plan_id LEFT JOIN events e ON e.id = i.ref_id WHERE p.owner_id = $1`, [user.id]),
       [{ id: a.json().results[0].detail.planId, event_ids: [event.id], ref_id: event.id, synced: true }]);
+    const base = '/api/v1/plans/' + a.json().results[0].detail.planId;
+    const url = base + '/calendar.ics';
+    const exported = await app.inject({ url, headers });
+    assert.equal(exported.statusCode, 200);
+    assert.match(exported.body, /SUMMARY:Walk/);
+    assert.doesNotMatch(exported.body, /STATUS:CANCELLED/);
+    assert.equal(exported.headers['cache-control'], 'private, no-store');
+    assert.equal((await app.inject({ url })).statusCode, 401);
+    assert.equal((await app.inject({ url: base + '/decision', headers })).statusCode, 200);
+    assert.equal((await app.inject({ url: base, headers })).json().alerts, false);
+    assert.equal((await app.inject({ method: 'PUT', url: base + '/alerts', headers, payload: { enabled: true } })).json().alerts, true);
+    await pool.query("UPDATE events SET status = 'cancelled' WHERE id = $1", [event.id]);
+    assert.match((await app.inject({ url, headers })).body, /STATUS:CANCELLED/);
+    const other = await one(`INSERT INTO users(email,display_name,account_type,roles,email_verified_at)
+      VALUES ($1,'Other','real','{member}',now()) RETURNING id`, [`other-${tag}@test.invalid`]);
+    try {
+      const token = randomBytes(24).toString('base64url');
+      await pool.query("INSERT INTO sessions(id,user_id,csrf,expires_at) VALUES ($1,$2,$3,now()+interval '1 hour')",
+        [createHash('sha256').update(token).digest('hex'), other.id, tag]);
+      assert.equal((await app.inject({ url, headers: { cookie: `__Host-op_session=${token}` } })).statusCode, 404);
+    } finally {
+      await pool.query('DELETE FROM users WHERE id = $1', [other.id]);
+    }
   } finally {
     await pool.query('DELETE FROM users WHERE id = $1', [user.id]);
     await pool.query('DELETE FROM events WHERE slug = $1', [tag]);
