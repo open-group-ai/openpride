@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { itinerary, travelLeg } from '../src/ai/outing.ts';
+import { canAttend, itinerary, travelLeg } from '../src/ai/outing.ts';
 
 const stop = (id: string, minute: number) => ({
   id, starts_at: new Date(minute * 60000), ends_at: new Date((minute + 10) * 60000),
@@ -30,4 +30,13 @@ test('travel legs use only adjacent public areas and omit private, virtual or am
   assert.equal(travelLeg(start, { ...end, directionsAvailable: false }), null);
   assert.equal(travelLeg({ ...start, directionsAvailable: false }, end), null);
   assert.equal(travelLeg(start, { ...end, lat: NaN }), null);
+});
+
+test('an expired mode cannot switch silently to another or disappear on confirmation', () => {
+  const modes = [{ mode: 'online', status: 'scheduled' },
+    { mode: 'in_person', status: 'scheduled', cutoff_at: new Date(1000).toISOString() }];
+  assert.equal(canAttend(modes, 'in_person', 999), true);
+  assert.equal(canAttend(modes, 'in_person', 1000), false);
+  assert.equal(canAttend(modes, undefined, 1000), true);
+  assert.equal(canAttend([], 'in_person', 1000), false);
 });
