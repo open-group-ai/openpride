@@ -1290,6 +1290,8 @@ export const pt = {
       "budget": "Até {n} € por pessoa",
       "upTo": "Até {n} €"
     },
+    "beforeTrip": "Antes de sair · Portugal",
+    "portugalPolicy": "Dezembro de 2026 · Em Portugal, casais do mesmo sexo podem casar. A ILGA-Europe atribui 67% às leis e políticas nacionais. Esta pontuação não garante a segurança em nenhum local.",
     "transfer": "Pelo menos 30 min entre paragens. Confirma o percurso antes de sair.",
     "stepsTitle": "O que fiz",
     "steps": {
@@ -2423,6 +2425,8 @@ export const pt = {
         "preview": "Pré-visualizar",
         "commit": "Publicar {n} {n|evento|eventos}",
         "commitHint": "Cria e atualiza eventos com a atribuição e licença desta fonte. Pode ser revertido.",
+        "placeDrafts": "Criar rascunhos de locais",
+        "placesCreated": "Rascunhos de locais criados ({n})",
         "termsFirst": "Revê os termos desta fonte antes de publicar.",
         "nothing": "Nada para publicar.",
         "committed": "Importado: {c} criados, {u} atualizados.",

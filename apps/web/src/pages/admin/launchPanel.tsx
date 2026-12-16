@@ -154,7 +154,7 @@ function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
           </ul>
         )}
       </Async>
-      {imp && <ImportDialog src={imp} onClose={() => { setImp(null); q.reload(); }} />}
+      {imp?.kind === "osm" ? <PlaceImportDialog src={imp} onClose={() => { setImp(null); q.reload(); }} /> : imp && <ImportDialog src={imp} onClose={() => { setImp(null); q.reload(); }} />}
       <SourceDialog open={adding} slug={slug} onClose={() => setAdding(false)} onDone={() => { setAdding(false); done(t('admin.launch.s.created')); }} />
       <NoteDialog open={!!review} title={t('admin.launch.s.reviewTitle', { name: review?.name ?? '' })} body={t('admin.launch.s.reviewBody')}
         label={t('admin.launch.s.evidence')} confirm={t('admin.launch.s.review')} onClose={() => setReview(null)}
@@ -179,6 +179,36 @@ const ACTION_TONE: Record<string, string> = { create: 'badge-ok', update: 'badge
 /** Source import (§2.1): paste or fetch ICS/CSV → preview with dedup → human commit → rollback. */
 type ImpKind = 'jsonld' | 'ics' | 'csv' | 'agendalx' | 'eventbrite' | 'google_calendar';
 const PROVIDER_KINDS: ImpKind[] = ['eventbrite', 'google_calendar'];
+function PlaceImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
+  const { t, toast, errorText } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<{ digest: string; rows: { name: string; url: string }[] }>();
+  const path = `/admin/sources/${src.id}/places`;
+  async function run() {
+    setBusy(true);
+    try {
+      if (!preview) setPreview(await post<NonNullable<typeof preview>>(path, {}));
+      else {
+        const result = await post<{ created: number }>(path, { digest: preview.digest });
+        toast(t('admin.launch.imp.placesCreated', { n: result.created }));
+        onClose();
+      }
+    } catch (e) { setPreview(undefined); toast(humanErr(e, t, errorText), 'error'); }
+    finally { setBusy(false); }
+  }
+  return <Dialog open onClose={onClose} title={src.name} footer={<>
+    <button className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
+    <button className="btn btn-primary" disabled={busy || !src.terms_reviewed_at || preview?.rows.length === 0}
+      onClick={run}>{t(preview ? 'admin.launch.imp.placeDrafts' : 'admin.launch.imp.preview')}</button>
+  </>}>
+    <a className="link" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL 1.0</a>
+    {!src.terms_reviewed_at && <p>{t('admin.launch.imp.termsFirst')}</p>}
+    {preview && (preview.rows.length ? <ul>{preview.rows.map(row => <li key={row.url}>
+      <a className="link break-words" target="_blank" rel="noopener noreferrer" href={row.url}>{row.name}</a></li>)}</ul>
+      : <p>{t('admin.launch.imp.nothing')}</p>)}
+  </Dialog>;
+}
+
 function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, locale, toast, errorText } = useApp();
   const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);

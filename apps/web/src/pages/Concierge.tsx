@@ -1,3 +1,4 @@
+import { PortugalContext } from '../components/PortugalContext';
 import { takeQuestion } from '../lib/conciergeHandoff';
 import { containsUnsafeLink, findPrivateAccess } from '@openpride/shared/src/linkPolicy.ts';
 import { useEffect, useRef, useState } from 'react';
@@ -130,6 +131,7 @@ function AssistantMessage({ m, active, onChip, update, onWorkflow }: { m: Extrac
         <Link className="btn btn-primary self-start" to="/resources">{t('footer.resources')}</Link>
       )}
       {active && watch && <WatchSearch sp={watch} />}
+      {r?.intent.intent === "plan" && r.events.some(e => e.country === "PT" || e.country === "Portugal") && <PortugalContext />}
       {r && r.events.length > 0 && (
         <ul className={r.intent.intent === 'plan' ? 'flex flex-col gap-3' : 'grid grid-cols-1 gap-2 sm:grid-cols-2'} aria-label={t('concierge.matchedEvents')}>
           {r.events.map((e, i) => <li key={e.id}>

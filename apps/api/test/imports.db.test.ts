@@ -291,3 +291,40 @@ test('calendar proposals require verified owners, independent review and continu
     assert.equal((await enable()).statusCode,409);
   } finally { await pool.query('DELETE FROM organizations WHERE id=$1',[org]); }
 });
+
+const { candidates, setOverpassForTests } = await import('../src/lib/overpass.ts');
+const tags = { name: 'Test fixture', lgbtq: 'welcome', amenity: 'cafe' };
+const node = { type: 'node', id: Date.now(), lat: 38.72, lon: -9.14, tags };
+test('Overpass restricts venues, tags and geography and refuses partial results', () => {
+  const elements = [node, node, { ...node, id: 2, lat: 0 },
+    ...[{ access: 'private' }, { building: 'apartments' }, { lgbtq: 'no' }, { amenity: 'school' }]
+      .map((extra,i) => ({ ...node, id: i+3, tags: { ...tags, ...extra } }))];
+  assert.equal(candidates('lisboa', { elements }).length, 1);
+  assert.equal(candidates('porto', { elements }).length, 0);
+  assert.throws(() => candidates('porto', { elements, remark: 'timeout' }));
+});
+
+test('Overpass needs human review and a matching preview, retries leave a single attributed draft', { skip }, async () => {
+  const admin = await mkUser('real');
+  const id = (await call('POST','/api/v1/admin/sources',admin,{ citySlug:slug, name:'OSM', kind:'osm',
+    owner:'OpenStreetMap', canonicalUrl:'https://overpass-api.de/api/interpreter', license:'ODbL 1.0' })).json().id;
+  const path = '/api/v1/admin/sources/' + id;
+  const post = (body:unknown) => call('POST',path+'/places',admin,body);
+  setOverpassForTests(() => candidates('lisboa', { elements: [node] }));
+  try {
+    assert.equal((await post({})).statusCode,409);
+    await call('POST',path+'/terms-review',admin,{evidence:'Test license review'});
+    const preview = await post({});
+    assert.equal(preview.statusCode,200,preview.body);
+    const { digest } = preview.json();
+    assert.equal((await post({digest:'0'.repeat(64)})).statusCode,409);
+    const first = await post({digest});
+    assert.equal(first.json().created,1,first.body);
+    assert.equal((await post({digest})).json().created,0);
+    const rows = (await pool.query('SELECT status, trust_status, data_license FROM places WHERE city_id=$1',[cityId])).rows;
+    assert.deepEqual(rows,[{status:'draft',trust_status:'unverified',data_license:'ODbL 1.0'}]);
+  } finally {
+    setOverpassForTests();
+    await pool.query('DELETE FROM places WHERE city_id=$1',[cityId]);
+  }
+});
