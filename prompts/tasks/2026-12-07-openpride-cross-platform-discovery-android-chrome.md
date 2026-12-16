@@ -1,12 +1,12 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
-STATUS: active
-OWNER: codex-01a27c2e-inbox
-UPDATED: 2026-12-16T14:44:14Z
-DONE: Production 06f1a7fa2501 and eleven isolated capture checks verified. Queer Calendar links external listings, Qlub combines maps with chronological results and Everywhere Is Queer maps businesses. Retain source links and explicit city choice. Apple returned only the app bundle. Chrome returned no submitted or published revision.
-NEXT: Verify signed link handling, performance and accessibility before distribution links. Measure planning and correction time with consenting participants.
-BLOCKER: Missing Play signing evidence, Apple extension registration and hardware, Chrome publisher capacity, stewarded inventory, pilot consent and upstream contracts.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-07-openpride-cross-platform-discovery-android-chrome.md https://github.com/open-group-ai/openpride-ios/blob/eaa5852/ios/Project.swift https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/88 https://github.com/open-group-ai/openpride-android/pull/15 https://qcal.app/about https://qlubapp.com/ https://apps.apple.com/us/app/everywhere-is-queer/id6467166300
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T16:46:48Z
+DONE: Submitted Apple build 202612160001 with updated notes and simulator recording. Submission readback returned WAITING_FOR_REVIEW. Play accepted bundle 5 into an edit. Production 82f5e766a4e2 passed readiness with 49 migrations.
+NEXT: Recheck the Apple decision and retry Play validation after publisher permissions change.
+BLOCKER: Signing fingerprints, Chrome receivers and consented pilot measurements remain outstanding. Play validation and commit returned 403.
+REF: https://github.com/open-group-ai/openpride/pull/459 https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/446 https://github.com/open-group-ai/prompts/pull/46 https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-07-openpride-cross-platform-discovery-android-chrome.md https://github.com/open-group-ai/openpride-ios/blob/eaa5852/ios/Project.swift https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/88 https://github.com/open-group-ai/openpride-android/pull/15 https://qcal.app/about https://qlubapp.com/ https://apps.apple.com/us/app/everywhere-is-queer/id6467166300
 
 ## Requirements and retained context
 
