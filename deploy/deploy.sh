@@ -24,6 +24,7 @@ apps/api/migrations/0037_mcp_oauth.sql
 apps/api/migrations/0038_website_import.sql
 apps/api/migrations/0039_ticketmaster.sql
 apps/api/migrations/0040_plan_hooks.sql
+apps/api/migrations/0041_passkeys.sql
 apps/api/src/seed.ts
 FILES
   )
@@ -32,6 +33,7 @@ FILES
 bfa38bacccfc900f5d12ffdd7943c73f08fe7195d316c710f01a5c9195ed1ea7  apps/api/migrations/0038_website_import.sql
 5d43563b4baed152802b220ac1050a2f04174021e0a9d862528c0efecdc66260  apps/api/migrations/0039_ticketmaster.sql
 06b47f1260e929afb352a80dc86b6342be63e6c317a967326ac71aa2778a672a  apps/api/migrations/0040_plan_hooks.sql
+0aa414afe213b2e1e90cfaf486b3b6f0ca531eec85da438f3d85216380a00e37  apps/api/migrations/0041_passkeys.sql
 7caf0b67d7cfff72ba120d0b7cbf3ec89513f7ebc2e703572fd982bb989a24ca  apps/api/src/seed.ts
 DIGESTS
 fi

@@ -42,6 +42,17 @@ export default function SignIn() {
     } catch (ex) { setErr(errorText(ex)); setBusy(false); }
   }
 
+  async function passkey() {
+    setErr(null); setBusy(true);
+    try {
+      const { startAuthentication } = await import('@simplewebauthn/browser');
+      const response = await startAuthentication({ optionsJSON:await post('/auth/passkey/options',{}) });
+      const r = await post<{user:Me;csrf:string}>('/auth/passkey',response);
+      signedIn(r.user,r.csrf);
+      nav(next,{replace:true});
+    } catch (ex) { setErr(errorText(ex)); setBusy(false); }
+  }
+
   async function demo() {
     setErr(null); setBusy(true);
     try {
@@ -64,6 +75,8 @@ export default function SignIn() {
           {(p) => <PasswordInput p={p} value={password} onChange={setPassword} autoComplete="current-password" />}
         </Field>
         <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? t('auth.signingIn') : t('auth.submitSignIn')}</button>
+        {methods.data?.passkeys && typeof PublicKeyCredential !== 'undefined' &&
+          <button type="button" className="btn btn-outline w-full" disabled={busy} onClick={passkey}>{t('auth.useKey')}</button>}
         {magic && (
           <div className="flex flex-col gap-1 items-center text-[15px]">
             <Link to="/auth/forgot" className="link inline-flex min-h-[44px] items-center">{t('auth.forgot')}</Link>
