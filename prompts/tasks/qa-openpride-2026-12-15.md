@@ -1,8 +1,8 @@
 # QA Report: openpride.run (2026-12-15)
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-15T18:45:15Z
+STATUS: active
+OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
+UPDATED: 2026-12-16T00:13:52Z
 DONE: Completed a 15-minute (900s) uninterrupted hands-on QA audit across all 5 OpenPride platforms (`homepage`, `web`, `ios`, `android`, `chrome-extension`) targeting dev (`https://dev.openpride.run`, rev `90bece0b12af`, built 2026-12-12) and latest `develop` native/extension builds (`openpride-ios` `ad93a6d`, `openpride-android` `1694692`, `open-group-ai-chrome-extension` `1659027`). Verified 9 prior items fixed in native/extension builds, confirmed 12 prior web/homepage items still reproducing due to 3-day dev deploy drift, and identified 6 new findings (2 P1, 2 P2, 2 P3) including broken 1Password Apple reviewer/demo role logins on dev and a shared-text parser bug in the Chrome extension.
 NEXT: (1) Deploy latest `develop` to `dev.openpride.run` so Dec 13–14 fixes (PRs #213–#369) are live on staging (`QA-OPENPRIDE-WEB-20261215-01`); (2) Provision/sync all 8 `demo-*@openpride.invalid` role accounts and `appreview@openpride.run` on `dev.openpride.run` (`QA-OPENPRIDE-WEB-20261215-02`); (3) Fix `fromSharedText()` decimal/abbreviation false positives in `open-group-ai-chrome-extension/src/apps/openpride/url.js` (`QA-OPENPRIDE-CHROME-EXTENSION-20261215-01`); (4) Exclude cancelled events from Concierge recommendations & save prompts (`QA-OPENPRIDE-WEB-20261215-03`); (5) Fix `/discover` date input width clipping and Android `NavigationBar` `2.0x` font-scale label clipping.
 BLOCKER: `dev.openpride.run` is still serving stale build `90bece0b12af` (2026-12-12T04:12:04Z), preventing live staging verification of Dec 13–14 web PRs; all 9 1Password role/Apple reviewer credentials return HTTP 401 on dev (only 1-click Demo Member works). External store listings (`OP-LP-002`, `OP-CHR-001`, `/.well-known/assetlinks.json` 404 on dev) remain externally gated.
