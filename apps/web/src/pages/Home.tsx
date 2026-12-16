@@ -1,3 +1,4 @@
+import { Anywhere } from '../components/Anywhere';
 import { discoveryCity } from '@openpride/shared';
 import { prepareQuestion } from '../lib/conciergeHandoff';
 import { useState } from 'react';
@@ -133,7 +134,7 @@ function Landing() {
               </>
             ) : (
               <Empty icon={<CalendarHeart size={28} />} title={t('home.noEventsTitle')} body={t('home.noEventsBody')}
-                action={<div className="flex flex-wrap justify-center gap-2">
+                action={<div className="flex flex-wrap justify-center gap-2"><Anywhere />
                   <Link to="/resources" className="btn btn-outline">{t('footer.resources')}</Link>
                   <Link to="/organize/events/new" className="btn btn-primary">{t('home.organiserCta')}</Link>
                   <Link to="/organize?calendar=1" className="btn btn-outline">{t("proposal.title")}</Link>
@@ -250,7 +251,7 @@ function MemberHome() {
             {d.saved.length > 0 && <Section title={t('home.saved')}><EventGrid events={d.saved} compact /></Section>}
             <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover?real=true" className="link text-[15px]">{t('common.seeAll')}</Link>}>
               {!d.city && <p className="notice mb-3 text-[14px]">{t('home.setCity')} <Link to="/welcome?next=%2F" className="link">{t('home.personaliseCta')}</Link></p>}
-              <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <><Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />{d.city && <CityRecovery city={d.city} />}</>}</Async>
+              <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <><Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} /><Anywhere />{d.city && <CityRecovery city={d.city} />}</>}</Async>
             </Section>
             {d.followedOrgEvents.length > 0 && <Section title={t('home.fromFollowed')}><EventGrid events={d.followedOrgEvents} compact /></Section>}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mt-10">

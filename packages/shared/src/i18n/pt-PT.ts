@@ -113,6 +113,7 @@ export const pt = {
     "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "inbox": {
+    "onlineWeek": "Online esta semana",
     "draft": "Rascunho",
     "checked": "Verificado em",
     "follow": "Seguir em privado",
