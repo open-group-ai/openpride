@@ -74,6 +74,10 @@ test('explicit provider links require session, password, browser binding and a f
       const r = await start(cookie);
       assert.equal(r.statusCode,200);
       const params = new URL(r.json().url).searchParams;
+      if (shared) {
+        assert.equal(new URL(r.json().url).pathname,'/oauth/consent');
+        assert.equal(params.get('app_name'),'OpenPride');
+      }
       challenge = params.get('code_challenge') ?? '';
       assert.equal(!!challenge,shared || provider==='google');
       if (social) {
