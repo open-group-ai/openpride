@@ -1290,10 +1290,12 @@ export const pt = {
       "budget": "Até {n} € por pessoa",
       "upTo": "Até {n} €"
     },
+    "transfer": "Pelo menos 30 min entre paragens. Confirma o percurso antes de sair.",
     "stepsTitle": "O que fiz",
     "steps": {
       "understood_request": "Percebi o pedido",
       "understood_request_basic": "Percebi o pedido (modo básico)",
+      "scheduled_stops": "Verifiquei os horários e o limite de gastos em entradas",
       "searched_events": "Pesquisei eventos",
       "searched_resources": "Pesquisei recursos de apoio",
       "searched_news": "Pesquisei notícias",

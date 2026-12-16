@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { itinerary } from '../src/ai/outing.ts';
+
+const stop = (id: string, minute: number) => ({
+  id, starts_at: new Date(minute * 60000), ends_at: new Date((minute + 10) * 60000),
+  is_free: false, currency: 'EUR', cost_max: 5.50, status: 'published', visibility: 'public', is_demo: false,
+});
+test('sorts, deduplicates, reserves a buffer and limits total cost', () => {
+  const a = stop('a', 1);
+  assert.deepEqual(itinerary([stop('c', 81), stop('b', 41), a, a, stop('early', 40)], 11, 0).map(s => s.id), ['a','b']);
+});
+test('skips unavailable and unpriced stops under a cap and stops at an unknown end', () => {
+  const a = stop('a', 1);
+  assert.deepEqual(itinerary([{ ...a, is_demo: true }, { ...a, visibility: 'private' }, { ...a, status: 'cancelled' },
+    { ...a, currency: 'USD' }, { ...a, cost_max: null }, stop('past', -1), { ...stop('b', 50), ends_at: null }, stop('c', 200)],
+    20, 0).map(s => s.id), ['b']);
+});

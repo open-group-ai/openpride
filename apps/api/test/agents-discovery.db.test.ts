@@ -52,6 +52,8 @@ test('discovery documents use their own content types, not the SPA shell', { ski
   const full = (await app.inject({ method: 'GET', url: '/llms-full.txt' })).body;
   assert.match(full, /"type": "object"/, 'full index carries input schemas');
   const oa = JSON.parse((await app.inject({ method: 'GET', url: '/openapi.json' })).body);
+  assert.match(full, /plan_outing/);
+  assert.match(JSON.stringify(oa), /plan_outing/);
   assert.equal(oa.openapi, '3.1.0');
   assert.ok(oa.paths['/mcp'].post && oa.paths['/api/v1/events'].get);
   const card = JSON.parse((await app.inject({ method: 'GET', url: '/.well-known/agent-card.json' })).body);
@@ -59,6 +61,7 @@ test('discovery documents use their own content types, not the SPA shell', { ski
   assert.deepEqual(alias.json(), card);
   assert.ok(md.includes('/.well-known/agents.json'));
   assert.match(card.url, /\/mcp$/);
+  assert.ok(card.skills.some((s: any) => s.id === 'plan_outing' && s.tags.includes('member:read')));
   assert.ok(card.skills.some((s: any) => s.tags.includes('public:read')));
   assert.ok(card.skills.some((s: any) => s.tags.includes('member:read')));
   assert.deepEqual(card.authentication.schemes, ['none', 'Bearer']);
