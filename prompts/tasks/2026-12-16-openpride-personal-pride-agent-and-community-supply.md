@@ -1,8 +1,8 @@
 # OpenPride — Personal Pride agent that works before a city launches, community-sourced supply and store delivery
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T17:22:37Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T17:25:43Z
 DONE: Private agent inbox, season tracking, online discovery, steward review and OpenIdentity shipped. Verified development 80899932396c and production 1674df18786c with 49 migrations. Apple build 202612160001 waiting for review. Web Push accepted. Firebase validation passed without device delivery. Reviewed all 71 tasks.
 NEXT: Retry Play after publisher access changes. Recheck Apple and shared receivers. Invite a verified administrator when available.
 BLOCKER: Play commit 403. Chrome receiver and disclosure gaps, Google and native provider grants, signed device evidence, organizer permissions and accepted stewardship outstanding. No upcoming production events.
