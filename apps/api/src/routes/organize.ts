@@ -34,11 +34,11 @@ export async function canEditEvent(eventId: string, u: SessionUser) {
 function eventValues(d: EventInput) {
   return [d.title, d.summary, d.description, d.category, d.startsAt, d.endsAt ?? null, d.timezone, d.venueName ?? null, d.city ?? null, d.country?.toUpperCase() ?? null,
     d.lat ?? null, d.lng ?? null, d.addressPrivate ?? null, d.visibility, d.accessibility, d.ageSuitability, d.isFree, d.costMin ?? null, d.costMax ?? null,
-    d.currency.toUpperCase(), d.alcoholFree, d.familyFriendly, d.languages, d.capacity ?? null, d.ticketUrl ?? null, d.sourceUrl ?? null, d.imageUrl ?? null, d.imageAlt ?? null];
+    d.currency.toUpperCase(), d.alcoholFree, d.familyFriendly, d.languages, d.capacity ?? null, d.ticketUrl ?? null, d.sourceUrl ?? null, d.imageUrl ?? null, d.imageAlt ?? null, d.outdoor];
 }
 const EVENT_COLS = ['title', 'summary', 'description', 'category', 'starts_at', 'ends_at', 'timezone', 'venue_name', 'city', 'country', 'lat', 'lng', 'address_private',
   'visibility', 'accessibility', 'age_suitability', 'is_free', 'cost_min', 'cost_max', 'currency', 'alcohol_free', 'family_friendly', 'languages', 'capacity',
-  'ticket_url', 'source_url', 'image_url', 'image_alt'];
+  'ticket_url', 'source_url', 'image_url', 'image_alt', 'outdoor'];
 
 /** Notify everyone with an active RSVP (going/waitlist) and every signed-up volunteer, once each. Used for cancellations, reschedules and announcements. */
 export async function notifyAttendees(eventId: string, kind: string, payload: Record<string, unknown>) {

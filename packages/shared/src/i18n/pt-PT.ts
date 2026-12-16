@@ -880,6 +880,7 @@ export const pt = {
   "attend": {
     "applyFuture": "Aplicar também às datas seguintes desta série (as datas incompatíveis ficam como estão)",
     "savedSeries": "Guardado em {n} data(s). {s} data(s) sem alteração.",
+    "outdoor": "Evento ao ar livre",
     "onlineOnly": "Apenas online (sem local)",
     "onlineOnlyHint": "Não é mostrada cidade, mapa nem morada. Depois de guardar, indica como te inscrever em Formas de participar.",
     "placeOnline": "Online",

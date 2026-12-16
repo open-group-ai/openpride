@@ -103,7 +103,7 @@ export function publicRoutes(app: FastifyInstance) {
 
   app.get('/api/v1/events/:ref', async (req, reply) => {
     const { ref } = req.params as { ref: string };
-    const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private, e.volunteer_shift_cap, (e.stale_hidden_at IS NOT NULL) AS stale_unlisted FROM events e LEFT JOIN organizations o ON o.id = e.org_id
+    const e = await one(`SELECT ${PUBLIC_EVENT_COLS}, e.description, e.org_id, e.created_by, e.address_private, e.outdoor, e.volunteer_shift_cap, (e.stale_hidden_at IS NOT NULL) AS stale_unlisted FROM events e LEFT JOIN organizations o ON o.id = e.org_id
                          WHERE ${isUuid(ref) ? 'e.id = $1' : 'e.slug = $1'} AND ${demoFilter('e')}`, [ref]);
     if (!e || (!e.city && !geoOptional(req.headers))) return reply.code(404).send({ error: 'not_found' });
     const viewer = req.user;

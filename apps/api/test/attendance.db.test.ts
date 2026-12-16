@@ -146,6 +146,14 @@ test('online-only occurrence: no place, withheld from venue-assuming clients, on
   // Half a place or a venue without a city is refused (no placeholder geography).
   assert.equal((await call('POST', '/api/v1/organize/events', host, { ...body, city: 'Lisboa' })).statusCode, 400);
   assert.equal((await call('POST', '/api/v1/organize/events', host, { ...body, venueName: 'Somewhere' })).statusCode, 400);
+  assert.equal((await call('POST', '/api/v1/organize/events', host, { ...body, outdoor: true })).statusCode, 400);
+  const venue = { ...body, city: 'Lisboa', country: 'PT', venueName: 'Park', outdoor: true };
+  const park = await call('POST', '/api/v1/organize/events', host, venue);
+  assert.equal(park.statusCode, 200, park.body);
+  const path = '/api/v1/organize/events/' + park.json().id;
+  assert.equal((await call('GET', path, host)).json().event.outdoor, true);
+  assert.equal((await call('PUT', path, host, { ...venue, outdoor: false })).statusCode, 200);
+  assert.equal((await call('GET', path, host)).json().event.outdoor, false);
   const created = await call('POST', '/api/v1/organize/events', host, body);
   assert.equal(created.statusCode, 200, created.body);
   const id = created.json().id;

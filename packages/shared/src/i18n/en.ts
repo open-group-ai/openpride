@@ -882,6 +882,7 @@ export const en: Messages = {
   "attend": {
     "applyFuture": "Also apply to later dates of this series (dates that don't fit are left as they are)",
     "savedSeries": "Saved on {n} date(s). {s} date(s) left unchanged.",
+    "outdoor": "Outdoor event",
     "onlineOnly": "Online only (no venue)",
     "onlineOnlyHint": "No city, map or address is shown. Add how to register under Ways to attend after saving.",
     "placeOnline": "Online",
