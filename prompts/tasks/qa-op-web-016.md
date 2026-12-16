@@ -1,8 +1,8 @@
 # QA OP-WEB-016
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T22:18:05Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T17:20:40Z
 DONE: Confirmed the capture handler commit ec4fffe is in iOS main. Focused association tests passed. Production still omits /capture/* as intended. App Store Connect lists only build 202612060001 for rejected 1.0.0 and the internal group.
 NEXT: Once the Apple release owner distributes a capture-capable build, enable FEATURE_AASA_CAPTURE in that coordinated release and verify the published association.
 BLOCKER: No distributed build with the capture handler exists. Enabling routing now would send links to an unsupported client.
