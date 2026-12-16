@@ -2514,6 +2514,7 @@ export const pt = {
         "category": "Categoria por omissão",
         "preview": "Pré-visualizar",
         "commit": "Publicar {n} {n|evento|eventos}",
+        "approveReason": "Porquê aprovar este lote? (8–500 caracteres)",
         "rejectReason": "Motivo da rejeição",
         "rejectBatch": "Rejeitar lote",
         "rejected": "Rejeitado",

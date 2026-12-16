@@ -219,10 +219,12 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const [category, setCategory] = useState('community');
   const [preview, setPreview] = useState<{ batch: Batch; termsReviewed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [approval, setApproval] = useState('');
   const [rejection, setRejection] = useState('');
   const [undo, setUndo] = useState<Batch | null>(null);
   const err = (e: unknown) => toast(humanErr(e, t, errorText), 'error');
   const run = async () => {
+    setApproval('');
     setRejection('');
     setBusy(true);
     try {
@@ -238,9 +240,9 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
     <Dialog open onClose={onClose} wide title={t('admin.launch.imp.title', { name: src.name })}
       footer={preview ? <>
         <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setPreview(null)}>{t('admin.launch.imp.back')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || !!rejection || n === 0 || !preview.termsReviewed} onClick={async () => {
+        <button type="button" className="btn btn-primary" disabled={busy || approval.trim().length < 8 || !!rejection || n === 0 || !preview.termsReviewed} onClick={async () => {
           setBusy(true);
-          try { await post(`/admin/imports/${preview.batch.id}/commit`); toast(t('admin.launch.imp.committed', { c: s.create ?? 0, u: s.update ?? 0 })); setPreview(null); setText(''); hist.reload(); }
+          try { await post(`/admin/imports/${preview.batch.id}/commit`, { reason: approval.trim() }); toast(t('admin.launch.imp.committed', { c: s.create ?? 0, u: s.update ?? 0 })); setPreview(null); setText(''); hist.reload(); }
           catch (e) { err(e); } finally { setBusy(false); }
         }}>{t('admin.launch.imp.commit', { n })}</button>
       </> : <>
@@ -268,6 +270,11 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
           <p className={`text-[13px] mb-3 ${preview.termsReviewed ? 'text-sub' : 'text-[color:var(--danger)]'}`}>
             {!preview.termsReviewed ? t('admin.launch.imp.termsFirst') : n === 0 ? t('admin.launch.imp.nothing') : t('admin.launch.imp.commitHint')}</p>
           {(s.duplicate ?? 0) > 0 && <p className="hint mb-3">{t('admin.launch.imp.mergeHint')}</p>}
+          {preview.termsReviewed && n > 0 && <label className="block mb-3">
+            {t('admin.launch.imp.approveReason')}
+            <textarea className="input" minLength={8} maxLength={500} disabled={busy || !!rejection}
+              value={approval} onChange={e => setApproval(e.target.value)} />
+          </label>}
           <div className="flex flex-wrap gap-2 mb-3">
             <select className="input min-w-0 flex-1" aria-label={t('admin.launch.imp.rejectReason')} value={rejection} disabled={busy} onChange={e => setRejection(e.target.value)}>
               <option value="">{t('admin.launch.imp.rejectReason')}</option>

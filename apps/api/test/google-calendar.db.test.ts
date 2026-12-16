@@ -170,7 +170,7 @@ test('route: not configured → 422; preview → commit stores the cursor; incre
   assert.equal(b1.summary.sync.excluded.private, 1);
   assert.equal(await cursor(), null, 'a preview never advances the cursor');
   await call('POST', `/api/v1/admin/sources/${sourceId}/terms-review`, admin, { evidence: 'Organizer authorization (test)' });
-  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin);
+  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: 'Reviewed source and dates' });
   assert.equal(r.statusCode, 200, r.body);
   assert.equal(await cursor(), 'tok-1');
 
@@ -180,7 +180,7 @@ test('route: not configured → 422; preview → commit stores the cursor; incre
   assert.ok(new URL(seen.at(-1)!).searchParams.get('syncToken') === 'tok-1', 'incremental sync uses the committed cursor');
   assert.deepEqual(b2.rows.map((x: any) => [x.sourceRecordId, x.action, x.cancelled]), [['gcal:c2', 'update', true]]);
   assert.equal(b2.summary.sync.excluded.deleted_unknown, 1, 'a deletion we never imported changes nothing');
-  r = await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin);
+  r = await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin, { reason: 'Reviewed source and dates' });
   assert.equal(r.statusCode, 200, r.body);
   const status = async () => (await pool.query(`SELECT status FROM events WHERE graph_source_id = $1 AND source_id = 'gcal:c2'`, [sourceId])).rows[0].status;
   assert.equal(await status(), 'cancelled');

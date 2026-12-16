@@ -158,7 +158,7 @@ async function source(admin: any, name: string) {
 }
 const preview = async (admin: any, id: string, text: string) =>
   (await call('POST', `/api/v1/admin/sources/${id}/imports`, admin, { inputKind: 'ics', text: text.replaceAll('Reading group', titleOf.get(id)!) })).json().batch;
-const commit = (admin: any, b: any) => call('POST', `/api/v1/admin/imports/${b.id}/commit`, admin);
+const commit = (admin: any, b: any) => call('POST', `/api/v1/admin/imports/${b.id}/commit`, admin, { reason: 'Reviewed source and dates' });
 
 test('series import: review → commit → move → cancel reaches the saved plan once → older revision ignored → rollback', { skip }, async () => {
   const admin = await mkUser('{member,admin}');
@@ -238,7 +238,7 @@ test('price status: unknown never matches free or budget filters; price-only cha
   const r1 = await call('POST', `/api/v1/admin/sources/${csvSrc}/imports`, admin, { inputKind: 'csv', text: csv('grátis') });
   assert.equal(r1.statusCode, 201, r1.body);
   const b1 = r1.json().batch;
-  assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin)).statusCode, 200);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: 'Reviewed source and dates' })).statusCode, 200);
   const list = async (qs: string) => (await call('GET', `/api/v1/events?city=${encodeURIComponent(`Recurville ${stamp}`)}&${qs}`, null)).json().events.map((e: any) => e.title).sort();
   // City names on imported events use the hub name.
   assert.deepEqual(await list('free=true'), ['Price probe']);
@@ -246,7 +246,7 @@ test('price status: unknown never matches free or budget filters; price-only cha
   const b2 = await pv(csv('12,50 €'));
   const row = b2.rows.find((r: any) => r.sourceRecordId === 'p1');
   assert.equal(row.action, 'update'); assert.deepEqual(row.reasons.sort(), ['price', 'price_status']);
-  assert.equal((await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin)).statusCode, 200);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin, { reason: 'Reviewed source and dates' })).statusCode, 200);
   assert.deepEqual(await list('free=true'), []);
   assert.deepEqual(await list('maxCost=20'), ['Price probe']);
   assert.deepEqual(await list('maxCost=10'), []);

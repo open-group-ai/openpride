@@ -444,6 +444,9 @@ export function adminGraphRoutes(app: FastifyInstance) {
   app.post('/api/v1/admin/imports/:id/commit', async (req, reply) => {
     const a = requireHumanAdmin(req, reply); if (!a) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const review = z.object({ reason: z.string().trim().min(8).max(500) }).strict().safeParse(req.body);
+    if (!review.success) return reply.code(400).send({ error: 'approval_reason_required' });
+    const approvalReason = review.data.reason;
     const out = await tx(async (cx) => {
       const b = (await cx.query(`SELECT b.*, (b.created_at < now() - interval '1 hour') AS stale FROM import_batches b WHERE b.id = $1 FOR UPDATE`, [id])).rows[0];
       if (!b) return { code: 404, error: 'not_found' };
@@ -473,14 +476,14 @@ export function adminGraphRoutes(app: FastifyInstance) {
       const results = await commitRows(cx, { id, rows: b.rows as PlannedRow[] }, src, city);
       const counts = results.reduce((m: any, r: any) => ({ ...m, [r.action]: (m[r.action] ?? 0) + 1 }), {});
       await cx.query(`UPDATE import_batches SET status = 'committed', results = $2, summary = summary || $3::jsonb, committed_by = $4, committed_at = now() WHERE id = $1`,
-        [id, JSON.stringify(results), JSON.stringify({ committed: counts }), a.id]);
+        [id, JSON.stringify(results), JSON.stringify({ committed: counts, approvalReason }), a.id]);
       await cx.query(`UPDATE graph_sources SET calendar_etag=NULL, last_refresh=NULL, last_success_at = now(), health = 'ok', last_error = NULL, updated_at = now() WHERE id = $1`, [src.id]);
       // Incremental feeds: the cursor moves only with a committed, complete batch.
       if (b.input_kind === 'google_calendar' && b.sync_cursor) await cx.query(`UPDATE graph_sources SET sync_cursor = $2 WHERE id = $1`, [src.id, b.sync_cursor]);
       return { code: 200, counts, sourceId: src.id };
     });
     if (out.code !== 200) return reply.code(out.code).send({ error: out.error, ...('refreshed' in out ? { refreshed: out.refreshed } : {}) });
-    await audit(a.id, 'import.committed', { kind: 'graph_source', id: out.sourceId! }, { batchId: id, counts: out.counts }, 'admin');
+    await audit(a.id, 'import.committed', { kind: 'graph_source', id: out.sourceId! }, { batchId: id, counts: out.counts, approvalReason }, 'admin');
     // Read back the authoritative stored state before reporting success.
     const stored = await one<any>(`SELECT status, summary, (SELECT count(*)::int FROM events WHERE import_batch_id = $1) AS events FROM import_batches WHERE id = $1`, [id]);
     return { batch: { id, ...stored } };
