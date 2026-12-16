@@ -48,6 +48,13 @@ test('Concierge binds each turn to the reviewed events and replays one durable, 
     assert.equal((await searchEvents({ city, calendar })).length, 0);
     assert.equal((await searchEvents({ city, calendar, viewerTz: 'UTC' })).length, 1);
     await pool.query("UPDATE events SET timezone = 'UTC' WHERE id = $1", [event.id]);
+    await pool.query(`INSERT INTO event_attendance_options(event_id,mode,registration,cutoff_at)
+      VALUES ($1,'in_person','required',now()+interval '1 hour')`, [event.id]);
+    const closed = await propose();
+    await pool.query("UPDATE event_attendance_options SET cutoff_at=now()-interval '1 minute' WHERE event_id=$1", [event.id]);
+    assert.equal((await confirm(closed)).json().error, 'proposal_changed');
+    assert.deepEqual(await q('SELECT id FROM plans WHERE owner_id=$1', [user.id]), []);
+    await pool.query('DELETE FROM event_attendance_options WHERE event_id=$1', [event.id]);
     const old = await propose();
     const stale = await propose(old);
     assert.notEqual(stale, old);
