@@ -1,4 +1,4 @@
-# OpenPride CI — self-hosted ONLY (open-group-super-cluster runner group); never GitHub-hosted runners.
+# OpenPride CI — self-hosted ONLY (isolated prod-n-r runners); never GitHub-hosted runners.
 # Incremental by policy: typecheck + focused unit tests only for the packages a change touches. Never the full suite,
 # never scheduled. Runner-local caches only.
 name: ci
@@ -17,7 +17,9 @@ jobs:
   affected:
     # Never run fork code on a persistent self-hosted runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, grow-ci, open-group-super-cluster]
+    runs-on:
+      group: prod-n-r
+      labels: prod-n-r
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
