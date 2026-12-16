@@ -1,15 +1,19 @@
 # QA QA-OPENPRIDE-AND-20261211-01
 
-STATUS: active
-OWNER: codex-01a27c2e-cards
-UPDATED: 2026-12-16T10:17:14Z
-DONE: Android main f30cdff keeps localized attendance chips and adds the online location fallback and series membership. All 54 focused card checks passed across three languages. Self-hosted tests, lint and assembly passed. Updated all three guides.
-NEXT: Confirm online and hybrid cards on API 35 once the Play administrator provides signing and distribution access and isolated staging is available.
-BLOCKER: Publisher lookup still returned package not found for versions 3 and 4. The staging hostname resolves to a reserved host.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/android.md#L188 https://github.com/open-group-ai/openpride-android/pull/11 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/openpride-android/pull/26 https://github.com/open-group-ai/openpride-android/actions/runs/49194285879 https://github.com/open-group-ai/docs-dev-openpride/pull/42
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T10:28:50Z
+DONE: Android f30cdff added the online location fallback and series membership alongside localized attendance chips. Earlier checks covered 54 combinations. Verified the restored staging route, signed APK resources and 12 passing attendance tests at 55b8b7f.
+NEXT: Obtain independent API 35 card evidence using the staging build. Confirm the Play version after first distribution.
+BLOCKER: No independent installation evidence or Play distribution. The former reserved host issue is resolved.
+REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/android.md#L188 https://github.com/open-group-ai/openpride-android/pull/11 https://github.com/open-group-ai/openpride-android/pull/15 https://github.com/open-group-ai/openpride-android/pull/26 https://github.com/open-group-ai/openpride-android/actions/runs/49194285879 https://github.com/open-group-ai/docs-dev-openpride/pull/42 https://github.com/open-group-ai/openpride/pull/436 https://github.com/open-group-ai/openpride-android/commit/55b8b7fc4c1c0770cda858228bfe891a2dcbb6a9
 
 Finding ID `QA-OPENPRIDE-AND-20261211-01` · openpride.run · android
 
 - [QA report and acceptance evidence 1](https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/android.md#L188)
 
 Record the fix and verification here. Keep the finding open while any required delivery or confirmation is outstanding.
+
+### 16 December staging evidence
+
+The signed staging APK recorded under QA-20261209-OP-AND-001 targets dev.openpride.run. Android 55b8b7f uses the remote-only venue fallback in EventCard and branches on online, hybrid and series membership in StatusChips. The packaged resource table contains all four labels in English, Portuguese and Spanish. The staging release AttendanceTest suite passed 12 tests with no skips or failures. These checks cover the packaged strings and attendance logic. Device rendering remains unverified.
