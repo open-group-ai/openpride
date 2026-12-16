@@ -833,9 +833,10 @@ export const pt = {
     "recoveryUndo": "Anular"
   },
   "allowance": {
+    "month": "Pedidos de IA nos últimos 30 dias · {used} de {limit}",
     "count": "Pedidos de IA nas últimas 24 horas · {used} de {limit}",
     "detail": "A OpenPride cobre o custo de processamento. Uma pergunta pode gerar vários pedidos. As tentativas enviadas ao serviço de IA contam, mesmo que falhem. As bloqueadas antes do envio ficam de fora. Não pagas nada.",
-    "basic": "A pesquisa básica continua disponível. Recuperas capacidade à medida que os pedidos anteriores completam 24 horas."
+    "basic": "A pesquisa básica continua disponível. Os pedidos de IA exigem saldo nos dois limites."
   },
   "watch": {
     "cta": "Receber um alerta privado para esta pesquisa",

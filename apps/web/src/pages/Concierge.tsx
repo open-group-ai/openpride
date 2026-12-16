@@ -238,12 +238,13 @@ function HistoryDialog({ open, onClose, onLoad }: { open: boolean; onClose: () =
 
 function AiAllowance() {
   const { t, errorText } = useApp();
-  const { data, error, reload } = useQuery<{ used: number; limit: number; remaining: number }>('/me/ai-usage');
+  const { data, error, reload } = useQuery<{ used: number; limit: number; monthUsed?: number; monthLimit?: number; remaining: number }>('/me/ai-usage');
   if (error) return <p className="hint mt-2">{errorText(error)} <button className="link" onClick={reload}>{t('common.retry')}</button></p>;
   if (!data) return null;
   return (
     <details className="mt-2 text-[14px] text-sub">
       <summary className="cursor-pointer py-2">{t('allowance.count', { used: data.used, limit: data.limit })}</summary>
+      {data.monthLimit != null && <p>{t('allowance.month', { used: data.monthUsed ?? 0, limit: data.monthLimit })}</p>}
       <p>{t('allowance.detail')}</p>
       {data.remaining === 0 && <p className="mt-1">{t('allowance.basic')}</p>}
     </details>

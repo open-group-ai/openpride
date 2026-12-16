@@ -835,9 +835,10 @@ export const es: Messages = {
     "recoveryUndo": "Deshacer"
   },
   "allowance": {
+    "month": "Solicitudes de IA en los últimos 30 días · {used} de {limit}",
     "count": "Solicitudes de IA en las últimas 24 horas · {used} de {limit}",
     "detail": "OpenPride cubre el coste de procesamiento. Una pregunta puede generar varias solicitudes. Se cuentan los intentos enviados al servicio de IA, aunque fallen. Se excluyen los bloqueados antes del envío. No se te cobrará nada.",
-    "basic": "La búsqueda básica sigue disponible. Recuperas capacidad cuando las solicitudes anteriores cumplen 24 horas."
+    "basic": "La búsqueda básica sigue disponible. Las solicitudes de IA requieren saldo en ambos límites."
   },
   "watch": {
     "cta": "Recibir una alerta privada para esta búsqueda",
