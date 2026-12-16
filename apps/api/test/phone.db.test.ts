@@ -41,9 +41,9 @@ test('one phone across channels, session binding, single use, delivery failure a
   let code='',fail=false;
   t.mock.method(globalThis,'fetch',async (url:string,opts:RequestInit)=>{
     if (fail) return new Response(null,{status:500});
-    if (url.includes('twilio.com')) code=(opts.body as URLSearchParams).get('Body')!.match(/\d{6}/)![0];
+    if (new URL(url).origin==='https://api.twilio.com') code=(opts.body as URLSearchParams).get('Body')!.match(/\d{6}/)![0];
     else {
-      assert.match(url,/graph.facebook.com/);
+      assert.equal(new URL(url).origin,'https://graph.facebook.com');
       const parts=JSON.parse(String(opts.body)).template.components;
       code=parts[0].parameters[0].text;
       assert.equal(code,parts[1].parameters[0].text);
