@@ -1,3 +1,4 @@
+import { Phone } from './Phone';
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { loginSchema } from '@openpride/shared';
@@ -103,6 +104,7 @@ export default function SignIn() {
           </div>
         )}
       </form>
+      <Phone methods={methods.data} />
     </AuthCard>
   );
 }

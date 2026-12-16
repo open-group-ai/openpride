@@ -34,17 +34,11 @@ check_schema(){ sql 'select name from schema_migrations' | LC_ALL=C sort | diff 
 check_schema "$previous"
 test "$(manifest "$next" | wc -l)" = "$count"
 if [[ $before != "$count" ]]; then
-  test "$before:$count" = 36:43
+  test "$before:$count" = 43:44
   (cd "$next"; sha256sum -c <<'DIGESTS'
-77dc4216182ef1ac0f3d9e750554c0f1d2b12248d470a889de9c429c0910bf50  0037_mcp_oauth.sql
-bfa38bacccfc900f5d12ffdd7943c73f08fe7195d316c710f01a5c9195ed1ea7  0038_website_import.sql
-5d43563b4baed152802b220ac1050a2f04174021e0a9d862528c0efecdc66260  0039_ticketmaster.sql
-06b47f1260e929afb352a80dc86b6342be63e6c317a967326ac71aa2778a672a  0040_plan_hooks.sql
-0aa414afe213b2e1e90cfaf486b3b6f0ca531eec85da438f3d85216380a00e37  0041_passkeys.sql
-41645887dff3da64f7a3b986ee864896dc97d1164841133cc76c57e91653d33c  0042_outdoor.sql
-0295ea9b6c30e6adc2d9aedb713876bc3200092686506f8d96ac523e876c28d3  0043_identities.sql
+bb24814480ebe4acd533a739d69536b5ab837629fd05d6aa8b31b2d59adfb721  0044_phone.sql
 DIGESTS
-  )
+)
 fi
 printf 'REVISION=%s\nBUILT_AT=%s\n' "$sha" "$(date -u +%FT%TZ)" > "$rel/REVISION.env"
 sudo chgrp -R openpride "$rel"
@@ -59,7 +53,7 @@ if [[ $before != "$count" ]]; then
   # All compatible additions and their ledger entries commit together.
   {
     echo "SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='45s'; SELECT pg_advisory_xact_lock(727001);"
-    for f in 0037_mcp_oauth.sql 0038_website_import.sql 0039_ticketmaster.sql 0040_plan_hooks.sql 0041_passkeys.sql 0042_outdoor.sql 0043_identities.sql; do
+    for f in 0044_phone.sql; do
       cat "$next/$f"
       echo
       echo "INSERT INTO schema_migrations(name) VALUES ('$f');"
