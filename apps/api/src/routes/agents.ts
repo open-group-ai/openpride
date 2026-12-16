@@ -160,6 +160,13 @@ function openApi() {
     components: { securitySchemes: { oauth: oauthScheme(), memberToken: { type: 'http', scheme: 'bearer', bearerFormat: 'opat_', description: memberHelp } } },
     servers: [{ url: base() }],
     webhooks: {
+      inboxChanged: { post: {
+        description: 'Opt in with a member session and CSRF via PUT /api/v1/me/agent-tokens/{id}/inbox-hook with consent:true and endpoint matching the operator receiver. Send consent:false to disable. Requires inbox:read and INBOX_HOOK_URL plus INBOX_HOOK_SECRET. Verify hex HMAC-SHA256 over raw bytes, check timestamp (Unix ms) and deduplicate by delivery.',
+        parameters: [{ in:'header', name:'X-OpenPride-Signature', required:true, schema:{ type:'string' } }],
+        requestBody: { required:true, ...json({ type:'object', required:['type','subscription','delivery','timestamp'],
+          properties:{ type:{const:'inbox.changed'}, subscription:{type:'string',format:'uuid'}, delivery:{type:'string',format:'uuid'}, timestamp:{type:'integer'} } }) },
+        responses: { '204':{description:'Accepted'} }
+      } },
       planChanged: { post: {
         description: 'Opt in with a member session and CSRF via PUT /api/v1/me/agent-tokens/{id}/plan-hook with consent:true and endpoint matching the operator receiver. Send consent:false to disable. Requires plan alerts. Verify hex HMAC-SHA256 over raw bytes, check timestamp (Unix ms) and deduplicate by delivery.',
         parameters: [{ in:'header', name:'X-OpenPride-Signature', required:true, schema:{ type:'string' } }],
@@ -369,11 +376,32 @@ export function agentRoutes(app: FastifyInstance) {
   });
 
   /* Member-issued agent tokens. Cookie session + CSRF (enforced globally for /api/ unsafe methods). */
-  const tokenView = (r: any) => ({ id: r.id, label: r.label, prefix: r.prefix, scopes: r.scopes, created_at: r.created_at, expires_at: r.expires_at, last_used_at: r.last_used_at, use_count: r.use_count, planHook: r.hook_target === planReceiver()?.target ? r.plan_hook : null });
+  const tokenView = (r: any) => ({ id: r.id, label: r.label, prefix: r.prefix, scopes: r.scopes, created_at: r.created_at, expires_at: r.expires_at, last_used_at: r.last_used_at, use_count: r.use_count, inboxHook: r.inbox_target === planReceiver('INBOX')?.target ? r.inbox_hook : null, planHook: r.hook_target === planReceiver()?.target ? r.plan_hook : null });
   app.get('/api/v1/me/agent-tokens', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
     const rows = await q(`SELECT * FROM agent_tokens WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now() ORDER BY created_at DESC`, [u.id]);
     return { tokens: rows.map(tokenView), tools: memberMcpTools().filter((t) => t.scope === 'member:read').map((t) => t.name), endpoint: `${base()}/mcp` };
+  });
+  app.put('/api/v1/me/agent-tokens/:id/inbox-hook', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as { id: string };
+    const input = z.object({ consent:z.boolean(), endpoint:z.string().optional() }).strict().safeParse(req.body);
+    if (!isUuid(id) || !input.success) return reply.code(400).send({ error:'invalid' });
+    const receiver = planReceiver('INBOX');
+    if (input.data.consent && (!receiver || input.data.endpoint !== receiver.url.href))
+      return reply.code(400).send({ error:'invalid_receiver' });
+    if (!(await rateLimit(`agent-hook:${u.id}`, 60, 3600))) return reply.code(429).send({ error:'rate_limited' });
+    const target = input.data.consent ? receiver!.target : null;
+    const row = await tx(async c => {
+      const updated = await one(`UPDATE agent_tokens SET inbox_target=$3,
+        inbox_hook=CASE WHEN $3::text IS NULL THEN NULL WHEN inbox_target=$3 THEN inbox_hook ELSE gen_random_uuid() END
+        WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL AND expires_at>now() AND 'inbox:read'=ANY(scopes)
+        RETURNING inbox_hook`, [id,u.id,target], c);
+      if (updated) await audit(u.id, 'agent_token.inbox_hook', {kind:'agent_token',id}, {enabled:!!target}, 'user', c);
+      return updated;
+    });
+    if (!row) return reply.code(404).send({ error:'not_found' });
+    return { subscription:row.inbox_hook };
   });
   app.put('/api/v1/me/agent-tokens/:id/plan-hook', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;

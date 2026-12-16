@@ -4,11 +4,11 @@ import { request } from 'node:https';
 import type { PoolClient } from 'pg';
 import { guardedLookup } from './safeFetch.ts';
 
-export function planReceiver() {
-  const secret = process.env.PLAN_HOOK_SECRET ?? '';
+export function planReceiver(channel: 'PLAN' | 'INBOX' = 'PLAN') {
+  const secret = process.env[`${channel}_HOOK_SECRET`] ?? '';
   if (Buffer.byteLength(secret) < 32) return;
   try {
-    const url = new URL(process.env.PLAN_HOOK_URL ?? '');
+    const url = new URL(process.env[`${channel}_HOOK_URL`] ?? '');
     if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash || url.port ||
         !url.hostname.includes('.') || isIP(url.hostname) || url.hostname.includes(':')) return;
     return { url, secret, target: createHash('sha256').update(url.href).digest('hex') };
@@ -51,4 +51,28 @@ export async function deliverPlanHook(c: PoolClient, payload: {subscription:stri
   const signature = createHmac('sha256', receiver.secret).update(body).digest('hex');
   try { await send(receiver.url, body, signature); }
   catch { throw new Error('plan_webhook_failed'); }
+}
+
+export async function queueInboxHooks(c: PoolClient, user: string, item: string) {
+  const receiver = planReceiver('INBOX');
+  if (!receiver) return;
+  await c.query(`INSERT INTO outbox(topic,payload)
+    SELECT 'inbox.changed',jsonb_build_object('subscription',inbox_hook,'delivery',gen_random_uuid(),'item',$2::uuid)
+    FROM agent_tokens WHERE user_id=$1 AND inbox_hook IS NOT NULL AND inbox_target=$3
+    AND revoked_at IS NULL AND expires_at>now() AND 'inbox:read'=ANY(scopes)`, [user,item,receiver.target]);
+}
+
+export async function deliverInboxHook(c: PoolClient, payload: {subscription:string; delivery:string; item:string}, send = post) {
+  const receiver = planReceiver('INBOX');
+  if (!receiver) return;
+  const active = await c.query(`SELECT 1 FROM agent_tokens t JOIN users u ON u.id=t.user_id
+    JOIN private_inbox i ON i.user_id=u.id
+    WHERE t.inbox_hook=$1 AND t.inbox_target=$2 AND t.revoked_at IS NULL AND t.expires_at>clock_timestamp()
+    AND 'inbox:read'=ANY(t.scopes) AND u.suspended_at IS NULL AND i.id=$3`,
+    [payload.subscription,receiver.target,payload.item]);
+  if (!active.rowCount) return;
+  const body = JSON.stringify({ type:'inbox.changed', subscription:payload.subscription, delivery:payload.delivery, timestamp:Date.now() });
+  const signature = createHmac('sha256', receiver.secret).update(body).digest('hex');
+  try { await send(receiver.url, body, signature); }
+  catch { throw new Error('inbox_webhook_failed'); }
 }

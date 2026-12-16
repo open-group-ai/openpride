@@ -1,3 +1,4 @@
+import { queueInboxHooks } from './planHooks.ts';
 import { turin } from './season.ts';
 import { findPrivateAccess } from '@openpride/shared';
 import { addPlanItem } from '../routes/plans.ts';
@@ -89,6 +90,7 @@ export async function refreshPrivate() {
     await tx(async c => {
       const changed = await one<{revision:number}>(`UPDATE private_inbox SET facts=$1, revision=revision+1
         WHERE id=$2 AND user_id=$3 AND revision=$4 RETURNING revision`, [source.draft,item.id,item.user_id,item.revision],c);
+      if (changed) await queueInboxHooks(c,item.user_id,item.id);
       if (changed) await c.query(`INSERT INTO notifications(user_id,kind,payload) VALUES($1,'inbox.changed',$2)`,
         [item.user_id,{ itemId:item.id, revision:changed.revision, fields }]);
     });
