@@ -163,7 +163,7 @@ test('route: not configured → 422; auth → 409 + paused; 429 → Retry-After;
     assert.ok(!JSON.stringify(batch).includes('7003'));
 
     await call('POST', `/api/v1/admin/sources/${sourceId}/terms-review`, admin, { evidence: 'Organization authorization (test)' });
-    r = await call('POST', `/api/v1/admin/imports/${batch.id}/commit`, admin);
+    r = await call('POST', `/api/v1/admin/imports/${batch.id}/commit`, admin, { reason: 'Reviewed source and dates' });
     assert.equal(r.statusCode, 200, r.body);
     const evs = (await pool.query(`SELECT e.source_id, e.city, e.country, e.city_id, e.venue_name, o.mode, o.registration, o.action_url, o.source
         FROM events e LEFT JOIN event_attendance_options o ON o.event_id = e.id WHERE e.graph_source_id = $1 ORDER BY e.source_id`, [sourceId])).rows;
@@ -185,7 +185,7 @@ test('route: not configured → 422; auth → 409 + paused; 429 → Retry-After;
     const b2 = r.json().batch;
     const row7002 = b2.rows.find((x: any) => x.sourceRecordId === 'eventbrite:7002');
     assert.equal(row7002.action, 'update'); assert.ok(row7002.reasons.includes('attendance_withdrawn'), JSON.stringify(row7002.reasons));
-    r = await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin);
+    r = await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin, { reason: 'Reviewed source and dates' });
     assert.equal(r.statusCode, 200, r.body);
     const modes = async (id: string) => (await pool.query('SELECT mode, source FROM event_attendance_options WHERE event_id = $1 ORDER BY mode', [id])).rows;
     assert.deepEqual(await modes(id7002), [{ mode: 'in_person', source: 'import' }]);

@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 // OP-EVO-2026-12-07-01 §2: capture and continuation contract v1.
 const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
 process.env.OPENPRIDE_ENV ??= 'test';
@@ -491,11 +491,42 @@ test('private inbox checks source changes once per revision and never shares acr
   await call('DELETE',path+'/'+saved.id,b);
   assert.equal((await call('POST',path,a,{...request,value:'https://example.org/other'})).statusCode,409);
   assert.equal((await call('POST',path,a,{...request,idempotencyKey:crypto.randomUUID(),value:'https://127.0.0.1/'})).statusCode,400);
+  const { deliverInboxHook } = await import('../src/lib/planHooks.ts');
+  const endpoint = 'https://receiver.example.org/inbox';
+  const secret = randomBytes(32).toString('hex');
+  process.env.INBOX_HOOK_SECRET = secret;
+  process.env.INBOX_HOOK_URL = endpoint;
+  const token = (await pool.query(`INSERT INTO agent_tokens(user_id,label,token_hash,prefix,scopes,expires_at)
+    VALUES ($1,'Inbox test',$2,'opat_test1','{inbox:read}', now()+interval '1 hour') RETURNING id`,[a.id,sha(secret)])).rows[0];
+  const hook = '/api/v1/me/agent-tokens/'+token.id+'/inbox-hook';
+  const enable = {consent:true,endpoint};
+  assert.equal((await call('PUT',hook,b,enable)).statusCode,404);
+  const sub = (await call('PUT',hook,a,enable)).json().subscription;
+  assert.ok(sub);
+  assert.equal((await call('PUT',hook,a,enable)).json().subscription,sub);
   pages[url] = { status:200, body:PAGE.replace('Lux Frágil','Changed venue').replace('"12"','"19"') };
   for (let i=0;i<2;i++) {
     await pool.query('UPDATE private_inbox SET check_after=now() WHERE id=$1',[saved.id]);
     await refreshPrivate();
   }
+  const queued = await pool.query("DELETE FROM outbox WHERE topic='inbox.changed' AND payload->>'subscription'=$1 RETURNING payload",[sub]);
+  assert.equal(queued.rowCount,1);
+  const delivery = queued.rows[0].payload;
+  const received: string[] = [];
+  const send = async (url: URL, raw:string, sig:string) => {
+    assert.equal(url.href,endpoint);
+    assert.equal(sig,createHmac('sha256',secret).update(raw).digest('hex'));
+    const data=JSON.parse(raw);
+    assert.deepEqual(data,{type:'inbox.changed',subscription:sub,delivery:delivery.delivery,timestamp:data.timestamp});
+    received.push(data.delivery);
+  };
+  await deliverInboxHook(pool,delivery,send);
+  await deliverInboxHook(pool,delivery,send);
+  assert.equal((await call('PUT',hook,a,{consent:false})).statusCode,200);
+  await deliverInboxHook(pool,delivery,send);
+  assert.deepEqual(received,[delivery.delivery,delivery.delivery]);
+  delete process.env.INBOX_HOOK_SECRET;
+  delete process.env.INBOX_HOOK_URL;
   const [card] = (await call('GET',path,a)).json().items;
   const actions = path+'/'+saved.id;
   assert.equal((await call('POST',actions+'/suggest',a,{})).statusCode,400);
@@ -521,4 +552,31 @@ test('untrusted source times cannot crash a private plan',async()=>{
   assert.equal(toInstant('invalidZ',null),null);
   assert.equal(toInstant('2027-07-01T20:00','Bad/Zone'),null);
   assert.equal(toInstant('2027-07-01T20:00:30','Europe/Lisbon'),'2027-07-01T19:00:30.000Z');
+});
+
+test('EuroPride follows deduplicate across clients, isolate members and alert once per date change', {skip}, async()=>{
+  const {refreshPrivate} = await import('../src/lib/privateInbox.ts');
+  const {turin,seasonRange} = await import('../src/lib/season.ts');
+  routes.setCaptureFetcher(fakeFetch);
+  const a = await mkUser(), b = await mkUser();
+  const heading = (day:number) => '<span class="elementor-heading-title elementor-size-default">June 18 - '+day+', 2027</span>';
+  assert.equal(seasonRange(turin,heading(31)),null);
+  assert.equal(seasonRange('https://example.org/',heading(26)),null);
+  pages[turin] = {status:200,body:heading(26)};
+  const path = '/api/v1/me/inbox';
+  const follow = async () => (await call('POST',path,a,{kind:'link',value:turin,idempotencyKey:crypto.randomUUID()})).json().id;
+  const id = await follow();
+  assert.ok(id);
+  assert.equal(await follow(),id);
+  assert.deepEqual((await call('GET',path,b)).json().items,[]);
+  const card = (await call('GET',path,a)).json().items[0];
+  assert.equal(card.facts.ends_at,'2027-06-26');
+  pages[turin].body=heading(27);
+  for(let i=0;i<2;i++) {
+    await pool.query('UPDATE private_inbox SET check_after=now() WHERE id=$1',[id]);
+    await refreshPrivate();
+  }
+  const alerts=await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='inbox.changed'",[a.id]);
+  assert.equal(alerts.rowCount,1);
+  assert.deepEqual(alerts.rows[0].payload.fields,['ends_at']);
 });

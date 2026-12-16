@@ -113,6 +113,11 @@ export const pt = {
     "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "inbox": {
+    "onlineWeek": "Online esta semana",
+    "draft": "Rascunho",
+    "checked": "Verificado em",
+    "follow": "Seguir em privado",
+    "drop": "Adiciona um evento que recebeste",
     "title": "Adiciona um evento e cria um plano",
     "hint": "Cola uma ligação pública ou um convite",
     "file": "Cartaz ou calendário (.ics)",
@@ -732,8 +737,8 @@ export const pt = {
   "home": {
     "landingTitle": "Comunidade, eventos e Pride Concierge",
     "eyebrow": "Plataforma LGBTQ+ pública, segura e sem conteúdo adulto",
-    "heroTitle": "Encontra a tua comunidade — e o que fazer esta semana.",
-    "heroBody": "Eventos LGBTQ+ verificados, grupos locais, notícias com fonte e recursos de apoio. Com o Pride Concierge, que só sugere o que existe mesmo e pede sempre confirmação antes de agir.",
+    "heroTitle": "Adiciona um evento e cria um plano",
+    "heroBody": "Guarda uma ligação, um convite ou um cartaz em privado. Confirma os detalhes e faz o teu plano, onde estiveres.",
     "planWeekend": "Planear o fim de semana",
     "weekendPrompt": "Planeia o meu fim de semana em {city}",
     "ctaDiscover": "Descobrir eventos",
@@ -2509,6 +2514,7 @@ export const pt = {
         "category": "Categoria por omissão",
         "preview": "Pré-visualizar",
         "commit": "Publicar {n} {n|evento|eventos}",
+        "approveReason": "Porquê aprovar este lote? (8–500 caracteres)",
         "rejectReason": "Motivo da rejeição",
         "rejectBatch": "Rejeitar lote",
         "rejected": "Rejeitado",

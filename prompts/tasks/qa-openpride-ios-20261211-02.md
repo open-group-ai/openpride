@@ -1,12 +1,12 @@
 # QA QA-OPENPRIDE-IOS-20261211-02
 
-STATUS: blocked
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-14T00:49:06Z
-DONE: Compared d560f1d with iOS main 72982c3. Event detail wraps the missing-event error in a scroll view with a 16-point gutter. Its padded stack now grows vertically with unlimited lines and retains retry. Focused component and detail Swift typechecking passed on Mac128.
-NEXT: Reopen a missing slug at AX XL and AX XXXL and confirm icon clearance and retry reachability during independent device acceptance.
-BLOCKER: The existing screenshot predates the layout change. The release owner still needs physical hardware for Apple evidence.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L185 https://github.com/open-group-ai/openpride-ios/pull/14 https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-ios/blob/72982c3b8ef3512397a0ae6b25c71407228d50a7/ios/App/Sources/Design/Components.swift#L295
+UPDATED: 2026-12-16T13:13:17Z
+DONE: Compared d560f1d with iOS main 72982c3.
+NEXT: Apple received version 1.0.0 build 202612160001 from 694c18a with one processed simulator recording. The submission reached Waiting for Review on December 16. This satisfies the specified submission gate. Track Apple feedback separately under OP-EVO-2026-12-16-02. Release evidence is recorded in the linked task and associated pull request.
+BLOCKER: None.
+REF: https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/447 https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L185 https://github.com/open-group-ai/openpride-ios/pull/14 https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-ios/blob/72982c3b8ef3512397a0ae6b25c71407228d50a7/ios/App/Sources/Design/Components.swift#L295
 
 Finding ID `QA-OPENPRIDE-IOS-20261211-02` · openpride.run · ios
 

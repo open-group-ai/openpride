@@ -136,7 +136,7 @@ test('AgendaLX import: preview, merge into an organizer event with mismatches, o
 
   // Terms review stays a human admin step; this test records it as the test admin.
   await call('POST', `/api/v1/admin/sources/${id}/terms-review`, admin, { evidence: 'dados.gov.pt lists CC BY 4.0 (test)' });
-  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin);
+  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: 'Reviewed source and dates' });
   assert.equal(r.statusCode, 200);
   const created = (await pool.query(`SELECT source_id, data_license, source_attribution, description, is_free FROM events WHERE graph_source_id = $1 ORDER BY source_id`, [id])).rows;
   assert.deepEqual(created.map((x: any) => x.source_id), [`agendalx:900001:${D6}`, `agendalx:900004:${D9}`]);

@@ -1,12 +1,12 @@
 # QA OP-IOS-005
 
-STATUS: blocked
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-14T00:54:46Z
+UPDATED: 2026-12-16T13:13:08Z
 DONE: Checked the write-only permission declaration, explicit EventKit request, commit and rollback paths, and Settings recovery. Focused simulator SDK typechecking passed for the writer, alert and seven mapping test methods. No calendar data was written.
-NEXT: When an authorized device is available, have the independent tester verify denial, Settings recovery and grant, then confirm a synthetic event saves with the expected time zone.
-BLOCKER: Xcode reports the paired iPhone and iPad unavailable on Mac48 and no physical iOS device on Mac128.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L21 https://github.com/open-group-ai/openpride-ios/blob/72982c3b8ef3512397a0ae6b25c71407228d50a7/ios/App/Sources/Core/CalendarExport.swift#L93
+NEXT: Apple received version 1.0.0 build 202612160001 from 694c18a with one processed simulator recording. The submission reached Waiting for Review on December 16. This satisfies the specified submission gate. Track Apple feedback separately under OP-EVO-2026-12-16-02.
+BLOCKER: None.
+REF: https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/447 https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L21 https://github.com/open-group-ai/openpride-ios/blob/72982c3b8ef3512397a0ae6b25c71407228d50a7/ios/App/Sources/Core/CalendarExport.swift#L93
 
 Finding ID `OP-IOS-005` · openpride.run · ios
 

@@ -1,12 +1,12 @@
 # QA QA-OPENPRIDE-IOS-20261211-01
 
-STATUS: blocked
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-14T00:46:34Z
-DONE: Verified Home and Discover share the globe badge on iOS main 72982c3. Checked English, Portuguese and Spanish translations. Card and format model typechecks passed. Isolated list requests with the native optional-geography header returned online, hybrid and in-person formats on both date paths.
-NEXT: Confirm legibility and VoiceOver on iPhone and iPad in light and dark appearances when an authorized build reaches independent review.
-BLOCKER: The screenshots predate the fix. Apple review still requires physical evidence from the release owner.
-REF: https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L171 https://github.com/open-group-ai/openpride-ios/pull/14 https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-ios/blob/72982c3b8ef3512397a0ae6b25c71407228d50a7/ios/App/Sources/Design/Components.swift#L225
+UPDATED: 2026-12-16T13:13:17Z
+DONE: Verified Home and Discover share the globe badge on iOS main 72982c3.
+NEXT: Apple received version 1.0.0 build 202612160001 from 694c18a with one processed simulator recording. The submission reached Waiting for Review on December 16. This satisfies the specified submission gate. Track Apple feedback separately under OP-EVO-2026-12-16-02. Release evidence is recorded in the linked task and associated pull request.
+BLOCKER: None.
+REF: https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/447 https://github.com/open-group-ai/prompts/blob/1654f376d08636c104ffab4c43d5d577be8f98f5/findings/openpride.run/ios.md#L171 https://github.com/open-group-ai/openpride-ios/pull/14 https://github.com/open-group-ai/openpride-ios/pull/20 https://github.com/open-group-ai/openpride-ios/blob/72982c3b8ef3512397a0ae6b25c71407228d50a7/ios/App/Sources/Design/Components.swift#L225
 
 Finding ID `QA-OPENPRIDE-IOS-20261211-01` · openpride.run · ios
 

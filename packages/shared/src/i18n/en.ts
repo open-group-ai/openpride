@@ -115,6 +115,11 @@ export const en: Messages = {
     "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "inbox": {
+    "onlineWeek": "Online this week",
+    "draft": "Draft",
+    "checked": "Checked on",
+    "follow": "Follow privately",
+    "drop": "Drop an event you got",
     "title": "Drop an event, get a plan",
     "hint": "Paste a public link or invitation",
     "file": "Poster or calendar (.ics)",
@@ -734,8 +739,8 @@ export const en: Messages = {
   "home": {
     "landingTitle": "Community, events and Pride Concierge",
     "eyebrow": "A public, safe LGBTQ+ platform with no adult content",
-    "heroTitle": "Find your community — and what to do this week.",
-    "heroBody": "Verified LGBTQ+ events, local groups, news with sources and support resources. With Pride Concierge, which only suggests what really exists and always asks for confirmation before acting.",
+    "heroTitle": "Drop an event, get a plan",
+    "heroBody": "Save a link, invitation or poster privately. Check the details and make your plan, wherever you are.",
     "planWeekend": "Plan my weekend",
     "weekendPrompt": "Plan my weekend in {city}",
     "ctaDiscover": "Discover events",
@@ -2511,6 +2516,7 @@ export const en: Messages = {
         "category": "Default category",
         "preview": "Preview",
         "commit": "Publish {n} {n|event|events}",
+        "approveReason": "Why approve this batch? (8–500 characters)",
         "rejectReason": "Rejection reason",
         "rejectBatch": "Reject batch",
         "rejected": "Rejected",

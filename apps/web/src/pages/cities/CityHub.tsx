@@ -1,3 +1,4 @@
+import { Anywhere } from '../../components/Anywhere';
 import { PortugalContext } from '../../components/PortugalContext';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
@@ -121,6 +122,7 @@ export default function CityHub() {
                 <Section id="week" title={t('cities.sec.week')} className="!mt-6" action={<Link to={`/discover?city=${encodeURIComponent(d.city.name)}`} className="link text-[15px]">{t('common.seeAll')}</Link>}>
                   {d.thisWeek.length ? <EventGrid events={d.thisWeek} compact /> : <Empty title={t('cities.noWeek')} body={t('cities.noInvent')} />}
                 </Section>
+                <Anywhere />
                 <Section id="free" title={t('cities.sec.free')}>
                   {d.free.length ? <EventGrid events={d.free} compact /> : <Empty title={t('cities.noFree')} />}
                 </Section>

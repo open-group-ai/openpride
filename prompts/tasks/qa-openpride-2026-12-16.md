@@ -2,11 +2,11 @@
 
 STATUS: blocked
 OWNER: none
-UPDATED: 2026-12-16T12:08:44Z
-DONE: All six fixes merged. Web #416 is in ready revisions 7d5a0aef and 5b33ea8d. iOS #37 corrected public-link fixtures and badge wrapping with two passing checks. Chrome #115 corrected subtypes and punctuation with twelve passing tests and reached shared main d072952.
-NEXT: Record Apple and shared Chrome delivery under B3 and B5 when store status changes.
-BLOCKER: The corrected native build and extension have no replacement store releases yet. No independent QA gate remains.
-REF: https://github.com/open-group-ai/openpride/pull/416 https://github.com/open-group-ai/openpride-ios/pull/37 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/115 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/120 https://openpride.run/readyz https://dev.openpride.run/readyz https://dev.openpride.run https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-15.md https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/pull/27 https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android https://github.com/open-group-ai/open-group-ai-chrome-extension
+UPDATED: 2026-12-16T13:13:18Z
+DONE: All six fixes merged.
+NEXT: Track store delivery under OP-EVO-2026-12-16-02. Fortune Comet created the OpenPride record and Publisher accepted bundle 5 into an edit. Verify distribution before closing this report. Release evidence is recorded in the linked task and associated pull request.
+BLOCKER: Apple reached Waiting for Review with build 202612160001. Chrome submission remains outstanding.
+REF: https://github.com/open-group-ai/openpride-ios/pull/38 https://github.com/open-group-ai/openpride/pull/447 https://github.com/open-group-ai/openpride/pull/416 https://github.com/open-group-ai/openpride-ios/pull/37 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/115 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/120 https://openpride.run/readyz https://dev.openpride.run/readyz https://dev.openpride.run https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-15.md https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/pull/27 https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android https://github.com/open-group-ai/open-group-ai-chrome-extension
 
 ---
 

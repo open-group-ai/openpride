@@ -1,3 +1,4 @@
+import { Anywhere } from '../components/Anywhere';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CalendarSearch, Globe2, Link2, MapPin, SlidersHorizontal, X } from 'lucide-react';
@@ -307,7 +308,7 @@ export default function Discover() {
             </>
           ) : more ? <p role="status">{t('discover.morePages')}</p> : (
             <Empty icon={<CalendarSearch size={28} />} title={activeCount || qText ? t('discover.noMatch') : t('home.noEventsTitle')}
-              body={t('discover.noMatchBody')} />
+              body={t('discover.noMatchBody')} action={<Anywhere preview={false} />} />
           )}
           {error && events ? <ErrorState error={error} onRetry={loadMore} /> : more && <div className="mt-5 text-center">
             <button type="button" className="btn btn-outline" disabled={paging} onClick={loadMore}>{t('common.showMore')}</button>

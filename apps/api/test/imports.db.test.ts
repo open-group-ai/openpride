@@ -104,16 +104,18 @@ test('import: preview → commit needs reviewed terms → update/reschedule/canc
   const { config: switches } = await import('../src/config.ts');
   switches.pauseExpansion = true;
   try {
-    assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin)).statusCode, 503);
+    assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: 'Reviewed source and dates' })).statusCode, 503);
     assert.equal((await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics2 })).statusCode, 503);
   } finally { switches.pauseExpansion = false; }
-  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin);
+  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: 'Reviewed source and dates' });
   assert.equal(r.statusCode, 409); assert.equal(r.json().error, 'terms_not_reviewed');
   await call('PATCH', `/api/v1/admin/sources/${srcId}`, admin, { license: 'Partner data agreement' });
   await call('POST', `/api/v1/admin/sources/${srcId}/terms-review`, admin, { evidence: 'Signed agreement' });
-  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: '    ' })).statusCode, 400);
+  r = await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: 'Reviewed source and dates' });
+  assert.equal((await pool.query('SELECT summary FROM import_batches WHERE id=$1', [b1.id])).rows[0].summary.approvalReason, 'Reviewed source and dates');
   assert.equal(r.statusCode, 200); assert.equal(r.json().batch.status, 'committed'); assert.equal(r.json().batch.events, 1);
-  assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin)).statusCode, 409); // idempotent: no double commit
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b1.id}/commit`, admin, { reason: 'Reviewed source and dates' })).statusCode, 409); // idempotent: no double commit
   const ev = (await pool.query(`SELECT id, status, trust_status, source_kind, source_id, source_attribution, data_license, last_verified_at, first_seen_at FROM events WHERE graph_source_id = $1`, [srcId])).rows;
   assert.equal(ev.length, 1);
   assert.equal(ev[0].source_id, 'a-3@partner'); assert.equal(ev[0].source_kind, 'import'); assert.equal(ev[0].data_license, 'Partner data agreement');
@@ -131,7 +133,7 @@ test('import: preview → commit needs reviewed terms → update/reschedule/canc
   const ics3 = `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a-3@partner\r\nSUMMARY:Trans support circle\r\nDTSTART:${y}0704T170000Z\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR`;
   const b2 = (await call('POST', `/api/v1/admin/sources/${srcId}/imports`, admin, { inputKind: 'ics', text: ics3 })).json().batch;
   assert.equal(b2.summary.update, 1); assert.deepEqual(b2.rows[0].reasons.sort(), ['startsAt', 'status']);
-  assert.equal((await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin)).statusCode, 200);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b2.id}/commit`, admin, { reason: 'Reviewed source and dates' })).statusCode, 200);
   let row = (await pool.query('SELECT status, cancel_reason, starts_at, rescheduled_from FROM events WHERE id = $1', [ev[0].id])).rows[0];
   assert.equal(row.status, 'cancelled'); assert.equal(row.cancel_reason, 'Cancelled by source');
   assert.equal(row.starts_at.toISOString(), `${y}-07-04T17:00:00.000Z`); assert.equal(row.rescheduled_from.toISOString(), `${y}-07-03T17:00:00.000Z`);
@@ -162,12 +164,12 @@ test('import: disabled sources, national sources and allowed fields are enforced
   assert.equal((await call('POST', url + '/reject', admin, { reason: 'free text' })).statusCode, 400);
   assert.equal((await call('POST', url + '/reject', admin, { reason: 'age' })).statusCode, 200);
   assert.equal((await call('POST', url + '/reject', admin, { reason: 'rights' })).statusCode, 409);
-  assert.equal((await call('POST', url + '/commit', admin)).json().error, 'not_preview');
+  assert.equal((await call('POST', url + '/commit', admin, { reason: 'Reviewed source and dates' })).json().error, 'not_preview');
   const history = (await call('GET', `/api/v1/admin/sources/${lim}/imports`, admin)).json().batches;
   assert.equal(history.find((b: any) => b.id === review.id).rejection, 'age');
   await call('PATCH', `/api/v1/admin/sources/${lim}`, admin, { enabled: false, disabledReason: 'Paused' });
   assert.equal((await call('POST', `/api/v1/admin/sources/${lim}/imports`, admin, { inputKind: 'csv', text: 'title,start\nA,2099-01-01' })).json().error, 'source_disabled');
-  assert.equal((await call('POST', `/api/v1/admin/imports/${r.json().batch.id}/commit`, admin)).json().error, 'source_disabled');
+  assert.equal((await call('POST', `/api/v1/admin/imports/${r.json().batch.id}/commit`, admin, { reason: 'Reviewed source and dates' })).json().error, 'source_disabled');
 });
 
 test('scheduled refresh: confirms unchanged records, relists stale ones, queues changes for review, records failures', { skip }, async () => {
@@ -186,7 +188,7 @@ test('scheduled refresh: confirms unchanged records, relists stale ones, queues 
   // Never refreshed before a human-committed import.
   assert.equal(await mine(async () => ({ status: 200, contentType: 'text/calendar', etag: '"v1"', body: feed() })), undefined);
   const b = (await call('POST', `/api/v1/admin/sources/${id}/imports`, admin, { inputKind: 'ics', text: feed() })).json().batch;
-  assert.equal((await call('POST', `/api/v1/admin/imports/${b.id}/commit`, admin)).statusCode, 200);
+  assert.equal((await call('POST', `/api/v1/admin/imports/${b.id}/commit`, admin, { reason: 'Reviewed source and dates' })).statusCode, 200);
   switches.pauseExpansion = true;
   try {
     assert.equal(await mine(async () => ({ status: 200, contentType: 'text/calendar', body: feed() })), undefined);
@@ -325,7 +327,7 @@ test('calendar proposals require verified owners, independent review and continu
     const rows = await planRows(holdRows(parseIcs(body,'Europe/Lisbon','community')).map(r => applyAllowedFields(r,src.allowed_fields)),id,src.city_id);
     const batch = (await pool.query(`INSERT INTO import_batches(source_id,city_id,input_kind,rows,summary,created_by)
       VALUES ($1,$2,'ics',$3,'{}',$4) RETURNING id`,[id,src.city_id,JSON.stringify(rows),staff.id])).rows[0];
-    const commit = () => call('POST','/api/v1/admin/imports/'+batch.id+'/commit',staff);
+    const commit = () => call('POST','/api/v1/admin/imports/'+batch.id+'/commit',staff, { reason: 'Reviewed source and dates' });
     assert.equal((await commit()).json().error,'organizer_review_required');
     assert.equal((await decide(owner,'approved')).statusCode,200);
     assert.equal((await first()).inbox.decision,'approved');
