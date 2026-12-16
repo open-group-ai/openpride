@@ -8,6 +8,10 @@ import { Async, PageHeader } from '../../components/ui';
 type Team = { id: string; name: string; role: string; verification: string };
 type Calendar = {
   format: 'ics' | 'jsonld';
+  inbox: null | { fingerprint: string; decision?: 'approved' | 'held'; drafts: {
+    title: string; startsAt: string; endsAt?: string; venue?: string; cancelled: boolean;
+    timezone: string; url?: string; action: string; allDay?: boolean;
+  }[] };
   pending: { create: number; update: number; duplicate: number } | null;
   id: string; name: string; rights_until: string; enabled: boolean; withdrawn_at: string | null };
 
@@ -48,6 +52,26 @@ function Schedule({ team }: { team: Team }) {
         <span className="break-words">{c.name} · {c.format === 'jsonld' ? t('proposal.website') : 'iCalendar'} · {t('proposal.' + status)} · {new Date(c.rights_until).toLocaleDateString(locale)}
           {status === 'enabled' && c.pending && <span className="block text-sm">{t('proposal.waiting', { n: c.pending.create + c.pending.update + c.pending.duplicate })}</span>}
         </span>
+        {status === 'enabled' && c.inbox && <details className="w-full min-w-0 break-words" key={c.inbox.fingerprint}>
+          <summary className="cursor-pointer">{t('proposal.' + (c.inbox.decision || 'review'))}</summary>
+          <ol>{c.inbox.drafts.map((d, index) => {
+            const format = (value: string) => new Date(value).toLocaleString(locale,
+              { timeZone: d.timezone, dateStyle: 'medium', timeStyle: d.allDay ? undefined : 'short' });
+            return <li key={index} className="my-3">
+              <strong>{t('proposal.' + d.action)} · {d.title}</strong>
+              {d.cancelled && <span className="badge badge-danger">{t('proposal.cancelled')}</span>}
+              <p>{format(d.startsAt)}{d.endsAt && ' – ' + format(d.endsAt)} · {d.timezone}</p>
+              {d.venue && <p>{d.venue}</p>}{d.url && <p>{d.url}</p>}
+            </li>;
+          })}</ol>
+          {(['approved','held'] as const).map(decision => <button key={decision} className="btn btn-outline"
+            disabled={!!pending || c.inbox?.decision === decision} onClick={async () => {
+              setReceipt('');
+              if (await run(c.id, () => post(root + '/' + c.id + '/review', { fingerprint: c.inbox?.fingerprint, decision })))
+                setReceipt(t('proposal.' + decision));
+              list.reload();
+            }}>{t(decision === 'approved' ? 'proposal.approve' : 'proposal.hold')}</button>)}
+        </details>}
         {!c.withdrawn_at && <button className="btn btn-outline" disabled={!!pending} onClick={async () => {
           if (window.confirm(t('proposal.confirm')) && await run(c.id, () => post(root + '/' + c.id + '/withdraw', {}))) {
             setReceipt(t('proposal.withdrawn')); list.reload();

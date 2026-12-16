@@ -310,6 +310,32 @@ test('calendar proposals require verified owners, independent review and continu
     assert.equal((await enable()).statusCode,200);
     assert.equal((await call('PATCH',path,staff,{name:'Renamed'})).statusCode,409);
     assert.equal((await call('POST',path+'/imports',staff,{inputKind:'ics',text:ICS})).statusCode,409);
+    const { scheduledRefresh, planRows, holdRows } = await import('../src/lib/sourceImport.ts');
+    const body = ICS.replace('Queer book club', 'Organizer workshop').replaceAll('0701T','0810T');
+    await scheduledRefresh(async url => url === data.feed ? { status: 200, contentType: 'text/calendar', body } : null, 100);
+    const { inbox } = await first();
+    assert.ok(inbox.drafts.some((d: any) => d.title.startsWith('Organizer workshop')));
+    assert.ok(!JSON.stringify(inbox).includes('a-1@partner'));
+    const decide = (user: any, decision: string, fingerprint = inbox.fingerprint) =>
+      call('POST',root+'/'+id+'/review',user,{ decision, fingerprint });
+    assert.equal((await decide(staff,'approved')).statusCode,409);
+    assert.equal((await decide(owner,'approved','f'.repeat(64))).statusCode,409);
+    assert.equal((await decide(owner,'held')).statusCode,200);
+    const src = (await pool.query('SELECT * FROM graph_sources WHERE id=$1',[id])).rows[0];
+    const rows = await planRows(holdRows(parseIcs(body,'Europe/Lisbon','community')).map(r => applyAllowedFields(r,src.allowed_fields)),id,src.city_id);
+    const batch = (await pool.query(`INSERT INTO import_batches(source_id,city_id,input_kind,rows,summary,created_by)
+      VALUES ($1,$2,'ics',$3,'{}',$4) RETURNING id`,[id,src.city_id,JSON.stringify(rows),staff.id])).rows[0];
+    const commit = () => call('POST','/api/v1/admin/imports/'+batch.id+'/commit',staff);
+    assert.equal((await commit()).json().error,'organizer_review_required');
+    assert.equal((await decide(owner,'approved')).statusCode,200);
+    assert.equal((await first()).inbox.decision,'approved');
+    // Changing a title alone preserves the ordinary plan digest, but must invalidate approval.
+    await pool.query("UPDATE import_batches SET rows=jsonb_set(rows,'{0,title}',to_jsonb('Another title'::text)) WHERE id=$1",[batch.id]);
+    assert.equal((await commit()).json().error,'organizer_review_required');
+    await pool.query("UPDATE import_batches SET rows=$2 WHERE id=$1",[batch.id,JSON.stringify(rows)]);
+    const result = await commit();
+    assert.equal(result.statusCode,200,result.body);
+    assert.equal((await first()).inbox,null);
     await pool.query("UPDATE graph_sources SET rights_until=now()-interval '1 day' WHERE id=$1",[id]);
     await (await import('../src/lib/sourceImport.ts')).staleSweep();
     assert.equal((await enable()).statusCode,409);
