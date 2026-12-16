@@ -13,7 +13,7 @@ import { isUuid, uniqueSlug } from '../lib/security.ts';
 import { listCapabilities } from '../lib/integrations.ts';
 import { PLACE_COLS, publicPlace, resolvePublic } from '../lib/cityGraph.ts';
 import { cityReadiness } from '../lib/cityReadiness.ts';
-import { applyAllowedFields, holdRows, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseWebsite, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
+import { applyAllowedFields, holdRows, organizerSnapshot, planDigest, unplan, commitRows, fetchAgendaLx, parseAgendaLx, parseWebsite, parseCsv, parseIcs, planRows, recentBatches, rollbackResults, staleSweep, summarize, type PlannedRow } from '../lib/sourceImport.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
 import { config } from '../config.ts';
 import { EventbriteError, fetchEventbriteOrg, parseEventbrite } from '../lib/eventbrite.ts';
@@ -463,6 +463,12 @@ export function adminGraphRoutes(app: FastifyInstance) {
         const nb = (await cx.query(`INSERT INTO import_batches(source_id, city_id, input_kind, rows, summary, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
           [src.id, b.city_id, b.input_kind, JSON.stringify(fresh), JSON.stringify({ ...summarize(fresh), total: fresh.length, truncated: false, refreshedFrom: id }), a.id])).rows[0];
         return { code: 409, error: 'stale_preview', refreshed: { id: nb.id, summary: summarize(fresh) } };
+      }
+      if (src.rights_until) {
+        const current = organizerSnapshot(fresh);
+        if (current.drafts.length && (!src.last_refresh?.ok || src.last_refresh.decision !== 'approved' ||
+          src.last_refresh.fingerprint !== current.fingerprint || organizerSnapshot(b.rows).fingerprint !== current.fingerprint))
+          return { code: 409, error: 'organizer_review_required' };
       }
       const results = await commitRows(cx, { id, rows: b.rows as PlannedRow[] }, src, city);
       const counts = results.reduce((m: any, r: any) => ({ ...m, [r.action]: (m[r.action] ?? 0) + 1 }), {});
