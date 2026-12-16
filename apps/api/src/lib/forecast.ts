@@ -1,7 +1,7 @@
 // Only fixed city centres go to Open-Meteo. Never forward listing data or request headers.
 const centres = new Map([['lisboa', '38.72,-9.14'], ['lisbon', '38.72,-9.14'], ['porto', '41.15,-8.61']]);
 type Listing = {
-  country: string; city: string | null; status: string; visibility: string; stale_unlisted: boolean;
+  outdoor: boolean; country: string; city: string | null; status: string; visibility: string; stale_unlisted: boolean;
   address_private: string | null; is_demo: boolean; starts_at: Date | string;
 };
 type Forecast = { temperature: number; precipitation: number };
@@ -31,7 +31,7 @@ export function forecastReader(key: string | undefined, request = fetch) {
   return async (e: Listing, physical: boolean, now = Date.now()) => {
     const point = centres.get(e.city?.trim().toLowerCase() ?? '');
     const at = new Date(e.starts_at).getTime();
-    if (!key || !physical || !point || e.country !== 'PT' || e.visibility !== 'public' || e.status !== 'published' ||
+    if (!key || !e.outdoor || !physical || !point || e.country !== 'PT' || e.visibility !== 'public' || e.status !== 'published' ||
         e.stale_unlisted || e.is_demo || e.address_private || !Number.isFinite(at) || at < now || at >= now + 168 * hour) return null;
     let entry = cache.get(point);
     if (!entry || entry.expires <= now) {

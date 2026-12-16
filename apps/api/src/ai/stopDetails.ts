@@ -10,20 +10,20 @@ export async function describeStops(events: any[]) {
   if (!events.length) return [];
   const ids = events.map(e => e.id);
   const [venues, options, practical] = await Promise.all([
-    q<{ id: string }>(`SELECT id FROM events WHERE id = ANY($1::uuid[]) AND status='published'
+    q<{ id: string; outdoor: boolean }>(`SELECT id, outdoor FROM events WHERE id = ANY($1::uuid[]) AND status='published'
       AND visibility='public' AND NOT is_demo AND stale_hidden_at IS NULL AND address_private IS NULL
       AND venue_name IS NOT NULL`, [ids]),
     optionsFor(ids),
     practicalEnabled().then(on => on ? practicalFor(events) : null),
   ]);
-  const publicIds = new Set(venues.map(v => v.id));
+  const publicVenues = new Map(venues.map(v => [v.id, v.outdoor]));
   return Promise.all(events.map(async (event, i) => {
     const modes = options.get(event.id) ?? [];
-    const physical = publicIds.has(event.id) && event.matched_mode !== 'online' &&
+    const physical = publicVenues.has(event.id) && event.matched_mode !== 'online' &&
       (!modes.length || modes.some(o => o.mode === 'in_person' && o.status === 'scheduled'));
     const gapMinutes = i ? Math.floor((Date.parse(event.starts_at) - Date.parse(events[i - 1].ends_at)) / 60000) : null;
     return { ...event, gapMinutes, practical: practical?.get(event.id),
       directionsAvailable: physical && Number.isFinite(event.lat) && Number.isFinite(event.lng),
-      metro: nearbyMetro(event, physical), forecast: await eventForecast(event, physical) };
+      metro: nearbyMetro(event, physical), forecast: await eventForecast({ ...event, outdoor: publicVenues.get(event.id) === true }, physical) };
   }));
 }
