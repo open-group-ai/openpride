@@ -20,7 +20,7 @@ const providers = {
   },
   openidentity: {
     issuer: ['https://openidentity.run'],
-    authorize: 'https://openidentity.run/oauth/authorize',
+    authorize: 'https://openidentity.run/oauth/consent',
     exchange: 'https://openidentity.run/oauth/token',
     algorithms: ['EdDSA','ES256'],
     keys: createRemoteJWKSet(new URL('https://openidentity.run/jwks.json')),
@@ -182,6 +182,7 @@ export function identityRoutes(app:FastifyInstance, meFor:(id:string)=>Promise<u
     }
     if (verifier) {
       params.set('scope','openid');
+      if (provider === 'openidentity') params.set('app_name','OpenPride');
       if (provider === 'google') params.set('prompt','select_account');
       params.set('code_challenge_method','S256');
       params.set('code_challenge',Buffer.from(sha256(verifier),'hex').toString('base64url'));
