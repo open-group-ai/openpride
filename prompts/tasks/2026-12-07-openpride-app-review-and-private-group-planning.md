@@ -1,12 +1,12 @@
 # OpenPride App Review recovery and private group planning
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-16T00:13:52Z
-DONE: Prior work and original requirements retained below; execution state preserved during migration.
-NEXT: Resume under 2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md (B8 handoff following GitHub and session inactivity checks). the device owner installs build `202612060001` through TestFlight and records the plan in the draft. The owner then sends the reply through the App Store Connect Resolution Center, which is not available through the API. The runner's browser route was denied on 2026-12-06.
-BLOCKER: Legacy dependencies not reassessed; read the latest retained handoff before execution.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md
+STATUS: active
+OWNER: codex-01a27c2e-35e3-73c1-a012-1d4fcc4d3d85
+UPDATED: 2026-12-16T00:20:58Z
+DONE: Reclaimed the released handoff under OP-EVO-2026-12-16-01 B8. Existing implementation history and outstanding acceptance criteria remain below.
+NEXT: Check the last handoff against current code and focused tests, then reconcile remaining partner, inventory and distribution dependencies with the December 16 release work.
+BLOCKER: No blocker to source review. Store and deployment gates require current evidence.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/active/2026-12-07-openpride-app-review-and-private-group-planning.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/2026-12-16-openpride-pride-agent-supply-engine-and-cross-platform-modernization.md
 
 ## Requirements and retained context
 
