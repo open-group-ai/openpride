@@ -1,3 +1,4 @@
+import { reviewedMarket, ticketmaster } from '../lib/ticketmaster.ts';
 import { attribution, overpass } from "../lib/overpass.ts";
 import { rateLimit, sha256 } from "../lib/security.ts";
 import { liveRights, publicFeedUrl, fetchPublicCalendar } from '../lib/publicCalendar.ts';
@@ -303,7 +304,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   /* Source imports: preview → human commit → rollback */
   const importSchema = z.object({
-    inputKind: z.enum(['jsonld', 'ics', 'csv', 'agendalx', 'eventbrite', 'google_calendar']),
+    inputKind: z.enum(['ticketmaster', 'jsonld', 'ics', 'csv', 'agendalx', 'eventbrite', 'google_calendar']),
     /** google_calendar: ignore the stored cursor and read the whole window again. */
     fullResync: z.boolean().optional(),
     text: z.string().max(900_000).optional(),
@@ -315,7 +316,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
     const a = requireHumanAdmin(req, reply); if (!a) return;
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = importSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const src = await one<any>(`SELECT s.*, ${liveRights} AS live_rights, c.name AS city_name, c.timezone AS city_tz FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id WHERE s.id = $1`, [id]);
+    const src = await one<any>(`SELECT s.*, ${liveRights} AS live_rights, c.country AS city_country, c.name AS city_name, c.timezone AS city_tz FROM graph_sources s LEFT JOIN cities c ON c.id = s.city_id WHERE s.id = $1`, [id]);
     if (!src) return reply.code(404).send({ error: 'not_found' });
     if (!src.city_id) return reply.code(422).send({ error: 'city_required' });
     if (p.data.inputKind === 'jsonld' && (!src.terms_reviewed_at || !p.data.fetch || p.data.text))
@@ -329,7 +330,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
       return reply.code(503).send({ error: 'expansion_paused' });
     let text = p.data.text ?? '';
     let agxItems: unknown = null;
-    let ebRows: ReturnType<typeof parseEventbrite> | null = null;
+    let providerRows: Pick<ReturnType<typeof parseEventbrite>, 'rows'> | null = null;
     let syncCursor: string | null = null; let gcalInfo: Record<string, unknown> | null = null;
     if (p.data.inputKind === 'google_calendar') {
       // Read-only feed of a calendar a steward explicitly selected (the source's canonical URL / calendar ID).
@@ -351,7 +352,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
         syncCursor = r.complete ? r.nextSyncToken : null;
         gcalInfo = { mode: r.mode, resynced: r.resynced, pages: r.pages, complete: r.complete, excluded: g.excluded };
         if (!g.rows.length) return reply.code(200).send({ batch: null, noChanges: true, sync: gcalInfo });
-        ebRows = { rows: g.rows, excluded: {} as any };
+        providerRows = { rows: g.rows };
       } catch (err) {
         const e = err instanceof GoogleCalendarError ? err : new GoogleCalendarError('unavailable');
         await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, e.kind === 'auth' ? 'google_calendar_auth_paused' : `google_calendar_${e.kind}`]);
@@ -359,6 +360,19 @@ export function adminGraphRoutes(app: FastifyInstance) {
         if (e.kind === 'rate_limited') return reply.code(429).header('retry-after', String(e.retryAfterSec ?? 60)).send({ error: 'provider_rate_limited' });
         return reply.code(e.kind === 'auth' ? 409 : e.kind === 'not_found' ? 422 : 502).send({ error: e.kind === 'auth' ? 'provider_auth' : e.kind === 'not_found' ? 'calendar_unknown' : 'fetch_failed' });
       }
+    } else if (p.data.inputKind === 'ticketmaster') {
+      if (!src.terms_reviewed_at || !reviewedMarket(src) || !p.data.fetch || p.data.text)
+        return reply.code(409).send({ error: 'reviewed_feed_required' });
+      if (!config.ticketmasterKey) return reply.code(422).send({ error: 'provider_not_configured' });
+      try {
+        providerRows = { rows: await ticketmaster(src, p.data.defaultCategory, config.ticketmasterKey) };
+      } catch (err) {
+        if (err instanceof Error && err.message === 'rate')
+          return reply.code(429).header('retry-after', '60').send({ error: 'provider_rate_limited' });
+        await pool.query("UPDATE graph_sources SET health='failing',last_error='ticketmaster_unavailable',updated_at=now() WHERE id=$1", [id]);
+        return reply.code(502).send({ error: 'fetch_failed' });
+      }
+      await pool.query("UPDATE graph_sources SET health='ok',last_error=NULL,updated_at=now() WHERE id=$1", [id]);
     } else if (p.data.inputKind === 'eventbrite') {
       // Read-only organization listing; never pasted (provider data comes only from the authorized API).
       if (!config.eventbrite.token) return reply.code(422).send({ error: 'provider_not_configured' });
@@ -366,8 +380,8 @@ export function adminGraphRoutes(app: FastifyInstance) {
       if (!orgId) return reply.code(422).send({ error: 'organization_unknown' });
       try {
         const r = await fetchEventbriteOrg(orgId, config.eventbrite.token);
-        ebRows = parseEventbrite(r.items, p.data.defaultCategory);
-        if (!r.complete) ebRows.rows.forEach((x) => x.warnings = [...(x.warnings ?? []), 'listing_incomplete_no_withdrawal']);
+        providerRows = parseEventbrite(r.items, p.data.defaultCategory);
+        if (!r.complete) providerRows.rows.forEach((x) => x.warnings = [...(x.warnings ?? []), 'listing_incomplete_no_withdrawal']);
       } catch (err) {
         const e = err instanceof EventbriteError ? err : new EventbriteError('unavailable');
         await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, e.kind === 'auth' ? 'eventbrite_auth_paused' : `eventbrite_${e.kind}`]);
@@ -393,10 +407,10 @@ export function adminGraphRoutes(app: FastifyInstance) {
       }
       text = res.body;
     }
-    if (agxItems == null && !ebRows && !text.trim()) return reply.code(400).send({ error: 'empty_input' });
+    if (agxItems == null && !providerRows && !text.trim()) return reply.code(400).send({ error: 'empty_input' });
     const parsed0 = p.data.inputKind === 'jsonld'
       ? { rows: parseWebsite(text, src.canonical_url, src.city_name, src.city_tz, p.data.defaultCategory), mapping: {} }
-      : ebRows ? { rows: ebRows.rows, mapping: {} } : agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
+      : providerRows ? { rows: providerRows.rows, mapping: {} } : agxItems != null ? { rows: parseAgendaLx(agxItems, src.city_tz, p.data.defaultCategory), mapping: {} } : p.data.inputKind === 'ics' ? { rows: parseIcs(text, src.city_tz, p.data.defaultCategory), mapping: {} } : parseCsv(text, src.city_tz, p.data.defaultCategory, p.data.mapping);
     const parsed = { ...parsed0, rows: holdRows(parsed0.rows) };
     if (!parsed.rows.length) return reply.code(422).send({ error: 'no_records', mapping: parsed.mapping });
     const planned = await planRows(parsed.rows.map((r) => applyAllowedFields(r, src.allowed_fields)), id, src.city_id);
