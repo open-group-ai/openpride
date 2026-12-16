@@ -2,11 +2,11 @@
 
 STATUS: blocked
 OWNER: none
-UPDATED: 2026-12-13T19:42:14Z
-DONE: Production 8e330ab72c8b verified OpenParty canonical detail after both typechecks and eleven tests. Six role tests and isolated sandbox reset passed. Scanned 38 master-execute project transcripts programmatically. Retired agent cadence stays off.
-NEXT: Recheck launch readiness after stewards verify partner inventory. Resume synthetic population on approved dev, provider checks on scoped grants and physical review with the Apple owner.
-BLOCKER: Lisbon has zero eligible events, stewards and reviewed sources. Dev still resolves to reserved infrastructure. Partner contracts remain pending. Apple capabilities, physical evidence and commercial clearance remain outstanding.
-REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md https://github.com/open-group-ai/openpride/pull/264 https://github.com/open-group-ai/openpride/pull/265 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-provider-evidence.md
+UPDATED: 2026-12-16T09:10:48Z
+DONE: Verified development database and mail isolation. OpenPride accepts the initial scoped OpenParty and OpenMedia proposals. Development 43c4bab12c93 passed readiness after the fleet move and nine account checks. Production 5b33ea8d577f passed readiness with 45 migrations.
+NEXT: Recount after steward review and verify revocation when the producers deliver their contracts.
+BLOCKER: No eligible Lisbon supply, enabled reviewed sources or verified human approver. Producer agreements, native grants and physical review remain outstanding.
+REF: https://github.com/open-group-ai/openpride/blob/c63b1068a98ff56f842c1be9bc0003ede4637706/prompts/tasks/pending/2026-12-05-openpride-city-graph-and-privacy-first-evolution.md https://github.com/open-group-ai/openpride/pull/264 https://github.com/open-group-ai/openpride/pull/265 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-provider-evidence.md https://github.com/open-group-ai/openpride/pull/429 https://github.com/open-group-ai/openpride/actions/runs/49759499891 https://github.com/open-group-ai/openpride/pull/430
 
 ## Requirements and retained context
 
