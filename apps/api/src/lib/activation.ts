@@ -109,12 +109,12 @@ async function ensureUnsubscribeToken(userId: string) {
   return u!.unsubscribe_token;
 }
 
-function digestMail(locale: string, tz: string, events: any[], unsubscribeUrl: string) {
+function digestMail(locale: string, tz: string, events: any[], unsubscribeUrl: string, weekend = false) {
   const fmt = new Intl.DateTimeFormat(locale, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const lines = events.map((e) => `• ${e.title}\n  ${fmt.format(new Date(e.starts_at))}${e.venue_name ? ` · ${e.venue_name}` : ''}${e.city ? ` · ${e.city}` : ''}\n  ${config.publicUrl}/events/${e.slug}`);
   return {
-    subject: t(locale, 'digest.subject', { n: events.length }),
-    text: [t(locale, 'digest.intro'), '', ...lines, '', t(locale, 'digest.why'), `${config.publicUrl}/me/profile#alerts`, '', t(locale, 'digest.unsubscribe'), unsubscribeUrl].join('\n'),
+    subject: weekend ? t(locale, 'digest.weekend') : t(locale, 'digest.subject', { n: events.length }),
+    text: [t(locale, weekend ? 'digest.weekendIntro' : 'digest.intro'), '', ...lines, '', t(locale, 'digest.why'), `${config.publicUrl}/me/profile#alerts`, '', t(locale, 'digest.unsubscribe'), unsubscribeUrl].join('\n'),
   };
 }
 
@@ -122,23 +122,26 @@ function digestMail(locale: string, tz: string, events: any[], unsubscribeUrl: s
 export async function runDigests(now = new Date()) {
   const users = await q<{ id: string; email: string; locale: string | null; email_verified_at: Date | null; prefs: unknown; tz: string }>(`
     SELECT u.id, u.email, u.locale, u.email_verified_at, u.notification_prefs AS prefs, ${USER_TZ} AS tz FROM users u
-    WHERE u.suspended_at IS NULL AND u.account_type NOT IN ('demo','ai') AND u.notification_prefs->>'digest' IN ('daily','weekly')`);
+    WHERE u.suspended_at IS NULL AND u.account_type NOT IN ('demo','ai') AND u.notification_prefs->>'digest' IN ('daily','weekly','weekend')`);
   let sent = 0;
   for (const u of users) {
     const p = prefsOf(u.prefs);
     const lp = localParts(now, u.tz);
     if (lp.hour < 9 || inQuietHours(p, now, u.tz)) continue;
-    const weekly = p.digest === 'weekly';
+    const weekend = p.digest === 'weekend';
+    if (p.digest === 'off' || (weekend && !['Fri', 'Sat', 'Sun'].includes(lp.weekday))) continue;
+    const weekly = weekend || p.digest === 'weekly';
     const ref = weekly ? isoWeek(lp.date) : lp.date;
     const claimed = await one(`INSERT INTO alert_deliveries(user_id, kind, ref) VALUES ($1,'digest',$2) ON CONFLICT DO NOTHING RETURNING 1`, [u.id, ref]);
     if (!claimed) continue;
-    const events = await forYou(u.id, weekly ? 7 : 1, 8);
+    const events = weekend ? await (await import('./savedSearches.ts')).weekendMatches(u.id, now, u.tz)
+      : await forYou(u.id, weekly ? 7 : 1, 8);
     if (!events.length) continue; // nothing relevant: record the check, send nothing
     const channels = ['in_app'];
     await notify(u.id, 'digest.ready', { count: events.length, period: ref, eventIds: events.map((e) => e.id) });
     if (mailEnabled() && u.email_verified_at) {
       const tok = await ensureUnsubscribeToken(u.id);
-      const m = digestMail(u.locale ?? 'pt-PT', u.tz, events, `${config.publicUrl}/unsubscribe?token=${encodeURIComponent(tok)}`);
+      const m = digestMail(u.locale ?? 'pt-PT', u.tz, events, `${config.publicUrl}/unsubscribe?token=${encodeURIComponent(tok)}`, weekend);
       await queueMail(u.email, m.subject, m.text);
       channels.push('email');
     }

@@ -1537,6 +1537,7 @@ export const es: Messages = {
       "quietEnd": "Silencio hasta",
       "digest": "Resumen por correo",
       "digestOpt": {
+        "weekend": "Tu fin de semana",
         "off": "Desactivado",
         "daily": "Diario",
         "weekly": "Semanal"
@@ -3562,6 +3563,8 @@ export const es: Messages = {
     "saved": "Preferencias guardadas."
   },
   "digest": {
+    "weekend": "Tu fin de semana",
+    "weekendIntro": "Eventos según tu ciudad, lo que sigues y tus búsquedas activas.",
     "subject": "OpenPride: {n} {n|evento|eventos} de lo que sigues",
     "intro": "Próximos eventos de las ciudades, temas y organizaciones que sigues:",
     "why": "Recibes esto porque activaste el resumen. Cambia lo que sigues o la frecuencia:",

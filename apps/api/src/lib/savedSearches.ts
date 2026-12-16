@@ -121,3 +121,26 @@ export async function deliverSavedSearches(now = new Date()) {
   }
   return { searches, delivered };
 }
+
+// One event row even if several private searches and follows match. Limit after all privacy filters.
+export async function weekendMatches(userId: string, now: Date, tz: string) {
+  const searches = await q<SavedSearchRow>(`SELECT * FROM saved_searches WHERE user_id=$1
+    AND paused_at IS NULL AND alerts='in_app' AND expires_at>$2 ORDER BY id LIMIT 10`, [userId, now]);
+  const params: unknown[] = [userId, now, tz];
+  const matches = searches.map(s => '(' + eventWhere(filtersFor(s, now), params) + ')');
+  return q<any>(`SELECT e.id, e.title, e.starts_at, e.city, e.slug, e.venue_name
+    FROM events e JOIN users u ON u.id=$1 LEFT JOIN organizations o ON o.id=e.org_id
+    LEFT JOIN cities c ON c.id=e.city_id
+    WHERE e.status='published' AND e.visibility='public' AND NOT e.is_demo AND e.stale_hidden_at IS NULL
+      AND e.starts_at > $2::timestamptz
+      AND e.starts_at < ((date_trunc('week', $2::timestamptz AT TIME ZONE $3) + interval '7 days') AT TIME ZONE $3)
+      AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.user_id=$1 AND b.blocked_id=e.created_by)
+        OR (b.blocked_id=$1 AND b.user_id=e.created_by AND b.kind='block'))
+      AND NOT EXISTS (SELECT 1 FROM rsvps r WHERE r.user_id=$1 AND r.event_id=e.id AND r.status IN ('going','waitlist'))
+      AND (lower(u.city) IN (lower(c.slug), lower(c.name))
+        OR EXISTS (SELECT 1 FROM topic_follows t WHERE t.user_id=$1 AND
+          ((t.kind='city' AND t.key=c.slug) OR (t.kind='category' AND t.key=e.category)))
+        OR EXISTS (SELECT 1 FROM follows f WHERE f.user_id=$1 AND f.target_kind='organization' AND f.target_id=e.org_id)
+        OR ${matches.join(' OR ') || 'FALSE'})
+    ORDER BY e.starts_at,e.id LIMIT 8`, params);
+}

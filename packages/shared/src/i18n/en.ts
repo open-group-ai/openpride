@@ -1537,6 +1537,7 @@ export const en: Messages = {
       "quietEnd": "Quiet until",
       "digest": "Email digest",
       "digestOpt": {
+        "weekend": "This weekend for you",
         "off": "Off",
         "daily": "Daily",
         "weekly": "Weekly"
@@ -3562,6 +3563,8 @@ export const en: Messages = {
     "saved": "Preferences saved."
   },
   "digest": {
+    "weekend": "This weekend for you",
+    "weekendIntro": "Upcoming events based on your city, follows and active searches.",
     "subject": "OpenPride: {n} upcoming {n|event|events} you follow",
     "intro": "Upcoming events from the cities, topics and organisations you follow:",
     "why": "You get this because you turned on the digest. Change what you follow or how often:",
