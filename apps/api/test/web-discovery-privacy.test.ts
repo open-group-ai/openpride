@@ -87,3 +87,18 @@ test('only the first privately matching date represents a series across pages', 
   assert.equal(publicFilters(all).get('dates'), 'all');
   assert.deepEqual((await loadResults(all, signal)).events.map(e => e.id), ['b', 'c', 'd']);
 });
+
+test('online landing filters survive changes and cancellation is an explicit reversible choice', async t => {
+  const start = publicFilters(new URLSearchParams('attend=online&real=true&cancelled=false'));
+  const optIn = changedFilters(start, { cancelled: 'true' });
+  const seen: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    const query = new URL(url, 'https://example.org').searchParams;
+    assert.equal(query.get('real'), 'true');
+    assert.equal(query.get('attend'), 'online');
+    seen.push(query.get('cancelled') + '/' + query.get('dates'));
+    return response({ events: [] });
+  });
+  for (const filters of [start, optIn, changedFilters(optIn, { cancelled: null })]) await loadResults(filters, signal);
+  assert.deepEqual(seen, ['false/first', 'true/all', 'false/first']);
+});

@@ -101,6 +101,7 @@ function Landing() {
             <p className="text-sub text-[18px] mt-5 max-w-xl">{t('home.heroBody')}</p>
             <HeroSearch />
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-4 text-[15px]">
+              <Link to="/discover?attend=online&real=true" className="link">{t("discover.alsoOnline")}</Link>
               <a href="/agents" className="link">{t('me.privacy.agents.start')}</a>
               <Link to="/signup" className="link">{t('home.ctaJoin')}</Link>
               <Link to="/organize" className="link inline-flex items-center gap-1.5"><Megaphone size={16} aria-hidden />{t('home.search.organizer')}</Link>
@@ -113,7 +114,7 @@ function Landing() {
       </section>
 
       <div className="container-op">
-        <Section title={t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+        <Section title={t('home.upcoming')} action={<Link to="/discover?real=true" className="link text-[15px]">{t('common.seeAll')}</Link>}>
           <Async q={events}>
             {(d) => d.events.length ? (
               <>
@@ -237,7 +238,7 @@ function MemberHome() {
               {d.going.length ? <EventGrid events={d.going} compact /> : <Empty title={t('home.noRsvps')} action={<Link to="/discover" className="btn btn-outline">{t('home.ctaDiscover')}</Link>} />}
             </Section>
             {d.saved.length > 0 && <Section title={t('home.saved')}><EventGrid events={d.saved} compact /></Section>}
-            <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+            <Section title={d.city ? t('home.nearYou', { city: d.city }) : t('home.upcoming')} action={<Link to="/discover?real=true" className="link text-[15px]">{t('common.seeAll')}</Link>}>
               {!d.city && <p className="notice mb-3 text-[14px]">{t('home.setCity')} <Link to="/welcome?next=%2F" className="link">{t('home.personaliseCta')}</Link></p>}
               <Async q={nearby}>{(n) => n.events.length ? <EventGrid events={n.events} /> : <><Empty title={t('home.noEventsTitle')} body={t('home.noEventsBody')} />{d.city && <CityRecovery city={d.city} />}</>}</Async>
             </Section>
