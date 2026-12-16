@@ -1,5 +1,5 @@
 import { queueInboxHooks } from './planHooks.ts';
-import { turin } from './season.ts';
+import { isSeasonSource } from './season.ts';
 import { findPrivateAccess } from '@openpride/shared';
 import { addPlanItem } from '../routes/plans.ts';
 import { toInstant } from '../routes/captures.ts';
@@ -57,7 +57,7 @@ export async function addPrivate(user: string, input: z.infer<typeof inboxInput>
     const facts = kind === 'link' ? (watch ? (await readSource(url!, captureFetcher()))?.draft : null) ?? emptyDraft()
       : mime ? await posterFacts(user,mime,value) : extractPrivate(kind, value);
     row = await tx(async c => {
-      if (url === turin) {
+      if (isSeasonSource(url)) {
         // Serialize follows per member without holding locks during a network request.
         await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['follow:'+user+url]);
         const prior = await one<{id:string;digest:string}>(`SELECT id,digest FROM private_inbox
@@ -111,7 +111,7 @@ export async function actOnPrivate(user: string,id: string,action: 'plan'|'sugge
     if (item.plan_id) return { planId:item.plan_id };
     const d = item.facts;
     const title = (d.title || item.source_url && new URL(item.source_url).hostname || '').slice(0,120);
-    const range = item.source_url === turin ? [d.starts_at,d.ends_at,d.timezone].filter(Boolean).join(' · ') : null;
+    const range = isSeasonSource(item.source_url) ? [d.starts_at,d.ends_at,d.timezone].filter(Boolean).join(' · ') : null;
     const note = [title,d.venue,d.city,range,item.source_url].filter(Boolean).join('\n').slice(0,1000);
     if (!title || d.cancelled || findPrivateAccess(note)) throw new CaptureError('invalid');
     const startsAt = toInstant(d.starts_at,d.timezone);

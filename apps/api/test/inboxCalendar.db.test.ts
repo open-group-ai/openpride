@@ -44,7 +44,10 @@ test('one Google export requires a fresh browser, member and card binding', {ski
     }
     assert.equal(url,'https://www.googleapis.com/calendar/v3/calendars/primary/events?sendUpdates=none');
     const body = JSON.parse(String(options.body));
-    assert.equal(body.start.dateTime,'2027-03-19T17:00:00.000Z');
+    if (writes) {
+      assert.deepEqual(body.start,{date:'2027-01-31'});
+      assert.deepEqual(body.end,{date:'2027-02-01'});
+    } else assert.equal(body.start.dateTime,'2027-03-19T17:00:00.000Z');
     assert.equal(body.visibility,'private');
     assert.match(body.id,/^[a-f0-9]{64}$/);
     assert.ok(!String(options.body).includes('secret'));
@@ -68,8 +71,13 @@ test('one Google export requires a fresh browser, member and card binding', {ski
   assert.equal((await cb()).headers.location,'/me/inbox?calendar=saved');
   assert.equal((await cb()).headers.location,failed);
   assert.equal(exchanges,1);
+  const {seasonDrafts} = await import('../src/lib/season.ts');
+  const march = seasonDrafts.find(row=>row.zone==='Australia/Melbourne')!;
+  await pool.query("UPDATE private_inbox SET kind='link',source_url=$2,facts=$3 WHERE id=$1",
+    [id,march.source,{title:march.title,starts_at:march.first}]);
+  assert.equal((await (await consent())()).headers.location,'/me/inbox?calendar=saved');
   const stale = await consent();
   await pool.query('UPDATE private_inbox SET revision=2 WHERE id=$1',[id]);
   assert.equal((await stale()).headers.location,failed);
-  assert.equal(writes,1);
+  assert.equal(writes,2);
 });

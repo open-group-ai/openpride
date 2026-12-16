@@ -5,7 +5,7 @@ import { requireUser } from '../auth.ts';
 import { config } from '../config.ts';
 import { one, pool } from '../db.ts';
 import type { Draft } from '../lib/capture.ts';
-import { turin } from '../lib/season.ts';
+import { isSeasonSource } from '../lib/season.ts';
 import { rateLimit, sha256, token } from '../lib/security.ts';
 
 const callback = '/api/v1/me/inbox/google/callback';
@@ -29,8 +29,9 @@ async function event(user:string, id:string, revision:number) {
   const {title,venue,starts_at:start,ends_at:end} = row.facts;
   if (!start) return;
   const common = {id:sha256('calendar:'+user+':'+id),summary:title,location:venue || undefined,visibility:'private'};
-  if (row.source_url===turin && end && /^2027-06-\d\d$/.test(start) && /^2027-06-\d\d$/.test(end) && end>=start)
-    return {...common,start:{date:start},end:{date:new Date(Date.parse(end)+86400000).toISOString().slice(0,10)}};
+  const last = end || start;
+  if (isSeasonSource(row.source_url) && /^2027-\d\d-\d\d$/.test(start) && /^2027-\d\d-\d\d$/.test(last) && last>=start && Number.isFinite(Date.parse(last)))
+    return {...common,start:{date:start},end:{date:new Date(Date.parse(last)+86400000).toISOString().slice(0,10)}};
   const timed = (s:string) => /(Z|[+-]\d\d:?\d\d)$/.test(s) && Number.isFinite(Date.parse(s));
   if (!timed(start) || (end && (!timed(end) || Date.parse(end)<=Date.parse(start)))) return;
   return {...common,start:{dateTime:new Date(start).toISOString()},
