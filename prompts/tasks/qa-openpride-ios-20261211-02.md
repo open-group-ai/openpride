@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-IOS-20261211-02
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-14T00:49:06Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: Compared d560f1d with iOS main 72982c3. Event detail wraps the missing-event error in a scroll view with a 16-point gutter. Its padded stack now grows vertically with unlimited lines and retains retry. Focused component and detail Swift typechecking passed on Mac128.
 NEXT: Reopen a missing slug at AX XL and AX XXXL and confirm icon clearance and retry reachability during independent device acceptance.
 BLOCKER: The existing screenshot predates the layout change. The release owner still needs physical hardware for Apple evidence.

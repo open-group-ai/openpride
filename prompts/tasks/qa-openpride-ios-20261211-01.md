@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-IOS-20261211-01
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-14T00:46:34Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: Verified Home and Discover share the globe badge on iOS main 72982c3. Checked English, Portuguese and Spanish translations. Card and format model typechecks passed. Isolated list requests with the native optional-geography header returned online, hybrid and in-person formats on both date paths.
 NEXT: Confirm legibility and VoiceOver on iPhone and iPad in light and dark appearances when an authorized build reaches independent review.
 BLOCKER: The screenshots predate the fix. Apple review still requires physical evidence from the release owner.

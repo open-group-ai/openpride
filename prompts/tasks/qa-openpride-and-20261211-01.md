@@ -1,8 +1,8 @@
 # QA QA-OPENPRIDE-AND-20261211-01
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T10:28:50Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: Android f30cdff added the online location fallback and series membership alongside localized attendance chips. Earlier checks covered 54 combinations. Verified the restored staging route, signed APK resources and 12 passing attendance tests at 55b8b7f.
 NEXT: Obtain independent API 35 card evidence using the staging build. Confirm the Play version after first distribution.
 BLOCKER: No independent installation evidence or Play distribution. The former reserved host issue is resolved.

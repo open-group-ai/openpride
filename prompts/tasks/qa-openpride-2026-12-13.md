@@ -1,8 +1,8 @@
 # QA Report: openpride.run (2026-12-13)
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T09:10:48Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T13:06:23Z
 DONE: The web fixes for metadata, MCP, cancellations and mobile navigation are deployed. The shared Chrome module reached main d072952. Development 43c4bab12c93 passed readiness after the fleet move and nine account checks. Production 5b33ea8d577f passed readiness with 45 migrations.
 NEXT: Record the remaining native and shared extension distribution evidence under B3–B5.
 BLOCKER: Apple still requires the recording. Play cannot locate the package. Chrome has no submitted or published version.
