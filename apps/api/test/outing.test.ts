@@ -40,3 +40,10 @@ test('an expired mode cannot switch silently to another or disappear on confirma
   assert.equal(canAttend(modes, undefined, 1000), true);
   assert.equal(canAttend([], 'in_person', 1000), false);
 });
+
+test('a stopped search never starts inference or planning', async () => {
+  const { runConcierge } = await import('../src/ai/agents.ts');
+  const controller = new AbortController();
+  controller.abort();
+  await assert.rejects(runConcierge('Plan my weekend', { locale: 'en', signal: controller.signal }), { name: 'AbortError' });
+});
