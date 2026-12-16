@@ -1,8 +1,8 @@
 # OpenPride — Personal Pride agent that works before a city launches, community-sourced supply and store delivery
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-16T11:45:00Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T12:08:44Z
 DONE: Published OP-EVO-2026-12-16-02 after rechecking every blocker at source. Development is cut over and current (7d5a0aef, prompts-only lag), production matches main 5b33ea8d577f, CI is green, no task holds a lease. Apple still shows only rejected build 202612060001, Play returns package not found, the shared Chrome item has no submitted revision. Production publishes zero cities and zero events. Mac48 now lists a physical iPhone as connected without DDI.
 NEXT: §3 queue: close QA files whose only remaining gate is independent QA, ship E1 Personal agent inbox, then B3 Apple resubmission from the connected iPhone, B4 Play record, B7 push keys, E2–E4, integrations and UI.
 BLOCKER: none (external prerequisites per item in §2; independent work is always available)

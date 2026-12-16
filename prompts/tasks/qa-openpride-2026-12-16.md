@@ -1,12 +1,12 @@
 # QA Report: openpride.run (2026-12-16)
 
-STATUS: active
-OWNER: codex-01a27c2e-inbox
-UPDATED: 2026-12-16T11:59:35Z
-DONE: Completed 15.6-minute uninterrupted hands-on QA across homepage, web, iOS (b89f7ac), Android (9d4eda6 + Chrome), and Chrome extension (v1.12.5 878679b). Verified 2 overnight fixes (Chrome shared-text parser, Android 2.0x bottom nav); confirmed 13 prior issues still reproducing (dev.openpride.run stuck on Dec 12 build 90bece0b12af; all 9 1Password accounts return 401); filed 6 new findings (4 P2, 2 P3).
-NEXT: Unblock and deploy develop (through migration 0043 / PR #395) to dev.openpride.run and seed the 9 1Password dev/reviewer accounts; fix iOS SharedSessionTests testShareLinkFromSharedText failure and AX XL badge wrapping; expand Chrome extension detect.js to Schema.org Event subtypes and strip trailing punctuation / ignore emails in fromSharedText; fix Concierge raw Markdown and shortlist duplicate text.
-BLOCKER: none
-REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-15.md https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/pull/27 https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android https://github.com/open-group-ai/open-group-ai-chrome-extension
+STATUS: blocked
+OWNER: none
+UPDATED: 2026-12-16T12:08:44Z
+DONE: All six fixes merged. Web #416 is in ready revisions 7d5a0aef and 5b33ea8d. iOS #37 corrected public-link fixtures and badge wrapping with two passing checks. Chrome #115 corrected subtypes and punctuation with twelve passing tests and reached shared main d072952.
+NEXT: Record Apple and shared Chrome delivery under B3 and B5 when store status changes.
+BLOCKER: The corrected native build and extension have no replacement store releases yet. No independent QA gate remains.
+REF: https://github.com/open-group-ai/openpride/pull/416 https://github.com/open-group-ai/openpride-ios/pull/37 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/115 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/120 https://openpride.run/readyz https://dev.openpride.run/readyz https://dev.openpride.run https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-15.md https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/pull/27 https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android https://github.com/open-group-ai/open-group-ai-chrome-extension
 
 ---
 
