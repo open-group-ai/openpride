@@ -8,14 +8,20 @@ type Stop = {
   attendance_options?: { mode: string; status: string; cutoff_at?: string | null }[];
 };
 
+// Recheck the same mode at confirmation. Deadlines can pass without a revision change.
+export function canAttend(options: Stop['attendance_options'], mode: string | undefined, now: number) {
+  if (!options?.length) return !mode;
+  return options.some(o => (!mode || mode === o.mode) && o.status === 'scheduled' &&
+    (!o.cutoff_at || +new Date(o.cutoff_at) > now));
+}
+
 export function itinerary<T extends Stop>(rows: T[], budget?: number | null, now = Date.now()): T[] {
   const stops: T[] = [];
   let earliest = now;
   let remaining = budget == null ? Infinity : Math.floor(budget * 100 + 1e-8);
   for (const row of [...rows].sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at) || a.id.localeCompare(b.id))) {
     if (row.status !== 'published' || row.visibility !== 'public' || row.is_demo !== false || stops.some(s => s.id === row.id)) continue;
-    if (row.attendance_options?.length && !row.attendance_options.some(o =>
-      (!row.matched_mode || row.matched_mode === o.mode) && o.status === 'scheduled' && (!o.cutoff_at || +new Date(o.cutoff_at) > now))) continue;
+    if (!canAttend(row.attendance_options, row.matched_mode, now)) continue;
     const start = +new Date(row.starts_at);
     const end = row.ends_at == null ? Infinity : +new Date(row.ends_at);
     if (!(start >= earliest && end > start)) continue;

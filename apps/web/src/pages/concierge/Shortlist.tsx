@@ -99,7 +99,7 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
                           {c.match === 'match' ? <span className="badge badge-ok">{t('practical.matchYes')}</span> : (
                             <>
                               <span className="badge badge-warn">{t('practical.matchUnsure')}</span>
-                              <span>{t(`practical.status.${c.status}`)}</span>
+                              {c.status !== 'unknown' && <span>{t(`practical.status.${c.status}`)}</span>}
                             </>
                           )}
                         </li>

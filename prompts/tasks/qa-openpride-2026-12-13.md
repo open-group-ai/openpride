@@ -2,11 +2,11 @@
 
 STATUS: blocked
 OWNER: none
-UPDATED: 2026-12-13T08:44:32Z
+UPDATED: 2026-12-16T07:55:29Z
 DONE: Production 1e765a7355c3 includes atomic language changes and isolated Concierge replies. Verified sealed files, backup 20261213084417, migration 0035, both services and public readiness. Passed 40 isolated database, 13 policy/discovery, four component and five shared extension checks. Confirmed native layout fixes on both main branches. Disabled the legacy QA timer.
-NEXT: Recheck the twelve findings when the fleet owner confirms isolated development routing and device owners provide accessibility evidence. Reconcile shared publication with the extension publisher.
+NEXT: Web and landing fixes are live in production 0b720199273f. Close the remaining native, Chrome and dev-only items when B1, B3, B4 and B5 in OP-EVO-2026-12-16-01 clear.
 BLOCKER: Development DNS still targets the personal production address. Visual, keyboard, large-text and store acceptance remain unverified. The shared module remains absent from main.
-REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/pull/210 https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/pull/236 https://github.com/open-group-ai/openpride/pull/234 https://github.com/open-group-ai/openpride/actions/runs/49088210802
+REF: https://dev.openpride.run https://github.com/open-group-ai/openpride/pull/210 https://github.com/open-group-ai/openpride/pull/221 https://github.com/open-group-ai/docs-dev-openpride/blob/develop/releases/2026-12-13-trusted-discovery.md https://github.com/open-group-ai/openpride/pull/236 https://github.com/open-group-ai/openpride/pull/234 https://github.com/open-group-ai/openpride/actions/runs/49088210802 https://github.com/open-group-ai/openpride/pull/395 https://github.com/open-group-ai/openpride/actions/runs/49747241959 https://github.com/open-group-ai/openpride/pull/410 https://github.com/open-group-ai/openpride/pull/411
 
 ## Delivery evidence · 13 December 2026
 

@@ -278,6 +278,25 @@ test('calendar proposals require verified owners, independent review and continu
     for (const feed of ['http://example.org/a','https://localhost/secret','https://127.0.0.1/a','https://feed.org/cal?token=a','https://feed.org/private/a.ics'])
       assert.equal((await call('POST', root, owner, { ...data, feed })).statusCode,400,feed);
     assert.equal((await call('POST', root, staff, data)).statusCode,409);
+    const site = { ...data, format: 'jsonld', feed: 'https://choir.example.org/shows' };
+    assert.equal((await call('POST', root, owner, { ...site, format: 'html' })).statusCode,400);
+    assert.equal((await call('POST', root, owner, { ...site, feed: site.feed + '?token=x' })).statusCode,400);
+    const website = await call('POST', root, owner, site);
+    assert.equal(website.statusCode,201,website.body);
+    const source = website.json().id;
+    const admin = '/api/v1/admin/sources/' + source;
+    const preview = (inputKind: string) => call('POST',admin+'/imports',staff,{inputKind,fetch:true});
+    assert.equal((await preview('jsonld')).statusCode,409);
+    assert.equal((await call('POST',admin+'/terms-review',staff,{evidence:'Public license valid'})).statusCode,200);
+    assert.equal((await call('PATCH',admin,staff,{enabled:true})).statusCode,200);
+    assert.equal((await preview('ics')).statusCode,409);
+    const pending = { create: 1, update: 2, duplicate: 0 };
+    await pool.query('UPDATE graph_sources SET last_refresh=$2 WHERE id=$1',[source,{pending}]);
+    const first = async () => (await call('GET',root,owner)).json().calendars[0];
+    assert.equal((await first()).format,'jsonld');
+    assert.deepEqual((await first()).pending,pending);
+    assert.equal((await call('POST',root+'/'+source+'/withdraw',owner)).statusCode,200);
+    assert.equal((await first()).pending,null);
     const submitted = await call('POST', root, owner, data);
     assert.equal(submitted.statusCode,201,submitted.body);
     const { id } = submitted.json();

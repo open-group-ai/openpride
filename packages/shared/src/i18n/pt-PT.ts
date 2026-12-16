@@ -3,12 +3,15 @@
 export const pt = {
   "proposal": {
     "title": "Enviar um calendário",
-    "intro": "Os proprietários e administradores de equipas verificadas podem propor um calendário iCalendar público para revisão diária. Usa ligações HTTPS públicas sem chaves nem parâmetros. A equipa analisa os direitos e as datas antes de publicar.",
+    "intro": "Os proprietários e administradores de equipas verificadas podem propor um calendário público para revisão diária. Usa ligações HTTPS públicas sem chaves nem parâmetros. A equipa analisa os direitos e as datas antes de publicar.",
     "login": "Inicia sessão para enviar",
     "team": "Organização",
     "city": "Cidade abrangida pela licença",
     "name": "Nome do calendário",
-    "feed": "URL público de iCalendar (até 1 MB)",
+    "format": "Formato do calendário",
+    "website": "Site (schema.org Event)",
+    "waiting": "Alterações a aguardar revisão · {n}",
+    "feed": "URL público do calendário (até 1 MB)",
     "license": "Condições de republicação",
     "evidence": "Prova pública de autorização (URL)",
     "attribution": "Crédito do editor",

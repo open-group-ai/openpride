@@ -212,7 +212,7 @@ function PlaceImportDialog({ src, onClose }: { src: Source; onClose: () => void 
 function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, locale, toast, errorText } = useApp();
   const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);
-  const [kind, setKind] = useState<ImpKind>(src.rights_until ? 'ics' : src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : /calendar\.google\.com|@group\.calendar\.google\.com$/.test(src.canonical_url ?? '') ? 'google_calendar' : 'ics');
+  const [kind, setKind] = useState<ImpKind>(src.rights_until ? (src.kind === 'partner_feed' ? 'jsonld' : 'ics') : src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : /calendar\.google\.com|@group\.calendar\.google\.com$/.test(src.canonical_url ?? '') ? 'google_calendar' : 'ics');
   const [text, setText] = useState('');
   const [fetchUrl, setFetchUrl] = useState(!!src.rights_until);
   const [category, setCategory] = useState('community');

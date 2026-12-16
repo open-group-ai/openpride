@@ -1,3 +1,5 @@
+import { canAttend } from '../ai/outing.ts';
+import { optionsFor } from '../lib/attendance.ts';
 import { pickLocale } from './auth.ts';
 import { memberAiUsage } from '../ai/gateway.ts';
 import type { FastifyInstance } from 'fastify';
@@ -68,13 +70,27 @@ export function conciergeRoutes(app: FastifyInstance) {
     }
     if (containsUnsafeLink(p.data.message)) return reply.code(422).send({ error: 'private_url' });
     const link = parseSaveLinkIntent(p.data.message);
-    const result: ConciergeResult = link
-      ? { reply: [`Posso guardar este link num plano. Abre “Guardar link num plano” para veres o que encontrei e confirmares.`,
-          `Puedo guardar este enlace en un plan. Abre “Guardar enlace en un plan” para ver lo que encontré y confirmar.`,
-          `I can save this link to a plan. Open “Save a link to a plan” to see what I found and confirm.`][L],
-        intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: uid ? [] : ['sign_in'],
-        steps: [{ label: 'link_detected', ok: true }] }
-      : await runConcierge(p.data.message, { locale, city, userId: uid, tz: p.data.tz });
+    // Skip remaining steps and history writes if the client leaves during planning.
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    reply.raw.once('close', stop);
+    if (reply.raw.destroyed) stop();
+    let result: ConciergeResult;
+    try {
+      result = link
+        ? { reply: [`Posso guardar este link num plano. Abre “Guardar link num plano” para veres o que encontrei e confirmares.`,
+            `Puedo guardar este enlace en un plan. Abre “Guardar enlace en un plan” para ver lo que encontré y confirmar.`,
+            `I can save this link to a plan. Open “Save a link to a plan” to see what I found and confirm.`][L],
+          intent: { intent: 'other', city: city ?? null }, ai: false, events: [], resources: [], news: [], proposedActions: [], missing: uid ? [] : ['sign_in'],
+          steps: [{ label: 'link_detected', ok: true }] }
+        : await runConcierge(p.data.message, { locale, city, userId: uid, tz: p.data.tz, signal: controller.signal });
+      controller.signal.throwIfAborted();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      throw error;
+    } finally {
+      reply.raw.off('close', stop);
+    }
     let runId: string | null = null;
     if (uid) {
       runId = await tx(async c => {
@@ -87,10 +103,11 @@ export function conciergeRoutes(app: FastifyInstance) {
         const messages = [...(prior?.messages ?? []).slice(-58), { role: 'user', text: p.data.message.slice(0, 2000), at: new Date().toISOString() },
           { role: 'assistant', text: result.reply, at: new Date().toISOString(), ai: result.ai }];
         const status = result.proposedActions.length ? 'awaiting_confirmation' : 'completed';
+        const modes = Object.fromEntries(result.events.filter(e => e.matched_mode).map(e => [e.id, e.matched_mode]));
         const revisions = Object.fromEntries(result.events.map(e => [e.id, e.revision]));
         return (await one<{ id: string }>(`INSERT INTO agent_runs(user_id, agent, status, steps, messages, proposed_actions, output, confirm_expires_at)
           VALUES ($1,'concierge',$2,$3,$4,$5,$6,now() + interval '30 minutes') RETURNING id`,
-          [uid, status, JSON.stringify(result.steps), JSON.stringify(messages), JSON.stringify(result.proposedActions), JSON.stringify({ revisions })], c))!.id;
+          [uid, status, JSON.stringify(result.steps), JSON.stringify(messages), JSON.stringify(result.proposedActions), JSON.stringify({ revisions, modes })], c))!.id;
       });
     }
     // Point clients at the matching verified workflow (started explicitly by the member).
@@ -119,10 +136,15 @@ export function conciergeRoutes(app: FastifyInstance) {
         actions.push(parsed.data);
       }
       const ids = referencedEvents(actions);
-      const sources = await q(`SELECT id, revision FROM events WHERE id = ANY($1::uuid[]) AND status = 'published'
+      const planning = actions.some(a => a.type === 'create_plan');
+      const sources = await q(`SELECT id, revision, starts_at FROM events WHERE id = ANY($1::uuid[]) AND status = 'published'
         AND visibility = 'public' AND stale_hidden_at IS NULL AND coalesce(ends_at,starts_at) >= now()
-        AND (NOT $2 OR NOT is_demo) ORDER BY id FOR UPDATE`, [ids, isProd || actions.some(a => a.type === 'create_plan')], c);
-      if (!run.fresh || sources.length !== ids.length || sources.some(e => run.output?.revisions?.[e.id] !== e.revision)) {
+        AND (NOT $2 OR NOT is_demo) ORDER BY id FOR UPDATE`, [ids, isProd || planning], c);
+      const options = planning ? await optionsFor(ids, c) : null;
+      const now = Date.now();
+      const unavailable = options && sources.some(e => +new Date(e.starts_at) <= now ||
+        !canAttend(options.get(e.id), run.output?.modes?.[e.id], now));
+      if (!run.fresh || unavailable || sources.length !== ids.length || sources.some(e => run.output?.revisions?.[e.id] !== e.revision)) {
         await c.query("UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE id = $1", [runId]);
         return { error: 'proposal_changed' };
       }

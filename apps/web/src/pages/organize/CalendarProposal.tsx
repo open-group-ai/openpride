@@ -6,7 +6,10 @@ import { post } from '../../lib/api';
 import { Async, PageHeader } from '../../components/ui';
 
 type Team = { id: string; name: string; role: string; verification: string };
-type Calendar = { id: string; name: string; rights_until: string; enabled: boolean; withdrawn_at: string | null };
+type Calendar = {
+  format: 'ics' | 'jsonld';
+  pending: { create: number; update: number; duplicate: number } | null;
+  id: string; name: string; rights_until: string; enabled: boolean; withdrawn_at: string | null };
 
 export function CalendarProposal() {
   const { user, ready, t } = useApp();
@@ -42,7 +45,9 @@ function Schedule({ team }: { team: Team }) {
     <Async q={list}>{({ calendars }) => <ul>{calendars.map(c => {
       const status = c.withdrawn_at ? 'withdrawn' : Date.parse(c.rights_until) <= Date.now() ? 'expired' : c.enabled ? 'enabled' : 'inactive';
       return <li key={c.id} className="card p-3 my-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="break-words">{c.name} · {t('proposal.' + status)} · {new Date(c.rights_until).toLocaleDateString(locale)}</span>
+        <span className="break-words">{c.name} · {c.format === 'jsonld' ? t('proposal.website') : 'iCalendar'} · {t('proposal.' + status)} · {new Date(c.rights_until).toLocaleDateString(locale)}
+          {status === 'enabled' && c.pending && <span className="block text-sm">{t('proposal.waiting', { n: c.pending.create + c.pending.update + c.pending.duplicate })}</span>}
+        </span>
         {!c.withdrawn_at && <button className="btn btn-outline" disabled={!!pending} onClick={async () => {
           if (window.confirm(t('proposal.confirm')) && await run(c.id, () => post(root + '/' + c.id + '/withdraw', {}))) {
             setReceipt(t('proposal.withdrawn')); list.reload();
@@ -65,6 +70,10 @@ function Schedule({ team }: { team: Team }) {
         <label>{t('proposal.city')}<select className="input" required name="citySlug" defaultValue="">
           <option value="" disabled>—</option>
           {hubs.filter(c => !c.is_demo).map(c => <option key={c.slug} value={c.slug}>{c.name}, {c.country}</option>)}
+        </select></label>
+        <label>{t('proposal.format')}<select className="input" name="format">
+          <option value="ics">iCalendar (.ics)</option>
+          <option value="jsonld">{t('proposal.website')}</option>
         </select></label>
         {['name','feed','license','evidence','attribution','until','withdrawal'].map(key =>
           <label key={key}>{t('proposal.' + key)}<input className="input" name={key} required

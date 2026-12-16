@@ -91,5 +91,25 @@ class Release(unittest.TestCase):
                 self.promote(head, self.archive(head, ["api"], extra={name: "oops"}))
 
 
+class Helpers(unittest.TestCase):
+    """deploy.sh and activate.sh must pin the same migration transition."""
+
+    def test_pinned_migrations_agree(self):
+        import re
+        here = Path(__file__).resolve().parent
+        deploy = (here / "deploy.sh").read_text()
+        activate = (here / "activate.sh").read_text()
+        pinned = lambda text: re.findall(r"^([0-9a-f]{64})  (?:apps/api/migrations/)?(\d{4}_\w+\.sql)$", text, re.M)
+        sent, applied = pinned(deploy), pinned(activate)
+        self.assertTrue(sent)
+        self.assertEqual(sent, applied)
+        names = [name for _, name in applied]
+        loop = re.search(r"for f in ((?:\d{4}_\w+\.sql ?)+); do", activate).group(1).split()
+        self.assertEqual(loop, names)
+        before, count = re.search(r'test "\$before:\$count" = (\d+):(\d+)', activate).groups()
+        self.assertEqual(int(count) - int(before), len(names))
+        self.assertEqual(int(names[0][:4]), int(before) + 1)
+
+
 if __name__ == "__main__":
     unittest.main()
