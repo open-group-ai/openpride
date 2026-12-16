@@ -497,6 +497,15 @@ test('private inbox checks source changes once per revision and never shares acr
     await refreshPrivate();
   }
   const [card] = (await call('GET',path,a)).json().items;
+  const actions = path+'/'+saved.id;
+  assert.equal((await call('POST',actions+'/suggest',a,{})).statusCode,400);
+  assert.equal((await call('POST',actions+'/suggest',b,{consent:true})).statusCode,404);
+  assert.equal((await call('POST',actions+'/suggest',a,{consent:true})).json().suggested,true);
+  assert.equal((await call('POST',actions+'/plan',b,{})).statusCode,404);
+  const plan = await call('POST',actions+'/plan',a,{});
+  assert.ok(plan.json().planId,plan.body);
+  assert.deepEqual((await call('POST',actions+'/plan',a,{})).json(),plan.json());
+  assert.equal((await call('POST',path+'/poster',a,{idempotencyKey:crypto.randomUUID(),mime:'image/jpeg',value:'YWJj'})).statusCode,400);
   assert.equal(card.revision,2);
   assert.equal(card.facts.venue,'Changed venue');
   const alerts = await pool.query("SELECT payload FROM notifications WHERE user_id=$1 AND kind='inbox.changed'",[a.id]);

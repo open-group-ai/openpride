@@ -101,7 +101,7 @@ export async function pdfText(buf: Buffer, maxChars = 12000): Promise<{ text: st
 }
 
 export type PreparedFile =
-  | { kind: 'image'; image: { mime: string; data_base64: string }; bytesIn: number; bytesOut: number; metadataRemoved: boolean }
+  | { kind: 'image'; image: { mime: Exclude<IntakeMime, 'application/pdf'>; data_base64: string }; bytesIn: number; bytesOut: number; metadataRemoved: boolean }
   | { kind: 'pdf'; text: string; pages: number; bytesIn: number };
 
 /** Validate and prepare an uploaded file for extraction. Throws IntakeError with a stable code. */

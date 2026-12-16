@@ -1,3 +1,7 @@
+import { findPrivateAccess } from '@openpride/shared';
+import { addPlanItem } from '../routes/plans.ts';
+import { toInstant } from '../routes/captures.ts';
+import { posterFacts } from './poster.ts';
 import { z } from 'zod';
 import { config } from '../config.ts';
 import { one, q, tx } from '../db.ts';
@@ -34,14 +38,14 @@ export function extractPrivate(kind: 'invite'|'poster'|'ics', value: string): Dr
   return facts;
 }
 
-const columns = 'id,kind,source_url,facts,revision,created_at,check_after';
+const columns = 'id,kind,source_url,facts,revision,created_at,check_after,plan_id';
 export async function listPrivate(user: string) {
   return { items: await q(`SELECT ${columns} FROM private_inbox WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50`, [user]) };
 }
 
-export async function addPrivate(user: string, input: z.infer<typeof inboxInput>) {
+export async function addPrivate(user: string, input: z.infer<typeof inboxInput>, mime?: string) {
   const { kind, value, idempotencyKey } = input;
-  const digest = sha256(kind + ':' + value);
+  const digest = sha256((mime ?? '') + kind + ':' + value);
   const lookup = () => one<{id:string;digest:string}>('SELECT id,digest FROM private_inbox WHERE user_id=$1 AND request_id=$2',[user,idempotencyKey]);
   let row = await lookup();
   if (!row) {
@@ -49,7 +53,7 @@ export async function addPrivate(user: string, input: z.infer<typeof inboxInput>
     const url = kind === 'link' ? normalizeCaptureUrl(value).url : null;
     const watch = !!url && config.features.captureFetch;
     const facts = kind === 'link' ? (watch ? (await readSource(url!, captureFetcher()))?.draft : null) ?? emptyDraft()
-      : extractPrivate(kind, value);
+      : mime ? await posterFacts(user,mime,value) : extractPrivate(kind, value);
     await q(`INSERT INTO private_inbox(user_id,request_id,digest,kind,source_url,facts,check_after)
       VALUES ($1,$2,$3,$4,$5,$6,CASE WHEN $7 THEN now()+interval '1 hour' END)
       ON CONFLICT (user_id,request_id) DO NOTHING`, [user,idempotencyKey,digest,kind,url,facts,watch]);
@@ -78,4 +82,29 @@ export async function refreshPrivate() {
         [item.user_id,{ itemId:item.id, revision:changed.revision, fields }]);
     });
   }
+}
+
+export async function actOnPrivate(user: string,id: string,action: 'plan'|'suggest') {
+  return tx(async c => {
+    const item = await one<{facts:Draft;source_url:string|null;plan_id:string|null}>(
+      'SELECT facts,source_url,plan_id FROM private_inbox WHERE id=$1 AND user_id=$2 FOR UPDATE',[id,user],c);
+    if (!item) return null;
+    if (action === 'suggest') {
+      const url = normalizeCaptureUrl(item.source_url).url;
+      if (new URL(url).search) throw new CaptureError('private_url');
+      await c.query('INSERT INTO source_suggestions(public_url) VALUES($1) ON CONFLICT DO NOTHING',[url]);
+      return { suggested:true };
+    }
+    if (item.plan_id) return { planId:item.plan_id };
+    const d = item.facts;
+    const title = (d.title || item.source_url && new URL(item.source_url).hostname || '').slice(0,120);
+    const note = [title,d.venue,d.city,item.source_url].filter(Boolean).join('\n').slice(0,1000);
+    if (!title || d.cancelled || findPrivateAccess(note)) throw new CaptureError('invalid');
+    const startsAt = toInstant(d.starts_at,d.timezone);
+    const end = toInstant(d.ends_at,d.timezone);
+    const plan = await one<{id:string}>('INSERT INTO plans(owner_id,title,notes) VALUES($1,$2,$3) RETURNING id',[user,title,''],c);
+    await addPlanItem(plan!.id,user,{kind:'note',note,startsAt,endsAt:startsAt && end && end>startsAt ? end : null},c);
+    await c.query('UPDATE private_inbox SET plan_id=$1 WHERE id=$2',[plan!.id,id]);
+    return { planId:plan!.id };
+  });
 }

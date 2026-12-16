@@ -1,5 +1,6 @@
 import { CaptureError } from '../lib/capture.ts';
-import { addPrivate, inboxInput, listPrivate } from '../lib/privateInbox.ts';
+import { IntakeError } from "../lib/intake.ts";
+import { actOnPrivate, addPrivate, inboxInput, listPrivate } from '../lib/privateInbox.ts';
 import { planReceiver } from '../lib/planHooks.ts';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { randomUUID } from 'node:crypto';
@@ -332,6 +333,34 @@ export function agentRoutes(app: FastifyInstance) {
       return reply.code(err.message === 'rate_limited' ? 429 : err.message === 'key_conflict' ? 409 : 400).send({ error:err.message });
     }
   });
+  app.post('/api/v1/me/inbox/poster',{bodyLimit:2000000},async (req,reply) => {
+    const u = requireUser(req,reply); if (!u) return;
+    const input = z.object({mime:z.enum(['image/jpeg','image/png','image/webp']),
+      value:z.base64().min(4).max(1960000), idempotencyKey:z.uuid()}).strict().safeParse(req.body);
+    if (!input.success) return reply.code(400).send({error:'invalid'});
+    if (!await rateLimit('poster:'+u.id,10,3600)) return reply.code(429).send({error:'rate_limited'});
+    const {mime,value,idempotencyKey} = input.data;
+    try { return await addPrivate(u.id,{kind:'poster',value,idempotencyKey},mime); }
+    catch (err) {
+      if (!(err instanceof CaptureError || err instanceof IntakeError)) throw err;
+      return reply.code(err.message==='rate_limited'?429:err.message==='key_conflict'?409:400).send({error:err.message});
+    }
+  });
+  for (const action of ['plan','suggest'] as const) {
+    app.post('/api/v1/me/inbox/:id/'+action,async (req,reply) => {
+      const u = requireUser(req,reply); if (!u) return;
+      const {id} = req.params as {id:string};
+      if (action === 'suggest' && !z.object({consent:z.literal(true)}).strict().safeParse(req.body).success)
+        return reply.code(400).send({error:'consent_required'});
+      try {
+        const result = isUuid(id) && await actOnPrivate(u.id,id,action);
+        return result || reply.code(404).send({error:'not_found'});
+      } catch (err) {
+        if (!(err instanceof CaptureError)) throw err;
+        return reply.code(422).send({error:err.message});
+      }
+    });
+  }
   app.delete('/api/v1/me/inbox/:id', async (req,reply) => {
     const u = requireUser(req,reply); if (!u) return;
     const {id} = req.params as {id:string};

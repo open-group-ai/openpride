@@ -3,7 +3,7 @@ export function primarySection(path: string) {
   if (root === 'concierge' || root === 'plans' || root === 'plan-invites') return 'plan';
   if (root === 'me') {
     if (tab === 'plans' || tab === 'calendar') return 'plan';
-    if (tab === 'saved') return 'saved';
+    if (tab === 'inbox') return 'inbox';
     return 'personal';
   }
   if (['events', 'discover', 'cities', 'places', 'organizations', 'resources', 'news', 'community'].includes(root)) return 'discover';

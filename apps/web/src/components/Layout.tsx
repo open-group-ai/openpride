@@ -2,7 +2,7 @@ import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { primarySection } from '../lib/navigation';
-import { Bell, Building2, ChevronDown, Compass, Bookmark, LogIn, LogOut, Monitor, Moon, Settings, Shield, Sparkles, Sun, User, UserPlus, CalendarHeart } from 'lucide-react';
+import { Bell, Building2, ChevronDown, Compass, Inbox, LogIn, LogOut, Monitor, Moon, Settings, Shield, Sparkles, Sun, User, UserPlus, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
@@ -85,8 +85,8 @@ function AccountMenu() {
 
 const PRIMARY = [
   { to: '/discover', key: 'discover', icon: Compass },
+  { to: '/me/inbox', key: 'inbox', icon: Inbox },
   { to: '/me/plans', key: 'plan', icon: CalendarHeart },
-  { to: '/me/saved', key: 'saved', icon: Bookmark },
   { to: '/me', key: 'personal', icon: User },
 ] as const;
 
