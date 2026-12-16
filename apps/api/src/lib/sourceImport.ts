@@ -1,3 +1,4 @@
+import { reviewPublicPreview } from '../ai/sourceReview.ts';
 import { draftFromJsonLd, jsonLdEvents } from './capture.ts';
 import { config } from '../config.ts';
 import { type FeedFetcher, fetchPublicCalendar, liveRights } from './publicCalendar.ts';
@@ -527,9 +528,20 @@ export function organizerSnapshot(rows: PlannedRow[]) {
   const records = changes.map(({ warnings, ...row }) => JSON.stringify(row, (_, v) =>
     v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) : v));
   const fingerprint = createHash('sha256').update(JSON.stringify(records.sort())).digest('hex');
-  const drafts = changes.map(({ action, title, startsAt, endsAt, venue, url, cancelled, timezone, allDay }) =>
-    ({ action, title, startsAt, endsAt, venue, url, cancelled, timezone, allDay }));
+  const drafts = changes.map(({ action, title, startsAt, endsAt, venue, url, cancelled, timezone, allDay, warnings }) =>
+    ({ action, title, startsAt, endsAt, venue, url, cancelled, timezone, allDay,
+      warnings: warnings?.filter(w => ['age_review','ai_safety','ai_age','ai_price','ai_time'].includes(w)) ?? [] }));
   return { fingerprint, drafts };
+}
+
+// Only called after checking live organizer rights and the refresh lease.
+export async function scheduledDrafts(rows: PlannedRow[], snapshot: ReturnType<typeof organizerSnapshot>,
+    kind: string, previous: { fingerprint?: string; drafts?: typeof snapshot.drafts } | null,
+    review = reviewPublicPreview) {
+  if (kind !== 'jsonld') return snapshot.drafts;
+  if (previous?.fingerprint === snapshot.fingerprint && Array.isArray(previous.drafts)) return previous.drafts;
+  await review(rows, null);
+  return organizerSnapshot(rows).drafts;
 }
 
 /** What a reviewer approved: per row, its identity, decision, target and reasons. Re-planned at commit to detect stale previews. */
@@ -805,7 +817,7 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
     const before = src.last_refresh?.pending ? src.last_refresh.pending.create + src.last_refresh.pending.update + src.last_refresh.pending.duplicate : 0;
     const beforeFp = src.last_refresh?.fingerprint ?? null;
     Object.assign(summary, { fingerprint, oldestPendingAt: pending ? src.last_refresh?.oldestPendingAt ?? new Date().toISOString() : null });
-    const stored = snapshot ? { ...summary, drafts: snapshot.drafts,
+    const stored = snapshot ? { ...summary, drafts: await scheduledDrafts(planned, snapshot, src.input_kind, src.last_refresh),
       decision: beforeFp === fingerprint ? src.last_refresh?.decision : null } : summary;
     const etag = src.input_kind === 'ics' && res?.etag && /^(?:W\/)?"[!#-~]{1,200}"$/.test(res.etag) ? res.etag : null;
     const c = await pool.connect();
