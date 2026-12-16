@@ -1,5 +1,5 @@
 import { refreshPrivate } from './lib/privateInbox.ts';
-import { deliverPlanHook } from "./lib/planHooks.ts";
+import { deliverInboxHook, deliverPlanHook } from "./lib/planHooks.ts";
 import { config, isProd } from './config.ts';
 import { staleSweep, scheduledRefresh } from './lib/sourceImport.ts';
 import { escalateOverdueReports } from './lib/moderation.ts';
@@ -37,6 +37,8 @@ export async function drainOutbox(limit = 20) {
             if (!mailEnabled()) throw new Error('mail_not_configured');
             await deliverMail(r.payload);
           }
+        } else if (r.topic === "inbox.changed") {
+          await deliverInboxHook(c, r.payload);
         } else if (r.topic === "plan.changed") {
           await deliverPlanHook(c, r.payload);
         } else throw new Error(`unknown_topic:${r.topic}`);

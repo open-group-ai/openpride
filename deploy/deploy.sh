@@ -17,11 +17,10 @@ old=$(git rev-parse "$base^{tree}")
 tree=$(git rev-parse "$head^{tree}")
 before=$(git ls-tree --name-only "$base:apps/api/migrations" | grep -c '\.sql$')
 if ! git diff --quiet "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts; then
-  test "$base" = 5b33ea8d577fb9c4edd8c70b44c913a33f43b715
-  test "$(git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts)" = $'apps/api/migrations/0046_private_inbox.sql\napps/api/migrations/0047_inbox_actions.sql'
+  test "$base" = a81ef3d9ce64cb586b6cd120cbe724d446b756c0
+  test "$(git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts)" = $'apps/api/migrations/0048_inbox_hook.sql'
   sha256sum -c <<'DIGESTS'
-081d0ada3850d13b9074b72aa9b84790b3c7363e3fb1f71a463e895247fea598  apps/api/migrations/0046_private_inbox.sql
-b0effacba0974f25cbb9e4656b112ad1ad72688b5a01ebabb4cedc5d1f6189da  apps/api/migrations/0047_inbox_actions.sql
+0c6b00b28fa4c0601d93d5d5f79d6c9681cd4285db2f8e498bb08a5a5560134f  apps/api/migrations/0048_inbox_hook.sql
 DIGESTS
 
 fi
