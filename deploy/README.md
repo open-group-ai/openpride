@@ -1,5 +1,7 @@
 # Production release
 
+CI uses the isolated `prod-n-r` runner group and label. The pool omits default labels. Keep repository selection explicit, reject fork code and leave admission to the host governor. Deployment still uses the release relay.
+
 Use a clean checkout of the reviewed develop tip after the develop → main PR has passed required checks. Run `bash deploy/deploy.sh PR_NUMBER CI_RUN_ID PRIOR_SHA256` from the repository root. This merges and activates the release. Use the successful pull_request run for the main PR, not the push run. Record the CI and release digests, merge commit, previous directory, backup and readiness in the release receipt. Python needs tarfile data filters.
 
 For a single target, supply the last verified **release** digest from the engineering receipt. The relay holds that complete archive. Its tree must equal main. The changed target comes from CI and the other must match the active directory byte for byte. Shared inputs require both targets and the prior digest can be omitted. No release is needed for task-only changes.
