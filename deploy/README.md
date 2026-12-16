@@ -34,3 +34,10 @@ professional accounts. Keep the corresponding `_VERIFIED` flag (for example
 `OAUTH_META_VERIFIED`) off until provider review and a controlled link,
 sign-in and unlink succeed. Only the app-scoped subject hash is stored.
 Changing the app ID requires relinking. Keep password access available.
+
+For development OpenIdentity only, confirm port 944 is unused and privileged
+and install nginx/openpride-dev-identity.conf in /etc/nginx/conf.d. Test nginx,
+reload, and check GET /jwks.json on 127.0.0.1:944. Set OPENIDENTITY_DEV_RELAY=1
+in the root-only dev API identity drop-in environment file. Keep IPAddressDeny
+and the localhost exception intact. Disable the provider and restart the dev
+API before removing the relay. Production always connects directly.
