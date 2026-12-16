@@ -1,8 +1,8 @@
 # OpenPride App Review recovery and private group planning
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T01:24:29Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T14:44:13Z
 DONE: Private decisions and continuity regressions passed. Native planning prompts and cancellation merged. Two iOS tests passed on Mac128. Production reviewer authentication returned 200.
 NEXT: Confirm review correspondence and attach the requested recording and answers for the exact candidate. Verify WAITING_FOR_REVIEW.
 BLOCKER: Apple still reports REJECTED with no recording attached. Both paired iPhones are unavailable and the second Mac has no paired hardware.

@@ -1,8 +1,8 @@
 # OP-2026-12-05-01 — OpenPride: AI-Native LGBTQ+ Community & Lifestyle Platform
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T22:04:49Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T14:44:13Z
 DONE: Released affected-only promotion, member-only registration, sign-in confirmation and consented email link signup. Verified isolated tests, archive integrity, backups, services and revision. Rechecked production, Apple, vault metadata and integration sources.
 NEXT: Resume each integration on scoped OpenParty write and OpenMedia account grants, login provider registrations, approved sandbox billing and support terms, or a routed development host. Enable pilots after verified inventory and stewards arrive.
 BLOCKER: Both cities still have zero qualifying upcoming events. Provider prerequisites remain unavailable. Apple rejected build 202612060001 and requires physical evidence. Neither Mac had an available device. Coordinate resubmission with the active owner.

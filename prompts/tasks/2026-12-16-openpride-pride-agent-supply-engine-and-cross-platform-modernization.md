@@ -1,8 +1,8 @@
 # OpenPride — Pride agent, real event supply and cross-platform modernization
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-16T11:45:00Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T14:44:20Z
 DONE: Production 5b33ea8d577f and isolated development passed readiness with 45 migrations. Verified nine development logins and the production reviewer. Prepared three Play listing translations and verified signed Android bundle 5 against both domains.
 NEXT: Continue in OP-EVO-2026-12-16-02, which carries the open B3–B7 items and the remaining F1–F4 and UI scope with blockers rechecked at source on 2026-12-16T11:30Z. Mac48 now lists a connected physical iPhone, so B3 is actionable. Development cutover and logins are complete. Do not work these items from this file.
 BLOCKER: Missing publisher confirmations, physical Apple review evidence, Chrome release access, provider grants, accountable human steward, verified supply and licensed assets.

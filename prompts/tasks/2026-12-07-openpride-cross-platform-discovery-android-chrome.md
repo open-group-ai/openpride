@@ -1,8 +1,8 @@
 # OpenPride cross-platform discovery, Android and Chrome
 
-STATUS: blocked
-OWNER: none
-UPDATED: 2026-12-13T22:21:54Z
+STATUS: active
+OWNER: codex-01a27c2e-inbox
+UPDATED: 2026-12-16T14:44:14Z
 DONE: Production 06f1a7fa2501 and eleven isolated capture checks verified. Queer Calendar links external listings, Qlub combines maps with chronological results and Everywhere Is Queer maps businesses. Retain source links and explicit city choice. Apple returned only the app bundle. Chrome returned no submitted or published revision.
 NEXT: Verify signed link handling, performance and accessibility before distribution links. Measure planning and correction time with consenting participants.
 BLOCKER: Missing Play signing evidence, Apple extension registration and hardware, Chrome publisher capacity, stewarded inventory, pilot consent and upstream contracts.
