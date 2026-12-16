@@ -31,8 +31,11 @@ export async function drainOutbox(limit = 20) {
     for (const r of rows) {
       try {
         if (r.topic === 'mail.send') {
-          if (!mailEnabled()) throw new Error('mail_not_configured');
-          await deliverMail(r.payload);
+          // Retain the outbox entry locally without contacting a mail provider.
+          if (config.env !== 'development' || process.env.DEV_MAIL_SINK !== '1') {
+            if (!mailEnabled()) throw new Error('mail_not_configured');
+            await deliverMail(r.payload);
+          }
         } else if (r.topic === "plan.changed") {
           await deliverPlanHook(c, r.payload);
         } else throw new Error(`unknown_topic:${r.topic}`);
