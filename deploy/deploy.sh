@@ -15,7 +15,22 @@ head=$(git rev-parse origin/develop)
 test "$(git rev-parse HEAD)" = "$head"
 old=$(git rev-parse "$base^{tree}")
 tree=$(git rev-parse "$head^{tree}")
-git diff --exit-code "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts
+before=$(git ls-tree --name-only "$base:apps/api/migrations" | grep -c '\.sql$')
+if ! git diff --quiet "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts; then
+  # One reviewed transition only. The demo seed is never executed on production.
+  test "$base" = 05fb01e8bcdffe3c9d2948cc6c96ba7629ad0db2
+  git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts | diff -u - <(cat <<'FILES'
+apps/api/migrations/0037_mcp_oauth.sql
+apps/api/migrations/0038_website_import.sql
+apps/api/src/seed.ts
+FILES
+  )
+  sha256sum -c <<'DIGESTS'
+77dc4216182ef1ac0f3d9e750554c0f1d2b12248d470a889de9c429c0910bf50  apps/api/migrations/0037_mcp_oauth.sql
+bfa38bacccfc900f5d12ffdd7943c73f08fe7195d316c710f01a5c9195ed1ea7  apps/api/migrations/0038_website_import.sql
+7caf0b67d7cfff72ba120d0b7cbf3ec89513f7ebc2e703572fd982bb989a24ca  apps/api/src/seed.ts
+DIGESTS
+fi
 count=$(git ls-tree --name-only "$head:apps/api/migrations" | grep -c '\.sql$')
 check_pr() {
   gh pr view "$pr" --json baseRefName,baseRefOid,headRefName,headRefOid,mergeStateStatus,statusCheckRollup |
@@ -29,7 +44,7 @@ check_pr() {
 check_pr
 test "$(getent ahostsv4 openpride.run | awk 'NR==1{print $1}')" = 51.79.96.92
 curl -fsS --max-time 15 https://openpride.run/readyz |
-  jq -e --arg prev "${base:0:12}" --argjson count "$count" '.ok and .revision==$prev and (.migrations|length)==$count'
+  jq -e --arg prev "${base:0:12}" --argjson count "$before" '.ok and .revision==$prev and (.migrations|length)==$count'
 remote() { ssh -o StrictHostKeyChecking=yes "$@"; }
 for host in release-eu-01 prod-n-r; do
   remote "$host" "test \$(hostname) = $host && test \$(df --output=pcent /srv | tail -1 | tr -dc 0-9) -lt 85"
@@ -69,4 +84,4 @@ git fetch origin main
 test "$(git rev-parse 'origin/main^{tree}')" = "$tree"
 test "$(git rev-parse 'origin/main^1')" = "$base"
 sha=$(git rev-parse --short=12 origin/main)
-remote prod-n-r bash -s -- "$digest" "$tree" "$sha" "$count" "$old" "${base:0:12}" "$reuse" < deploy/activate.sh
+remote prod-n-r bash -s -- "$digest" "$tree" "$sha" "$count" "$old" "${base:0:12}" "$reuse" "$before" < deploy/activate.sh
