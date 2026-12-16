@@ -35,7 +35,7 @@ export default function PrivateInbox() {
 function Cards() {
   const {t} = useApp();
   const nav = useNavigate();
-  const q = useQuery<{items:Card[]}>(path);
+  const q = useQuery<{items:Card[];google:boolean}>(path);
   const {run,pending} = useAction();
   const [input,setInput] = useState('');
   const [key,setKey] = useState(() => crypto.randomUUID());
@@ -54,6 +54,7 @@ function Cards() {
   useEffect(() => {
     if (q.data && location.hash === '#season') document.getElementById('season')?.focus();
   }, [q.data]);
+  const result = new URLSearchParams(location.search).get("calendar");
   const label = (key:string) => t('inbox.'+key);
   useDocumentTitle(t('nav.inbox'));
   async function save(file?:File) {
@@ -72,6 +73,7 @@ function Cards() {
     }
   }
   return <main className="mx-auto max-w-3xl px-4 py-8 space-y-5">
+    {result && ['saved','duplicate','failed'].includes(result) && <p role="status">{label('google'+result)}</p>}
     <h1 className="text-3xl font-bold">{label('title')}</h1>
     {transfer==='failed' && <p role="alert">{t('errors.generic')}</p>}
     <fieldset disabled={!!pending || transfer==='loading'} aria-busy={transfer==='loading'} className="card p-4 space-y-3 min-w-0">
@@ -99,7 +101,7 @@ function Cards() {
           q.reload();
         },label('saved'))}>{label('follow')}</button>
       </aside>}
-    <Async q={q}>{({items})=>items.length ? items.map(item=>{
+    <Async q={q}>{({items,google})=>items.length ? items.map(item=>{
       const d=item.facts;
       const url=item.source_url && new URL(item.source_url);
       const title=d.title || (url && url.hostname) || label(item.kind);
@@ -129,9 +131,16 @@ function Cards() {
           {!d.cancelled && <button disabled={!!pending} className="btn btn-primary" onClick={()=>run(item.id,async()=>{
             const {planId}=await post<{planId:string}>(endpoint+'/plan',{}); nav('/me/plans/'+planId);
           })}>{label('plan')}</button>}
-          {dates && !d.cancelled && <a className="btn btn-secondary" target="_blank" rel="noreferrer"
+          {dates && !d.cancelled && (google && d.title ?
+            <button className="btn btn-secondary" disabled={!!pending} onClick={()=>{
+              if (window.confirm(label('googleConfirm'))) run('calendar',async()=>{
+                const {url}=await post<{url:string}>(endpoint+'/google',{revision:item.revision});
+                location.assign(url);
+              });
+            }}><CalendarPlus size={18}/>{label('calendar')}</button> :
+            <a className="btn btn-secondary" target="_blank" rel="noreferrer"
             href={'https://calendar.google.com/calendar/render?'+new URLSearchParams({action:'TEMPLATE',dates,text:title,location:d.venue||''})}>
-            <CalendarPlus size={18}/>{label('calendar')}</a>}
+            <CalendarPlus size={18}/>{label('calendar')}</a>)}
           <button className="btn btn-secondary" onClick={()=>run('share',()=>navigator.share ? navigator.share({text:share}) : navigator.clipboard.writeText(share))}>
             <Share2 size={18}/>{label('share')}</button>
           <a className="btn btn-secondary" href={'https://wa.me/?text='+encodeURIComponent(share)} target="_blank" rel="noreferrer">WhatsApp</a>
