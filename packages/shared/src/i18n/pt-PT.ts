@@ -335,6 +335,18 @@ export const pt = {
     "not_editable": "Este item já não pode ser editado.",
     "plan_not_found": "Esse plano já não está disponível."
   },
+  "oauth": {
+    "title": "Ligar um assistente de IA",
+    "signInFirst": "Inicia sessão para decidir se este assistente pode ler os teus dados do OpenPride.",
+    "ask": "{client} ({host}) quer acesso só de leitura à tua conta OpenPride.",
+    "canRead": "Poderia usar: {tools}, além de eventos, locais e recursos públicos.",
+    "cannot": "Não pode criar, alterar, convidar, publicar, pagar nem moderar nada.",
+    "expiry": "O acesso termina ao fim de {days} dias. Podes revogá-lo a qualquer momento em Privacidade → Acesso de agentes.",
+    "signedInAs": "Sessão iniciada como {name}.",
+    "tooMany": "Já tens {max} tokens de agente ativos. Revoga um em Privacidade primeiro.",
+    "allow": "Permitir acesso só de leitura",
+    "deny": "Recusar"
+  },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
     "signInTitle": "Entrar no OpenPride",

@@ -83,6 +83,7 @@ export const router = createBrowserRouter([
       { path: 'terms', ...page(() => import('./pages/static/Terms')) },
       { path: 'pricing', ...page(() => import('./pages/static/Pricing')) },
       { path: 'account-deleted', ...page(() => import('./pages/AccountDeleted')) },
+      { path: 'oauth/consent', ...page(() => import('./pages/OAuthConsent')) },
       { path: '*', ...page(() => import('./pages/NotFound')) },
     ],
   },

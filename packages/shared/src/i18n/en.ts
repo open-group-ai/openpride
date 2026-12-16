@@ -337,6 +337,18 @@ export const en: Messages = {
     "not_editable": "This can no longer be edited.",
     "plan_not_found": "That plan is no longer available."
   },
+  "oauth": {
+    "title": "Connect an AI assistant",
+    "signInFirst": "Sign in to decide whether this assistant may read your OpenPride data.",
+    "ask": "{client} ({host}) wants read-only access to your OpenPride account.",
+    "canRead": "It could use: {tools}, plus public events, places and resources.",
+    "cannot": "It cannot create, change, invite, publish, pay or moderate anything.",
+    "expiry": "Access ends after {days} days. You can revoke it any time under Privacy → Agent access.",
+    "signedInAs": "Signed in as {name}.",
+    "tooMany": "You already have {max} active agent tokens. Revoke one under Privacy first.",
+    "allow": "Allow read-only access",
+    "deny": "Deny"
+  },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",
     "signInTitle": "Sign in to OpenPride",
