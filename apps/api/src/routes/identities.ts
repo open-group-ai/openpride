@@ -18,13 +18,22 @@ const providers = {
     exchange: 'https://graph.facebook.com/v27.0/oauth/access_token',
     scope: 'public_profile',
   },
+  openidentity: {
+    issuer: ['https://openidentity.run'],
+    authorize: 'https://openidentity.run/oauth/authorize',
+    exchange: 'https://openidentity.run/oauth/token',
+    algorithms: ['EdDSA','ES256'],
+    keys: createRemoteJWKSet(new URL('https://openidentity.run/jwks.json')),
+  },
   google: {
+    algorithms: ['RS256'],
     issuer: ['https://accounts.google.com','accounts.google.com'],
     authorize: 'https://accounts.google.com/o/oauth2/v2/auth',
     exchange: 'https://oauth2.googleapis.com/token',
     keys: createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs')),
   },
   apple: {
+    algorithms: ['RS256'],
     issuer: ['https://appleid.apple.com'],
     authorize: 'https://appleid.apple.com/auth/authorize',
     exchange: 'https://appleid.apple.com/auth/token',
@@ -37,7 +46,7 @@ const cookie = '__Host-op_identity';
 const options = {path:'/', secure:true, httpOnly:true, sameSite:'lax' as const};
 
 export function configured(name:string) {
-  if (!config.cookieSecure || !origin.startsWith('https://') || (name !== 'google' && name !== 'apple' && name !== 'meta' && name !== 'instagram')) return;
+  if (!config.cookieSecure || !origin.startsWith('https://') || (name !== 'openidentity' && name !== 'google' && name !== 'apple' && name !== 'meta' && name !== 'instagram')) return;
   const prefix = (name === 'instagram' || name === 'meta' ? 'OAUTH_' : 'OIDC_')+name.toUpperCase();
   const id = process.env[prefix+'_CLIENT_ID']?.trim();
   const secret = process.env[prefix+'_CLIENT_SECRET']?.trim();
@@ -84,7 +93,7 @@ async function exchange(p:NonNullable<ReturnType<typeof configured>>, code:strin
 
 async function verifyIdentity(p:NonNullable<ReturnType<typeof configured>>, id_token:string, nonce:string, presenter=p.id) {
   if (!('keys' in p)) return;
-  const {payload} = await jwtVerify(id_token,p.keys,{algorithms:['RS256'],issuer:p.issuer,audience:p.id,
+  const {payload} = await jwtVerify(id_token,p.keys,{algorithms:p.algorithms,issuer:p.issuer,audience:p.id,
     requiredClaims:['exp','iat','sub','nonce'],maxTokenAge:300});
   if (payload.nonce !== nonce || !payload.sub || payload.sub.length > 255 || payload.aud !== p.id ||
       (payload.azp !== undefined && payload.azp !== presenter && payload.azp !== p.id)) return;
@@ -161,7 +170,7 @@ export function identityRoutes(app:FastifyInstance, meFor:(id:string)=>Promise<u
           typeof password !== 'string' || password.length > 200 || !await verifyPassword(password,row.password_hash))
         return reply.code(403).send({error:'invalid_credentials'});
     }
-    const binding = token(), state = token(), nonce = token(), verifier = provider === 'google' ? token() : '';
+    const binding = token(), state = token(), nonce = token(), verifier = provider === 'openidentity' || provider === 'google' ? token() : '';
     await pool.query('DELETE FROM identity_requests WHERE expires_at<=now()');
     await pool.query('INSERT INTO identity_requests(digest,provider,session_id,nonce,verifier) VALUES ($1,$2,$3,$4,$5)',
       [sha256(binding+':'+state),provider,u?.session_id ?? null,nonce,verifier]);
@@ -173,7 +182,7 @@ export function identityRoutes(app:FastifyInstance, meFor:(id:string)=>Promise<u
     }
     if (verifier) {
       params.set('scope','openid');
-      params.set('prompt','select_account');
+      if (provider === 'google') params.set('prompt','select_account');
       params.set('code_challenge_method','S256');
       params.set('code_challenge',Buffer.from(sha256(verifier),'hex').toString('base64url'));
     }
