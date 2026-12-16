@@ -1,3 +1,4 @@
+import { Phone } from '../auth/Phone';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { del, post } from '../../lib/api';
@@ -14,7 +15,7 @@ export function Identities() {
   const [password,setPassword] = useState('');
   const linked = status.data?.linked;
   const available = Object.keys(providers).filter(k=>methods.data?.[k] || linked?.includes(k));
-  if (!linked || !available.length) return null;
+  if (!linked || (!available.length && !methods.data?.sms && !methods.data?.whatsapp && !linked.includes('phone'))) return null;
   async function change(provider:string,remove:boolean) {
     setBusy(true);
     try {
@@ -39,5 +40,8 @@ export function Identities() {
       disabled={busy || (!linked.includes(k) && !password)} onClick={()=>change(k,linked.includes(k))}>
       {t(linked.includes(k) ? 'auth.unlink' : 'auth.link')} {providers[k as keyof typeof providers]}
     </button>)}
+    {linked.includes('phone') ? <button type="button" className="btn btn-outline" disabled={busy}
+      onClick={()=>change('phone',true)}>{t('auth.unlink')} {t('auth.phoneNumber')}</button>
+      : <Phone methods={methods.data} onLinked={()=>status.reload()} />}
   </section>;
 }

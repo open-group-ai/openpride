@@ -17,29 +17,12 @@ old=$(git rev-parse "$base^{tree}")
 tree=$(git rev-parse "$head^{tree}")
 before=$(git ls-tree --name-only "$base:apps/api/migrations" | grep -c '\.sql$')
 if ! git diff --quiet "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts; then
-  # One reviewed transition only. The demo seed is never executed on production.
-  test "$base" = 05fb01e8bcdffe3c9d2948cc6c96ba7629ad0db2
-  git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts | diff -u - <(cat <<'FILES'
-apps/api/migrations/0037_mcp_oauth.sql
-apps/api/migrations/0038_website_import.sql
-apps/api/migrations/0039_ticketmaster.sql
-apps/api/migrations/0040_plan_hooks.sql
-apps/api/migrations/0041_passkeys.sql
-apps/api/migrations/0042_outdoor.sql
-apps/api/migrations/0043_identities.sql
-apps/api/src/seed.ts
-FILES
-  )
+  test "$base" = 96368427a55e3b8682eb97e2ad93a3344728f5b0
+  test "$(git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts)" = apps/api/migrations/0044_phone.sql
   sha256sum -c <<'DIGESTS'
-77dc4216182ef1ac0f3d9e750554c0f1d2b12248d470a889de9c429c0910bf50  apps/api/migrations/0037_mcp_oauth.sql
-bfa38bacccfc900f5d12ffdd7943c73f08fe7195d316c710f01a5c9195ed1ea7  apps/api/migrations/0038_website_import.sql
-5d43563b4baed152802b220ac1050a2f04174021e0a9d862528c0efecdc66260  apps/api/migrations/0039_ticketmaster.sql
-06b47f1260e929afb352a80dc86b6342be63e6c317a967326ac71aa2778a672a  apps/api/migrations/0040_plan_hooks.sql
-0aa414afe213b2e1e90cfaf486b3b6f0ca531eec85da438f3d85216380a00e37  apps/api/migrations/0041_passkeys.sql
-41645887dff3da64f7a3b986ee864896dc97d1164841133cc76c57e91653d33c  apps/api/migrations/0042_outdoor.sql
-0295ea9b6c30e6adc2d9aedb713876bc3200092686506f8d96ac523e876c28d3  apps/api/migrations/0043_identities.sql
-7caf0b67d7cfff72ba120d0b7cbf3ec89513f7ebc2e703572fd982bb989a24ca  apps/api/src/seed.ts
+bb24814480ebe4acd533a739d69536b5ab837629fd05d6aa8b31b2d59adfb721  apps/api/migrations/0044_phone.sql
 DIGESTS
+
 fi
 count=$(git ls-tree --name-only "$head:apps/api/migrations" | grep -c '\.sql$')
 check_pr() {
