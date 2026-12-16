@@ -1,3 +1,4 @@
+import { deliverPlanHook } from "./lib/planHooks.ts";
 import { config, isProd } from './config.ts';
 import { staleSweep, scheduledRefresh } from './lib/sourceImport.ts';
 import { escalateOverdueReports } from './lib/moderation.ts';
@@ -32,6 +33,8 @@ export async function drainOutbox(limit = 20) {
         if (r.topic === 'mail.send') {
           if (!mailEnabled()) throw new Error('mail_not_configured');
           await deliverMail(r.payload);
+        } else if (r.topic === "plan.changed") {
+          await deliverPlanHook(c, r.payload);
         } else throw new Error(`unknown_topic:${r.topic}`);
         await c.query('UPDATE outbox SET processed_at = now(), last_error = NULL WHERE id = $1', [r.id]);
         sent++;

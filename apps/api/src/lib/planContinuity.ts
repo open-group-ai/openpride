@@ -1,3 +1,4 @@
+import { queuePlanHooks } from "./planHooks.ts";
 import { one, pool, q, tx, type Q } from '../db.ts';
 import { claimOccurrence } from './occurrenceInbox.ts';
 import { pushForNotification } from './push.ts';
@@ -135,6 +136,7 @@ export async function runPlanChangeAlerts() {
       }
       await c.query(`INSERT INTO notifications(user_id,kind,payload) VALUES ($1,'plan.event_changed',$2)`,
         [r.user_id,{ planId: r.plan_id, eventId: r.event_id, title: r.title, change: r.status === 'cancelled' ? 'cancelled' : 'changed' }]);
+      await queuePlanHooks(c, r.user_id, r.plan_id);
       return true;
     });
     if (delivered) {
