@@ -3380,7 +3380,8 @@ export const pt = {
       }
     },
     "tabChat": "Conversa",
-    "tabWorkflows": "Fluxos guiados",
+    "tabWorkflows": "Passo a passo",
+    "tabNeeds": "As minhas necessidades",
     "modeLabel": "Modo do Concierge",
     "suggested": "Isto também pode ser feito como fluxo guiado:",
     "intro": "Cada fluxo começa só com leituras de dados públicos. Nada é guardado, enviado ou publicado sem a tua confirmação explícita, e recebes um recibo verificado no fim.",
