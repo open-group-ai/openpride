@@ -3382,7 +3382,8 @@ export const es: Messages = {
       }
     },
     "tabChat": "Conversación",
-    "tabWorkflows": "Flujos guiados",
+    "tabWorkflows": "Paso a paso",
+    "tabNeeds": "Mis necesidades",
     "modeLabel": "Modo del Concierge",
     "suggested": "Esto también puede hacerse como flujo guiado:",
     "intro": "Cada flujo empieza solo con lecturas de datos públicos. Nada se guarda, envía ni publica sin tu confirmación explícita, y recibes un recibo verificado al final.",
