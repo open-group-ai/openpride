@@ -22,9 +22,9 @@ export function Anywhere({preview = true}: {preview?:boolean}) {
         <EventGrid events={events} compact/>
       </div> : null}</Async>}
     <div className="flex flex-wrap gap-2 justify-center">
-      <Link className="btn btn-primary" to="/me/inbox"><Inbox size={18}/>{t('inbox.drop')}</Link>
-      <Link className="btn btn-outline" to="/community?tab=groups"><Users size={18}/>{t('nav.community')}</Link>
-      <Link className="btn btn-outline" to="/discover?attend.format.online&real=true"><Globe2 size={18}/>{t('attend.online')}</Link>
+      <Link className="btn btn-primary" to="/me/inbox"><Inbox size={18} aria-hidden/>{t('inbox.drop')}</Link>
+      <Link className="btn btn-outline" to="/community?tab=groups"><Users size={18} aria-hidden/>{t('nav.community')}</Link>
+      <Link className="btn btn-outline" to="/discover?attend=online&real=true"><Globe2 size={18} aria-hidden/>{t('landing.online')}</Link>
     </div>
   </section>;
 }
