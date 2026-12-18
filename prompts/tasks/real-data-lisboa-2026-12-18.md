@@ -2,10 +2,10 @@
 
 STATUS: blocked
 OWNER: miguel
-UPDATED: 2026-12-18T12:00:00Z
+UPDATED: 2026-12-18T14:10:00Z
 DONE: Researched and verified 38 upcoming Lisboa LGBTQ+ events, 14 organisations and 17 places from organisers' own public pages (2026-12-18). Packaged the 23 ILGA Portugal Centro LGBTI+ programme events below as a CSV ready for the admin source-import flow. Discover, the landing page and city hubs already render real events with covers, filters and "Today/This weekend/Free" chips as soon as rows exist.
 NEXT: A human admin runs the 6 steps below on dev, then on prod. After commit, Lisboa needs 1 appointed steward to pass the launch gate and go public.
-BLOCKER: Source creation, terms review and import commit call `requireHumanAdmin` (account_type real/internal). Demo admins get 403 `human_reviewer_required`, deploy/README forbids seeding live data, and prod ADMIN_EMAILS are Miguel's personal accounts, so an agent cannot commit this. Prod currently shows 0 organisations and 0 upcoming events, and Lisboa/Porto stay in `development`.
+BLOCKER: Source creation, terms review and import commit call `requireHumanAdmin` (account_type real/internal). Demo admins get 403 `human_reviewer_required`, deploy/README forbids seeding live data, and prod ADMIN_EMAILS are Miguel's personal accounts, so an agent cannot commit this. Prod currently shows 0 organisations and 0 upcoming events, and Lisboa/Porto stay in `development`. Recovery tried 2026-12-18 14:00Z: the connected main Chrome has no openpride.run session (/admin redirects to sign-in), and signing in needs the owner's own credentials or SSO consent, which an agent must not enter. Retry trigger: a real admin session exists or the owner runs the 6 steps.
 REF: https://ilga-portugal.pt/centro-lgbti/programacao/ https://openpride.run/admin https://dev.openpride.run/admin apps/api/src/routes/admin-graph.ts apps/api/src/lib/cityReadiness.ts
 
 ---

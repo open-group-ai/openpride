@@ -200,6 +200,9 @@ main:focus, main:focus-visible { box-shadow: none; }
   @keyframes sk { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
   .spin { animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg) } }
+  .pop-in { animation: popin .14s ease-out; transform-origin: top center; }
+  @keyframes popin { from { opacity: 0; transform: translateY(-4px) scale(.98) } to { opacity: 1; transform: none } }
+  @media (prefers-reduced-motion: reduce) { .pop-in { animation: none } }
 
   .bottom-nav { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 40; background: var(--card);
     -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow); }
