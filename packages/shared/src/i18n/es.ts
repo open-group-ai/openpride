@@ -4088,6 +4088,7 @@ export const es: Messages = {
     "p2": "Nunca exponemos a nadie",
     "p3": "Tus datos son tuyos",
     "p4": "La IA pregunta primero",
+    "news": "Últimas noticias",
     "orgTitle": "¿Organizas algo?",
     "orgBody": "Publica gratis. Pega un enlace y la IA lo redacta.",
     "photo": "Foto"

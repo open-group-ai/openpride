@@ -4,10 +4,10 @@ import { prepareQuestion } from '../lib/conciergeHandoff';
 import { useState } from 'react';
 import { put } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
-import { ArrowRight, Baby, CalendarHeart, Globe2, Inbox, Link2, MapPin, Megaphone, PartyPopper, Search, Compass, EyeOff, HeartHandshake, Lock, ShieldCheck, Sparkles, Ticket } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Baby, CalendarHeart, Globe2, Inbox, Link2, MapPin, Megaphone, PartyPopper, Search, Compass, EyeOff, HeartHandshake, Lock, ShieldCheck, Sparkles, Ticket } from 'lucide-react';
 import { likelyMember, useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
-import type { EventItem, Notification } from '../lib/types';
+import type { EventItem, NewsItem, Notification } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
 import { Async, Empty, Section } from '../components/ui';
 import { fmtDate, fmtRelative, presetRange } from '../lib/format';
@@ -84,8 +84,10 @@ function QuickChips() {
 }
 
 function Landing() {
-  const { t } = useApp();
+  const { t, locale } = useApp();
   useDocumentTitle(t('home.landingTitle'));
+  const region = locale.startsWith('pt') ? 'pt' : locale.startsWith('es') ? 'es' : 'global';
+  const news = useQuery<{ news: NewsItem[] }>(`/news?limit=4&region=${region}`);
   const events = useQuery<{ events: EventItem[] }>('/events?dates=first&limit=6&real=true');
   const cities = useQuery<{ cities: { city: string; country: string; events: number }[]; hubs?: { slug: string }[] }>('/cities?real=true');
   const orgs = useQuery<{ organizations: Org[] }>('/organizations');
@@ -151,6 +153,26 @@ function Landing() {
             })}
           </ul>
         </Section>
+
+        {(news.data?.news.length ?? 0) > 0 && (
+          <Section title={t('landing.news')} action={<Link to="/news" className="link text-[15px]">{t('common.seeAll')}</Link>}>
+            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {news.data!.news.slice(0, 4).map((n) => (
+                <li key={n.id}>
+                  <Link to={`/news/${n.id}`} className="card group h-full p-4 flex flex-col gap-3 hover:border-sub/40 transition-colors">
+                    <span className="flex items-center gap-2 text-[13px] min-w-0">
+                      <span className="w-7 h-7 shrink-0 rounded-full bg-accent-soft text-accent font-extrabold flex items-center justify-center" aria-hidden>{n.source_name.slice(0, 1)}</span>
+                      <span className="font-bold truncate">{n.source_name}</span>
+                      <time dateTime={n.published_at} className="text-sub shrink-0">· {fmtRelative(n.published_at, locale)}</time>
+                    </span>
+                    <span className="font-bold text-[16px] leading-snug line-clamp-3 [overflow-wrap:anywhere]">{n.title}</span>
+                    <ArrowUpRight size={18} aria-hidden className="mt-auto text-sub transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
 
         {realOrgs.length > 0 && (
           <Section title={t('landing.orgs')} action={<Link to="/organizations" className="link text-[15px]">{t('common.seeAll')}</Link>}>

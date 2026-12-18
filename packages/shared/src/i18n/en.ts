@@ -4088,6 +4088,7 @@ export const en: Messages = {
     "p2": "No outing, ever",
     "p3": "Your data stays yours",
     "p4": "AI asks first",
+    "news": "Latest news",
     "orgTitle": "Organising something?",
     "orgBody": "Publish free. Paste a link and AI drafts it.",
     "photo": "Photo"
