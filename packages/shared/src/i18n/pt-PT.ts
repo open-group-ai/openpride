@@ -4071,6 +4071,8 @@ export const pt = {
     "online": "Online",
     "soon": "Em breve",
     "empty": "De momento não há eventos.",
+    "emptyAlert": "Ainda não há eventos.",
+    "getAlerts": "Avisar-me",
     "cities": "Cidades",
     "explore": "Explorar",
     "cityEvents": "{n} {n|evento|eventos} em breve",

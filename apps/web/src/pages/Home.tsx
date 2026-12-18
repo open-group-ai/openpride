@@ -5,7 +5,7 @@ import { prepareQuestion } from '../lib/conciergeHandoff';
 import { useState } from 'react';
 import { put } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
-import { ArrowRight, ArrowUpRight, Baby, CalendarHeart, Globe2, Inbox, Link2, MapPin, Megaphone, PartyPopper, Search, Compass, EyeOff, HeartHandshake, Lock, ShieldCheck, Sparkles, Ticket } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Baby, BellRing, CalendarHeart, Globe2, Inbox, Link2, MapPin, Megaphone, PartyPopper, Search, Compass, EyeOff, HeartHandshake, Lock, ShieldCheck, Sparkles, Ticket } from 'lucide-react';
 import { likelyMember, useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem, NewsItem, Notification } from '../lib/types';
@@ -118,12 +118,10 @@ function Landing() {
         <Section title={t('landing.soon')} action={<Link to="/discover?real=true" className="link text-[15px] inline-flex items-center gap-1">{t('common.seeAll')}<ArrowRight size={16} aria-hidden /></Link>}>
           <Async q={events} rows={2}>
             {(d) => d.events.length ? <EventGrid events={d.events} /> : (
-              <div className="card p-6 flex flex-col sm:flex-row sm:items-center gap-4 justify-between bg-accent-soft border-accent-line">
-                <p className="font-semibold text-[17px] flex items-center gap-2"><CalendarHeart size={22} aria-hidden className="text-accent shrink-0" />{t('landing.empty')}</p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <Link to="/concierge" className="btn btn-primary"><Sparkles size={16} aria-hidden />{t('nav.concierge')}</Link>
-                  <Link to="/discover?real=true&attend=online" className="link text-[15px]">{t('landing.online')}</Link>
-                </div>
+              <div className="card p-4 sm:p-5 flex items-center gap-3 sm:gap-4 bg-accent-soft border-accent-line pop-in">
+                <span className="w-11 h-11 shrink-0 rounded-full bg-accent text-accent-ink flex items-center justify-center" aria-hidden><BellRing size={20} /></span>
+                <p className="font-semibold text-[15px] sm:text-[17px] leading-snug min-w-0 flex-1">{t('landing.emptyAlert')}</p>
+                <Link to={`/signup?next=${encodeURIComponent('/discover?real=true')}`} className="btn btn-primary shrink-0">{t('landing.getAlerts')}</Link>
               </div>
             )}
           </Async>
@@ -153,9 +151,9 @@ function Landing() {
 
         {(news.data?.news.length ?? 0) > 0 && (
           <Section title={t('landing.news')} action={<Link to="/news" className="link text-[15px]">{t('common.seeAll')}</Link>}>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 -mx-4 px-4 pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
               {news.data!.news.slice(0, 4).map((n) => (
-                <li key={n.id}>
+                <li key={n.id} className="snap-start shrink-0 w-[78%] sm:w-auto">
                   <Link to={`/news/${n.id}`} className="card group h-full p-4 flex flex-col gap-3 hover:border-sub/40 transition-colors">
                     <span className="flex items-center gap-2 text-[13px] min-w-0">
                       <span className="w-7 h-7 shrink-0 rounded-full bg-accent-soft text-accent font-extrabold flex items-center justify-center" aria-hidden>{n.source_name.slice(0, 1)}</span>
@@ -189,13 +187,13 @@ function Landing() {
         )}
 
         <Section title={t('landing.how')}>
-          <ol className="grid gap-4 md:grid-cols-3">
+          <ol className="grid gap-2 grid-cols-3 sm:gap-4">
             {steps.map((s, i) => (
-              <li key={s.k} className="card p-6 flex items-start gap-4">
+              <li key={s.k} className="card p-3 md:p-6 flex flex-col items-center text-center gap-2 md:flex-row md:items-start md:text-left md:gap-4">
                 <span className="relative w-12 h-12 shrink-0 rounded-[14px] bg-accent text-accent-ink flex items-center justify-center" aria-hidden>
                   <s.icon size={22} /><span className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-card border border-line text-ink text-[12px] font-bold flex items-center justify-center">{i + 1}</span>
                 </span>
-                <div><h3 className="font-bold text-[17px]">{t(`landing.step${s.k}`)}</h3><p className="text-sub text-[15px] mt-0.5">{t(`landing.step${s.k}Body`)}</p></div>
+                <div><h3 className="font-bold text-[15px] md:text-[17px]">{t(`landing.step${s.k}`)}</h3><p className="text-sub text-[13px] leading-snug md:text-[15px] mt-0.5">{t(`landing.step${s.k}Body`)}</p></div>
               </li>
             ))}
           </ol>
