@@ -901,8 +901,6 @@ export const es: Messages = {
     },
     "recoveryKept": "Tu ciudad, precio y opciones de seguridad y accesibilidad se mantienen.",
     "recoveryResources": "Ver {n} recursos locales revisados",
-    "recoveryNone": "No hay coincidencias confirmadas con un solo cambio. Puedes sugerir una fuente pública para su revisión.",
-    "recoverySuggest": "Sugerir una fuente",
     "recoveryApplied": "Cambiaste una condición: {label}.",
     "recoveryUndo": "Deshacer"
   },

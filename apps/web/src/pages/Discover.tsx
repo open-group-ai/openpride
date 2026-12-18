@@ -325,7 +325,7 @@ export default function Discover() {
           </div>}
           {undo && sp.toString() === undo.applied && <p role="status" className="text-[14px] mt-3 mb-1" data-testid="recovery-applied">{t('discover.recoveryApplied', { label: undo.label })}{' '}
             <button type="button" className="link" onClick={undoRecovery}>{t('discover.recoveryUndo')}</button></p>}
-          {empty && recovery && (
+          {empty && recovery && (recovery.options.length > 0 || !!recovery.resources) && (
             <div className="mt-5 card p-4" data-testid="recovery">
               {chips.length > 0 && <p className="text-[14px] mb-2">{t('discover.recoveryReason', { n: chips.length })}</p>}
               {recovery.options.length > 0 ? <>
@@ -337,7 +337,7 @@ export default function Discover() {
                   <ul className="flex flex-wrap gap-2">{recovery.options.slice(1).map((o) => (
                     <li key={o.kind}><button type="button" className="btn btn-outline btn-sm" data-testid={`recovery-${o.kind}`} onClick={() => applyRecovery(o)}>{t(`discover.recovery.${o.kind}`, { n: o.count })}</button></li>))}
                   </ul></>}
-              </> : <p className="text-[14px]">{t('discover.recoveryNone')} <Link to="/capture" className="link">{t('discover.recoverySuggest')}</Link></p>}
+              </> : null}
               {recovery.kept.length > 0 && <p className="hint mt-3">{t('discover.recoveryKept')}</p>}
               {recovery.resources && <p className="text-[14px] mt-3"><Link to={`/cities/${encodeURIComponent(recovery.resources.city)}`} className={recovery.options.length ? 'link' : 'btn btn-primary btn-sm'} onClick={() => track('zero_result_recovered')}>{t('discover.recoveryResources', { n: recovery.resources.count })}</Link></p>}
             </div>
