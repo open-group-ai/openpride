@@ -3386,8 +3386,8 @@ export const en: Messages = {
     "tabNeeds": "My needs",
     "modeLabel": "Concierge mode",
     "suggested": "This can also run as a guided workflow:",
-    "intro": "Each workflow starts with read-only lookups of public data. Nothing is saved, sent or published without your explicit confirmation, and you get a verified receipt at the end.",
-    "signIn": "Sign in to use guided Concierge workflows.",
+    "intro": "Pick a guide. AI does the legwork; you confirm before anything is saved.",
+    "signIn": "Sign in to start a guide.",
     "start": "Start",
     "run": "Prepare",
     "readOnlyFirst": "This step only reads data; nothing is saved yet.",
@@ -3414,6 +3414,15 @@ export const en: Messages = {
       "organize_event": "Extracts a draft from text or a link, checks dates and looks for duplicates. Never publishes.",
       "find_resource": "Support resources with their source and last verification date. Read-only.",
       "creator_campaign": "Prepares a campaign draft. Sending or publishing requires the OpenMedia integration."
+    },
+    "blurb": {
+      "save_link": "Turn any event link into a plan",
+      "plan_weekend": "Events and places, no clashes",
+      "plan_with_friends": "One plan, one invite link",
+      "explore_city": "This week, places and more",
+      "find_resource": "Verified help near you",
+      "organize_event": "Paste text or a link, get a draft",
+      "creator_campaign": "Draft a campaign for OpenMedia"
     },
     "cap": {
       "unavailable": "{provider} not configured",
@@ -4024,7 +4033,7 @@ export const en: Messages = {
     "whatMatters": "What matters to you",
     "whatMattersHint": "Optional. Used only on this page.",
     "shortlistTitle": "Find options I can attend",
-    "shortlistIntro": "Choose what you need. OpenPride ranks published events by the details their sources confirmed. Nothing is saved, shared or sent to an AI model.",
+    "shortlistIntro": "Tick what you need. Events are ranked by what their sources confirm. Nothing is stored or sent to AI.",
     "shortlistCity": "City (optional)",
     "shortlistFrom": "From",
     "shortlistTo": "To",
@@ -4032,6 +4041,7 @@ export const en: Messages = {
     "shortlistNeedOne": "Choose at least one detail.",
     "shortlistResult": "{n} {n|option|options} from {total} published {total|event|events}. Ranked by rules, not AI.",
     "shortlistNone": "No published events in this period match without an explicit “no”. Try other dates or a different city.",
+    "shortlistEmpty": "No events listed for these dates yet.",
     "shortlistExcluded": "{n} {n|event was|events were} left out because the source says a chosen detail is not available.",
     "matchYes": "Confirmed",
     "matchUnsure": "Not confirmed",

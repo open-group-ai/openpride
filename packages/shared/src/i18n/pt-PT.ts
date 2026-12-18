@@ -3384,8 +3384,8 @@ export const pt = {
     "tabNeeds": "As minhas necessidades",
     "modeLabel": "Modo do Concierge",
     "suggested": "Isto também pode ser feito como fluxo guiado:",
-    "intro": "Cada fluxo começa só com leituras de dados públicos. Nada é guardado, enviado ou publicado sem a tua confirmação explícita, e recebes um recibo verificado no fim.",
-    "signIn": "Inicia sessão para usar os fluxos guiados do Concierge.",
+    "intro": "Escolha um guia. A IA faz o trabalho e você confirma antes de guardar.",
+    "signIn": "Inicie sessão para começar um guia.",
     "start": "Começar",
     "run": "Preparar",
     "readOnlyFirst": "Este passo só lê dados; nada é guardado ainda.",
@@ -3412,6 +3412,15 @@ export const pt = {
       "organize_event": "Extrai um rascunho a partir de texto ou link, valida datas e procura duplicados. Nunca publica.",
       "find_resource": "Recursos de apoio com fonte e data da última verificação. Só leitura.",
       "creator_campaign": "Prepara um rascunho de campanha. Enviar ou publicar exige a integração OpenMedia."
+    },
+    "blurb": {
+      "save_link": "Transforme um link num plano",
+      "plan_weekend": "Eventos e locais, sem sobreposições",
+      "plan_with_friends": "Um plano, um link de convite",
+      "explore_city": "Esta semana, locais e mais",
+      "find_resource": "Apoio verificado perto de si",
+      "organize_event": "Cole texto ou um link e receba um rascunho",
+      "creator_campaign": "Rascunho de campanha para o OpenMedia"
     },
     "cap": {
       "unavailable": "{provider} não configurado",
@@ -4022,7 +4031,7 @@ export const pt = {
     "whatMatters": "O que é importante para ti",
     "whatMattersHint": "Opcional. Usado apenas nesta página.",
     "shortlistTitle": "Encontrar opções a que possas ir",
-    "shortlistIntro": "Escolhe o que precisas. A OpenPride ordena eventos publicados pelos detalhes que as fontes confirmaram. Nada é guardado, partilhado ou enviado a um modelo de IA.",
+    "shortlistIntro": "Assinale o que precisa. Os eventos são ordenados pelo que as fontes confirmam. Nada é guardado nem enviado para IA.",
     "shortlistCity": "Cidade (opcional)",
     "shortlistFrom": "De",
     "shortlistTo": "Até",
@@ -4030,6 +4039,7 @@ export const pt = {
     "shortlistNeedOne": "Escolhe pelo menos um detalhe.",
     "shortlistResult": "{n} {n|opção|opções} de {total} {total|evento publicado|eventos publicados}. Ordenado por regras, não por IA.",
     "shortlistNone": "Nenhum evento publicado neste período corresponde sem um “não” explícito. Experimenta outras datas ou outra cidade.",
+    "shortlistEmpty": "Ainda não há eventos para estas datas.",
     "shortlistExcluded": "{n} {n|evento ficou de fora|eventos ficaram de fora} porque a fonte diz que um detalhe escolhido não está disponível.",
     "matchYes": "Confirmado",
     "matchUnsure": "Não confirmado",
