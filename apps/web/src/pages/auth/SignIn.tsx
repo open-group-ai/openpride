@@ -96,7 +96,6 @@ export default function SignIn() {
             <Link to="/auth/magic-link" className="btn btn-outline w-full">{t('auth.magicLinkCta')}</Link>
           </div>
         )}
-        <p className="hint text-center">{t('auth.otherMethodsNote')}</p>
         {methods.data?.demo && (
           <div className="notice notice-warn flex flex-col gap-2">
             <p>{t('auth.demoNote')}</p>

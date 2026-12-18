@@ -51,11 +51,20 @@ function Row({ f }: { f: PracticalFieldSummary }) {
 export function BeforeYouGo({ p }: { p: PracticalSummary }) {
   const { t } = useApp();
   const uncertain = p.fields.length - p.counts.confirmed - p.counts.not_available - p.counts.partial;
+  // Plain unknowns collapse into one line; anything with a status, note or venue claim keeps its own row.
+  const isBare = (f: PracticalFieldSummary) => f.status === 'unknown' && !f.note && !f.venue && !f.sourceLabel;
+  const known = p.fields.filter((f) => !isBare(f)); const unknown = p.fields.filter(isBare);
   return (
     <section className="mt-8 card p-5" aria-labelledby="byg-h" data-testid="before-you-go">
       <h2 id="byg-h" className="text-[20px] font-bold">{t('practical.title')}</h2>
       <p className="text-[14px] text-sub mt-1">{t('practical.intro')}</p>
-      <ul className="mt-3">{p.fields.map((f) => <Row key={f.field} f={f} />)}</ul>
+      {known.length > 0 && <ul className="mt-3">{known.map((f) => <Row key={f.field} f={f} />)}</ul>}
+      {unknown.length > 0 && (
+        <p className="mt-3 flex gap-3 text-[14px]" data-testid="practical-unknown">
+          <CircleHelp size={18} className="shrink-0 mt-0.5 text-sub" aria-hidden />
+          <span><span className="font-semibold">{t('practical.status.unknown')}:</span> {unknown.map((f) => t(`practical.field.${f.field}`)).join(' · ')}</span>
+        </p>
+      )}
       <p className="text-[14px] mt-3">
         {uncertain > 0 ? <>{t('practical.missingHint')} <NextAction p={p} /></> : t('practical.allConfirmed')}
       </p>

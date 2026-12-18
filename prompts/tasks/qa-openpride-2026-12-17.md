@@ -1,12 +1,12 @@
 # QA Report: openpride.run (2026-12-17)
 
-STATUS: pending
-OWNER: none
-UPDATED: 2026-12-17T07:28:15Z
-DONE: Completed 937s multi-platform QA audit across homepage, web (all 9 1Password roles), ios, android, and chrome-extension (v1.13.5). Verified 15 prior findings fixed on freshly deployed dev.openpride.run (0ae9d79520a3, migration 0049) and filed 7 new actionable findings (4 P2, 3 P3) plus 6 UX/product improvement opportunities.
-NEXT: Triage and resolve P2 findings (mobile /concierge sticky composer overlap, /me/inbox client-side Link Policy v2 guard, Chrome extension shared-text edge cases, and 549 KB homepage hero image) followed by P3 polish items (/admin Integrations word-break, Android 2.0x title wrap + staging APK update, 429 error code & agent-card description).
+STATUS: completed
+OWNER: claude
+UPDATED: 2026-12-18T10:30:00Z
+DONE: Completed 937s multi-platform QA audit across homepage, web (all 9 1Password roles), ios, android, and chrome-extension (v1.13.5). Verified 15 prior findings fixed on freshly deployed dev.openpride.run (0ae9d79520a3, migration 0049) and filed 7 new actionable findings (4 P2, 3 P3) plus 6 UX/product improvement opportunities. 2026-12-18: all 7 findings fixed (web #482, extension #208 v1.15.2, Android #35).
+NEXT: Independent QA re-verifies the 7 fixes on dev/prod after openpride#482 deploys and the Android staging build from openpride-android#35.
 BLOCKER: none
-REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-16.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-15.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android https://github.com/open-group-ai/open-group-ai-chrome-extension
+REF: https://github.com/open-group-ai/openpride/pull/482 https://github.com/open-group-ai/open-group-ai-chrome-extension/pull/208 https://github.com/open-group-ai/openpride-android/pull/35 https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-16.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-15.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android https://github.com/open-group-ai/open-group-ai-chrome-extension
 
 ---
 
@@ -74,7 +74,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** QA-OPENPRIDE-WEB-20261217-01
 - **Timestamp:** 2026-12-17T07:14:25Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (openpride#482, 2026-12-18)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/concierge` (Mobile viewport `390x844`)
 - **Description:** On mobile viewports (`390x844`), the Pride Concierge chat composer form (`position: sticky; bottom: 96px`) floats directly on top of the `"Pick three to draft a plan"` chips and slices across the `"Try asking:"` heading and prompt suggestions, while content also bleeds underneath the floating bottom navigation bar (`Discover | Inbox | Plan | Me`).
@@ -89,7 +89,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** QA-OPENPRIDE-WEB-20261217-02
 - **Timestamp:** 2026-12-17T07:24:35Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (openpride#482, 2026-12-18)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/me/inbox` (Private Inbox submission form)
 - **Description:** Unlike `/capture` (which validates Link Policy v2 client-side with zero network calls), `/me/inbox` transmits rejected private/non-public URLs (e.g. `https://service.onion/event`) to `POST https://dev.openpride.run/api/v1/me/inbox`, receiving `HTTP 400` and logging a console error before displaying the contradictory message `"This link looks private or contains credentials, so we will not send it."`
@@ -105,7 +105,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** QA-OPENPRIDE-CHROME-EXTENSION-20261217-01
 - **Timestamp:** 2026-12-17T07:18:45Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (open-group-ai-chrome-extension#208 (merged, v1.15.2), 2026-12-18)
 - **Platform:** chrome-extension
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.13.5`, `f28d9c7`): `src/apps/openpride/url.js:53,61-65,73` (`fromSharedText` & `fromPaste`)
 - **Description:** Three remaining real-world paste edge cases in `#pride-text` falsely reject valid public event shares or plain-text invitations:
@@ -127,7 +127,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** QA-OPENPRIDE-HOMEPAGE-20261217-01
 - **Timestamp:** 2026-12-17T07:13:55Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (openpride#482, 2026-12-18)
 - **Platform:** homepage
 - **Location:** `https://dev.openpride.run/` — Hero photo card (`https://dev.openpride.run/lisboa-august-dominus.jpg`)
 - **Description:** The above-the-fold desktop homepage hero photo (`lisboa-august-dominus.jpg`) is an oversized **549 KB** (`549,331` bytes) portrait JPEG (`960x1280`) rendered inside a `549x241` landscape container with only `cache-control: public, max-age=300`. It exceeds the entire historical 264 KB homepage asset budget by >2x and remained unfinished (`complete: false`) >2.5s after navigation, leaving a blank white hero box with only the dark attribution pill floating inside it.
@@ -142,7 +142,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** QA-OPENPRIDE-WEB-20261217-03
 - **Timestamp:** 2026-12-17T07:17:30Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (openpride#482, 2026-12-18)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/admin` — Overview → `Integrations` cards
 - **Description:** Each card in the `/admin` `Integrations` grid renders its human-readable status note inside a `<pre>` element with `word-break: break-all` and JSON-stringified quotes (`"..."`), breaking normal English words mid-letter across lines.
@@ -157,7 +157,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** QA-OPENPRIDE-ANDROID-20261217-01
 - **Timestamp:** 2026-12-17T07:23:10Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (openpride-android#35, 2026-12-18)
 - **Platform:** android
 - **Location:** `open-group-ai/openpride-android` (`run.openpride.app.staging` v0.1.0-staging, `versionCode=5`) — Discover top bar at `font_scale=2.0` & stale staging APK on Mac128
 - **Description:** Two Android staging findings observed live on `mac128` `emulator-5554`:
@@ -174,7 +174,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** QA-OPENPRIDE-WEB-20261217-04
 - **Timestamp:** 2026-12-17T07:14:28Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (openpride#482, 2026-12-18)
 - **Platform:** web
 - **Location:** `POST https://dev.openpride.run/api/v1/auth/login` (`HTTP 429`) & `GET https://dev.openpride.run/.well-known/agent-card.json`
 - **Description:** Two minor API/discovery contract mismatches:
