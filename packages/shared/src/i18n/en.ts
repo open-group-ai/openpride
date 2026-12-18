@@ -1146,7 +1146,7 @@ export const en: Messages = {
   },
   "orgs": {
     "title": "Organisations",
-    "subtitle": "Associations, collectives, venues and businesses that organise events for the community.",
+    "subtitle": "Groups, collectives and venues near you.",
     "add": "Register organisation",
     "search": "Search organisations",
     "kind": "Type",
@@ -1317,7 +1317,6 @@ export const en: Messages = {
       "eu": "Europe",
       "global": "Global"
     },
-    "policy": "We don't rewrite news: we show the headline and an excerpt from the source, with a link to the original. Automatic summaries are always labelled as AI-generated.",
     "aiSummary": "AI-generated summary — may contain errors",
     "readOriginal": "Read the original on {source}",
     "retracted": "Retracted",
@@ -2885,12 +2884,10 @@ export const en: Messages = {
   },
   "cities": {
     "title": "Cities",
-    "subtitle": "Practical city guides: what is on this week, where to go, who is active and where to find support — with the source of every listing.",
+    "subtitle": "What’s on, where to go and who’s active.",
     "upcomingCount": "{n} upcoming {n|event|events}",
     "placesCount": "{n} {n|place|places}",
-    "empty": "No city guides yet",
-    "emptyBody": "We only open a city when its listings are dense and current enough. Meanwhile, explore events.",
-    "launchNote": "A city only becomes “pilot” or “live” when a team member confirms its listings are dense, current and useful.",
+    "guideSoon": "Guide coming soon · See events",
     "launch": {
       "development": "In development",
       "pilot": "Pilot",

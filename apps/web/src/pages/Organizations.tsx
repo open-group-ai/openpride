@@ -26,8 +26,8 @@ export default function Organizations() {
   return (
     <div className="container-op">
       <ExploreNav />
-      <PageHeader title={t('orgs.title')} subtitle={t('orgs.subtitle')} actions={<Link to="/organize/orgs/new" className="btn btn-outline btn-sm">{t('orgs.add')}</Link>} />
-      <div className="flex flex-col sm:flex-row gap-3 sm:items-center mb-5">
+      <PageHeader title={t('orgs.title')} subtitle={t('orgs.subtitle')} actions={res.data?.organizations.length ? <Link to="/organize/orgs/new" className="btn btn-outline btn-sm">{t('orgs.add')}</Link> : undefined} />
+      {!(res.data && !res.data.organizations.length && !q && !kind && !queerOwned) && <div className="flex flex-col sm:flex-row gap-3 sm:items-center mb-5">
         <label className="sr-only" htmlFor="org-q">{t('common.search')}</label>
         <input id="org-q" type="search" className="input sm:max-w-xs" placeholder={t('orgs.search')} value={q} onChange={(e) => setQ(e.target.value)} />
         <label className="sr-only" htmlFor="org-kind">{t('orgs.kind')}</label>
@@ -36,7 +36,7 @@ export default function Organizations() {
           {ORG_KINDS.map((k) => <option key={k} value={k}>{t(`organize.kinds.${k}`)}</option>)}
         </select>
         <label className="check"><input type="checkbox" checked={queerOwned} onChange={(e) => setQueerOwned(e.target.checked)} />{t('orgs.queerOwned')}</label>
-      </div>
+      </div>}
       <Async q={res}>
         {(d) => d.organizations.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,3 +1,4 @@
+import { PHOTOS } from '../lib/photos';
 import { inboxAlertLink } from '../lib/inbox-alert';
 import { Anywhere } from '../components/Anywhere';
 import { prepareQuestion } from '../lib/conciergeHandoff';
@@ -38,11 +39,7 @@ function ConciergeBox() {
 }
 
 /** Real, freely licensed photos (credited on the page). Files are pre-cropped WebP in /public/img. */
-export const PHOTOS = {
-  hero: { src: '/img/hero.webp', src2: '/img/hero-1600.webp', credit: 'Dale Cruse · CC BY 4.0', href: 'https://commons.wikimedia.org/wiki/File:Modern_Porto_Facade_with_Pride_Flags_and_Azure_Tiles_(54822992312).jpg' },
-  lisboa: { src: '/img/lisboa.webp', credit: 'August Dominus · CC0', href: 'https://commons.wikimedia.org/wiki/File:Panorama_Lisabona_27.8.2024.jpg' },
-  porto: { src: '/img/porto.webp', credit: 'Daniel Villafruela · CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Porto-Panorama_de_Ribeira-20120910.jpg' },
-};
+
 
 type Org = { id: string; slug: string; name: string; logo_url: string | null; city: string | null; is_demo: boolean };
 

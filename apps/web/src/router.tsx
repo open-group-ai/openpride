@@ -71,6 +71,8 @@ export const router = createBrowserRouter([
       { path: 'welcome', ...page(() => import('./pages/me/Welcome')) },
       { path: 'unsubscribe', ...page(() => import('./pages/static/Unsubscribe')) },
       { path: 'signin', ...page(() => import('./pages/auth/SignIn')) },
+      ...['sign-in', 'login', 'auth/signin', 'auth/sign-in'].map((path) => ({ path, loader: ({ request }: { request: Request }) => redirect(`/signin${new URL(request.url).search}`) })),
+      ...['sign-up', 'register', 'auth/signup'].map((path) => ({ path, loader: ({ request }: { request: Request }) => redirect(`/signup${new URL(request.url).search}`) })),
       { path: 'signup', ...page(() => import('./pages/auth/SignUp')) },
       { path: 'auth/forgot', ...page(() => import('./pages/auth/Forgot')) },
       { path: 'auth/magic-link', ...page(() => import('./pages/auth/MagicRequest')) },
