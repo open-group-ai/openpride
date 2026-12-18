@@ -4073,6 +4073,8 @@ export const en: Messages = {
     "online": "Online",
     "soon": "Happening soon",
     "empty": "No events listed right now.",
+    "emptyAlert": "No events yet.",
+    "getAlerts": "Alert me",
     "cities": "Cities",
     "explore": "Explore",
     "cityEvents": "{n} upcoming {n|event|events}",
