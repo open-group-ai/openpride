@@ -293,10 +293,10 @@ function PlanChoices({ send }: { send: (text: string) => void }) {
   return <fieldset className="mb-5 grid gap-2">
     <legend className="font-semibold mb-2">{t('concierge.quick.title')}</legend>
     {groups.map(({ label, choices }) => <div key={label} role="group" aria-label={t('concierge.quick.' + label)}
-      className="flex flex-wrap gap-2 items-center">
-      <span className="text-sub min-w-20">{t('concierge.quick.' + label)}</span>
-      {choices.map(value => <button type="button" key={value} className="chip" aria-pressed={selected[label] === value}
-        onClick={() => pick(label, value)}>{name(label, value)}</button>)}
+      className="flex items-start gap-3">
+      <span className="text-sub w-16 shrink-0 pt-2.5 text-[14px]">{t('concierge.quick.' + label)}</span>
+      <div className="flex flex-wrap gap-2 min-w-0">{choices.map(value => <button type="button" key={value} className="chip" aria-pressed={selected[label] === value}
+        onClick={() => pick(label, value)}>{name(label, value)}</button>)}</div>
     </div>)}
   </fieldset>;
 }
@@ -433,7 +433,7 @@ export default function Concierge() {
 
       {user && <AiAllowance key={user.id + ':' + (runId ?? 'start') + ':' + tab} />}
 
-      <div className="mt-5 scroll-mt-24"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }, { id: 'shortlist', label: t('practical.shortlistTitle') }]} /></div>
+      <div className="mt-5 scroll-mt-24"><Tabs value={tab} onChange={setTab} label={t('workflows.modeLabel')} items={[{ id: 'chat', label: t('workflows.tabChat') }, { id: 'workflows', label: t('workflows.tabWorkflows') }, { id: 'shortlist', label: t('workflows.tabNeeds') }]} /></div>
       {tab === 'shortlist' ? (
         <div className="mt-5 mb-8"><ShortlistPanel initialCity={sp.get('city') ?? undefined} /></div>
       ) : tab === 'workflows' ? (
@@ -444,7 +444,10 @@ export default function Concierge() {
           <div className="card p-6">
             <PlanChoices send={send} />
             <p className="font-semibold">{t('concierge.emptyTitle')}</p>
-            <div className="flex flex-wrap gap-2 mt-3">{examples.map((k) => <button key={k} type="button" className="chip" onClick={() => send(t(k))}>{t(k)}</button>)}</div>
+            <ul className="grid gap-2 mt-3 sm:grid-cols-2">{examples.map((k) => <li key={k}><button type="button" onClick={() => send(t(k))}
+              className="group w-full h-full min-h-[44px] flex items-center gap-2.5 text-left rounded-[14px] border border-line bg-card px-3.5 py-2.5 text-[14px] leading-snug hover:bg-bg2 hover:border-sub/40 transition-colors">
+              <Sparkles size={16} aria-hidden className="text-accent shrink-0" /><span className="min-w-0 flex-1">{t(k)}</span>
+              <Send size={14} aria-hidden className="text-sub shrink-0 transition-transform group-hover:translate-x-0.5" /></button></li>)}</ul>
             {!user && <p className="hint mt-4">{t('concierge.signedOutNote')}</p>}
           </div>
         )}

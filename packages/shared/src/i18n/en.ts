@@ -754,7 +754,7 @@ export const en: Messages = {
     "ask": "Ask",
     "conciergeTitle": "What do you feel like doing?",
     "conciergeBody": "Tell me the city, the date and the budget. I'll look for real events, groups and support — I never make anything up.",
-    "conciergeEx1": "Plan my weekend in Lisbon for under €30",
+    "conciergeEx1": "Plan my weekend in Lisboa for under €30",
     "conciergeEx2": "Alcohol-free, family-friendly events in Porto",
     "conciergeEx3": "I need LGBTQ+ legal support",
     "upcoming": "Upcoming events",
@@ -822,7 +822,7 @@ export const en: Messages = {
     "editFollows": "Edit what I follow",
     "search": {
       "label": "Find events",
-      "cityPlaceholder": "City (e.g. Lisbon)",
+      "cityPlaceholder": "City (e.g. Lisboa)",
       "when": "When",
       "any": "Any time",
       "today": "Today",
@@ -3382,7 +3382,8 @@ export const en: Messages = {
       }
     },
     "tabChat": "Chat",
-    "tabWorkflows": "Guided workflows",
+    "tabWorkflows": "Step by step",
+    "tabNeeds": "My needs",
     "modeLabel": "Concierge mode",
     "suggested": "This can also run as a guided workflow:",
     "intro": "Each workflow starts with read-only lookups of public data. Nothing is saved, sent or published without your explicit confirmation, and you get a verified receipt at the end.",
