@@ -39,7 +39,7 @@ export default function Places() {
       <Async q={q}>
         {(d) => d.places.length ? (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{d.places.map((p) => <PlaceCard key={p.id} p={p} />)}</ul>
-        ) : <Empty icon={<Building2 size={28} />} title={t('places.empty')} body={t('places.emptyBody')} />}
+        ) : <Empty icon={<Building2 size={28} />} title={t(city || kind || accessible ? 'places.empty' : 'places.emptyNone')} body={t(city || kind || accessible ? 'places.emptyBody' : 'places.emptyNoneBody')} />}
       </Async>
       <p className="hint mt-6 max-w-2xl">{t('places.listNote')}</p>
     </div>
