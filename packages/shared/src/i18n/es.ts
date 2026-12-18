@@ -695,7 +695,7 @@ export const es: Messages = {
   },
   "pricing": {
     "title": "Planes",
-    "subtitle": "OpenPride es gratuito para la comunidad. Los planes de pago aún no existen: aquí mostramos nuestras hipótesis con total transparencia.",
+    "subtitle": "Gratis para la comunidad. Los planes de pago son ideas, no están activos.",
     "noPayment": "Ahora mismo no cobramos ningún pago ni pedimos datos de pago.",
     "available": "Disponible",
     "notYet": "Aún no disponible",
@@ -1174,9 +1174,9 @@ export const es: Messages = {
   },
   "resources": {
     "title": "Recursos de apoyo",
-    "subtitle": "Líneas de ayuda, derechos, apoyo jurídico, vivienda, salud y juventud, verificados por el equipo.",
+    "subtitle": "Ayuda con derechos, salud, vivienda y más.",
     "crisisTitle": "¿En peligro inmediato?",
-    "crisisBody": "Llama al número de emergencias local (112 en la Unión Europea). Los servicios de emergencia pueden ayudarte ya; los recursos de abajo no sustituyen una respuesta de emergencia.",
+    "crisisBody": "Llama al 112 (UE) o al número de emergencias local.",
     "search": "Buscar recursos",
     "category": "Categoría",
     "cat": {
@@ -1201,7 +1201,7 @@ export const es: Messages = {
   },
   "community": {
     "title": "Comunidad",
-    "subtitle": "Conversaciones en grupos públicos y privados, con moderación humana y normas claras.",
+    "subtitle": "Grupos y conversaciones moderados.",
     "feed": "Feed",
     "groups": "Grupos",
     "createGroup": "Crear grupo",
@@ -1291,7 +1291,7 @@ export const es: Messages = {
   },
   "news": {
     "title": "Noticias",
-    "subtitle": "Noticias LGBTQ+ de fuentes revisadas por el equipo, siempre con la fuente original visible.",
+    "subtitle": "De fuentes LGBTQ+ de confianza.",
     "sourcesLink": "Cómo elegimos las fuentes",
     "topic": "Tema",
     "kind": "Tipo",
@@ -1317,7 +1317,7 @@ export const es: Messages = {
       "eu": "Europa",
       "global": "Global"
     },
-    "aiSummary": "Resumen generado por IA: puede contener errores",
+    "aiSummary": "Resumen IA",
     "readOriginal": "Leer el original en {source}",
     "retracted": "Retirada",
     "corrected": "{n} {n|corrección|correcciones}",
@@ -1455,7 +1455,7 @@ export const es: Messages = {
   },
   "me": {
     "title": "Hola, {name}",
-    "subtitle": "Tus eventos, planes, notificaciones y privacidad, todo en un solo lugar.",
+    "subtitle": "Tus eventos, planes y privacidad.",
     "tabsLabel": "Secciones de Mi vida",
     "tabs": {
       "overview": "Resumen",
@@ -1767,7 +1767,7 @@ export const es: Messages = {
   },
   "organize": {
     "title": "Organizar",
-    "subtitle": "Crea y gestiona eventos y organizaciones. No se publica nada sin tu confirmación.",
+    "subtitle": "Crea eventos y organizaciones. Nada se publica sin ti.",
     "newEvent": "Nuevo evento",
     "newOrg": "Nueva organización",
     "myEvents": "Mis eventos",
@@ -2958,13 +2958,13 @@ export const es: Messages = {
   },
   "places": {
     "title": "Lugares",
-    "subtitle": "Lugares públicos, culturales e inclusivos, con su origen y fecha de última verificación.",
+    "subtitle": "Lugares inclusivos, comprobados y con fuente.",
     "kindLabel": "Tipo",
     "empty": "Sin lugares con estos filtros",
     "emptyBody": "Prueba otra ciudad o quita filtros.",
     "emptyNone": "Aún no hay lugares",
     "emptyNoneBody": "Los lugares aparecen aquí cuando se comprueba su fuente.",
-    "listNote": "Los negocios queer solo aparecen con el consentimiento de quien los gestiona. No garantizamos seguridad; mostramos qué se verificó y cuándo.",
+    "listNote": "Los negocios queer solo aparecen con el consentimiento de su dueño.",
     "noAccessEvidence": "Sin información de accesibilidad comprobada. No significa que el lugar no sea accesible — solo que aún no se verificó.",
     "evidence": "Evidencia: {evidence}",
     "accessTitle": "Accesibilidad",
