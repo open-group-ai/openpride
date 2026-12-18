@@ -3386,8 +3386,8 @@ export const es: Messages = {
     "tabNeeds": "Mis necesidades",
     "modeLabel": "Modo del Concierge",
     "suggested": "Esto también puede hacerse como flujo guiado:",
-    "intro": "Cada flujo empieza solo con lecturas de datos públicos. Nada se guarda, envía ni publica sin tu confirmación explícita, y recibes un recibo verificado al final.",
-    "signIn": "Inicia sesión para usar los flujos guiados del Concierge.",
+    "intro": "Elige una guía. La IA hace el trabajo y tú confirmas antes de guardar nada.",
+    "signIn": "Inicia sesión para empezar una guía.",
     "start": "Empezar",
     "run": "Preparar",
     "readOnlyFirst": "Este paso solo lee datos; aún no se guarda nada.",
@@ -3414,6 +3414,15 @@ export const es: Messages = {
       "organize_event": "Extrae un borrador de un texto o enlace, valida fechas y busca duplicados. Nunca publica.",
       "find_resource": "Recursos de apoyo con fuente y fecha de la última verificación. Solo lectura.",
       "creator_campaign": "Prepara un borrador de campaña. Enviar o publicar requiere la integración con OpenMedia."
+    },
+    "blurb": {
+      "save_link": "Convierte un enlace en un plan",
+      "plan_weekend": "Eventos y lugares, sin solapes",
+      "plan_with_friends": "Un plan, un enlace de invitación",
+      "explore_city": "Esta semana, lugares y más",
+      "find_resource": "Ayuda verificada cerca de ti",
+      "organize_event": "Pega texto o un enlace y obtén un borrador",
+      "creator_campaign": "Borrador de campaña para OpenMedia"
     },
     "cap": {
       "unavailable": "{provider} no configurado",
@@ -4024,7 +4033,7 @@ export const es: Messages = {
     "whatMatters": "Lo que te importa",
     "whatMattersHint": "Opcional. Solo se usa en esta página.",
     "shortlistTitle": "Encontrar opciones a las que pueda ir",
-    "shortlistIntro": "Elige lo que necesitas. OpenPride ordena los eventos publicados según los detalles que confirmaron sus fuentes. Nada se guarda, se comparte ni se envía a un modelo de IA.",
+    "shortlistIntro": "Marca lo que necesitas. Los eventos se ordenan según lo que confirman sus fuentes. No se guarda nada ni se envía a la IA.",
     "shortlistCity": "Ciudad (opcional)",
     "shortlistFrom": "Desde",
     "shortlistTo": "Hasta",
@@ -4032,6 +4041,7 @@ export const es: Messages = {
     "shortlistNeedOne": "Elige al menos un detalle.",
     "shortlistResult": "{n} {n|opción|opciones} de {total} {total|evento publicado|eventos publicados}. Ordenado por reglas, no por IA.",
     "shortlistNone": "Ningún evento publicado en este periodo encaja sin un “no” explícito. Prueba otras fechas u otra ciudad.",
+    "shortlistEmpty": "Aún no hay eventos para estas fechas.",
     "shortlistExcluded": "{n} {n|evento quedó fuera|eventos quedaron fuera} porque la fuente dice que un detalle elegido no está disponible.",
     "matchYes": "Confirmado",
     "matchUnsure": "Sin confirmar",
