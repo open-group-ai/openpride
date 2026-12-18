@@ -12,6 +12,7 @@ import { Empty, ErrorState, Loading } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
 import { track } from '../lib/analytics';
 import { WatchSearch } from '../components/SavedSearch';
+import { SearchSuggest } from '../components/SearchSuggest';
 
 const BOOL_KEYS = ['free', 'family', 'alcoholFree', 'accessible'] as const;
 
@@ -180,9 +181,10 @@ export default function Discover() {
       <div className="flex flex-col gap-3">
         <div className="flex gap-2">
           <div className="relative flex-1 sm:max-w-xl">
-            <Search size={18} aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 text-sub pointer-events-none" />
+            <Search size={18} aria-hidden className="absolute z-10 left-4 top-1/2 -translate-y-1/2 text-sub pointer-events-none" />
             <label htmlFor="disc-q" className="sr-only">{t('discover.search')}</label>
-            <input id="disc-q" type="search" maxLength={80} autoComplete="off" aria-describedby="disc-private" className="input !pl-11 !rounded-full !min-h-[48px]" placeholder={t('discover.searchPlaceholder')} value={qText} onChange={(e) => set('q', e.target.value)} />
+            <SearchSuggest value={qText} onChange={(v) => set('q', v)} describedBy="disc-private" placeholder={t('discover.searchPlaceholder')}
+              cities={cities.data?.cities.map((c) => c.city) ?? []} onApply={(patch) => setSp(changedFilters(sp, patch), { replace: true })} />
           </div>
           <button type="button" ref={filterToggle} className="btn btn-outline scroll-mt-24 !min-h-[48px]" aria-expanded={showFilters} aria-controls="disc-filters" onClick={() => setShowFilters((s) => !s)}>
             <SlidersHorizontal size={18} aria-hidden /><span className="max-[459px]:sr-only">{t('common.filters')}</span>{activeCount > 0 && <span className="badge badge-accent">{activeCount}</span>}

@@ -833,6 +833,8 @@ export const en: Messages = {
     "captureTrust": "We check the source before you save it to a private plan."
   },
   "discover": {
+    "askConciergeQ": "Ask Pride Concierge: “{q}”",
+    "suggestions": "Suggestions",
     "title": "Discover events",
     "subtitle": "LGBTQ+ events published by organisations and the community. Times are shown in each event's time zone.",
     "organizations": "Organisations",

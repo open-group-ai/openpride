@@ -831,6 +831,8 @@ export const pt = {
     "captureTrust": "Verificamos a fonte antes de guardares num plano privado."
   },
   "discover": {
+    "askConciergeQ": "Perguntar ao Pride Concierge: «{q}»",
+    "suggestions": "Sugestões",
     "title": "Descobrir eventos",
     "subtitle": "Eventos LGBTQ+ publicados por organizações e pela comunidade. Os horários são mostrados no fuso horário de cada evento.",
     "organizations": "Organizações",
