@@ -112,7 +112,7 @@ function Landing() {
           <LandingAsk />
           <QuickChips />
         </div>
-        {PHOTOS.hero.credit && <a href={PHOTOS.hero.href} target="_blank" rel="noreferrer" className="absolute right-3 bottom-2 text-[11px] text-white/70 hover:text-white underline-offset-2 hover:underline">{t('landing.photo')}: {PHOTOS.hero.credit}</a>}
+        {PHOTOS.hero.credit && <a href={PHOTOS.hero.href} target="_blank" rel="noreferrer" className="absolute right-3 bottom-3 rounded-full bg-black/55 backdrop-blur-sm px-2.5 py-1 text-[11px] text-white/90 hover:text-white underline-offset-2 hover:underline">{t('landing.photo')}: {PHOTOS.hero.credit}</a>}
       </section>
 
       <div className="container-op">

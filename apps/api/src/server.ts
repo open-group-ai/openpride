@@ -198,7 +198,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   const indexPath = join(config.webDist, 'index.html');
   if (existsSync(indexPath)) {
     await app.register(fstatic, { root: config.webDist, wildcard: false, index: false, maxAge: '1y', immutable: true,
-      setHeaders: (res, p) => { if (!p.includes('/assets/')) res.header('Cache-Control', 'public, max-age=300'); } });
+      // Hashed bundles are immutable; photos under /img/ change rarely (a day, then revalidate); everything else 5 minutes.
+      setHeaders: (res, p) => { if (!p.includes('/assets/')) res.header('Cache-Control', p.includes('/img/') ? 'public, max-age=86400, stale-while-revalidate=604800' : 'public, max-age=300'); } });
     const shell = readFileSync(indexPath, 'utf8');
     app.setNotFoundHandler(async (req, reply) => {
       if ((req.method !== 'GET' && req.method !== 'HEAD') || req.url.startsWith('/api/') || /^\/assets\/|\.(js|css|map|png|jpe?g|svg|webp|ico|woff2?|txt|json)(\?|$)/.test(req.url)) return reply.code(404).send({ error: 'not_found' });
