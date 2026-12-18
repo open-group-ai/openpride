@@ -695,7 +695,7 @@ export const en: Messages = {
   },
   "pricing": {
     "title": "Plans",
-    "subtitle": "OpenPride is free for the community. Paid plans don't exist yet — here we show our ideas with full transparency.",
+    "subtitle": "Free for the community. Paid plans are ideas, not live.",
     "noPayment": "We don't currently charge any payment or ask for payment details.",
     "available": "Available",
     "notYet": "Not available yet",
@@ -1174,9 +1174,9 @@ export const en: Messages = {
   },
   "resources": {
     "title": "Support resources",
-    "subtitle": "Helplines, rights, legal support, housing, health and youth — verified by the team.",
+    "subtitle": "Help with rights, health, housing and more.",
     "crisisTitle": "In immediate danger?",
-    "crisisBody": "Call your local emergency number (112 in the European Union). Emergency services can help right now — the resources below don't replace an emergency response.",
+    "crisisBody": "Call 112 (EU) or your local emergency number.",
     "search": "Search resources",
     "category": "Category",
     "cat": {
@@ -1201,7 +1201,7 @@ export const en: Messages = {
   },
   "community": {
     "title": "Community",
-    "subtitle": "Conversations in public and private groups, with human moderation and clear rules.",
+    "subtitle": "Moderated groups and conversations.",
     "feed": "Feed",
     "groups": "Groups",
     "createGroup": "Create group",
@@ -1291,7 +1291,7 @@ export const en: Messages = {
   },
   "news": {
     "title": "News",
-    "subtitle": "LGBTQ+ news from sources reviewed by the team — always with the original source visible.",
+    "subtitle": "From trusted LGBTQ+ sources.",
     "sourcesLink": "How we choose sources",
     "topic": "Topic",
     "kind": "Type",
@@ -1317,7 +1317,7 @@ export const en: Messages = {
       "eu": "Europe",
       "global": "Global"
     },
-    "aiSummary": "AI-generated summary — may contain errors",
+    "aiSummary": "AI summary",
     "readOriginal": "Read the original on {source}",
     "retracted": "Retracted",
     "corrected": "{n} {n|correction|corrections}",
@@ -1455,7 +1455,7 @@ export const en: Messages = {
   },
   "me": {
     "title": "Hi, {name}",
-    "subtitle": "Your events, plans, notifications and privacy — all in one place.",
+    "subtitle": "Your events, plans and privacy.",
     "tabsLabel": "My life sections",
     "tabs": {
       "overview": "Overview",
@@ -1767,7 +1767,7 @@ export const en: Messages = {
   },
   "organize": {
     "title": "Organise",
-    "subtitle": "Create and manage events and organisations. Nothing is published without your confirmation.",
+    "subtitle": "Create events and organisations. Nothing goes live without you.",
     "newEvent": "New event",
     "newOrg": "New organisation",
     "myEvents": "My events",
@@ -2958,13 +2958,13 @@ export const en: Messages = {
   },
   "places": {
     "title": "Places",
-    "subtitle": "Public, cultural and inclusive places, with their source and last-checked date.",
+    "subtitle": "Inclusive places, checked and sourced.",
     "kindLabel": "Type",
     "empty": "No places match these filters",
     "emptyBody": "Try another city or remove filters.",
     "emptyNone": "No places listed yet",
     "emptyNoneBody": "Places appear here once their source is checked.",
-    "listNote": "Queer-owned businesses only appear with their owner’s consent. We do not promise safety; we show what was checked and when.",
+    "listNote": "Queer-owned businesses appear only with their owner’s consent.",
     "noAccessEvidence": "No evidence-backed accessibility information. This does not mean the place is inaccessible — only that it has not been checked.",
     "evidence": "Evidence: {evidence}",
     "accessTitle": "Accessibility",
