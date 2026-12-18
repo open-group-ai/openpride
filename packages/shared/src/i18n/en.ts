@@ -901,8 +901,6 @@ export const en: Messages = {
     },
     "recoveryKept": "Your city, price, safety and accessibility choices stay as they are.",
     "recoveryResources": "See {n} reviewed local resources",
-    "recoveryNone": "No single change has a confirmed match. You can suggest a public source for review.",
-    "recoverySuggest": "Suggest a source",
     "recoveryApplied": "Changed one condition: {label}.",
     "recoveryUndo": "Undo"
   },

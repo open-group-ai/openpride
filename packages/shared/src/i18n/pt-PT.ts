@@ -899,8 +899,6 @@ export const pt = {
     },
     "recoveryKept": "A cidade, o preço e as escolhas de segurança e acessibilidade mantêm-se.",
     "recoveryResources": "Ver {n} recursos locais revistos",
-    "recoveryNone": "Nenhuma alteração isolada tem resultados confirmados. Podes sugerir uma fonte pública para revisão.",
-    "recoverySuggest": "Sugerir uma fonte",
     "recoveryApplied": "Alteraste uma condição: {label}.",
     "recoveryUndo": "Anular"
   },
