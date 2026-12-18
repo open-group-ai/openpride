@@ -430,7 +430,6 @@ export default function Concierge() {
         </div>
       </header>
 
-      <div className="notice text-[14px] flex gap-2"><Info size={16} className="shrink-0 mt-0.5" aria-hidden /><span>{t('concierge.promise')}</span></div>
 
       {user && <AiAllowance key={user.id + ':' + (runId ?? 'start') + ':' + tab} />}
 
@@ -439,7 +438,7 @@ export default function Concierge() {
         <div className="mt-5 mb-8"><ShortlistPanel initialCity={sp.get('city') ?? undefined} /></div>
       ) : tab === 'workflows' ? (
         <div className="mt-5 mb-8"><WorkflowsPanel key={wfParam ?? 'none'} selected={isWorkflow(wfParam) ? wfParam : null} prefill={{ city: sp.get('city') ?? undefined, ...linkPrefill }} onSelect={(w) => openWorkflow(w)} /></div>
-      ) : (<>
+      ) : (<div className="flex flex-col">
       <section className="mt-5 flex flex-col gap-5" role="log" aria-live="polite" aria-relevant="additions" aria-label={t('concierge.conversation')}>
         {msgs.length === 0 && !busy && (
           <div className="card p-6">
@@ -477,7 +476,7 @@ export default function Concierge() {
         <div ref={endRef} className="scroll-mb-[200px] min-[900px]:scroll-mb-[120px]" />
       </section>
 
-      <form className={`${reviewing ? '' : 'sticky bottom-[calc(96px+env(safe-area-inset-bottom))] min-[900px]:bottom-4'} mt-6 card card-shadow p-2 flex items-end gap-2 bg-card`} onSubmit={(e) => { e.preventDefault(); void send(input); }}>
+      <form className={`${msgs.length === 0 && !busy ? 'order-first mt-5' : reviewing ? 'mt-6' : 'mt-6 sticky bottom-[calc(96px+env(safe-area-inset-bottom))] min-[900px]:bottom-4'} card card-shadow p-2 flex items-end gap-2 bg-card`} onSubmit={(e) => { e.preventDefault(); void send(input); }}>
         <label htmlFor="concierge-input" className="sr-only">{t('concierge.inputLabel')}</label>
         <textarea id="concierge-input" ref={inputRef} rows={1} maxLength={2000} className="input !border-0 !shadow-none resize-none placeholder:truncate [field-sizing:content] !min-h-[44px] max-h-40" placeholder={t('concierge.placeholder')}
           value={input} onChange={(e) => setInput(e.target.value)}
@@ -486,7 +485,7 @@ export default function Concierge() {
       </form>
       {err && <p className="err mt-2" role="alert">{err}</p>}
       <p className="hint mt-3">{t('concierge.footerNote')} <Link to="/privacy" className="link">{t('footer.privacy')}</Link></p>
-      </>)}
+      </div>)}
       {user && <HistoryDialog open={histOpen} onClose={() => setHistOpen(false)} onLoad={loadRun} />}
     </div>
   );

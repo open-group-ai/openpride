@@ -9,7 +9,7 @@ import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtCountry, fmtDate, fmtDateTime, fmtLanguages, fmtRange } from '../lib/format';
 import type { EventDetail as Ev, Post, SeriesDate, SeriesSummary, VolunteerRole } from '../lib/types';
-import { EventBadges, priceLabel, sourceName } from '../components/EventCard';
+import { EventBadges, EventCover, priceLabel, sourceName } from '../components/EventCard';
 import { PostCard } from '../components/PostCard';
 import { ReportButton } from '../components/ReportDialog';
 import { ProvenancePanel, TrustBadge, eventProvenance } from '../components/Provenance';
@@ -204,8 +204,10 @@ export default function EventDetail() {
   return (
     <div className="container-op pb-6">
       <Link to="/discover" className="inline-flex items-center gap-1 text-sub hover:text-ink mt-5 min-h-[44px] text-[15px]"><ArrowLeft size={16} aria-hidden />{t('event.backToDiscover')}</Link>
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px] mt-2">
-        <article>
+      {/* Phones: title, then the when/where/register card, then details. Desktop: details left, card sticky right. */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-[1fr_360px] lg:grid-rows-[auto_1fr] mt-2">
+        <header className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <div className="rounded-[22px] overflow-hidden aspect-[2/1] sm:aspect-[21/9] mb-5 bg-bg3"><EventCover e={e} /></div>
           <EventBadges e={{ ...e, rsvp: d.viewer.rsvp ?? undefined }} />
           <h1 className="text-[30px] sm:text-[40px] font-extrabold mt-2 leading-tight">{e.title}</h1>
           <TrustBadge p={eventProvenance(e)} className="mt-2" />
@@ -213,25 +215,9 @@ export default function EventDetail() {
           {e.is_demo && <p className="notice notice-warn mt-4">{t('event.demoNotice')}</p>}
           {e.stale_unlisted && <p className="notice notice-warn mt-4" role="status">{t('event.staleUnlisted')}</p>}
           {e.rescheduled_from && e.status !== 'cancelled' && <p className="notice notice-warn mt-4">{t('event.rescheduledFrom', { date: fmtDateTime(e.rescheduled_from, locale, e.timezone) })}</p>}
-          {e.image_url && <img src={e.image_url} alt={e.image_alt ?? ''} className="mt-6 w-full rounded-[18px] max-h-[420px] object-cover" />}
-          {e.description && e.description.trim() !== (e.summary ?? '').trim() ? <div className="mt-6 text-[16px] leading-relaxed whitespace-pre-line break-words">{e.description}</div> : null}
+        </header>
 
-          <dl className="mt-8 grid gap-4 sm:grid-cols-2">
-            <div><dt className="label flex items-center gap-2"><Accessibility size={16} aria-hidden />{t('event.accessibility')}</dt><dd className="text-[15px] mt-1">{accessLabels.length ? accessLabels.join(' · ') : <span className="text-sub">{t('event.accessibilityUnknown')}</span>}</dd></div>
-            {e.languages.length > 0 && <div><dt className="label flex items-center gap-2"><Globe2 size={16} aria-hidden />{t('event.languages')}</dt><dd className="text-[15px] mt-1">{fmtLanguages(e.languages, locale)}</dd></div>}
-            <div><dt className="label">{t('event.age')}</dt><dd className="text-[15px] mt-1">{t(`event.ageValues.${e.age_suitability}`)}</dd></div>
-            {(e.family_friendly || e.alcohol_free) && <div><dt className="label">{t('event.options')}</dt><dd className="text-[15px] mt-1">
-              {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ')}</dd></div>}
-          </dl>
-
-          <TravelInfo e={e} />
-          {e.practical && <BeforeYouGo p={e.practical} />}
-
-          <VolunteerRoles roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
-          {e.visibility !== 'private' && <Discussion eventId={e.id} published={e.status === 'published'} />}
-        </article>
-
-        <aside className="lg:sticky lg:top-24 self-start flex flex-col gap-4">
+        <aside className="min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 self-start flex flex-col gap-4">
           <div className="card card-shadow p-5 flex flex-col gap-4">
             <div className="flex gap-3"><Clock size={20} className="text-accent shrink-0 mt-0.5" aria-hidden />
               <div><p className="font-semibold">{fmtRange(e.starts_at, e.ends_at, locale, e.timezone)}</p><p className="text-[13px] text-sub">{t('event.timezone', { tz: e.timezone })}</p></div></div>
@@ -286,6 +272,25 @@ export default function EventDetail() {
           {d.series && <SeriesPanel timezone={e.timezone} key={e.id + (user?.id ?? '')} currentId={e.id} s={d.series} following={!!d.viewer.followingSeries} cancelled={e.status === 'cancelled'} onFollow={(v) => setViewer({ followingSeries: v })} />}
           <ProvenancePanel p={eventProvenance(e)} kind="event" entityId={e.id} title={e.title} />
         </aside>
+
+        <article className="min-w-0 lg:col-start-1 lg:row-start-2">
+          {e.description && e.description.trim() !== (e.summary ?? '').trim() ? <div className="mt-6 text-[16px] leading-relaxed whitespace-pre-line break-words">{e.description}</div> : null}
+
+          <dl className="mt-2 grid gap-4 sm:grid-cols-2">
+            <div><dt className="label flex items-center gap-2"><Accessibility size={16} aria-hidden />{t('event.accessibility')}</dt><dd className="text-[15px] mt-1">{accessLabels.length ? accessLabels.join(' · ') : <span className="text-sub">{t('event.accessibilityUnknown')}</span>}</dd></div>
+            {e.languages.length > 0 && <div><dt className="label flex items-center gap-2"><Globe2 size={16} aria-hidden />{t('event.languages')}</dt><dd className="text-[15px] mt-1">{fmtLanguages(e.languages, locale)}</dd></div>}
+            <div><dt className="label">{t('event.age')}</dt><dd className="text-[15px] mt-1">{t(`event.ageValues.${e.age_suitability}`)}</dd></div>
+            {(e.family_friendly || e.alcohol_free) && <div><dt className="label">{t('event.options')}</dt><dd className="text-[15px] mt-1">
+              {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ')}</dd></div>}
+          </dl>
+
+          <TravelInfo e={e} />
+          {e.practical && <BeforeYouGo p={e.practical} />}
+
+          <VolunteerRoles roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
+          {e.visibility !== 'private' && <Discussion eventId={e.id} published={e.status === 'published'} />}
+        </article>
+
       </div>
     </div>
   );

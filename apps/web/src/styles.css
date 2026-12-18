@@ -92,6 +92,7 @@ p { margin: 0; }
 a { color: inherit; }
 img { max-width: 100%; }
 :focus-visible { outline: none; box-shadow: var(--ring); border-radius: 8px; }
+main:focus, main:focus-visible { box-shadow: none; }
 ::selection { background: var(--accent-soft); }
 }
 

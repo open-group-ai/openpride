@@ -198,7 +198,6 @@ function RouteFocus() {
 function PageViews() {
   const { pathname } = useLocation();
   const { t } = useApp();
-  const previousPath = useRef(pathname);
   const previous = useRef<string | null>(null);
   useEffect(() => {
     if (previous.current === pathname) return;
@@ -210,8 +209,8 @@ function PageViews() {
     const page = pageMeta(pathname, t);
     if (page) document.title = page.title;
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
-    if (description && (page || previousPath.current !== pathname)) description.content = page?.description ?? t('home.heroBody');
-    previousPath.current = pathname;
+    // Re-run on locale change too (t changes), so the description always matches the page language.
+    if (description) description.content = page?.description ?? t('home.heroBody');
   }, [pathname, t]);
   return null;
 }

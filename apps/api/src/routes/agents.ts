@@ -222,7 +222,7 @@ function oauthScheme() {
 
 function agentCard() {
   return {
-    name: 'OpenPride', description: 'Public LGBTQIA+ events, places and resources discovery (read-only).',
+    name: 'OpenPride', description: 'Public LGBTQIA+ events, places and resources discovery (read-only), plus member-scoped private inbox and outing-planning tools via OAuth.',
     url: `${base()}/mcp`, version: '1.0.0', protocolVersion: MCP_PROTOCOL, documentationUrl: `${base()}/AGENTS.md`,
     provider: { organization: 'OpenPride', url: base() },
     capabilities: { streaming: false, pushNotifications: false },
