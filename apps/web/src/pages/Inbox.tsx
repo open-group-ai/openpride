@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { CalendarPlus, FileImage, Inbox, MapPin, Share2, Trash2 } from 'lucide-react';
 import { calendarDates } from '@openpride/shared';
+import { findPrivateAccess, isPublicLink } from '@openpride/shared/src/linkPolicy.ts';
 import { Async, RequireAuth } from '../components/ui';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
@@ -34,7 +35,7 @@ export default function PrivateInbox() {
   return <RequireAuth><Cards /></RequireAuth>;
 }
 function Cards() {
-  const {t} = useApp();
+  const {t,toast} = useApp();
   const nav = useNavigate();
   const {hash} = useLocation();
   const focus = focusedItem(hash);
@@ -61,14 +62,17 @@ function Cards() {
   const label = (key:string) => t('inbox.'+key);
   useDocumentTitle(t('nav.inbox'));
   async function save(file?:File) {
+    const text = image && !file ? null : file && !/\.ics$/i.test(file.name) ? null : (file ? await file.text() : input).trim();
+    const kind = text == null ? null : file || /^BEGIN:VCALENDAR/i.test(text) ? 'ics' : /^https?:\/\/\S+$/i.test(text) ? 'link' : 'invite';
+    // Link policy v2, checked before any request: meeting rooms, invitations and private links never leave the browser.
+    if (text != null && (kind === 'link' ? !isPublicLink(text) : !!findPrivateAccess(text))) {
+      toast(t(kind === 'link' && !findPrivateAccess(text) ? 'errors.private_url' : 'errors.meeting_link'), 'error');
+      return;
+    }
     const saved = await run('save',async () => {
-      if (image && !file) return post(path+'/poster',{mime:'image/jpeg',value:image,idempotencyKey:key});
-      if (file && !/\.ics$/i.test(file.name)) {
-        return post(path+'/poster',{mime:'image/jpeg',value:await poster(file),idempotencyKey:crypto.randomUUID()});
-      }
-      const value = (file ? await file.text() : input).trim();
-      const kind = file || /^BEGIN:VCALENDAR/i.test(value) ? 'ics' : /^https?:\/\/\S+$/i.test(value) ? 'link' : 'invite';
-      return post(path,{value,kind,idempotencyKey:file ? crypto.randomUUID() : key});
+      if (text == null && !file) return post(path+'/poster',{mime:'image/jpeg',value:image,idempotencyKey:key});
+      if (text == null && file) return post(path+'/poster',{mime:'image/jpeg',value:await poster(file),idempotencyKey:crypto.randomUUID()});
+      return post(path,{value:text,kind,idempotencyKey:file ? crypto.randomUUID() : key});
     },label('saved'));
     if (saved) {
       if (!file) { setImage(''); setInput(''); setKey(crypto.randomUUID()); }

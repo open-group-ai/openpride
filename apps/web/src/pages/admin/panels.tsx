@@ -51,7 +51,8 @@ export function Table({ head, children, empty }: { head: ReactNode[]; children: 
 }
 
 const Json = ({ v }: { v: unknown }) => (v == null || (typeof v === 'object' && !Object.keys(v as object).length)) ? null
-  : <pre className="text-[12px] text-sub whitespace-pre-wrap break-all max-w-[420px]">{JSON.stringify(v, null, 1)}</pre>;
+  : typeof v !== 'object' ? <p className="text-[13px] text-sub mt-2 [overflow-wrap:anywhere]">{String(v)}</p>
+  : <dl className="text-[13px] text-sub mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 [overflow-wrap:anywhere]">{Object.entries(v as Record<string, unknown>).map(([k, x]) => <Fragment key={k}><dt className="font-medium text-ink">{k}</dt><dd>{typeof x === 'object' && x != null ? JSON.stringify(x) : String(x)}</dd></Fragment>)}</dl>;
 
 function IntegrationsList({ items }: { items: Integration[] }) {
   const { t, locale } = useApp();

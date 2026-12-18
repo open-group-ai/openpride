@@ -1,14 +1,14 @@
 import { Anywhere } from '../components/Anywhere';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarSearch, Globe2, Link2, MapPin, SlidersHorizontal, X } from 'lucide-react';
+import { CalendarSearch, Globe2, Link2, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 import { ATTEND, PRIVATE_KEYS, changedFilters, loadResults, publicFilters, recover, type Recovery, type Results } from '../lib/discoveryFilters';
-import { browserTz, fmtDate, TIMEZONES } from '../lib/format';
+import { browserTz, fmtDate, presetRange, TIMEZONES } from '../lib/format';
 import { useApp } from '../lib/app';
 import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import { EventGrid } from '../components/EventCard';
-import { Empty, ErrorState, Loading, PageHeader } from '../components/ui';
+import { Empty, ErrorState, Loading } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
 import { track } from '../lib/analytics';
 import { WatchSearch } from '../components/SavedSearch';
@@ -174,19 +174,27 @@ export default function Discover() {
   return (
     <div className="container-op">
       <ExploreNav />
-      <PageHeader title={t('discover.title')} subtitle={t('discover.subtitle')} />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <label htmlFor="disc-q" className="sr-only">{t('discover.search')}</label>
-        <input id="disc-q" type="search" maxLength={80} autoComplete="off" aria-describedby="disc-private" className="input sm:max-w-md" placeholder={t('discover.searchPlaceholder')} value={qText} onChange={(e) => set('q', e.target.value)} />
-        <button type="button" ref={filterToggle} className="btn btn-outline scroll-mt-24 min-[900px]:hidden" aria-expanded={showFilters} aria-controls="disc-filters" onClick={() => setShowFilters((s) => !s)}>
-          <SlidersHorizontal size={18} aria-hidden />{t('common.filters')}{activeCount > 0 && <span className="badge badge-accent">{activeCount}</span>}
-        </button>
+      <header className="pt-5 pb-4 sm:pt-8">
+        <h1 className="text-[28px] sm:text-[36px] font-extrabold">{t('discover.title')}</h1>
+      </header>
+      <div className="flex flex-col gap-3">
+        <div className="flex gap-2">
+          <div className="relative flex-1 sm:max-w-xl">
+            <Search size={18} aria-hidden className="absolute left-4 top-1/2 -translate-y-1/2 text-sub pointer-events-none" />
+            <label htmlFor="disc-q" className="sr-only">{t('discover.search')}</label>
+            <input id="disc-q" type="search" maxLength={80} autoComplete="off" aria-describedby="disc-private" className="input !pl-11 !rounded-full !min-h-[48px]" placeholder={t('discover.searchPlaceholder')} value={qText} onChange={(e) => set('q', e.target.value)} />
+          </div>
+          <button type="button" ref={filterToggle} className="btn btn-outline scroll-mt-24 !min-h-[48px]" aria-expanded={showFilters} aria-controls="disc-filters" onClick={() => setShowFilters((s) => !s)}>
+            <SlidersHorizontal size={18} aria-hidden /><span className="max-[459px]:sr-only">{t('common.filters')}</span>{activeCount > 0 && <span className="badge badge-accent">{activeCount}</span>}
+          </button>
+        </div>
+        <p id="disc-private" className="sr-only">{t('discover.onDevice')}</p>
+        <QuickRow sp={sp} setSp={setSp} />
       </div>
-      <p id="disc-private" className="hint mt-2">{t('discover.onDevice')}</p>
-      <div className="grid gap-6 min-[900px]:grid-cols-[280px_minmax(0,1fr)] mt-5">
-        <aside id="disc-filters" className={`${showFilters ? 'block' : 'hidden'} min-[900px]:block`} aria-label={t('common.filters')}>
-          <form className="card p-4 flex flex-col gap-4 min-[900px]:sticky min-[900px]:top-24 min-[900px]:max-h-[calc(100dvh-7rem)] min-[900px]:overflow-y-auto" onSubmit={(e) => { e.preventDefault(); if (filterToggle.current?.offsetWidth) dismissFilters(true); }}>
-            <button type="button" className="btn btn-outline self-end min-[900px]:hidden" onClick={() => dismissFilters(false)}>
+      <div className="grid gap-6 mt-5">
+        <aside id="disc-filters" className={showFilters ? 'block' : 'hidden'} aria-label={t('common.filters')}>
+          <form className="card card-shadow p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 items-start [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); dismissFilters(true); }}>
+            <button type="button" className="btn btn-outline justify-self-end sm:col-span-2 lg:col-span-3" onClick={() => dismissFilters(false)}>
               <X size={18} aria-hidden />{t('common.close')}
             </button>
             <div className="field">
@@ -262,8 +270,10 @@ export default function Discover() {
                 </label>
               ))}
             </fieldset>
-            {activeCount > 0 && <button type="button" className="btn btn-ghost btn-sm" onClick={clearAll}>{t('common.clearFilters')}</button>}
-            <button type="submit" className="btn btn-primary min-[900px]:hidden">{t('common.applyFilters')}</button>
+            <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3 justify-end">
+              {activeCount > 0 && <button type="button" className="btn btn-ghost" onClick={clearAll}>{t('common.clearFilters')}</button>}
+              <button type="submit" className="btn btn-primary">{t('common.applyFilters')}</button>
+            </div>
           </form>
         </aside>
         <section ref={results} tabIndex={-1} className="scroll-mt-24" aria-busy={loading || paging}>
@@ -288,10 +298,10 @@ export default function Discover() {
           <div aria-live="polite">
           {loading ? <Loading rows={4} /> : error && !events ? <ErrorState error={error} onRetry={() => setN((x) => x + 1)} /> : events && events.length ? (
             <>
-              <p className="text-sub text-[14px] mb-1">{t('discover.count', { n: events.length })}{more ? '+' : ''}</p>
-              {why.length > 0 && <p className="text-[14px] mb-3" data-testid="why">{t('discover.why.lead')} {why.join(' · ')}. <span className="text-sub">{t('discover.why.unknowns')}</span></p>}
-              {why.length === 0 && <p className="hint mb-3">{t('discover.guestHint')}</p>}
-              <p className="text-[14px] mb-3"><Link to={`/concierge?tab=shortlist${sp.get('city') ? `&city=${encodeURIComponent(sp.get('city')!)}` : ''}`} className="link">{t('practical.shortlistTitle')}</Link></p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-3">
+                <p className="font-semibold text-[15px]">{t('discover.count', { n: events.length })}{more ? '+' : ''}{why.length > 0 && <span className="font-normal text-sub text-[14px]" data-testid="why"> · {why.join(' · ')}</span>}</p>
+                <Link to={`/concierge?tab=shortlist${sp.get('city') ? `&city=${encodeURIComponent(sp.get('city')!)}` : ''}`} className="link text-[14px]">{t('practical.shortlistTitle')}</Link>
+              </div>
               {(() => {
                 const local = events.filter((e) => !e.remote); const remote = events.filter((e) => e.remote);
                 return <>
@@ -308,7 +318,7 @@ export default function Discover() {
             </>
           ) : more ? <p role="status">{t('discover.morePages')}</p> : (
             <Empty icon={<CalendarSearch size={28} />} title={activeCount || qText ? t('discover.noMatch') : t('home.noEventsTitle')}
-              body={t('discover.noMatchBody')} action={<Anywhere preview={false} />} />
+              action={<Anywhere preview={false} />} />
           )}
           {error && events ? <ErrorState error={error} onRetry={loadMore} /> : more && <div className="mt-5 text-center">
             <button type="button" className="btn btn-outline" disabled={paging} onClick={loadMore}>{t('common.showMore')}</button>
@@ -355,5 +365,35 @@ export default function Discover() {
         </section>
       </div>
     </div>
+  );
+}
+
+/** One-tap city and date choices above results; each toggles a single filter and keeps the others. */
+function QuickRow({ sp, setSp }: { sp: URLSearchParams; setSp: (n: URLSearchParams, o?: { replace: boolean }) => void }) {
+  const { t } = useApp();
+  const today = presetRange('today'), weekend = presetRange('weekend');
+  const city = sp.get('city');
+  const range = (r: { from?: string; to?: string }) => sp.get('from') === r.from && sp.get('to') === r.to;
+  const toggle = (patch: Record<string, string | null>, on: boolean) => {
+    const nx = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(patch)) { if (on || v == null) nx.delete(k); else nx.set(k, v); }
+    if ('city' in patch) nx.delete('alsoOnline');
+    setSp(nx, { replace: true });
+  };
+  const items: { key: string; label: string; on: boolean; patch: Record<string, string | null>; icon?: typeof MapPin }[] = [
+    { key: 'lisboa', label: 'Lisboa', on: city === 'Lisboa', patch: { city: 'Lisboa' }, icon: MapPin },
+    { key: 'porto', label: 'Porto', on: city === 'Porto', patch: { city: 'Porto' }, icon: MapPin },
+    { key: 'today', label: t('landing.today'), on: range(today), patch: { from: today.from!, to: today.to! } },
+    { key: 'weekend', label: t('landing.weekend'), on: range(weekend), patch: { from: weekend.from!, to: weekend.to! } },
+    { key: 'free', label: t('landing.free'), on: sp.get('free') === 'true', patch: { free: 'true' } },
+    { key: 'online', label: t('landing.online'), on: sp.get('attend') === 'online', patch: { attend: 'online' }, icon: Globe2 },
+  ];
+  return (
+    <ul className="tabbar -mx-4 px-4 sm:mx-0 sm:px-0" aria-label={t('landing.quick')}>
+      {items.map((i) => (
+        <li key={i.key}><button type="button" className="chip" aria-pressed={i.on} onClick={() => toggle(i.patch, i.on)}>
+          {i.icon && <i.icon size={14} aria-hidden />}{i.label}</button></li>
+      ))}
+    </ul>
   );
 }

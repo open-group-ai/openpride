@@ -130,7 +130,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     }
     const status = err.statusCode && err.statusCode < 500 ? err.statusCode : 500;
     if (status >= 500) req.log.error({ err: { message: err.message, code: err.code } }, 'request_failed');
-    reply.code(status).send({ error: status >= 500 ? 'server_error' : (err.code ?? 'bad_request') });
+    reply.code(status).send({ error: status >= 500 ? 'server_error' : status === 429 ? 'rate_limited' : (err.code ?? 'bad_request') });
   });
 
   /* Health */
