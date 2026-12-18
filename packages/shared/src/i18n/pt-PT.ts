@@ -4086,6 +4086,7 @@ export const pt = {
     "p2": "Nunca expomos ninguém",
     "p3": "Os teus dados são teus",
     "p4": "A IA pergunta primeiro",
+    "news": "Últimas notícias",
     "orgTitle": "Estás a organizar algo?",
     "orgBody": "Publica grátis. Cola um link e a IA prepara o rascunho.",
     "photo": "Foto"
