@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, Circle, ExternalLink, Loader2, PlayCircle, RotateCcw, ShieldCheck, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CalendarDays, CheckCircle2, ChevronRight, Circle, Clapperboard, ExternalLink, LifeBuoy, Link2, Loader2, MapPin, Megaphone, PlayCircle, RotateCcw, ShieldCheck, Users, XCircle, type LucideIcon } from 'lucide-react';
 import { RESOURCE_CATEGORIES } from '@openpride/shared';
 import { ApiError, get, post } from '../../lib/api';
 import { useApp } from '../../lib/app';
@@ -15,6 +15,36 @@ import { track } from '../../lib/analytics';
 export const WORKFLOWS = ['save_link', 'plan_weekend', 'plan_with_friends', 'explore_city', 'find_resource', 'organize_event', 'creator_campaign'] as const;
 const WHEN = ['today', 'tomorrow', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
+const ICONS: Record<WorkflowName, LucideIcon> = { save_link: Link2, plan_weekend: CalendarDays, plan_with_friends: Users, explore_city: MapPin, find_resource: LifeBuoy, organize_event: Megaphone, creator_campaign: Clapperboard };
+
+/** One tappable card per guide: icon, name, one-line blurb. Signed-out visitors go to sign-up and come back to the guide. */
+function GuideGrid({ onSelect, caps }: { onSelect?: (w: WorkflowName) => void; caps: ReturnType<typeof useCapabilities> }) {
+  const { t } = useApp();
+  const inner = (w: WorkflowName) => {
+    const Icon = ICONS[w];
+    return <>
+      <span className="w-11 h-11 shrink-0 rounded-[14px] bg-accent-soft text-accent flex items-center justify-center transition-transform duration-200 group-hover:scale-105" aria-hidden><Icon size={21} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="font-bold text-[16px] flex flex-wrap items-center gap-x-2 gap-y-1">{t(`workflows.name.${w}`)}<CapBadge name={w} caps={caps} /></span>
+        <span className="block text-sub text-[14px] leading-snug">{t(`workflows.blurb.${w}`)}</span>
+      </span>
+      <ChevronRight size={18} aria-hidden className="text-sub shrink-0 transition-transform group-hover:translate-x-0.5" />
+    </>;
+  };
+  const cls = 'card group w-full h-full p-4 flex items-center gap-3.5 text-left hover:border-sub/40 hover:bg-bg2 transition-colors';
+  return (
+    <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 mt-4">
+      {WORKFLOWS.filter((w) => capState(w, caps).state !== 'unavailable').map((w) => (
+        <li key={w} className="min-w-0">
+          {onSelect
+            ? <button type="button" className={cls} onClick={() => onSelect(w)}>{inner(w)}</button>
+            : <Link className={cls} to={`/signup?next=${encodeURIComponent(`/concierge?workflow=${w}`)}`}>{inner(w)}</Link>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export const isWorkflow = (s: string | null | undefined): s is WorkflowName => !!s && (WORKFLOWS as readonly string[]).includes(s);
 
 /** External capabilities each workflow depends on (as registered in /concierge/tools). */
@@ -593,7 +623,7 @@ export function WorkflowsPanel({ selected, prefill, onSelect }: { selected: Work
   }
   const back = () => { setRun(null); onSelect(null); setVersion((v) => v + 1); };
 
-  if (!user) return <SignInPrompt text={t('workflows.signIn')} />;
+  if (!user) return <div><SignInPrompt text={t('workflows.signIn')} /><GuideGrid caps={caps} /></div>;
   if (run) return <RunView run={run} onBack={back} />;
   if (selected) {
     const c = capState(selected, caps);
@@ -613,15 +643,7 @@ export function WorkflowsPanel({ selected, prefill, onSelect }: { selected: Work
   return (
     <div>
       <p className="text-sub">{t('workflows.intro')}</p>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 mt-4">
-        {WORKFLOWS.map((w) => (
-          <li key={w} className="card p-4 flex flex-col gap-2 min-w-0">
-            <p className="font-bold text-[17px] flex flex-wrap items-center gap-2">{t(`workflows.name.${w}`)}<CapBadge name={w} caps={caps} /></p>
-            <p className="text-sub text-[14px] flex-1">{t(`workflows.desc.${w}`)}</p>
-            <button type="button" className="btn btn-sm btn-outline self-start" onClick={() => onSelect(w)}><PlayCircle size={16} aria-hidden />{t('workflows.start')}</button>
-          </li>
-        ))}
-      </ul>
+      <GuideGrid caps={caps} onSelect={onSelect} />
       {opening && <Spinner className="mt-4" />}
       {err && <p className="err mt-2" role="alert">{err}</p>}
       <RecentRuns onOpen={open} version={version} />

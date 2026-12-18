@@ -73,7 +73,8 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
       <form className="mt-4 flex flex-col gap-4" onSubmit={submit} noValidate>
         <NeedsPicker value={needs} onChange={(v) => { invalidate(); setNeeds(v); }} legend={t('practical.whatMatters')} />
         <div className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))]">
-          <div><label htmlFor="sl-city" className="label">{t('practical.shortlistCity')}</label><input id="sl-city" className="input" maxLength={80} value={city} onChange={(e) => { invalidate(); setCity(e.target.value); }} autoComplete="address-level2" /></div>
+          <div><label htmlFor="sl-city" className="label">{t('practical.shortlistCity')}</label><input id="sl-city" className="input" maxLength={80} value={city} onChange={(e) => { invalidate(); setCity(e.target.value); }} autoComplete="address-level2" />
+            <div className="flex flex-wrap gap-2 mt-2" role="group" aria-label={t('practical.shortlistCity')}>{['Lisboa', 'Porto'].map((c) => <button key={c} type="button" className="chip" aria-pressed={city === c} onClick={() => { invalidate(); setCity(city === c ? '' : c); }}>{c}</button>)}</div></div>
           <div><label htmlFor="sl-from" className="label">{t('practical.shortlistFrom')}</label><input id="sl-from" type="date" className="input min-w-0" value={from} onChange={(e) => { invalidate(); setFrom(e.target.value); }} /></div>
           <div><label htmlFor="sl-to" className="label">{t('practical.shortlistTo')}</label><input id="sl-to" type="date" className="input min-w-0" value={to} min={from} onChange={(e) => { invalidate(); setTo(e.target.value); }} /></div>
         </div>
@@ -83,9 +84,9 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
       <div aria-live="polite" className="mt-5">
         {res && (
           <>
-            <p className="text-[14px] text-sub">{t('practical.shortlistResult', { n: res.matches.length, total: res.considered })}</p>
+            {res.considered > 0 && <p className="text-[14px] text-sub">{t('practical.shortlistResult', { n: res.matches.length, total: res.considered })}</p>}
             {res.excluded > 0 && <p className="text-[14px] text-sub">{t('practical.shortlistExcluded', { n: res.excluded })}</p>}
-            {res.matches.length === 0 ? <p className="mt-3">{t('practical.shortlistNone')}</p> : (
+            {res.matches.length === 0 ? <p className="mt-1 font-semibold">{t(res.considered ? 'practical.shortlistNone' : 'practical.shortlistEmpty')}</p> : (
               <ol className="mt-3 flex flex-col gap-3">
                 {res.matches.map((m) => (
                   <li key={m.event.id} className="border border-line rounded-[14px] p-4 flex flex-col gap-2 min-w-0">
