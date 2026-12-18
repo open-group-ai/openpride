@@ -5,7 +5,7 @@ import { RESOURCE_CATEGORIES } from '@openpride/shared';
 import { del, put, qs } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtDate, fmtLanguages } from '../lib/format';
+import { fmtLanguages } from '../lib/format';
 import { ContactText } from '../components/ContactText';
 import type { Resource } from '../lib/types';
 import { Async, DemoBadge, Empty, PageHeader } from '../components/ui';
@@ -87,7 +87,6 @@ export default function Resources() {
                   <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
                     <a href={r.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">{t('resources.visit')}<ExternalLink size={14} aria-hidden /></a>
                     <SaveResource id={r.id} />
-                    <span className="text-[12px] text-sub ml-auto">{r.last_verified_at ? t('common.lastVerified', { date: fmtDate(r.last_verified_at, locale) }) : t('resources.notVerified')}</span>
                   </div>
                 </li>
               ))}
