@@ -1144,7 +1144,7 @@ export const pt = {
   },
   "orgs": {
     "title": "Organizações",
-    "subtitle": "Associações, coletivos, espaços e negócios que organizam eventos para a comunidade.",
+    "subtitle": "Grupos, coletivos e espaços perto de ti.",
     "add": "Registar organização",
     "search": "Pesquisar organizações",
     "kind": "Tipo",
@@ -1315,7 +1315,6 @@ export const pt = {
       "eu": "Europa",
       "global": "Global"
     },
-    "policy": "Não reescrevemos notícias: mostramos o título e um excerto da fonte, com ligação para o original. Os resumos automáticos estão sempre identificados como gerados por IA.",
     "aiSummary": "Resumo gerado por IA — pode conter erros",
     "readOriginal": "Ler o original em {source}",
     "retracted": "Retirada",
@@ -2883,12 +2882,10 @@ export const pt = {
   },
   "cities": {
     "title": "Cidades",
-    "subtitle": "Guias práticos por cidade: o que acontece esta semana, onde ir, quem está ativo e onde encontrar apoio — com a origem de cada dado.",
+    "subtitle": "O que acontece, onde ir e quem está ativo.",
     "upcomingCount": "{n} {n|evento próximo|eventos próximos}",
     "placesCount": "{n} {n|local|locais}",
-    "empty": "Ainda não há guias de cidade",
-    "emptyBody": "Só abrimos uma cidade quando os dados são suficientes e atuais. Entretanto, explora os eventos.",
-    "launchNote": "Uma cidade só passa a «piloto» ou «ativa» quando uma pessoa da equipa confirma que os dados são densos, atuais e úteis.",
+    "guideSoon": "Guia em breve · Ver eventos",
     "launch": {
       "development": "Em preparação",
       "pilot": "Piloto",

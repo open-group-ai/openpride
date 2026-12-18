@@ -73,7 +73,6 @@ export default function News() {
             </select></label>
         </div>
       </div>
-      <p className="notice mb-5 text-[14px]">{t('news.policy')}</p>
       <Async q={res}>
         {(d) => d.news.length ? (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{d.news.map((n) => <li key={n.id}><NewsCard n={n} /></li>)}</ul>
