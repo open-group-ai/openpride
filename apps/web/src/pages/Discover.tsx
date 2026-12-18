@@ -345,8 +345,6 @@ export default function Discover() {
           {empty && !recovery && (preview?.key === key && preview.error
             ? <ErrorState error={preview.error} onRetry={() => setN(x => x + 1)} /> : <Loading rows={1} />)}
           {!loading && events && <WatchSearch key={key} sp={publicFilters(sp)} primary={empty && !!recovery && !recovery.options.length && !recovery.resources} />}
-          {empty && recovery && !recovery.resources && !recovery.options.length && !sp.get('city') && sp.get('attend') !== 'online' &&
-            <Link className="btn btn-primary btn-sm mt-3" to="/resources">{t('resources.title')}</Link>}
           {empty && nearby.length > 0 && (
             <div className="mt-5" data-testid="nearby-cities">
               <p className="font-bold text-[15px] mb-2">{t('discover.nearbyTitle')}</p>
