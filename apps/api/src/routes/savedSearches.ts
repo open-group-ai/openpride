@@ -15,6 +15,8 @@ const scope = {
   attend: z.enum(['online', 'in_person', 'hybrid']).nullable().optional(),
   free: z.boolean().optional(),
   maxCost: z.number().min(0).max(10000).nullable().optional(),
+  /** Real listings only. The choice on Discover is saved, so matches never add demo listings to it. */
+  real: z.boolean().optional(),
 };
 const createSchema = z.object({
   ...scope,
@@ -74,12 +76,21 @@ export function savedSearchRoutes(app: FastifyInstance) {
           return search ? { search, replayed: true } : { error: 'not_found' };
         }
       }
+      // Asking again for a search that is already active keeps that one, with the later end date, instead of alerting twice.
+      const values = [u.id, d.attend === 'online' ? null : d.city ?? null, d.windowDays ?? 30, d.category ?? null, d.attend ?? null, !!d.free, d.maxCost ?? null, !!d.real, d.alerts ?? 'in_app', d.expiresInDays ?? 90];
+      const same = await one<SavedSearchRow>(`UPDATE saved_searches SET expires_at = greatest(expires_at, now() + make_interval(days => $10)), updated_at = now()
+        WHERE id = (SELECT id FROM saved_searches WHERE user_id = $1 AND lower(city) IS NOT DISTINCT FROM lower($2::text) AND window_days = $3 AND category IS NOT DISTINCT FROM $4::text
+          AND attend IS NOT DISTINCT FROM $5::text AND free = $6 AND max_cost IS NOT DISTINCT FROM $7::numeric(10,2) AND real_only = $8 AND alerts = $9
+          AND paused_at IS NULL AND expires_at > now() ORDER BY created_at LIMIT 1) RETURNING *`, values, c);
+      if (same) {
+        if (key) await c.query('INSERT INTO idempotency_keys(user_id, key, response) VALUES ($1,$2,$3)', [u.id, `watch:${key}`, { id: same.id, digest }]);
+        return { search: same, replayed: true };
+      }
       const n = (await one('SELECT count(*)::int AS n FROM saved_searches WHERE user_id = $1', [u.id], c))!.n;
       if (n >= SAVED_SEARCH_LIMIT) return { error: 'saved_search_limit' };
-      const search = (await one<SavedSearchRow>(`INSERT INTO saved_searches(user_id, city, window_days, category, attend, free, max_cost, locale, timezone, alerts, expires_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, now() + make_interval(days => $11)) RETURNING *`,
-        [u.id, d.attend === 'online' ? null : d.city ?? null, d.windowDays ?? 30, d.category ?? null, d.attend ?? null, !!d.free, d.maxCost ?? null,
-          d.locale ?? 'en', d.timezone ?? 'Europe/Lisbon', d.alerts ?? 'in_app', d.expiresInDays ?? 90], c))!;
+      const search = (await one<SavedSearchRow>(`INSERT INTO saved_searches(user_id, city, window_days, category, attend, free, max_cost, real_only, alerts, expires_at, locale, timezone)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now() + make_interval(days => $10), $11,$12) RETURNING *`,
+        [...values, d.locale ?? 'en', d.timezone ?? 'Europe/Lisbon'], c))!;
       if (key) await c.query('INSERT INTO idempotency_keys(user_id, key, response) VALUES ($1,$2,$3)', [u.id, `watch:${key}`, { id: search.id, digest }]);
       return { search, replayed: false };
     });
@@ -105,17 +116,18 @@ export function savedSearchRoutes(app: FastifyInstance) {
         city: has('city') ? d.city ?? null : cur.city, window_days: d.windowDays ?? cur.window_days, category: has('category') ? d.category ?? null : cur.category,
         attend: has('attend') ? d.attend ?? null : cur.attend, free: d.free ?? cur.free,
         max_cost: has('maxCost') ? d.maxCost ?? null : cur.max_cost == null ? null : Number(cur.max_cost),
+        real_only: d.real ?? cur.real_only,
       };
       if (next.attend === 'online') next.city = null;
       const bad = shapeError(next.city, next.attend, next.free, next.max_cost);
       if (bad) return { error: bad };
       const changed = Object.keys(d).some(k => k !== 'revision');
-      const s = (await one<SavedSearchRow>(`UPDATE saved_searches SET city = $3, window_days = $4, category = $5, attend = $6, free = $7, max_cost = $8,
+      const s = (await one<SavedSearchRow>(`UPDATE saved_searches SET city = $3, window_days = $4, category = $5, attend = $6, free = $7, max_cost = $8, real_only = $13,
           alerts = coalesce($9, alerts), expires_at = CASE WHEN $10::int IS NULL THEN expires_at ELSE now() + make_interval(days => $10::int) END,
           paused_at = CASE WHEN $11::boolean IS NULL THEN paused_at WHEN $11 THEN coalesce(paused_at, now()) ELSE NULL END,
           revision = revision + CASE WHEN $12 THEN 1 ELSE 0 END, updated_at = now()
         WHERE id = $1 AND user_id = $2 RETURNING *`,
-        [id, u.id, next.city, next.window_days, next.category, next.attend, next.free, next.max_cost, d.alerts ?? null, d.expiresInDays ?? null, d.paused ?? null, changed], c))!;
+        [id, u.id, next.city, next.window_days, next.category, next.attend, next.free, next.max_cost, d.alerts ?? null, d.expiresInDays ?? null, d.paused ?? null, changed, next.real_only], c))!;
       return { search: s };
     });
     if (!result.search) return reply.code(result.error === 'not_found' ? 404 : result.error === 'search_changed' ? 409 : 400).send({ error: result.error });

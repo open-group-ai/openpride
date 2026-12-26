@@ -19,16 +19,17 @@ export function cityRoutes(app: FastifyInstance) {
    */
   app.get('/api/v1/cities', async (req) => {
     const realOnly = (req.query as { real?: string }).real === 'true';
+    const listed = (alias: string) => (realOnly ? `${alias}.is_demo = false` : demoFilter(alias));
     const launch = isProd ? `AND c.launch_status IN ('pilot','live')` : '';
     const [cities, hubs] = await Promise.all([
-      q(`SELECT city, country, count(*)::int AS events FROM events e WHERE e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${realOnly ? 'e.is_demo = false' : demoFilter('e')}
+      q(`SELECT city, country, count(*)::int AS events FROM events e WHERE e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${listed('e')}
          -- Online-only occurrences have no city; they are not a place to list (and older clients assume a name).
            AND e.city IS NOT NULL
          GROUP BY city, country ORDER BY events DESC LIMIT 50`),
       q(`SELECT c.id, c.slug, c.name, c.country, c.timezone, c.locale, c.currency, c.lat, c.lng, c.launch_status, c.is_demo,
-           (SELECT count(*)::int FROM places p WHERE p.city_id = c.id AND p.status = 'active' AND ${demoFilter('p')}) AS places,
-           (SELECT count(*)::int FROM events e WHERE ${EVENT_IN_CITY('c.id')} AND e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${demoFilter('e')}) AS upcoming_events
-         FROM cities c WHERE ${demoFilter('c')} ${launch} ORDER BY c.launch_status = 'live' DESC, c.name`),
+           (SELECT count(*)::int FROM places p WHERE p.city_id = c.id AND p.status = 'active' AND ${listed('p')}) AS places,
+           (SELECT count(*)::int FROM events e WHERE ${EVENT_IN_CITY('c.id')} AND e.status = 'published' AND e.visibility = 'public' AND e.starts_at > now() AND ${listed('e')}) AS upcoming_events
+         FROM cities c WHERE ${listed('c')} ${launch} ORDER BY c.launch_status = 'live' DESC, c.name`),
     ]);
     return { cities, hubs };
   });

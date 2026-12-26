@@ -4,6 +4,8 @@ import type { Messages } from './core.ts';
 
 export const en: Messages = {
   "proposal": {
+    "verifyHow": "The team checks each organisation by hand. Write to support with its name and a public page that shows you run it.",
+    "verifyCta": "Contact support",
     "title": "Submit a calendar",
     "intro": "Verified team owners and admins can propose a public calendar for daily review. Use public HTTPS links with no tokens or query strings. Staff check rights and preview dates before publishing.",
     "login": "Sign in to submit",
@@ -115,6 +117,7 @@ export const en: Messages = {
     "scrollableTable": "Table (scroll sideways to see all columns)"
   },
   "inbox": {
+    "range": "{from} to {to}",
     "status": "Status",
     "missing": "This card is no longer available.",
     "googleConfirm": "Send the title, time and venue to your primary Google Calendar as a private event? If there is no end time, allow two hours.",
@@ -902,7 +905,7 @@ export const en: Messages = {
       "attend": "Any way to attend (+{n})"
     },
     "recoveryKept": "Your city, price, safety and accessibility choices stay as they are.",
-    "recoveryResources": "See {n} reviewed local resources",
+    "recoveryResources": "See {n} local support resources",
     "recoveryApplied": "Changed one condition: {label}.",
     "recoveryUndo": "Undo"
   },
@@ -926,6 +929,9 @@ export const en: Messages = {
     "free": "Free only",
     "upTo": "Up to €{n}",
     "window": "Look ahead",
+    "listings": "Listings",
+    "realOnly": "Real only",
+    "already": "You already have a private alert for this search.",
     "days": "{n} days",
     "expires": "Stop after",
     "revoke": "Delete this alert",
@@ -2830,6 +2836,7 @@ export const en: Messages = {
     }
   },
   "trust": {
+    "checkedOnly": "Source checked {when}. Details not confirmed",
     "status": {
       "source_verified": "Source-verified",
       "org_claimed": "Claimed by organisation",
@@ -3338,7 +3345,7 @@ export const en: Messages = {
     "show_attendance": "Show whether I’m going",
     "open": "Open plan",
     "joinTitle": "Plan invitation",
-    "joinBody": "When you join, the group sees your name and whether you’re going — you can hide both later. The plan is private.",
+    "joinBody": "You join as a numbered participant. Your name and whether you are going stay hidden until you choose to show them. The plan is private.",
     "inviteExpires": "Invite valid until {date}.",
     "signInToJoin": "Sign in to join the plan.",
     "join": "Join plan",

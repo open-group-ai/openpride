@@ -173,6 +173,23 @@ test('a city that genuinely meets every criterion can open; demo inventory never
   await pool.query(`UPDATE cities SET is_demo = false WHERE id = $1`, [cityId]);
 });
 
+test('city page offers no cancelled event and real-only counts leave demo rows out', { skip }, async () => {
+  const title = `Cancelled ${stamp}`;
+  await pool.query(`INSERT INTO events(slug, title, category, starts_at, timezone, city, country, status, visibility, price_status, city_id)
+    VALUES ($1,$2,'community', now() + interval '1 day','Europe/Lisbon','Launchtown','PT','cancelled','public','free',$3)`, [`${slug}-cancelled`, title, cityId]);
+  const page = (await call('GET', `/api/v1/cities/${slug}`, null)).json();
+  assert.ok(page.thisWeek.length > 0);
+  assert.ok(![...page.thisWeek, ...page.free].some((e: any) => e.title === title));
+
+  const hub = async (query: string) => (await call('GET', `/api/v1/cities${query}`, null)).json().hubs.find((h: any) => h.slug === slug);
+  const real = Number((await pool.query(`SELECT count(*) FROM events WHERE city_id = $1 AND status = 'published' AND starts_at > now() AND NOT is_demo`, [cityId])).rows[0].count);
+  assert.equal((await hub('?real=true')).upcoming_events, real);
+  assert.equal((await hub('')).upcoming_events, real + 1); // the demo event stays visible outside real-only
+  await pool.query('UPDATE cities SET is_demo = true WHERE id = $1', [cityId]);
+  assert.equal(await hub('?real=true'), undefined);
+  await pool.query('UPDATE cities SET is_demo = false WHERE id = $1', [cityId]);
+});
+
 test('claims: only a human reviewer decides; approved claims can be revoked', { skip }, async () => {
   const human = await mkUser('real', true); const bot = await mkUser('ai', true); const owner = await mkUser('real');
   const orgId = (await pool.query(`INSERT INTO organizations(slug, name, kind) VALUES ($1,'Claim test org','venue') RETURNING id`, [`${slug}-claim`])).rows[0].id;

@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, MapPin, Navigation } from 'lucide-react';
 import { dayItinerary, directionsUrl, type DayStop } from '@openpride/shared';
 import { useApp } from '../../lib/app';
-import { browserTz, fmtDateTime, fmtRelative, fmtTime } from '../../lib/format';
+import { browserTz, fmtDateTime, fmtRelative, fmtTime, noteParts } from '../../lib/format';
 import type { PlanDetail, PlanItem } from '../../lib/types';
 
 /**
@@ -25,6 +25,8 @@ export function useOnline() {
 }
 
 const statusKey: Record<Stop['status'], string> = { past: 'day.statusPast', now: 'day.statusNow', next: 'day.statusNext', later: 'day.statusLater', cancelled: 'day.statusCancelled', untimed: 'plan.noTime' };
+
+const nameOf = (i: PlanItem) => i.title ?? noteParts(i.note).title;
 
 function stopsOf(d: PlanDetail): Stop[] {
   const tz = d.plan.timezone || browserTz();
@@ -63,7 +65,7 @@ export function NextStop({ d, online }: { d: PlanDetail; online: boolean }) {
     body = (
       <div className="flex flex-col gap-2">
         <p className="text-[13px] font-bold uppercase tracking-wide text-accent">{focus.status === 'now' ? t('day.now') : t('day.title')}</p>
-        <p className="text-[22px] font-extrabold leading-tight break-words">{to ? <Link to={to} className="hover:underline">{i.title}</Link> : (i.title ?? i.note)}</p>
+        <p className="text-[22px] font-extrabold leading-tight break-words">{to ? <Link to={to} className="hover:underline">{i.title}</Link> : nameOf(i)}</p>
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
           <span className="inline-flex items-center gap-1 font-semibold"><Clock size={15} aria-hidden />{fmtDateTime(focus.starts_at, locale, focus.timezone)}</span>
           {focus.timezone !== userTz && <span className="text-sub text-[13px]">{t('day.tzNote', { tz: focus.timezone })}</span>}
@@ -101,7 +103,7 @@ export function NextStop({ d, online }: { d: PlanDetail; online: boolean }) {
                 <button type="button" onClick={() => scrollTo(s.id)} aria-current={s.id === focus?.id ? 'step' : undefined}
                   className={`w-full text-left flex items-center gap-2 sm:gap-3 rounded-lg px-2 py-1.5 hover:bg-bg2 ${s.id === focus?.id ? 'bg-bg2 font-semibold' : ''}`}>
                   <span className="tabular-nums text-[14px] whitespace-nowrap shrink-0 min-w-[3.25rem]">{fmtTime(s.starts_at, locale, s.timezone)}</span>
-                  <span className={`flex-1 min-w-0 truncate text-[15px] ${s.status === 'cancelled' || s.status === 'past' ? 'text-sub' : ''} ${s.status === 'cancelled' ? 'line-through' : ''}`}>{s.item.title ?? s.item.note}</span>
+                  <span className={`flex-1 min-w-0 truncate text-[15px] ${s.status === 'cancelled' || s.status === 'past' ? 'text-sub' : ''} ${s.status === 'cancelled' ? 'line-through' : ''}`}>{nameOf(s.item)}</span>
                   <span className={`badge shrink-0 ${s.status === 'now' || s.status === 'next' ? 'badge-accent' : s.status === 'cancelled' ? 'badge-danger' : ''}`}>{t(statusKey[s.status])}</span>
                 </button>
               </li>

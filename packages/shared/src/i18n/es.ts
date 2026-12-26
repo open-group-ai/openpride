@@ -4,6 +4,8 @@ import type { Messages } from './core.ts';
 
 export const es: Messages = {
   "proposal": {
+    "verifyHow": "El equipo revisa cada organización a mano. Escribe a soporte con su nombre y una página pública que muestre que la gestionas.",
+    "verifyCta": "Contactar con soporte",
     "title": "Enviar un calendario",
     "intro": "Los propietarios y administradores de equipos verificados pueden proponer un calendario público para revisión diaria. Usa enlaces HTTPS públicos sin claves ni parámetros. El personal revisa los derechos y las fechas antes de publicar.",
     "login": "Inicia sesión para enviar",
@@ -115,6 +117,7 @@ export const es: Messages = {
     "scrollableTable": "Tabla (desplázate en horizontal para verla entera)"
   },
   "inbox": {
+    "range": "{from} a {to}",
     "status": "Estado",
     "missing": "Esta tarjeta ya no está disponible.",
     "googleConfirm": "¿Enviar el título, la fecha y el lugar a tu calendario principal de Google como evento privado? Sin hora de fin, se reservan dos horas.",
@@ -902,7 +905,7 @@ export const es: Messages = {
       "attend": "Cualquier forma de asistir (+{n})"
     },
     "recoveryKept": "Tu ciudad, precio y opciones de seguridad y accesibilidad se mantienen.",
-    "recoveryResources": "Ver {n} recursos locales revisados",
+    "recoveryResources": "Ver {n} recursos de apoyo locales",
     "recoveryApplied": "Cambiaste una condición: {label}.",
     "recoveryUndo": "Deshacer"
   },
@@ -926,6 +929,9 @@ export const es: Messages = {
     "free": "Solo gratis",
     "upTo": "Hasta {n} €",
     "window": "Buscar en los próximos",
+    "listings": "Eventos",
+    "realOnly": "Solo reales",
+    "already": "Ya tienes una alerta privada para esta búsqueda.",
     "days": "{n} días",
     "expires": "Parar tras",
     "revoke": "Eliminar esta alerta",
@@ -2830,6 +2836,7 @@ export const es: Messages = {
     }
   },
   "trust": {
+    "checkedOnly": "Fuente revisada {when}. Detalles sin confirmar",
     "status": {
       "source_verified": "Verificado en la fuente",
       "org_claimed": "Indicado por la organización",
@@ -3338,7 +3345,7 @@ export const es: Messages = {
     "show_attendance": "Mostrar si voy",
     "open": "Abrir plan",
     "joinTitle": "Invitación a un plan",
-    "joinBody": "Al unirte, el grupo ve tu nombre y si vas — puedes ocultar ambos después. El plan es privado.",
+    "joinBody": "Te unes como participante numerado. Tu nombre y si vas quedan ocultos hasta que elijas mostrarlos. El plan es privado.",
     "inviteExpires": "Invitación válida hasta {date}.",
     "signInToJoin": "Inicia sesión para unirte al plan.",
     "join": "Unirme al plan",

@@ -20,11 +20,9 @@ import { allowReservedLogin, demoEnvironment, reservedDemoEmail, publicDemoMembe
 import { config } from '../config.ts';
 import { one, pool, q, tx } from '../db.ts';
 import { createSession, destroySession, requireUser } from '../auth.ts';
-import { hashPassword, rateLimit, sha256, token, verifyPassword } from '../lib/security.ts';
+import { hashPassword, rateLimit, refundRateLimit, sha256, token, verifyPassword } from '../lib/security.ts';
 import { audit } from '../lib/audit.ts';
 import { mailEnabled, queueMail, template } from '../lib/mail.ts';
-
-const ip = (req: any) => String(req.headers['x-forwarded-for'] ?? req.ip).split(',')[0].trim();
 
 export async function meFor(userId: string) {
   const u = await one(`SELECT id, email, display_name, chosen_name, pronouns, bio, interests, languages, city, avatar_url, locale, visibility,
@@ -50,7 +48,7 @@ export function authRoutes(app: FastifyInstance) {
   }));
 
   app.post('/api/v1/auth/signup', async (req, reply) => {
-    if (!(await rateLimit(`signup:${ip(req)}`, 8, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    if (!(await rateLimit(`signup:${req.ip}`, 8, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const p = (req.body && typeof req.body === "object" && "token" in req.body ? emailSignupSchema.strict() : signupSchema).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
     if (reservedDemoEmail(p.data.email)) return reply.code(400).send({ error: 'invalid', issues: ['email'] });
@@ -81,10 +79,14 @@ export function authRoutes(app: FastifyInstance) {
   app.post('/api/v1/auth/login', async (req, reply) => {
     const p = loginSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    if (!(await rateLimit(`login:${ip(req)}`, 20, 900)) || !(await rateLimit(`login:${p.data.email}`, 10, 900))) return reply.code(429).send({ error: 'rate_limited' });
+    // Only failed attempts count. The tightest limit is per account and address; the account limit stops guessing spread
+    // over many addresses, and the address limit stops one address trying many accounts without blocking a shared network.
+    const attempts: [string, number][] = [[`login:${req.ip}:${p.data.email}`, 10], [`login-account:${p.data.email}`, 30], [`login-ip:${req.ip}`, 60]];
+    for (const [bucket, max] of attempts) if (!(await rateLimit(bucket, max, 900))) return reply.code(429).send({ error: 'rate_limited' });
     const u = await one<{ id: string; password_hash: string | null; suspended_at: string | null }>('SELECT id, password_hash, suspended_at FROM users WHERE email = $1', [p.data.email]);
     const ok = await verifyPassword(p.data.password, u?.password_hash ?? null);
     if (!u || !ok || !(await allowReservedLogin(p.data.email, u.id))) return reply.code(401).send({ error: 'invalid_credentials' }); // same response: no enumeration
+    await refundRateLimit(attempts.map(([bucket]) => bucket));
     if (u.suspended_at) return reply.code(403).send({ error: 'suspended' });
     const csrf = await createSession(reply, u.id, req.headers['user-agent']);
     return { user: await meFor(u.id), csrf };
@@ -92,7 +94,7 @@ export function authRoutes(app: FastifyInstance) {
 
   if (demoEnvironment) {
     app.post('/api/v1/auth/demo', async (req, reply) => {
-      if (!(await rateLimit(`demo-login:${ip(req)}`, 20, 900))) return reply.code(429).send({ error: 'rate_limited' });
+      if (!(await rateLimit(`demo-login:${req.ip}`, 20, 900))) return reply.code(429).send({ error: 'rate_limited' });
       const u = await publicDemoMember();
       if (!u) return reply.code(404).send({ error: 'demo_unavailable' });
       const csrf = await createSession(reply, u.id, req.headers['user-agent']);
@@ -107,7 +109,7 @@ export function authRoutes(app: FastifyInstance) {
     const parsed = signupSchema.pick({ email: true }).safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: 'invalid' });
     const { email } = parsed.data;
-    if (!(await rateLimit(`magic:${ip(req)}`, 6, 3600)) || !(await rateLimit(`magic:${email}`, 3, 900))) return reply.code(429).send({ error: 'rate_limited' });
+    if (!(await rateLimit(`magic:${req.ip}`, 6, 3600)) || !(await rateLimit(`magic:${email}`, 3, 900))) return reply.code(429).send({ error: 'rate_limited' });
     if (reservedDemoEmail(email) || await one('SELECT 1 FROM users WHERE email = $1', [email])) return { ok: true };
     const raw = token(24);
     await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at)
@@ -121,7 +123,7 @@ export function authRoutes(app: FastifyInstance) {
     if (!mailEnabled()) return reply.code(503).send({ error: 'unavailable' });
     const p = z.object({ email: z.string().trim().toLowerCase().email() }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    if (!(await rateLimit(`magic:${ip(req)}`, 6, 3600)) || !(await rateLimit(`magic:${p.data.email}`, 3, 900))) return reply.code(429).send({ error: 'rate_limited' });
+    if (!(await rateLimit(`magic-ip:${req.ip}`, 30, 3600)) || !(await rateLimit(`magic:${p.data.email}`, 3, 900))) return reply.code(429).send({ error: 'rate_limited' });
     if (reservedDemoEmail(p.data.email)) return { ok: true };
     const u = await one<{ locale: string }>('SELECT locale FROM users WHERE email = $1 AND suspended_at IS NULL', [p.data.email]);
     if (u) { // Respond identically whether or not the account exists.
@@ -225,7 +227,7 @@ export function authRoutes(app: FastifyInstance) {
       access_history: await q('SELECT action, created_at FROM access_history WHERE user_id = $1', [id]),
       saved: await q('SELECT kind, ref_id, created_at FROM saved_items WHERE user_id = $1', [id]),
       follows: await q('SELECT target_kind, target_id, created_at FROM follows WHERE user_id = $1', [id]),
-      saved_searches: await q('SELECT city, window_days, category, attend, free, max_cost, alerts, paused_at, expires_at, revision, created_at FROM saved_searches WHERE user_id = $1', [id]),
+      saved_searches: await q('SELECT city, window_days, category, attend, free, max_cost, real_only, alerts, paused_at, expires_at, revision, created_at FROM saved_searches WHERE user_id = $1', [id]),
       series_follows: await q('SELECT s.public_id AS series, s.title, f.alerts, f.muted_at, f.created_at FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1', [id]),
       event_option_choices: await q('SELECT e.slug AS event, c.mode, c.created_at, c.updated_at FROM event_option_choices c JOIN events e ON e.id = c.event_id WHERE c.user_id = $1', [id]),
       rsvps: await q('SELECT event_id, status, created_at FROM rsvps WHERE user_id = $1', [id]),
