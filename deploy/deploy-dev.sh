@@ -46,3 +46,6 @@ test "$(git ls-remote origin refs/heads/develop | cut -f1)" = "$head"
 remote "bash $stage/run $stage $ci $tree $head"
 curl -fsS --max-time 15 https://dev.openpride.run/readyz |
   jq -e --arg sha "$head" '.ok and .db=="ok" and .env=="development" and .revision==$sha'
+# The hourly drift check runs on isolated runners that cannot reach this host, so it reads this record.
+id=$(gh api "repos/$repo/deployments" -f ref="$head" -f environment=development -F auto_merge=false -F 'required_contexts[]' -q .id)
+gh api "repos/$repo/deployments/$id/statuses" -f state=success -f environment_url=https://dev.openpride.run --silent

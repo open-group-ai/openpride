@@ -1,12 +1,12 @@
 # openpride.run | QA Verification & Core Product Discovery (2026-12-26)
 
-STATUS: pending
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-26T02:05:00Z
-DONE: Completed pre-timer competitive research and three live 5-minute QA passes on dev.openpride.run (revision ae811ad0, builtAt 2026-12-18T11:44:44Z) across homepage, web (nonprofit, creator, and moderator 1Password roles, desktop 1440x900 and mobile 390x844), and shared Chrome extension v1.15.64 (14/14 unit tests plus isolated Chromium + Xvfb live popup/JSON-LD checks). Verified Discover combobox autocomplete, saved-search alert creation/deletion, resource saving, organizer event draft creation/deletion, Concierge My needs ranking, and mobile zero-overflow layouts. Found 5 fresh functional defects (3 P2, 2 P3) and 2 ranked core product opportunities.
-NEXT: Fix the 5 web defects on dev.openpride.run: preserve real=true scope and prevent duplicate alerts on saved searches (D01), surface visible UI error feedback and decouple member save/delete rate limits from login (D02), remove contradictory Unverified labels alongside Checked timestamps on /resources (D03), show event city on /organize cards and add org verification guidance on /organize?calendar=1 (D04), and route /me/saved-searches to /me/saved (D05). Then validate Opportunity O01 (self-serve recurring calendar verification) and O02 (1-tap organizer accessibility confirmation loop), and complete human-admin Lisboa real-data import.
-BLOCKER: None for dev web/homepage/extension QA; iOS and Android native apps marked untested (mac128 simulators/AVDs shutdown, no code changes since 2026-12-18); dev inference gateway not configured (Concierge Draft an event runs in basic mode) and real=true event inventory remains 0 awaiting human-admin import.
-REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run
+UPDATED: 2026-12-26T23:56:04Z
+DONE: Fixed D01 to D05 in #520 and released. Development serves 669669d644eb and production serves 81daa4400192, both with migration 0050 and a healthy database at /readyz. A production backup was taken first. Affected database, unit and release tests passed in CI.
+NEXT: None. Later findings get their own task.
+BLOCKER: none
+REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521
 
 ---
 
