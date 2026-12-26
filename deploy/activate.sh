@@ -34,9 +34,9 @@ check_schema(){ sql 'select name from schema_migrations' | LC_ALL=C sort | diff 
 check_schema "$previous"
 test "$(manifest "$next" | wc -l)" = "$count"
 if [[ $before != "$count" ]]; then
-  test "$before:$count" = 48:49
+  test "$before:$count" = 49:50
   (cd "$next"; sha256sum -c <<'DIGESTS'
-4e04c91a51bf541976613f877aaf0bd847efeba37b1b1da14a35bd8a6dce500d  0049_openidentity.sql
+9feb533821b0984ea029ba270d9bc61017fe31827a14e7516b5a9f3b638c9c92  0050_search_scope_and_stop_venue.sql
 DIGESTS
 )
 fi
@@ -53,7 +53,7 @@ if [[ $before != "$count" ]]; then
   # All compatible additions and their ledger entries commit together.
   {
     echo "SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='45s'; SELECT pg_advisory_xact_lock(727001);"
-    for f in 0049_openidentity.sql; do
+    for f in 0050_search_scope_and_stop_venue.sql; do
       cat "$next/$f"
       echo
       echo "INSERT INTO schema_migrations(name) VALUES ('$f');"

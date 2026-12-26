@@ -9,6 +9,7 @@ import { Async, RequireAuth } from '../components/ui';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
 import { del, post } from '../lib/api';
+import { browserTz, fmtCardTime } from '../lib/format';
 
 type Card = {
   id:string; kind:string; source_url:string|null; check_after:string|null; revision:number;
@@ -35,7 +36,7 @@ export default function PrivateInbox() {
   return <RequireAuth><Cards /></RequireAuth>;
 }
 function Cards() {
-  const {t,toast} = useApp();
+  const {t,toast,locale} = useApp();
   const nav = useNavigate();
   const {hash} = useLocation();
   const focus = focusedItem(hash);
@@ -118,12 +119,13 @@ function Cards() {
       const last = d.ends_at || d.starts_at;
       const range = d.starts_at && last && /^\d{4}-\d{2}-\d{2}$/.test(d.starts_at) && /^\d{4}-\d{2}-\d{2}$/.test(last)
         && last >= d.starts_at && Number.isFinite(Date.parse(last));
-      const fields={time:range && d.ends_at && d.starts_at!==d.ends_at ? d.starts_at+' – '+d.ends_at : d.starts_at,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
+      const time=fmtCardTime(d,locale,(from,to)=>t('inbox.range',{from,to}));
+      const fields={time,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
       const endpoint=path+'/'+item.id;
       const valid=(v:string|null)=>v && /(Z|[+-]\d\d:?\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
       const dates=range ? [d.starts_at!,new Date(Date.parse(last!)+86400000).toISOString().slice(0,10)]
         .map(day=>day.replaceAll('-','')).join('/') : d.starts_at && valid(d.starts_at) && calendarDates({starts_at:d.starts_at,ends_at:valid(d.ends_at)?d.ends_at:null}).join('/');
-      const share=[title,d.starts_at,d.venue,item.source_url].filter(Boolean).join('\n');
+      const share=[title,time,d.venue,item.source_url].filter(Boolean).join('\n');
       const place=encodeURIComponent(d.venue||'');
       return <article id={item.id===focus?hash.slice(1):item.source_url===festival?"season":undefined} tabIndex={-1} className="card scroll-mt-24 p-5 space-y-4 [overflow-wrap:anywhere]" key={item.id}>
         <div className="flex justify-between items-center gap-3 flex-wrap text-sm">
@@ -139,7 +141,7 @@ function Cards() {
         </dl>
         <div className="flex flex-wrap gap-2">
           {!d.cancelled && <button disabled={!!pending} className="btn btn-primary" onClick={()=>run(item.id,async()=>{
-            const {planId}=await post<{planId:string}>(endpoint+'/plan',{}); nav('/me/plans/'+planId);
+            const {planId}=await post<{planId:string}>(endpoint+'/plan',{timezone:browserTz()}); nav('/me/plans/'+planId);
           })}>{label('plan')}</button>}
           {dates && !d.cancelled && (google && d.title ?
             <button className="btn btn-secondary" disabled={!!pending} onClick={()=>{
