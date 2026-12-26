@@ -43,7 +43,7 @@ export async function refIsPublic(kind: 'event' | 'place' | 'note', id: string |
 export async function planItems(planId: string, viewerId: string) {
   return q(`SELECT i.id, i.kind, i.ref_id, i.note, i.starts_at, i.ends_at, i.position, i.created_at, (i.added_by = $2) AS added_by_me,
       coalesce(e.title, pl.name) AS title, coalesce(e.slug, pl.slug) AS slug,
-      e.starts_at AS event_starts_at, e.ends_at AS event_ends_at, e.timezone, e.venue_name, e.city, e.is_free, e.cost_min, e.currency, e.accessibility AS event_accessibility,
+      e.starts_at AS event_starts_at, e.ends_at AS event_ends_at, coalesce(e.timezone, i.timezone) AS timezone, coalesce(e.venue_name, i.venue) AS venue_name, e.city, e.is_free, e.cost_min, e.currency, e.accessibility AS event_accessibility,
       e.ticket_url, e.source_url, e.source_kind, e.status AS event_status, e.cancel_reason, e.revision, i.ack_revision, e.last_verified_at, e.updated_at AS event_updated_at, pl.address AS place_address, pl.kind AS place_kind, pl.accessibility AS place_accessibility,
       coalesce((SELECT sum(value)::int FROM plan_votes v WHERE v.plan_item_id = i.id), 0) AS score,
       (SELECT count(*)::int FROM plan_votes v WHERE v.plan_item_id = i.id AND v.value = 1) AS up,
@@ -80,7 +80,7 @@ async function syncEventIds(planId: string, c: Q = pool) {
   await c.query(`UPDATE plans SET event_ids = coalesce((SELECT array_agg(ref_id ORDER BY position) FROM plan_items WHERE plan_id = $1 AND kind = 'event'), '{}'), updated_at = now() WHERE id = $1`, [planId]);
 }
 
-export async function addPlanItem(planId: string, userId: string, d: { kind: 'event' | 'place' | 'note'; refId?: string | null; note?: string; startsAt?: string | null; endsAt?: string | null; position?: number }, c: Q = pool) {
+export async function addPlanItem(planId: string, userId: string, d: { kind: 'event' | 'place' | 'note'; refId?: string | null; note?: string; startsAt?: string | null; endsAt?: string | null; position?: number; venue?: string | null; timezone?: string | null }, c: Q = pool) {
   // Lock order: plans first, then items (same as decision confirm/close). A no-op outside a transaction.
   await c.query('SELECT 1 FROM plans WHERE id = $1 FOR UPDATE', [planId]);
   if (d.kind === 'event') {
@@ -88,9 +88,10 @@ export async function addPlanItem(planId: string, userId: string, d: { kind: 'ev
     if (existing) return existing.id;
   }
   const pos = d.position ?? ((await one<{ n: number }>('SELECT coalesce(max(position), -1)::int + 1 AS n FROM plan_items WHERE plan_id = $1', [planId], c))?.n ?? 0);
-  const row = await one<{ id: string }>(`INSERT INTO plan_items(plan_id, kind, ref_id, note, starts_at, ends_at, position, added_by, ack_revision, ack_at)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT revision FROM events WHERE id = $3 AND $2 = 'event'),CASE WHEN $2 = 'event' THEN now() END) RETURNING id`,
-    [planId, d.kind, d.kind === 'note' ? null : d.refId, d.note ?? '', d.startsAt ?? null, d.endsAt ?? null, pos, userId], c);
+  const row = await one<{ id: string }>(`INSERT INTO plan_items(plan_id, kind, ref_id, note, starts_at, ends_at, position, added_by, ack_revision, ack_at, venue, timezone)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,(SELECT revision FROM events WHERE id = $3 AND $2 = 'event'),CASE WHEN $2 = 'event' THEN now() END,$9,$10) RETURNING id`,
+    [planId, d.kind, d.kind === 'note' ? null : d.refId, d.note ?? '', d.startsAt ?? null, d.endsAt ?? null, pos, userId,
+      d.venue?.slice(0, 300) || null, d.timezone ?? null], c);
   if (d.kind === 'event') await syncEventIds(planId, c);
   await bumpRevision(planId, c);
   return row!.id;
@@ -121,7 +122,8 @@ export function planRoutes(app: FastifyInstance) {
     const invites = role === 'owner' ? await q(`SELECT id, expires_at, revoked_at, max_uses, uses, created_at FROM plan_invites WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 20`, [plan.id]) : [];
     const { owner_id, member_status, ...pub } = plan;
     const alerts = !!(await one('SELECT 1 FROM plan_alert_subs WHERE plan_id = $1 AND user_id = $2', [plan.id, u.id]));
-    const tz = await one<{ timezone: string }>(`SELECT coalesce((SELECT timezone FROM cities WHERE id = $1), (SELECT e.timezone FROM plan_items i JOIN events e ON e.id = i.ref_id WHERE i.plan_id = $2 AND i.kind = 'event' ORDER BY e.starts_at LIMIT 1), 'Europe/Lisbon') AS timezone`, [plan.city_id, plan.id]);
+    const tz = await one<{ timezone: string }>(`SELECT coalesce((SELECT timezone FROM cities WHERE id = $1), (SELECT e.timezone FROM plan_items i JOIN events e ON e.id = i.ref_id WHERE i.plan_id = $2 AND i.kind = 'event' ORDER BY e.starts_at LIMIT 1),
+      (SELECT timezone FROM plan_items WHERE plan_id = $2 AND timezone IS NOT NULL ORDER BY starts_at NULLS LAST LIMIT 1), 'Europe/Lisbon') AS timezone`, [plan.city_id, plan.id]);
     return {
       plan: { ...pub, by_assistant: !!plan.created_by_agent_run, timezone: tz?.timezone ?? 'Europe/Lisbon' }, role, me, alerts, checked_at: new Date().toISOString(),
       items: await planItemsWithContinuity(plan.id, u.id, plan.travel_buffer_min ?? 15),

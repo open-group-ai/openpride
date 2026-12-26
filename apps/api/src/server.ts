@@ -1,5 +1,5 @@
 import { formatMessage, pageMeta } from '@openpride/shared/src/i18n/core.ts';
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { aasaDocument } from './lib/aasa.ts';
 import { assetLinksDocument } from './lib/assetlinks.ts';
 import { logUrl } from './lib/logRedact.ts';
@@ -91,11 +91,14 @@ export async function buildServer(): Promise<FastifyInstance> {
     trustProxy: '127.0.0.1', bodyLimit: 1_000_000,
   });
   await app.register(cookie);
-  // Global per-client rate limit (in addition to the per-action Postgres buckets); writes are stricter than reads.
+  // Global rate limit (in addition to the per-action Postgres buckets); writes are stricter than reads. Reads, writes and
+  // analytics beacons count separately, and signed-in requests count per account, so people sharing one network do not
+  // use up each other's allowance. Guests count per IP. registerAuth's hook runs first, so req.user is set here.
+  const isRead = (req: FastifyRequest) => req.method === 'GET' || req.method === 'HEAD';
   await app.register(rateLimit, {
     global: true, timeWindow: '1 minute',
-    max: (req) => (req.method === 'GET' || req.method === 'HEAD' ? 600 : 120),
-    keyGenerator: (req) => req.ip,
+    max: (req) => (isRead(req) ? 600 : 120),
+    keyGenerator: (req) => `${isRead(req) ? 'read' : req.url.split('?')[0] === '/api/v1/analytics/events' ? 'beacon' : 'write'}:${req.user ? `u:${req.user.id}` : `ip:${req.ip}`}`,
     allowList: (req) => req.url === '/healthz' || req.url === '/readyz',
     errorResponseBuilder: () => ({ statusCode: 429, error: 'rate_limited' }),
   });
@@ -106,6 +109,13 @@ export async function buildServer(): Promise<FastifyInstance> {
     try { done(null, JSON.parse(text)); } catch { const e: any = new Error('invalid_json'); e.statusCode = 400; e.code = 'invalid_json'; done(e, undefined); }
   });
   registerAuth(app);
+  // Many accounts behind one address still share a ceiling, so rotating accounts cannot lift the per-IP limit.
+  const ipCeiling = app.createRateLimit({ max: (req) => (isRead(req) ? 6000 : 1200), keyGenerator: (req) => `ceiling:${isRead(req) ? 'read' : 'write'}:${req.ip}` });
+  app.addHook('onRequest', async (req, reply) => {
+    if (!req.user) return;
+    const l = await ipCeiling(req);
+    if (!l.isAllowed && l.isExceeded) return reply.code(429).header('Retry-After', String(l.ttlInSeconds)).send({ error: 'rate_limited' });
+  });
 
   app.addHook('onRequest', (req, reply, done) => { requestScope.run({}, done); });
   app.addHook('onSend', async (req, reply, payload) => {

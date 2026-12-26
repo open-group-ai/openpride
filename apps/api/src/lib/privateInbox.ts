@@ -1,8 +1,8 @@
 import { queueInboxHooks } from './planHooks.ts';
 import { isSeasonSource } from './season.ts';
-import { findPrivateAccess } from '@openpride/shared';
+import { findPrivateAccess, nightOf } from '@openpride/shared';
 import { addPlanItem } from '../routes/plans.ts';
-import { toInstant } from '../routes/captures.ts';
+import { placeZone, toInstant } from '../routes/captures.ts';
 import { posterFacts } from './poster.ts';
 import { z } from 'zod';
 import { config } from '../config.ts';
@@ -23,8 +23,12 @@ export function extractPrivate(kind: 'invite'|'poster'|'ics', value: string): Dr
   if (kind === 'ics') {
     const [event] = parseIcs(value, 'UTC', 'community');
     if (!event || event.issues?.length) throw new CaptureError('invalid_calendar');
-    return { ...facts, title: event.title, starts_at: event.startsAt, ends_at: event.endsAt,
-      timezone: event.timezone, venue: event.venue, cancelled: event.cancelled };
+    // An all-day event has dates, not times: keep them as dates (last day included) so no time zone can shift them.
+    const day = (iso: string, back = 0) => new Date(Date.parse(iso) - back).toISOString().slice(0,10);
+    const last = event.allDay && event.endsAt ? day(event.endsAt,86400000) : null;
+    return { ...facts, title: event.title, starts_at: event.allDay ? day(event.startsAt) : event.startsAt,
+      ends_at: event.allDay ? (last && last > day(event.startsAt) ? last : null) : event.endsAt,
+      timezone: event.allDay ? null : event.timezone, venue: event.venue, cancelled: event.cancelled };
   }
   const lines = value.split(/[\r\n]+/).map(line => line.trim()).filter(Boolean);
   facts.title = lines[0].slice(0,200);
@@ -97,7 +101,17 @@ export async function refreshPrivate() {
   }
 }
 
-export async function actOnPrivate(user: string,id: string,action: 'plan'|'suggest') {
+const isDay = (v: string|null) => !!v && /^\d{4}-\d\d-\d\d$/.test(v) && Number.isFinite(Date.parse(v));
+/** The plan's dates, on the event's own calendar. A night that ends before 05:00 belongs to the evening it began. */
+export function planDates(d: Pick<Draft,'starts_at'|'ends_at'>, startsAt: string|null, endsAt: string|null, timezone: string) {
+  if (isDay(d.starts_at)) return { from:d.starts_at, to:isDay(d.ends_at) && d.ends_at! > d.starts_at! ? d.ends_at : d.starts_at };
+  if (!startsAt) return { from:null, to:null };
+  const from = new Intl.DateTimeFormat('en-CA',{timeZone:timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(startsAt));
+  const end = endsAt ? nightOf(Date.parse(endsAt),timezone) : from;
+  return { from, to:end > from ? end : from };
+}
+
+export async function actOnPrivate(user: string,id: string,action: 'plan'|'suggest', viewerZone?: string) {
   return tx(async c => {
     const item = await one<{facts:Draft;source_url:string|null;plan_id:string|null}>(
       'SELECT facts,source_url,plan_id FROM private_inbox WHERE id=$1 AND user_id=$2 FOR UPDATE',[id,user],c);
@@ -116,8 +130,12 @@ export async function actOnPrivate(user: string,id: string,action: 'plan'|'sugge
     if (!title || d.cancelled || findPrivateAccess(note)) throw new CaptureError('invalid');
     const startsAt = toInstant(d.starts_at,d.timezone);
     const end = toInstant(d.ends_at,d.timezone);
-    const plan = await one<{id:string}>('INSERT INTO plans(owner_id,title,notes) VALUES($1,$2,$3) RETURNING id',[user,title,''],c);
-    await addPlanItem(plan!.id,user,{kind:'note',note,startsAt,endsAt:startsAt && end && end>startsAt ? end : null},c);
+    const endsAt = startsAt && end && end>startsAt ? end : null;
+    // Without a named zone, use the member's own for the calendar date.
+    const timezone = placeZone(d.timezone) ?? viewerZone ?? null;
+    const {from,to} = planDates(d,startsAt,endsAt,timezone ?? 'Europe/Lisbon');
+    const plan = await one<{id:string}>('INSERT INTO plans(owner_id,title,notes,starts_on,ends_on) VALUES($1,$2,$3,$4,$5) RETURNING id',[user,title,'',from,to],c);
+    await addPlanItem(plan!.id,user,{kind:'note',note,startsAt,endsAt,venue:[d.venue,d.city].filter(Boolean).join(', '),timezone},c);
     await c.query('UPDATE private_inbox SET plan_id=$1 WHERE id=$2',[plan!.id,id]);
     return { planId:plan!.id };
   });

@@ -200,343 +200,271 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 
 ---
 
-## 2026-12-19 Core Product Opportunity & Functional QA Discovery
+## 2026-12-24 Core Product Opportunity & Functional QA Discovery
 
-- **Audit Window & Target:** `2026-12-19T11:12Z` → `2026-12-19T11:36Z` against `https://dev.openpride.run` (`GET /readyz`: `env: "development"`, `revision: "ae811ad04ce276f1844513a434205e50d1c66b12"`, `builtAt: "2026-12-18T11:44:44Z"`, `db: "ok"`, migrations `0001_init.sql`..`0049_openidentity.sql`). Production (`openpride.run`) untouched.
-- **Platforms Covered:**
-  - **`homepage` & `web` / `api`:** 3 active browser passes (15 min total across `1440x900`, `390x844`, `320x568`; Light & Dark; EN/PT/ES; Guest + Demo Member + Organise/Plans/Compare/Concierge/Inbox/Privacy flows) + full 9-account 1Password API auth, RBAC, privacy isolation, and Link Policy v2 suite.
-  - **`chrome-extension`:** Shared `open-group-ai-chrome-extension` (`v1.15.21`, `src/apps/openpride/*`, `node --test test/openpride.test.js` `14/14` pass + live `fromPaste()` edge-case audit).
-  - **`ios`:** `open-group-ai/openpride-ios@develop` (`f58ad1e`), built & tested on `mac128` temporary simulator `QA-OpenPride-20261219` (iOS 27.2; `OpenPrideTests` `147/147` pass; launched with `-OPEnvironment dev`, 0 crashes; simulator deleted on exit).
-  - **`android`:** `open-group-ai/openpride-android@develop` (`aa3e101`), built & tested on `mac128` (`testStagingDebugUnitTest` `68/68` pass; `assembleStagingDebug` installed on `-s emulator-5554` via atomic `/tmp/qa_android.lock`, cold launch `2326ms`, live UI dump of `Discover` & `Account`, 0 crashes; APK uninstalled & lock released).
-
----
+- **Run Date (UTC):** `2026-12-24`
+- **Target Dev Environment:** `https://dev.openpride.run` (`GET /readyz`: `200 OK`, `ok: true`, `env: "development"`, `revision: "ae811ad04ce276f1844513a434205e50d1c66b12"`, `builtAt: "2026-12-18T11:44:44Z"`, `db: "ok"`, 49 migrations through `0049_openidentity.sql`). Production (`openpride.run`) untouched.
+- **Repository Head (`develop`):** `16e0b2f7` (3 docs-only commits ahead of deployed dev runtime `ae811ad0` touching only `prompts/tasks/clients-premium-2026-12-18.md`).
+- **Execution Plane:** Isolated headless Playwright Chromium on `master-execute` (`/tmp/og_qa_exec_20261224/openpride`, cleaned up after run); shared Chrome Extension `v1.15.62` tested on `master-execute`; native iOS & Android inspected via GitHub Actions on dedicated runners (`openpride-android` `prod-n-r` run `51513826519` passed).
+- **Active 3-Pass Window:** `2026-12-24T05:01:01Z` → `2026-12-24T05:16:50Z` (**15.8 min** across 3 consecutive 5-minute passes using fresh multi-role journeys distinct from the 2026-12-19 run).
+- **Reviewer & Demo Accounts Used (1Password Service Account — zero secrets logged):** `App Review` (Production vault), `Demo Organizer`, `Demo Moderator`, `Demo Creator`, `Demo Member`, `Demo Nonprofit`, `Demo Admin` (Development vault) — **7/7 loaded and authenticated (`200 OK`) on `dev.openpride.run`**.
+- **Fresh Journeys Covered (Distinct from 2026-12-19):**
+  - **Pass 1 (`05:01:01Z–05:08:21Z`):** End-to-end Organizer → Attendee event publishing lifecycle (`Demo Organizer` creates, reviews, publishes `QA-20261224-Lisboa-Queer-BoardGames`, adds volunteer role, shifts date, removes `Step-free access`, sends announcement, cancels event; independent verification by anonymous visitor and `App Review`, plus `/organize?calendar=1` verification gate).
+  - **Pass 2 (`05:08:51Z–05:13:02Z`):** Multi-person Private Plan collaboration (`Demo Creator` creates `QA-20261224-Lisboa-Weekend-Crew`, suggests events, exports `.ics`, toggles change alerts, creates & revokes invite link; `Demo Member` joins via `/plan-invites/...`; uninvited `App Review` tested across 6 plan privacy endpoints; cancelled-event volunteer sign-up probed).
+  - **Pass 3 (`05:13:02Z–05:16:50Z`):** `App Review` Pride Passport entry creation + single-item anonymous share + kill-switch revocation (`Passport on` toggle), Community group (`fx-lisboa-community`) post publish → 2nd-role (`Demo Member`) verification → author delete, empty-filter `/discover` behavior (`?q=Faro`, `?city=porto&category=volunteering`), `Demo Nonprofit` `/organize`, `Demo Admin` read-only ops tabs, mobile `390x844` landing check, and Chrome Extension `v1.15.62` URL-parsing edge-case audit.
 
 ### Pre-Timer Competitive Comparison
 
-*Epistemic labels: **[Observed]** = directly verified from dated public sources or live product testing on 2026-12-19; **[Claim]** = vendor-stated capability/pricing; **[Forecast]** = analytical projection with falsifiable signal.*
+> **Evidence Separation:** Observations from live OpenPride dev testing on `2026-12-24` are tagged **[Observed]**; vendor documentation and public market reporting retrieved on `2026-12-24` are tagged **[Published Claim]**; strategic projections are tagged **[Forecast]**.
 
-| Category | Product / Workaround | Dated Source URLs (checked 2026-12-19) | Core Role in LGBTQ+ Event & Safe-Space Workflow |
-|---|---|---|---|
-| **Strongest Competitor (Queer Social/Events)** | **Lex** & **HER** | `https://lex.lgbt/` · `https://weareher.com/` · App Store / Google Play (2025–2026) | **[Observed/Claim]** Lex offers a text-first queer feed with a dedicated `Events` filter, Interest Groups, and local RSVPs. HER spans 30+ queer/trans/NB communities, city parties/mixers, Incognito Mode, profile verification, and explicit anti-transphobia moderation, though dating-adjacent visibility deters partnered or discreet users. |
-| **Strongest Competitor (Generalist Events)** | **Eventbrite** & **Meetup** | `https://www.eventbrite.com/` · `https://www.meetup.com/` (2025–2026) | **[Claim]** Eventbrite is $0 for free tickets (paid: ~3.7% + $1.79 + 2.9% processing). Meetup caps free Starter at 1 group / 2 events per month / 10 attendees; Standard runs ~$29.99–$44.99/mo and Pro $55/group/mo. Open public listings expose queer events to trolling and doxxing. |
-| **Emerging Challenger** | **Partiful** · **Luma** · **Everywhere Is Queer (EIQ)** | `https://partiful.com/` · `https://luma.com/` · `https://www.everywhereisqueer.com/` (2025–2026) | **[Observed/Claim]** Partiful and Luma (`"Restrict Location to Guests"` + host-approval RSVP queues) are rapidly becoming the default for DIY/underground queer nights because exact addresses stay hidden until the host vets the guest. EIQ provides a free global map/directory of queer-owned and affirming spaces, but lacks day-of planning and cross-source inbox tools. |
-| **Adjacent Services** | **Stonewall Inn Gives Back (SIGBI)** · **Rainbow Railroad** · **Grindr Safety Center** | `https://www.stonewallinitiative.org/` · `https://www.rainbowrailroad.org/` · `https://www.grindr.com/` · `https://www.eff.org/` (2025–2026) | **[Observed]** SIGBI runs Safe Space Certifications for venues; Rainbow Railroad handles encrypted high-risk intake/relocation; Grindr shipped a unified Safety & Privacy Center and disabled Olympic Village distance/roam geofences at Milano-Cortina 2026, yet faces ongoing EFF/EPIC/UK scrutiny over AI (`gAI`) and ad-tech data sharing. |
-| **Best Real Workaround** | **Private Instagram (Close Friends) + WhatsApp/Signal Groups + Google Maps Lists + Partiful/Luma** | Grassroots queer organizing safety guides (2025–2026) | **[Observed]** Organizers post area-only flyers on private Instagram accounts, vet attendees via DM or sponsor vouching, reveal street addresses via Close Friends / Signal / Luma approval, while attendees maintain personal Google Maps safety lists and coordinate arrival/departure in WhatsApp or Signal. |
+| Category | Alternative | Dated Reference (`2026-12-24`) | Core Strength vs OpenPride | Key Gap OpenPride Can Beat |
+| :--- | :--- | :--- | :--- | :--- |
+| **Strongest Competitor (LGBTQ+ Social & Events)** | **Lex** & **HER** | `https://lex.lgbt/` · `https://weareher.com/` (checked `2026-12-24`) | **[Published Claim]** Dense local queer user graphs, text-first neighborhood feeds, indie event posts, and established social liquidity. | **[Published Claim]** Unstructured posts lack verified venue accessibility facts, private-address RSVP gating, multi-person offline plans, or calendar `.ics` continuity. |
+| **Strongest Competitor (Generalist Events)** | **Luma** & **Humanitix** | `https://luma.com/` · `https://humanitix.com/` (checked `2026-12-24`) | **[Published Claim]** Fast event landing pages, approval-required guest lists (Luma), integrated email/SMS reminders, and values-aligned nonprofit ticketing (Humanitix/Zeffy). | **[Published Claim]** No queer-specific safety/anti-outing privacy defaults (e.g., anonymous participant labels, no-PII invite links, zero-tracking local search filters) and no structured pre-arrival accessibility provenance. |
+| **Emerging Challenger** | **Partiful** · **Everywhere Is Queer (EIQ)** · **Queer Calendar (`qcal.app`)** | `https://partiful.com/` · `https://www.everywhereisqueer.com/` · `https://qcal.app/` (checked `2026-12-24`) | **[Published Claim]** Partiful excels at zero-app-download RSVPs and SMS blasts; EIQ maps queer-owned businesses and recurring clubs globally; Queer Calendar aggregates destination queer meetups. | **[Published Claim]** Partiful faces privacy scrutiny and phone-number/public-guestlist exposure; EIQ and Queer Calendar are directories rather than full organizer-to-attendee lifecycle or group-planning tools. |
+| **Adjacent Services** | **Safe Space Alliance** · **Found Social Club** · **Zeffy** | `https://safespacealliance.com/` · `https://foundsocialclub.com/` · `https://www.zeffy.com/` (checked `2026-12-24`) | **[Published Claim]** Verified safe-space standards (Safe Space Alliance), vetted membership onboarding (Found), and 0%-fee nonprofit fundraising/ticketing (Zeffy). | **[Published Claim]** Fragmented single-purpose utilities — organizers still glue together 3–4 tools per meetup. |
+| **Best Real Workaround** | **Hybrid Funnel: Instagram Broadcast Channel / Partiful + Locked WhatsApp Community + manual `.ics`** | Public organizer workflows documented across `sacra.com` / `engadget.com` / `joininviteonly.com` (checked `2026-12-24`) | **[Published Claim]** Bypasses algorithmic suppression via Broadcast Channels, keeps exact venue addresses out of public flyers until 2–4 hours pre-event via encrypted chat, works across iOS & Android. | **[Published Claim]** High organizer labor, phone-number doxxing risk in standard WhatsApp groups, zero structured accessibility diffing when a venue changes last-minute, and stale flyers once forwarded. |
 
 #### Concrete Job & Realistic Exception
-- **Concrete Job:** Discover, verify practical safety/accessibility facts for, and attend an affirming LGBTQ+ gathering (e.g., trans/queer community night, sober book club, or Pride workshop) in a city where outing or venue disruption carries real risk — either solo or with a partner/small group.
-- **Realistic Exception:** Three days before the event, the grassroots collective **withholds or moves the exact venue address** until guests are vetted (or shifts hours/doors due to harassment threats or rain), while one attendee refuses to expose their phone number in a WhatsApp group and another needs confirmed step-free entry and an alcohol-free quiet space before leaving home.
+- **Concrete Job:** A grassroots LGBTQ+ organizer in Lisboa schedules a free, alcohol-free, step-free evening board-game meetup for 18 people at a semi-private community space, recruits 2 volunteer door greeters, and a crew of 4 friends coordinates attending together inside a private plan without exposing names or attendance to strangers.
+- **Realistic Exception:** 36 hours before the meetup, the venue's elevator breaks (losing step-free access) OR the event shifts dates / cancels after RSVPs and volunteer sign-ups are already open, while one friend in the private plan accidentally forwards the group's invite link into the wrong chat and the host needs to stop new joins immediately without evicting already-joined friends.
 
 #### Effort / Cost / Reliability / Result Benchmark
-
-| Approach | Attendee Effort | Organizer Cost | Privacy & Safety Reliability | Result Under Exception |
-|---|---|---|---|---|
-| **IG + WhatsApp/Signal + Google Maps + Partiful/Luma** *(Best Real Workaround)* | High (15–30 min/week across 4 apps; manual calendar entry & DM vetting) | $0 (high manual DM/moderation labor) | **High for address hiding** (Close Friends / Luma approval); **Low on WhatsApp** (phone numbers exposed unless Community sub-groups used) | Fragile: last-minute venue/door updates vanish inside 24h IG Stories or busy chats; zero structured accessibility metadata or offline day-of itinerary. |
-| **Meetup / Eventbrite** | Low–Medium (2 min search + RSVP) | $0 free (Eventbrite) to $30–$55+/mo (Meetup) | **Low for sensitive queer events** (open search indexing invites disruption; no native host-vetted address reveal on standard listings) | Reliable ticketing/calendar sync, but weak safety boundary and prohibitive recurring Meetup cost for volunteer collectives. |
-| **Lex / HER** | Medium (social feed browsing amid dating/personal posts) | $0 | Medium (moderation + HER Incognito Mode, but dating-app social graph deters platonic/closeted attendees) | Authentic community signal, weak structured logistics (no cross-source private inbox, accessibility compare, or offline day-of plan). |
-| **OpenPride (`dev.openpride.run`)** | Low for public listings (Private Inbox + Link Policy v2 + Compare + Private Plans + Concierge) | $0 for community listings | **Very High for link hygiene & private plans** (zero ad-tech, Link Policy v2 strips trackers & blocks meeting rooms/credentials, strict cross-user isolation) | **Strong for vetted public listings**, but **still loses sensitive grassroots events** because `Exact address (private)` has no host-approval gate, unconfirmed accessibility details hit a dead-end `Contact the organiser` page, and production/dev pilot supply awaits human admin commit (`real-data-lisboa-2026-12-18.md`). |
+| Dimension | Best Real Workaround (Partiful/IG + WhatsApp) | Luma / Eventbrite | OpenPride (`dev.openpride.run`, 2026-12-24) |
+| :--- | :--- | :--- | :--- |
+| **Organizer Setup Effort** | **[Published Claim]** ~15–25 min across 3 apps + manual address DM blast 2h prior. | **[Published Claim]** ~5–8 min; strong RSVP/reminder automation. | **[Observed]** ~3–4 min single flow with publication review, private exact address gating (`domLeaksAddr: false`, `apiLeaksAddr: false`), and volunteer roles. |
+| **Direct Cost** | **[Published Claim]** Free (ad/data-monetized social graph). | **[Published Claim]** Free for free events; % fees for paid (Eventbrite/Luma). | **[Observed]** Free; zero ad-tracking; query-string & search-term privacy built in. |
+| **Exception Reliability** | **[Published Claim]** Fragile — elevator/venue changes get buried in chat scroll; forwarded links leak. | **[Published Claim]** Reliable email blasts on time changes; no structured accessibility regression alerts. | **[Observed]** Mixed — date shifts & cancellations notify attendees, private addresses stay sealed, and Passport kill-switch revokes instantly; **however**, accessibility removals send zero attendee alerts, cancelled events leave volunteer sign-up buttons active (`409`), and revoking a plan invite silently evicts joined friends. |
+| **Privacy & Anti-Outing Result** | **[Published Claim]** Phone-number exposure in WhatsApp groups; public IG engagement traces. | **[Published Claim]** Email/name lists exposed to hosts and sometimes peer attendees. | **[Observed]** Strong baseline: private plans default guests to `"Participant 1 — attendance hidden"`, Passport shares omit identity, and uninvited users receive `404` across all 6 plan endpoints. |
 
 #### Plausible Future Entrant / Platform Shift & Signal
-- **[Forecast]** **Approval-gated social event platforms (Luma / Partiful) paired with phone-numberless encrypted messaging (Signal / WhatsApp username communities)** — plus OS-native AI calendar capture (Apple Intelligence / Google Gemini ingesting flyers/emails directly) — are the sharpest competitive threats to OpenPride's private inbox and local planning loop.
-- **Falsifiable Signal (6–12 months):** (1) Share of Lisboa/European Pride and grassroots queer events using `lu.ma` or `partiful.com` with `"Register to See Address"` vs public Eventbrite/Meetup; (2) rollout of username-only WhatsApp community groups eliminating the phone-number leak that currently pushes privacy-conscious attendees away from WhatsApp.
+- **Plausible Future Entrant / Platform Shift [Forecast]:** **WhatsApp Username-Scoped Communities + Native Events** (`engadget.com`, checked `2026-12-24`) and **Apple Invites** (`apple.com` / `fastcompany.com`, checked `2026-12-24`) closing the phone-number privacy gap and native calendar sync gap.
+- **Observable Signal to Watch [Forecast]:** Broad rollout of WhatsApp usernames (removing raw phone-number exposure in Community staging chats) combined with cross-platform Apple Invites web RSVP parity for Android guests — if encrypted messengers add native venue-address reveal timers and structured accessibility fields, lightweight queer organizers will have fewer reasons to adopt a standalone event web app unless OpenPride owns **verified accessibility continuity, safe group coordination, and trusted local city graphs**.
 
 ---
 
 ### 1. Verified Capabilities
 
-| Section | Role | Platform | Scenario | Status | Proof |
-|---|---|---|---|---|---|
-| **Auth & Reviewer Access** | All 9 1Password roles (`App Review`, `member`, `organizer`, `creator`, `nonprofit`, `moderator`, `admin`, `aiMember`, `aiOrganizer`) + one-click Demo | `web` / `api` | Login via `POST /api/v1/auth/login` & `POST /api/v1/auth/demo` on `dev.openpride.run` | `passed` | All 10/10 returned `HTTP 200` with expected roles (`member`, `moderator`, `admin`) and `account_type` (`demo` / `ai`); `GET /api/v1/auth/methods` verified (`password`, `demo`, `openidentity`, `passkeys` active). |
-| **Multi-Role RBAC Isolation** | Anonymous, `App Review`, `member`, `organizer`, `moderator`, `admin` | `api` | Access matrix across `/api/v1/admin/{overview,users,audit,jobs,reports,integrations}` | `passed` | `anon`=`401` on all 6; `appreview`/`member`/`organizer`=`403` on all 6; `moderator`=`200` on `overview`/`reports` & `403` on `users`/`audit`/`jobs`/`integrations`; `admin`=`200` on all 6. |
-| **Cross-User Privacy Isolation** | `member` vs `anon`/`organizer`/`moderator`/`admin`/`App Review` | `api` | Private Plan (`GET`, `/day`, `/calendar.ics`, `PATCH`, `DELETE`) & Private Inbox (`GET`, `DELETE`) cross-tenant probe | `passed` | `anon`=`401`; all other authenticated roles received `404` on Plan reads/patches and `leaked=False` on Inbox list; owner-scoped `DELETE` no-op left owner data intact; synthetic records cleaned up (`HTTP 200`/`204`). |
-| **Link Policy v2 (Client & Server)** | `member` (`Demo Member`) | `web` & `api` | Submit `.onion`, `zoom.us/j/...`, `127.0.0.1`, `?token=...`, `dev.openpride.run` to `/me/inbox` & `/api/v1/captures/check` | `passed` | Server rejected all 5 (`400` on `/me/inbox`, `422` on `/captures/check`). Live Browser Pass 2 confirmed **0 network requests** fired for `.onion` & Zoom join URL on `/me/inbox`. |
-| **Event Discovery, RSVP, Save & Cancelled Guard** | `Demo Member` | `web` & `api` | Filter `/discover`, autocomplete (`"por"` → Porto, `"drag brunch"` → Concierge), register/save/reload/cancel on `demo-community-picnic`, probe `fx-cancelled-gathering` | `passed` | Spots incremented `0/40 → 1/40`, `You're going` + `Saved` persisted across `page.reload()` and reverted to `0/40` on cancel. `fx-cancelled-gathering` hid Register/Calendar/Plan/Compare CTAs and rejected API RSVP with `HTTP 409 {"error":"not_open"}`. |
-| **Places, Compare & Plans Lifecycle** | `Demo Member` | `web` | Inspect venue accessibility provenance (`/places/demo-community-centre-arroios`), `/compare?ids=...`, create/add stop/toggle `Change alerts`/reload/delete synthetic plan | `passed` | Site-visit dates (`Oct 2, 2026`) & verification tiers rendered; `/compare?ids=...` showed side-by-side matrix; synthetic `Pass2 Synthetic Plan` persisted stop + `Change alerts` across reload and deleted cleanly (`0` remaining). |
-| **Safety, Blocks & Consents** | `Demo Member` | `web` & `api` | Block/unblock lifecycle (`PUT`/`GET`/`DELETE /api/v1/me/blocks/:id`), self-block guard, `AI personalisation` consent toggle + reload, JSON download button | `passed` | Block lifecycle `200`/`200`/`200` cleaned up; self-block rejected `400 invalid`; consent persisted across `page.reload()` and restored; `/me/privacy` downloaded `openpride-export-2026-12-19.json` (`12,466` bytes; see omission defect `QA-OPENPRIDE-WEB-20261219-01`). |
-| **Mobile Responsive Grid & Modal Escape** | `Demo Member` | `web` | `390x844` & `320x568` Light/Dark checks across `/`, `/places`, `/events/*`, `/me`, `/me/plans`, `/organize/events/new`; `Escape` dismissal on Account menu & New plan modal | `passed` | Zero horizontal page overflow (`bodyW=375` at `390px`, `bodyW=305` at `320px`); `390x844` `/concierge` composer sits `33px` above bottom nav; Account menu & New plan modal dismiss cleanly on `Escape`. |
-| **Shared Chrome Extension (`v1.15.21`)** | Extension user | `chrome-extension` | `node --test test/openpride.test.js`, manifest & service worker wiring (`src/apps/openpride/*`) | `partial` | `14/14` unit tests passed (`90.3ms`); `opentravel/worker.js` imports `openpride/worker.js`; zero host permissions; `externally_connectable` scoped to `openpride.run`. Partial due to `fromPaste()` email/period bug (`QA-OPENPRIDE-CHROME-EXTENSION-20261219-01`) and signed-out web hash drop (`QA-OPENPRIDE-WEB-20261219-02`). |
-| **Native iOS App (`openpride-ios@develop` `f58ad1e`)** | Guest / Member | `ios` | `xcodegen`, signed `OpenPrideTests`, launch `-OPEnvironment dev` on temp sim `QA-OpenPride-20261219` (iOS 27.2), in-app Delete Account audit | `passed` | `147/147` unit tests passed (`2.734s`, 0 failures); app launched cleanly (PID `23404`, 0 crash logs); native in-app Delete Account verified (`ProfileAndPrivacy.swift:145-202`: typed `DELETE` → `POST /api/v1/me/delete` + Keychain & Share Extension wipe). |
-| **Native Android App (`openpride-android@develop` `aa3e101`)** | Guest / Member | `android` | Gradle `testStagingDebugUnitTest`, `assembleStagingDebug`, install & launch on `mac128` `-s emulator-5554`, live UI hierarchy & Delete Account audit | `partial` | `68/68` unit tests passed across 8 suites; cold start `2326ms`, 0 crashes; live `Discover` events & `Account` screen verified. Partial/failed on Delete Account parity (`QA-OPENPRIDE-ANDROID-20261219-01`). |
-| **AI Inference Concierge & Event Drafting** | `Demo Member` | `web` / `api` | Live LLM-backed Concierge responses on `dev.openpride.run` | `untested` | `GET /api/v1/admin/integrations` confirms `inference` is `not_configured` on dev; Concierge falls back to Basic keyword mode (see `QA-OPENPRIDE-WEB-20261219-04`). |
+> Passes and partials only — no repair tickets are created for passing capabilities.
+
+| Capability | Role(s) Tested | Platform | Verification Proof (`2026-12-24`) | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **1Password Reviewer & Multi-Role Auth** | `App Review`, `Demo Organizer`, `Demo Moderator`, `Demo Creator`, `Demo Member`, `Demo Nonprofit`, `Demo Admin` | `web` / `api` | All 7 accounts authenticated (`200 OK`) via `/signin` UI or `/api/v1/auth/login` + `/api/v1/auth/demo` on `dev.openpride.run`. | `passed` |
+| **Organizer Event Draft → Publication Review → Publish & Private Address Gating** | `Demo Organizer`, Anonymous, `App Review` | `web` / `api` | Created `QA-20261224-Lisboa-Queer-BoardGames` (`cf320b24-...`) with private exact address (`Exact address (private)`), completed `/publication-review` (`200`), published (`slug: qa-20261224-lisboa-queer-boardgames-b65450`). Anonymous DOM & `GET /api/v1/events/:slug` AND non-RSVPed `App Review` showed `domLeaksAddr: false`, `apiLeaksAddr: false`. | `passed` |
+| **Event Registration (`Register`) & Cancellation RSVP Guard** | `App Review`, `Demo Organizer` | `web` / `api` | `App Review` registered on `demo-pride-run-training` (`POST /rsvp` `200`, persisted `"Cancel registration"` across reload, then unregistered cleanly). Cancelling `cf320b24-...` (`200`, `status: "cancelled"`) hid `"Register"` and kept private address sealed (`leaksAddrAfterCancel: false`). | `passed` |
+| **Calendar Proposal Verification Gate** | `Demo Organizer` | `web` | `/organize?calendar=1` correctly gated unverified `Demo Collective` (`"This organisation needs verification before it can submit a calendar."`). | `passed` |
+| **Private Plan Creation, Event Suggestion, `.ics` Export, Change Alerts & Uninvited Privacy Isolation** | `Demo Creator`, `Demo Member`, `App Review` | `web` / `api` | Created `QA-20261224-Lisboa-Weekend-Crew` (`c84437d0-...`), added `Demo: Pride run training` via UI `Suggest` → `Search`, verified `GET /api/v1/plans/:id/calendar.ics` (`200`, `text/calendar`, 1 `VEVENT`), persisted `Change alerts` toggle across reload (`false` → `true`), `Demo Member` joined via `/plan-invites/...` (`200`, rendered as `"Participant 1 — attendance hidden"`), and uninvited `App Review` received `404` with `leaksTitle: false` across all 6 plan endpoints (`/`, `/day`, `/decisions`, `/recovery`, `/continuity`, `/calendar.ics`). CSRF rejected bare cross-context `POST` without token (`403 csrf`). | `passed` |
+| **Pride Passport Entry, Identity-Free Single-Item Share & Kill-Switch Revocation** | `App Review`, Anonymous | `web` / `api` | Added `QA-20261224-First-Lisboa-Pride-Walk` (`POST /api/v1/me/passport` `201`), verified reload persistence & `GET /api/v1/me/passport/export` (`200`), generated single-item share link (`200`), verified anonymous viewer saw title/notes with `leaksEmail: false`, `leaksReviewerName: false`. Toggling `Passport on` OFF immediately invalidated the shared link (`"This link is no longer available"`, `stillShowsTitle: false`). Cleaned up entry & restored toggle. | `passed` |
+| **Community Group Post Lifecycle (2-Role Verified)** | `App Review`, `Demo Member` | `web` / `api` | `App Review` joined `fx-lisboa-community`, published synthetic post (`POST /api/v1/posts` `200`, `c99abe85-...`), `Demo Member` independently confirmed visibility (`true`), author deleted post (`DELETE` `200`), and `Demo Member` reload confirmed removal (`false`). | `passed` |
+| **Public Discovery Surfaces, Resources, News, Nonprofit & Admin Ops** | `App Review`, `Demo Nonprofit`, `Demo Admin` | `web` | Zero console/page/4xx errors across `/news`, `/news/sources`, `/resources` (crisis `tel:112`), `/cities`, `/discover?q=Faro`, `/discover?city=porto&category=volunteering`, `/organize` (`Demo Nonprofit`), `/admin` read-only tabs (`Moderation`, `City launch`, `Practical details`, `Analytics`, `Pilot metrics`, `Unserved cities`), and `390x844` mobile homepage (`overflowX: false`). | `passed` |
+| **Shared Chrome Extension (`v1.15.62`) OpenPride Module** | Extension user | `chrome-extension` | `open-group-ai-chrome-extension` `v1.15.62` (`permissions: ["activeTab","sidePanel","storage"]`, `host_permissions: []`): `node --test test/openpride.test.js` passed **14/14**; correctly strips `?igsh=...`, accepts `(https://...)`, and blocks IPv6 loopback, RFC1918 private IPs, Zoom links, and multi-URL pastes. (Fails on WhatsApp `*url*` and Markdown links — logged below.) | `partial` |
+| **Native Android CI (`openpride-android@develop`)** | CI runner (`prod-n-r`) | `android` | Dispatched `workflow_dispatch` on `ci.yml` for HEAD `aa3e1013` → Run `51513826519` (`2026-12-24T05:00:20Z` → `05:08:52Z`) **completed `success`** on dedicated self-hosted `prod-n-r` runner. | `passed` |
+| **Native iOS CI (`openpride-ios@develop`)** | CI runner | `ios` | `open-group-ai/openpride-ios` (HEAD `f58ad1ea`) has **no GitHub Actions workflows** (`workflows: []`, `.github` absent); native iOS build/tests could not be triggered on dedicated CI runners (logged as defect below). | `untested` |
 
 ---
 
 ### 2. Functional Defects
 
-#### Verified Fixes Since Prior Run (2026-12-17 → 2026-12-19)
+#### Verified Fixes Since Prior Run (2026-12-17 / 2026-12-19 → 2026-12-24)
 
-| Prior ID | Platform | 2026-12-19 Status | Verification Evidence |
-|---|---|---|---|
-| `QA-OPENPRIDE-HOMEPAGE-20261217-01` | `homepage` | `verified_fixed` | Legacy 549 KB `/lisboa-august-dominus.jpg` removed (`404`); landing serves `/img/hero-1600.webp` (`1265x600`, HTTP `200`, verified visually in Light & Dark) and `/img/hero.webp` (`89,314` bytes, `cache-control: public, max-age=86400, stale-while-revalidate=604800`). |
-| `QA-OPENPRIDE-WEB-20261217-02` | `web` | `verified_fixed` | Live Pass 2 on `/me/inbox` confirmed submitting `https://service.onion/event` and `https://zoom.us/j/12345678901` blocks client-side (`Inbox.tsx:67-70`) with **0 `POST /api/v1/me/inbox` requests**. |
-| `QA-OPENPRIDE-CHROME-EXTENSION-20261217-01` | `chrome-extension` | `verified_fixed` | `open-group-ai-chrome-extension` `v1.15.21` passes `14/14` unit tests including email-with-period, quoted URLs, and colon fields in `fromSharedText()` / `fromPaste()`. *(Distinct new URL-less `fromPaste()` email/period gap filed separately as `QA-OPENPRIDE-CHROME-EXTENSION-20261219-01`.)* |
-| `QA-OPENPRIDE-WEB-20261217-01` | `web` | `partial` | Fixed at `390x844` (sticky composer sits `33px` above bottom nav), but still breaks at `320x568` active Chat (`QA-OPENPRIDE-WEB-20261219-05`). |
+| Original ID | Platform | Status (`2026-12-24`) | Verification Evidence |
+| :--- | :--- | :--- | :--- |
+| `QA-OPENPRIDE-WEB-20261217-01..04`, `QA-OPENPRIDE-HOMEPAGE-20261217-01`, `QA-OPENPRIDE-CHROME-EXTENSION-20261217-01`, `QA-OPENPRIDE-ANDROID-20261217-01` | `web` / `homepage` / `chrome-extension` / `android` | `verified_fixed` (retained) | Dev runtime remains at `ae811ad0` (post-`#482`); Android CI `51513826519` passed on `aa3e1013`; Chrome Extension `v1.15.62` passes all `14/14` OpenPride unit tests including `fromSharedText` fixes from `#208`. |
+| `QA-OPENPRIDE-CHROME-EXTENSION-20261219-01` | `chrome-extension` | `still_open` | Re-tested in `v1.15.62` on `master-execute`: both plain-text-with-email and missing-scheme plain-text inputs still return `{"ok":false,"reason":"errSingle"}` in `fromPaste` & `fromSharedText`. |
+| `QA-OPENPRIDE-WEB-20261219-01..08`, `QA-OPENPRIDE-HOMEPAGE-20261219-01`, `QA-OPENPRIDE-ANDROID-20261219-01` | `web` / `homepage` / `android` | `unchanged_head` | No runtime code commits have merged since `ae811ad0` (`2026-12-18T11:44:44Z`) or `openpride-android` `aa3e1013`; open PR `#515` (`2026-12-19`) has not yet been merged into `develop`. Not duplicated below. |
 
-#### New Functional Defects (2026-12-19 — Deduplicated, Non-Cosmetic)
+#### New Functional Defects (2026-12-24 — Strictly Non-Cosmetic, Deduplicated)
 
-### QA-OPENPRIDE-ANDROID-20261219-01
-- **ID:** `QA-OPENPRIDE-ANDROID-20261219-01`
-- **Timestamp:** `2026-12-19T11:21:34Z`
-- **Priority:** P1
-- **Status:** open
-- **Platform:** `android`
-- **Location:** `open-group-ai/openpride-android@develop` (`aa3e101`): `app/src/main/java/run/openpride/app/ui/OpenPrideApp.kt:817,968-1022` & `data/Api.kt:203`
-- **Scenario:** Member creates an account in the Android app and later attempts to delete their account in-app.
-- **Expected:** Because the Android app supports native in-app account creation (`POST /api/v1/auth/signup`), it must provide a native in-app account deletion path calling `POST /api/v1/me/delete` (matching `openpride-ios` `ProfileAndPrivacy.swift:145-202`) and wiping local encrypted session state, satisfying both Google Play's Account Deletion policy and OpenPride's no-browser-history safety commitment.
-- **Actual:** Signed-in `AccountScreen` (`OpenPrideApp.kt:817`) offers **no in-app Delete Account flow** — only a `TextButton` (`"Privacy and account deletion on the web"`) that launches `BuildConfig.API_BASE + "/me/privacy"` in an external browser where the user is signed out and leaves browser history.
+### QA-OPENPRIDE-WEB-20261224-01
+- **ID:** `QA-OPENPRIDE-WEB-20261224-01`
+- **Timestamp:** `2026-12-24T05:12:25Z`
+- **Priority:** `P1`
+- **Status:** `open`
+- **Platform:** `web`
+- **Location:** `https://dev.openpride.run/me/plans/:id` — `apps/web/src/pages/me/PlanDetail.tsx:256` & `apps/api/src/routes/plans.ts:217-240` (`DELETE /api/v1/plans/:id/invites/:inviteId`)
+- **Scenario:** A Private Plan owner creates an invite link, shares it with a friend who joins, and then clicks `Revoke` on the invite link (either to stop additional strangers from joining or immediately after pasting the link into the wrong chat).
+- **Expected vs Actual:**
+  - **Expected:** (1) Revoking an invite link either stops *future* joins only or requires an explicit destructive confirmation dialog clearly warning that already-joined participants (`uses` count) and all their votes/decisions will be permanently evicted; (2) An owner revoking a link immediately after creation succeeds without being rate-limited.
+  - **Actual:** (1) Clicking `Revoke` immediately fires `DELETE /api/v1/plans/:id/invites/:inviteId` with **zero confirmation modal** (`PlanDetail.tsx:256`), silently executing `DELETE FROM plan_members WHERE plan_id = $1 AND invite_id = $2` (`plans.ts:232`) and wiping all votes, decision answers, requirements, and alert subscriptions for everyone who joined via that link (`200 {"ok":true,"removed":1}`). Already-joined `Demo Member` was immediately evicted and received `"We couldn't find what you're looking for."` on `/me/plans/c84437d0-...`. (2) On the first immediate revoke attempt right after invite creation in Pass 2D, `DELETE /api/v1/plans/c84437d0-e31f-4d15-ad88-ba239f72991a/invites/613f601c-3311-4af0-9108-ab8e24db47eb` returned **`HTTP 429 Too Many Requests`**, leaving the link live so uninvited `App Review` could still preview the plan title and date (`leaksTitle: true`).
 - **Steps to Reproduce:**
-  1. Launch `run.openpride.app.staging` (`aa3e101`) on Android emulator (`emulator-5554`), open `Account`, observe `Create an account` (`AccountMode.REGISTER`).
-  2. Sign in and inspect `AccountScreen` options and `Api.kt` endpoints.
-- **Evidence:** Live `uiautomator dump` on `emulator-5554` confirmed `Create an account` + `"The app keeps your session encrypted on this device and stores no browsing history."`; code grep across `app/src/main/` confirmed `POST /auth/signup` exists (`Api.kt:205`) while `/me/delete` has zero references.
-- **Impact:** Google Play policy rejection risk for apps offering in-app account creation without in-app deletion; forces vulnerable LGBTQ+ users into an external browser (re-authenticating and creating browser history) to erase their account.
-- **Proposed Fix:** Add `deleteAccount()` (`POST /api/v1/me/delete` with `{"confirm":"DELETE"}`) in `Api.kt` and a typed-`DELETE` confirmation dialog in `AccountScreen` that clears local encrypted session storage on success, retaining the web link as a secondary option.
+  1. Sign in as `Demo Creator`, create a Private Plan on `/me/plans`, and click `Create link` under `Invite links`.
+  2. Open the `/plan-invites/<token>` URL as `Demo Member` and click `Join plan` (`200`).
+  3. As `Demo Creator`, immediately click `Revoke` on that invite link (observe `429` if within rate window, leaving link open; retry after cooldown).
+  4. Observe zero confirmation dialog on `Revoke`, response `200 {"ok":true,"removed":1}`, and reload `/me/plans/:id` as `Demo Member` → `"We couldn't find what you're looking for."`.
+- **Evidence:** Live Pass 2D & 2E network trace (`429 DELETE /api/v1/plans/c84437d0-.../invites/613f601c-...`, then `200 {"ok":true,"removed":1}`), `MEMBER_PLAN_VIEW` error state after revoke, and source inspection of `apps/web/src/pages/me/PlanDetail.tsx:256` & `apps/api/src/routes/plans.ts:217-240`.
+- **Impact:** High-severity privacy & data-loss broken promise: owners cannot safely close an invite link once their crew has joined without nuking their entire group's membership and decision votes, and emergency revocations immediately after link creation can be blocked by `429`.
+- **Proposed Fix:** Separate "Disable link for future joins" (default safe action, keeps existing `plan_members`) from "Revoke link and remove N joined members" (guarded by a `<Dialog>` displaying the exact affected member count), and exempt owner emergency invite revocation (`DELETE /plans/:id/invites/:inviteId`) from tight burst rate limits.
 
-### QA-OPENPRIDE-WEB-20261219-01
-- **ID:** `QA-OPENPRIDE-WEB-20261219-01`
-- **Timestamp:** `2026-12-19T11:17:23Z`
-- **Priority:** P2
-- **Status:** open
-- **Platform:** `web` / `api`
-- **Location:** `open-group-ai/openpride@develop`: `apps/api/src/routes/auth.ts:216-252` (`GET /api/v1/me/export`)
-- **Scenario:** Signed-in member downloads their personal data archive from `/me/privacy` (`openpride-export.json`).
-- **Expected:** The GDPR/data-portability export includes all personal records stored for the member, including saved Private Inbox items (`private_inbox`), link captures (`captures`), passkey metadata (`passkeys`), and linked identity providers (`linked_identities`).
-- **Actual:** `GET /api/v1/me/export` returns 26 keys (`profile`, `plans`, `passport_entries`, `saved`, etc.) and completely omits `private_inbox` (migration `0046`), `captures` (`0020`), `passkeys` (`0041`), and `linked_identities` (`0043`/`0044`).
+### QA-OPENPRIDE-WEB-20261224-02
+- **ID:** `QA-OPENPRIDE-WEB-20261224-02`
+- **Timestamp:** `2026-12-24T05:09:05Z`
+- **Priority:** `P2`
+- **Status:** `open`
+- **Platform:** `web`
+- **Location:** `https://dev.openpride.run/events/:slug` — `apps/web/src/pages/EventDetail.tsx:76-94,290` (`VolunteerRoles`)
+- **Scenario:** A signed-in member visits a cancelled event that has volunteer roles and clicks `"I want to help"`.
+- **Expected vs Actual:**
+  - **Expected:** Just like `"Register"` (which is hidden when `e.status === 'cancelled'`), volunteer role sign-up buttons are hidden or disabled with a clear `"Volunteer sign-ups closed (event cancelled)"` state.
+  - **Actual:** `"I want to help"` renders as an active, enabled primary button (`disabled: false`) on the cancelled event. Clicking it sends `POST /api/v1/volunteer-roles/:roleId/signup` and fails with `HTTP 409 {"error":"closed"}`.
 - **Steps to Reproduce:**
-  1. Sign in as a member on `https://dev.openpride.run`, save an item to `/me/inbox`, and request `GET /api/v1/me/export` (or click `"Download my data"` on `/me/privacy`).
-  2. Inspect top-level keys of the downloaded `openpride-export.json`.
-- **Evidence:** Live API response from `GET https://dev.openpride.run/api/v1/me/export` (`HTTP 200`, also downloaded as `openpride-export-2026-12-19.json`, `12,466` bytes in Pass 2) returned 26 keys with zero `private_inbox`, `captures`, `passkeys`, or `linked_identities` entries; confirmed in `apps/api/src/routes/auth.ts:219-248`.
-- **Impact:** Violates OpenPride's explicit GDPR data-portability promise by silently dropping the user's primary personal storage (`Private Inbox` links, invitations, `.ics`, and posters) from account exports.
-- **Proposed Fix:** Include `private_inbox` (`id`, `kind`, `source_url`, `facts`, `created_at`), `captures` (`id`, `url`, `state`, `draft`, `created_at`), `passkeys` (`created_at` only), and `linked_identities` (`provider`, `created_at`) in `GET /api/v1/me/export` and add an API regression test.
+  1. Publish an event with a volunteer role (`QA Door Greeter`) as `Demo Organizer`, then cancel the event (`Cancel event` → `status: "cancelled"`).
+  2. Visit `/events/qa-20261224-lisboa-queer-boardgames-b65450` as `Demo Creator` or `App Review`.
+  3. Observe `"Register"` is removed, but `"I want to help"` remains enabled; click `"I want to help"` and observe `409 {"error":"closed"}`.
+- **Evidence:** Live Pass 1D (`REV_AFTER_CANCEL.buttons` includes `{text:"I want to help", disabled:false}`), Pass 2B (`CANCELLED_VOLUNTEER_TEST: {"status":409,"url":".../api/v1/volunteer-roles/789c7a87-.../signup","body":{"error":"closed"}}`), and `apps/web/src/pages/EventDetail.tsx:76,290` (`VolunteerRoles` never receives `cancelled={e.status === 'cancelled'}`).
+- **Impact:** Misleads community volunteers into trying to sign up for cancelled events and triggers avoidable `409` API errors.
+- **Proposed Fix:** Pass `cancelled={e.status === 'cancelled'}` to `<VolunteerRoles>` in `EventDetail.tsx:290` and suppress/disable signup buttons with a concise cancelled-state notice when `cancelled` is true.
 
-### QA-OPENPRIDE-WEB-20261219-02
-- **ID:** `QA-OPENPRIDE-WEB-20261219-02`
-- **Timestamp:** `2026-12-19T11:26:10Z`
-- **Priority:** P2
-- **Status:** open
-- **Platform:** `web` / `chrome-extension`
-- **Location:** `open-group-ai/openpride@develop`: `apps/web/src/components/ui.tsx:132,139` (`RequireAuth`, `SignInPrompt`) interacting with `apps/web/src/pages/Inbox.tsx:48-57` and `open-group-ai-chrome-extension` `src/apps/openpride/transfer.js:6`
-- **Scenario:** Signed-out user saves an event link, invitation, or poster from the Chrome extension (`v1.15.21`), which navigates the tab to `/me/inbox#pride=<extId>.<ticket>` (120s TTL), or opens a deep link to `/me/inbox#season`.
-- **Expected:** Redirecting to `/signin` preserves `location.hash` inside the `next` parameter so signing in returns to `/me/inbox#pride=<extId>.<ticket>` and `Inbox.tsx` retrieves the staged capture via `receive()`.
-- **Actual:** `RequireAuth` redirects to `/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`, stripping `loc.hash`. After sign-in, the user lands on `/me/inbox` with no hash, `receive()` never executes, and the staged capture vanishes silently with no error.
+### QA-OPENPRIDE-WEB-20261224-03
+- **ID:** `QA-OPENPRIDE-WEB-20261224-03`
+- **Timestamp:** `2026-12-24T05:12:30Z`
+- **Priority:** `P2`
+- **Status:** `open`
+- **Platform:** `web`
+- **Location:** `https://dev.openpride.run/me/plans/:id` — `apps/api/src/routes/plans.ts:289-297` & `apps/web/src/pages/me/PlanDetail.tsx:342,400`
+- **Scenario:** A member who created a Private Plan (for a cancelled outing, mistaken duplicate, or sensitive event they want wiped from their account) tries to delete, archive, or leave the plan.
+- **Expected vs Actual:**
+  - **Expected:** Plan owners have a confirmed `"Delete plan"` (or archive) action to clean up plans they created and remove sensitive planning metadata from their account.
+  - **Actual:** `PlanDetail` exposes only `["Suggest","Save for offline use","Start a decision","Create link"]` for owners; `Leave plan` is restricted to `role === 'member'`; `POST /api/v1/plans/:id/leave` returns `409 {"error":"owner_cannot_leave"}` (`plans.ts:293`); and no `DELETE /api/v1/plans/:id` route exists in `plans.ts`. Created plans are permanently undeletable unless the user deletes their entire OpenPride account.
 - **Steps to Reproduce:**
-  1. Ensure you are signed out on `https://dev.openpride.run`.
-  2. Navigate to `https://dev.openpride.run/me/inbox#pride=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.00000000-0000-4000-8000-000000000000` (or `/me/inbox#season`).
-  3. Observe the redirected URL in `/signin` and complete sign-in.
-- **Evidence:** Confirmed live in Browser Pass 2: both `#pride=...` and `#season` redirected immediately to `https://dev.openpride.run/signin?next=%2Fme%2Finbox`, permanently dropping the fragment; `AuthShell.tsx:8-10` `safeNext()` already permits hashes, isolating the bug to `ui.tsx:132,139`.
-- **Impact:** Breaks the core Chrome Extension → OpenPride Private Inbox handoff for every signed-out or session-expired user, causing silent data loss of staged flyers/invites/links.
-- **Proposed Fix:** Append `loc.hash` in `RequireAuth` (`loc.pathname + loc.search + loc.hash`) and `SignInPrompt` (`ui.tsx:132,139`), and verify `SignUp.tsx` forwards the full `next` value unchanged.
+  1. Sign in as `Demo Creator`, create a Private Plan on `/me/plans`.
+  2. Open `/me/plans/:id` and inspect all controls on `/me/plans` and `/me/plans/:id`.
+  3. Observe zero delete, archive, or leave controls for the plan owner.
+- **Evidence:** Live Pass 2E (`CREATOR_PLAN_CONTROLS`), `apps/api/src/routes/plans.ts` (zero `DELETE /api/v1/plans/:id` handler; `L293` returns `409 owner_cannot_leave`), and `apps/web/src/pages/me/PlanDetail.tsx:342,400`.
+- **Impact:** Violates user agency and anti-outing data minimization — LGBTQ+ users cannot delete a sensitive private plan once created, leaving permanent clutter and residual titles/dates in `/me/plans`.
+- **Proposed Fix:** Add `DELETE /api/v1/plans/:id` (owner-only, cascading items/invites/votes/decisions with audit log) and a confirmed `"Delete plan"` button inside `PlanDetail` for `d.role === 'owner'`.
 
-### QA-OPENPRIDE-CHROME-EXTENSION-20261219-01
-- **ID:** `QA-OPENPRIDE-CHROME-EXTENSION-20261219-01`
-- **Timestamp:** `2026-12-19T11:15:10Z`
-- **Priority:** P2
-- **Status:** open
+### QA-OPENPRIDE-WEB-20261224-04
+- **ID:** `QA-OPENPRIDE-WEB-20261224-04`
+- **Timestamp:** `2026-12-24T05:08:15Z`
+- **Priority:** `P2`
+- **Status:** `open`
+- **Platform:** `web`
+- **Location:** `PUT https://dev.openpride.run/api/v1/organize/events/:id` — `apps/api/src/routes/organize.ts:405-424`
+- **Scenario:** After attendees register for an event specifically advertised with `Step-free access`, `Accessible toilet`, `Alcohol-free`, or `Quiet space` (or a specific venue), the organizer edits the event to remove that accessibility/safety guarantee without changing the start timestamp.
+- **Expected vs Actual:**
+  - **Expected:** Removing a previously confirmed accessibility/safety guarantee or changing the venue triggers an attendee notification (`notifyAttendees`) — just as date shifts (`event.rescheduled`) and cancellations (`event.cancelled`) do — so affected attendees do not arrive at an inaccessible or unsafe venue.
+  - **Actual:** `organize.ts:412` only reads `starts_at, status, capacity` before updating, and `organize.ts:418-422` only calls `notifyAttendees` when `starts_at` changes (`moved`). Unchecking `Step-free access` or changing the venue silently saves (`200 {"ok":true,"rescheduled":false}`) with **zero notifications** sent to registered attendees or volunteers, and the public event page silently downgrades the badge to `"Not confirmed"`.
+- **Steps to Reproduce:**
+  1. Publish an event with `Step-free access` and `Alcohol-free` checked; have an attendee register.
+  2. As `Demo Organizer`, open `/organize/events/:id`, uncheck `Step-free access` (keeping `Start` unchanged), and click `Save changes`.
+  3. Observe `200 {"ok":true,"rescheduled":false}` and zero attendee notifications generated in `organize.ts:405-424`.
+- **Evidence:** Live Pass 1D edit (`PUT /api/v1/organize/events/cf320b24-...` → `200`, public page silently reverted to `"Not confirmed: Step-free entry..."`) confirmed directly in `apps/api/src/routes/organize.ts:412-424`.
+- **Impact:** Disabled, chronically ill, and sober attendees who rely on OpenPride's accessibility guarantees can arrive at an inaccessible or unsafe venue with zero warning if the organizer updates facts without also sending a manual announcement.
+- **Proposed Fix:** Compare pre-update vs post-update venue and accessibility/safety booleans (`step_free`, `accessible_toilet`, `quiet_space`, `alcohol_free`, `sign_language`, `captions`, `venue_name`, `private_address`) on published events in `organize.ts:412-424` and trigger `notifyAttendees(id, 'event.practical_changed', ...)` (with an organizer confirmation prompt in `EventEditor`) whenever a previously confirmed guarantee is removed or venue changes.
+
+### QA-OPENPRIDE-CHROME-EXTENSION-20261224-01
+- **ID:** `QA-OPENPRIDE-CHROME-EXTENSION-20261224-01`
+- **Timestamp:** `2026-12-24T05:13:55Z`
+- **Priority:** `P2`
+- **Status:** `open`
 - **Platform:** `chrome-extension`
-- **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.15.21`): `src/apps/openpride/url.js:71-75` (`fromPaste`)
-- **Scenario:** User pastes a URL-less plain-text event invitation copied from an email or chat that includes an organizer contact email or a missing-space period into the OpenPride extension panel (`#pride-text`).
-- **Expected:** Plain-text invitations without URLs are accepted as `kind: "invite"` (just as `fromSharedText()` already exempts contact emails and `lower.Upper` sentence breaks).
-- **Actual:** `fromPaste()` checks raw `[\p{L}\d]\.[\p{L}]{2,}` without exempting emails or missing-space sentence breaks, falls through to `fromSharedText()` (which finds 0 URLs), and rejects valid invites with `{"ok":false,"reason":"errSingle"}` (`"Include one link starting with https://"`).
+- **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.15.62`): `src/apps/openpride/url.js` (`fromPaste`, `fromSharedText`)
+- **Scenario:** A user copies a single public event link wrapped in WhatsApp/Telegram/Slack bold formatting (`*https://example.org/events/lisboa-pride*`) or Markdown link syntax (`[Lisboa Pride](https://example.org/events/lisboa-pride)`) from a community chat and pastes it into the OpenPride extension panel.
+- **Expected vs Actual:**
+  - **Expected:** Both `fromPaste` and `fromSharedText` extract the single valid public HTTPS URL (`https://example.org/events/lisboa-pride`) cleanly, just as they already handle `Details (https://example.org/events/lisboa-pride)`.
+  - **Actual:** Both inputs are rejected with `{"ok":false,"reason":"errSingle"}` (the misleading `"Paste one link at a time"` error), even though each contains exactly one public HTTPS URL.
 - **Steps to Reproduce:**
-  1. Open the OpenPride panel in `open-group-ai-chrome-extension` (`v1.15.21`) or invoke `fromPaste()` in `src/apps/openpride/url.js`.
-  2. Paste `"Pride picnic Saturday 18:00 at Eduardo VII Park. Contact contact@community.example"` or `"Queer film night Saturday 20:00. Doors open early.Come join us!"`.
-  3. Observe rejection state (`#pride-go` disabled, `errSingle`).
-- **Evidence:** Reproduced directly via Node against `src/apps/openpride/url.js` (`v1.15.21`): all three inputs (`contact@community.example`, `Dr.Silva`, `early.Come`) returned `{"ok":false,"reason":"errSingle"}`, while the identical text without the email/dotted word returned `{"ok":true,"kind":"invite"}`.
-- **Impact:** Falsely blocks common grassroots invitations pasted from community newsletters and emails that include an RSVP email address instead of a public URL.
-- **Proposed Fix:** Pre-strip/exempt email tokens and `lower.Upper` sentence-break tokens in `fromPaste()` using the same rules already proven in `fromSharedText()`, and add regression tests to `test/openpride.test.js` (alongside unit tests for `stage()`/`deliver()`).
+  1. In `open-group-ai-chrome-extension` `v1.15.62`, call `fromPaste("*https://example.org/events/lisboa-pride*")` or `fromSharedText("[Lisboa Pride](https://example.org/events/lisboa-pride)")`.
+  2. Observe `{"ok":false,"reason":"errSingle"}` for both cases.
+- **Evidence:** Executed directly on `master-execute` against `open-group-ai-chrome-extension` `v1.15.62` (`2026-12-24T05:13:55Z`); unit test suite (`test/openpride.test.js`, `14/14`) currently lacks WhatsApp/Markdown formatting vectors. (Distinct from `QA-OPENPRIDE-CHROME-EXTENSION-20261219-01`, which covered URL-less plain text with email/missing scheme.)
+- **Impact:** Breaks the exact chat-to-OpenPride capture loop for grassroots queer events shared via WhatsApp Communities, Telegram, Discord, and Slack.
+- **Proposed Fix:** Strip surrounding chat/Markdown delimiters (`*`, `_`, `~`, `` ` ``, `[...]()` wrappers) around detected `https://` tokens in `src/apps/openpride/url.js` before URL validation and add regression tests to `test/openpride.test.js`.
 
-### QA-OPENPRIDE-WEB-20261219-03
-- **ID:** `QA-OPENPRIDE-WEB-20261219-03`
-- **Timestamp:** `2026-12-19T11:20:45Z`
-- **Priority:** P2
-- **Status:** open
-- **Platform:** `web`
-- **Location:** `https://dev.openpride.run/events/*` (`Before you go` section) → `/organizations/*` (e.g. `/organizations/demo-collective`)
-- **Scenario:** Attendee sees unconfirmed accessibility facts in `Before you go` and clicks `"Contact the organiser"` to verify step-free entry or quiet-space availability before attending.
-- **Expected:** Clicking `"Contact the organiser"` opens a way to contact the organizer (messaging form, organizer contact details/website, or structured Q&A request).
-- **Actual:** The link navigates to `/organizations/demo-collective`, a static profile displaying only `Follow`, `Is this your organisation?`, `Report`, and `Suggest a correction`, with **no contact link, email, or messaging mechanism**.
+### QA-OPENPRIDE-IOS-20261224-01
+- **ID:** `QA-OPENPRIDE-IOS-20261224-01`
+- **Timestamp:** `2026-12-24T05:00:15Z`
+- **Priority:** `P2`
+- **Status:** `open`
+- **Platform:** `ios`
+- **Location:** `open-group-ai/openpride-ios@develop` (`f58ad1ea`) — `.github/workflows/` (missing)
+- **Scenario:** Automated verification or release-readiness checks attempt to inspect or trigger native iOS build/unit tests on dedicated CI runners for `open-group-ai/openpride-ios@develop`.
+- **Expected vs Actual:**
+  - **Expected:** Like `open-group-ai/openpride-android` (which runs `ci.yml` on self-hosted `prod-n-r` runners and passed run `51513826519` on `2026-12-24`), `openpride-ios` has an active CI workflow with `workflow_dispatch` on dedicated macOS runners.
+  - **Actual:** `GET /repos/open-group-ai/openpride-ios/actions/workflows` returns `[]` and `.github` does not exist (`404`), leaving iOS PRs and `develop` without automated runner verification.
 - **Steps to Reproduce:**
-  1. Open `https://dev.openpride.run/events/demo-community-picnic`.
-  2. In `Before you go`, click `"Contact the organiser"`.
-  3. Inspect the destination `/organizations/demo-collective` page for any contact method.
-- **Evidence:** Observed live in Browser Pass 1: prompt reads `"Some details are not confirmed. Ask before you go: Contact the organiser"`, leading to a static profile with zero contact controls.
-- **Impact:** Strands attendees with accessibility or safety questions at a dead end, forcing them back to Instagram DMs or abandoning the event.
-- **Proposed Fix:** Either render verified organizer public contact links/channels on `/organizations/*` (hiding the `"Contact the organiser"` CTA when none exist) or replace it with a structured private pre-arrival fact-confirmation ping.
-
-### QA-OPENPRIDE-WEB-20261219-04
-- **ID:** `QA-OPENPRIDE-WEB-20261219-04`
-- **Timestamp:** `2026-12-19T11:21:15Z`
-- **Priority:** P2
-- **Status:** open
-- **Platform:** `web` / `api`
-- **Location:** `https://dev.openpride.run/concierge` (`POST /api/v1/concierge` Basic keyword fallback)
-- **Scenario:** Member asks Pride Concierge a realistic multi-criteria accessibility & city query while AI inference is unavailable (`Basic mode`).
-- **Expected:** Basic-mode fallback parses city (`Lisboa`, `Porto`) and structured attributes (`alcohol-free`, `step-free`/accessible) to return matching published events rather than treating the entire natural-language sentence as an exact/all-token keyword match.
-- **Actual:** Submitting `"Step-free accessible alcohol-free events in Lisboa or Porto, and how do I arrive safely or find a buddy?"` dropped into `Basic mode` and returned **0 events**, even though matching published demo events exist (`Demo: Community picnic` in Lisboa is alcohol-free; `Demo: Porto open mic` in Porto is accessible).
-- **Steps to Reproduce:**
-  1. Open `https://dev.openpride.run/concierge` as Demo Member.
-  2. Submit `"Step-free accessible alcohol-free events in Lisboa or Porto, and how do I arrive safely or find a buddy?"`.
-  3. Observe `Basic mode` fallback response.
-- **Evidence:** Observed live in Browser Pass 1 on `dev.openpride.run`: returned `Basic mode` banner + `0 events` despite 10 published Lisboa/Porto events existing on `/discover`.
-- **Impact:** Makes Pride Concierge fail on natural conversational questions whenever inference is unconfigured, degraded, or rate-limited — returning zero results even when relevant local events exist.
-- **Proposed Fix:** Upgrade Basic-mode fallback to extract structured tokens (cities, `free`, `alcohol-free`, `family-friendly`, accessibility tags, date windows) and fall back to relaxed OR-ranked matching with clear attribute match badges instead of returning 0 results on long prompts.
-
-### QA-OPENPRIDE-WEB-20261219-05
-- **ID:** `QA-OPENPRIDE-WEB-20261219-05`
-- **Timestamp:** `2026-12-19T11:33:10Z`
-- **Priority:** P2
-- **Status:** open
-- **Platform:** `web`
-- **Location:** `https://dev.openpride.run/concierge` (Active `Chat` thread at `320x568` narrow mobile)
-- **Scenario:** User on a small-screen mobile device (`320x568`, e.g., iPhone SE) conducts an active Pride Concierge conversation.
-- **Expected:** The chat composer and `Send` button remain clear of the floating bottom navigation bar so the user can type and submit follow-up messages.
-- **Actual:** At `320x568`, the sticky composer (`y=497.88..541.88`) collides directly inside/behind the floating bottom navigation bar (`y=496..556`), occluding the input and `Send` button (while scrolling at `390x844` also causes the sticky `68px` top header to occlude `"New conversation"` and `"History"`).
-- **Steps to Reproduce:**
-  1. Resize viewport to `320x568` and open `https://dev.openpride.run/concierge`.
-  2. Send a message so the thread becomes active, and measure bounding rects of the composer vs bottom navigation.
-- **Evidence:** Measured live in Browser Pass 3 (`320x568`): sticky composer `y=497.88..541.88` overlaps floating bottom nav `y=496..556`; at `390x844` composer clears by `33px` (`y=695..739` vs `y=772..832`) but top header (`68px`) occludes `"New conversation"`/`"History"` on scroll.
-- **Impact:** Blocks follow-up Concierge input on `320px`-class mobile screens and obscures conversation controls on standard mobile viewports.
-- **Proposed Fix:** Anchor the active chat composer dynamically above the measured bottom-nav height (`bottom: calc(var(--bottom-nav-h) + env(safe-area-inset-bottom) + 12px)`) across all mobile heights, and add top scroll margin / sticky offset below the `68px` header for `"New conversation"`, `"History"`, and the tablist.
-
-### QA-OPENPRIDE-HOMEPAGE-20261219-01
-- **ID:** `QA-OPENPRIDE-HOMEPAGE-20261219-01`
-- **Timestamp:** `2026-12-19T11:19:40Z`
-- **Priority:** P2
-- **Status:** open
-- **Platform:** `homepage`
-- **Location:** `https://dev.openpride.run/` (`GET /api/v1/events?dates=first&limit=6&real=true`)
-- **Scenario:** Guest or newly signed-in Demo Member visits the homepage on dev (`https://dev.openpride.run/`) and clicks homepage upcoming/quick-filter links.
-- **Expected:** Either render the honest single-line empty state (`"No events yet."` + `"Alert me"`) cleanly without a permanent grey skeleton bar, or omit `&real=true` in development/demo environments so preview users can inspect seeded events seamlessly.
-- **Actual:** Unauthenticated `/` requests `?dates=first&limit=6&real=true` (returning 0 rows on dev where only Demo/Fixture events exist), leaving a blank grey skeleton placeholder bar at the bottom of `/` and routing homepage quick-filter links (`?real=true`) to empty `/discover` views.
-- **Steps to Reproduce:**
-  1. Visit `https://dev.openpride.run/` signed out and signed in as Demo Member.
-  2. Inspect the `Happening soon` / `Em breve` section and click its quick-filter links.
-- **Evidence:** Observed live in Browser Pass 1: network call `GET /api/v1/events?dates=first&limit=6&real=true` returned empty, leaving an unresolved grey placeholder box on `/` and empty `?real=true` landing-to-discover filters.
-- **Impact:** Makes the landing page look half-loaded/broken on staging/dev and drops visitors clicking quick filters into empty results even when demo events exist.
-- **Proposed Fix:** Resolve loading state cleanly when `events.length === 0` (removing any persistent skeleton bar), and on non-production `development` environments either drop `&real=true` when `demo` mode is active or display a clear banner linking to demo events.
-
-### QA-OPENPRIDE-WEB-20261219-06
-- **ID:** `QA-OPENPRIDE-WEB-20261219-06`
-- **Timestamp:** `2026-12-19T11:34:05Z`
-- **Priority:** P3
-- **Status:** open
-- **Platform:** `web`
-- **Location:** `https://dev.openpride.run/concierge?tab=needs`
-- **Scenario:** User follows a direct/shared link to the Concierge accessibility matcher (`My needs` tab) via `?tab=needs`.
-- **Expected:** Opening `/concierge?tab=needs` activates the `My needs` tab (matching `/concierge?tab=workflows` activating `Step by step`).
-- **Actual:** `/concierge?tab=needs` stays stuck on the `Chat` tab.
-- **Steps to Reproduce:**
-  1. Navigate directly to `https://dev.openpride.run/concierge?tab=workflows` (confirm `Step by step` activates).
-  2. Navigate directly to `https://dev.openpride.run/concierge?tab=needs`.
-- **Evidence:** Confirmed live in Browser Pass 3: `?tab=workflows` activates `Step by step`, while `?tab=needs` leaves `Chat` selected.
-- **Impact:** Breaks direct deep links, bookmarks, and cross-page referrals to the accessibility needs matcher.
-- **Proposed Fix:** Map `tab=needs` (and `tab=chat` / `tab=workflows`) consistently in the `/concierge` URL search-param parser and sync the query param when switching tabs.
-
-### QA-OPENPRIDE-WEB-20261219-07
-- **ID:** `QA-OPENPRIDE-WEB-20261219-07`
-- **Timestamp:** `2026-12-19T11:22:05Z`
-- **Priority:** P3
-- **Status:** open
-- **Platform:** `web`
-- **Location:** `https://dev.openpride.run/me/inbox` (`apps/web/src/pages/Inbox.tsx:82`)
-- **Scenario:** Screen-reader user navigates landmarks on `/me/inbox`.
-- **Expected:** Each page exposes exactly one top-level `<main>` landmark.
-- **Actual:** `Inbox.tsx:82` renders `<main className="mx-auto max-w-3xl ...">` inside the application shell's existing `<main>`, creating a nested `<main>` landmark.
-- **Steps to Reproduce:**
-  1. Sign in and navigate to `https://dev.openpride.run/me/inbox`.
-  2. Inspect DOM for `document.querySelectorAll('main')`.
-- **Evidence:** Confirmed in Browser Pass 1 (`main` nested inside `main` broke strict landmark locator) and directly in `apps/web/src/pages/Inbox.tsx:82`.
-- **Impact:** Violates WCAG/ARIA landmark uniqueness, confusing assistive-technology landmark navigation on the Private Inbox page.
-- **Proposed Fix:** Replace the inner `<main>` element in `Inbox.tsx:82` with `<div className="mx-auto max-w-3xl px-4 py-8 space-y-5">` (or `<section>`).
-
-### QA-OPENPRIDE-WEB-20261219-08
-- **ID:** `QA-OPENPRIDE-WEB-20261219-08`
-- **Timestamp:** `2026-12-19T11:33:45Z`
-- **Priority:** P3
-- **Status:** open
-- **Platform:** `web`
-- **Location:** `https://dev.openpride.run/discover` (`Filters` disclosure panel)
-- **Scenario:** Keyboard user opens the `Filters` panel on `/discover` and presses `Escape` to dismiss it.
-- **Expected:** Pressing `Escape` closes the `Filters` panel and returns focus to the `Filters` trigger (`aria-expanded="false"`), matching Account menu and New plan modal behavior.
-- **Actual:** Pressing `Escape` does nothing; `Filters` remains open with `aria-expanded="true"`.
-- **Steps to Reproduce:**
-  1. Open `https://dev.openpride.run/discover` and activate the `Filters` button.
-  2. Press `Escape` on the keyboard.
-- **Evidence:** Confirmed live in Browser Pass 3 (`390x844`): Account menu and `/me/plans` New plan modal dismissed cleanly on `Escape`, whereas `/discover` `Filters` remained open (`aria-expanded="true"`).
-- **Impact:** Inconsistent keyboard accessibility and extra tabbing burden on the primary event discovery screen.
-- **Proposed Fix:** Add a `keydown` `Escape` handler to the `/discover` `Filters` panel that closes it and restores focus to the `Filters` button.
+  1. Run `gh api repos/open-group-ai/openpride-ios/actions/workflows`.
+  2. Observe `{"total_count": 0, "workflows": []}`.
+- **Evidence:** Verified via GitHub API on `2026-12-24T04:59:00Z` (`workflows: []`, `contents/.github` exit `1`).
+- **Impact:** Regressions in `openpride-ios` (such as UI accessibility, auth, or API schema drift) cannot be caught automatically on PRs or validated remotely on dedicated build runners.
+- **Proposed Fix:** Add `.github/workflows/ci.yml` to `open-group-ai/openpride-ios` pinned to dedicated macOS CI runners with `push`, `pull_request`, and `workflow_dispatch` triggers running `xcodegen` + `OpenPrideTests`.
 
 ---
 
 ### 3. Core Product Opportunities (Ranked)
 
-*Every opportunity below addresses a durable user/organizer burden that **persists even if all 11 defects above are fixed**, excludes pure UI cosmetics, engagement tricks, and generic "add AI" pitches, and explicitly separates **[Observed]** facts from **[Hypothesis]** claims.*
+> Strictly capabilities that remain unmet **even if every functional defect above were fixed**. Excludes cosmetic changes, engagement tricks, and generic "add AI" pitches. Ranked by frequency, user stakes, and defensible differentiation against Luma / Partiful / WhatsApp workarounds.
 
-#### Rank 1 — Trust-Staged Host-Approved Private Address Reveal ("Vetted Venue Unlock")
+#### Rank 1 — Structured Accessibility & Venue Change Diff with One-Tap Attendee Re-Confirmation ("Material-Change Guardrail")
+- **Person:** Grassroots LGBTQ+ organizer managing a recurring community gathering (sober board games, trans support circle, queer book club) AND the disabled, neurodivergent, or sober attendee who chose that event specifically because of its confirmed accessibility or alcohol-free guarantees.
+- **Triggering Event:** 24–72 hours before a published event, a real-world venue constraint breaks (elevator out of service, quiet room double-booked, backup venue serves alcohol, entrance moves around the corner).
+- **Successful Starting Point:** **[Observed]** OpenPride already has rich structured accessibility checkboxes (`EventEditor`), a pre-publish checklist (`PublicationReview`), a `Before you go` facts block, and an organizer `Send announcement` composer.
+- **Remaining Burden (Post-Bug):** **[Observed]** Even if basic change notifications existed, OpenPride treats accessibility/venue edits as a binary toggle (`Step-free access` silently flips to generic `"Not confirmed"`), leaving organizers to manually draft free-text apologies and leaving attendees without a clear "what changed since I registered?" diff or a frictionless way to release a capped spot (`18` capacity) to the waitlist if the new conditions no longer work for them.
+- **Frequency / Stakes:** **[Hypothesis]** High stakes on every venue hiccup (10–20% of grassroots recurring events in older European cities like Lisboa/Porto); a single uncommunicated broken elevator or surprise bar relocation causes physical exclusion, unsafe relapse triggers, and permanent loss of trust in the platform.
+- **Best Workaround Today:** **[Published Claim]** Organizer posts a frantic Instagram Story or WhatsApp blast hoping attendees see it before leaving home; attendees who can no longer go rarely free their spot cleanly.
+- **Evidence:** **[Observed]** Pass 1D (`QA-20261224-Lisboa-Queer-BoardGames`): unchecking `Step-free access` reverted the public card to indistinguishable `"Not confirmed"` alongside unchecked fields, with no structured diff between "never confirmed" vs "previously confirmed, now unavailable" and no waitlist-release flow.
+- **New Capability:** When an organizer edits a published event's venue, accessibility, alcohol-free, age, or price fields, show a **Material-Change Diff Preview** ("You removed *Step-free access* — 6 registered guests may rely on this") with an explicit reason tag (e.g., *temporary elevator repair*) and a **one-tap Attendee Re-Confirm / Free My Spot** card pushed to registered guests so waitlist spots auto-rebalance cleanly.
+- **First Useful Result:** Within 30 seconds of a venue glitch, the organizer sends a structured, unambiguous change card without writing a paragraph, and affected attendees know *before leaving home* whether they can still attend — freeing capped seats for waitlisted peers automatically.
+- **Hidden Clue:** **[Observed]** In Pass 1D, `EventEditor` already tracks `rescheduled_from` for start-time shifts and `attendance-options` bumps per-option `revision` (`organize.ts:427`) — the architecture already anticipates revision diffs, just not for accessibility/safety facts or attendee re-confirmation.
+- **Possible False Alarm / Counterexample:** An organizer accidentally unchecks `Step-free access` while scrolling on mobile and immediately re-checks it, OR makes a minor wording edit to a venue name ("Casa Arroios" → "Casa Arroios — 2nd Door"). Auto-alerting or auto-cancelling RSVPs on every save would trigger false panic and drop-offs.
+- **Safe Recovery:** Never auto-cancel an RSVP; present a reviewable Material-Change confirmation drawer before dispatching notices with a 15-second undo window and explicit `"Minor wording fix — don't alert"` option; preserve reversible edit history.
+- **Next Natural Occasion:** Every recurring event series where venues shift seasonally or rotate across community spaces — attendees trust OpenPride's `Before you go` facts enough to check OpenPride *first* rather than DMing hosts.
+- **Concrete Referral Benefit:** Disabled and sober community members recommend OpenPride specifically because "it actually tells you if step-free access breaks before you take the metro there."
+- **Strongest Alternative, Gap, Target to Beat & Competitive Threat:**
+  - *Strongest Alternative:* Luma email blasts / WhatsApp Community announcements.
+  - *Gap:* Neither tracks structured accessibility regressions or distinguishes "never confirmed" from "revoked after RSVP," nor ties changes to one-tap waitlist release.
+  - *Measurable Target to Beat:* `>= 90%` of material accessibility/venue edits acknowledged by organizers with structured reason tags and `< 2 min` median time from organizer edit to attendee waitlist-spot release on capped events.
+  - *Predicted Competitive Threat [Forecast]:* Luma or Partiful adding structured accessibility tags to event templates.
+- **Competing Explanation:** Grassroots organizers may under-report broken accessibility out of fear of hurting turnout, preferring informal DMs over explicit platform flags.
+- **Validation Experiment:** Instrument `PUT /api/v1/organize/events/:id` on Lisboa/Porto pilot orgs with an opt-in Material-Change confirmation drawer for 4 weeks; measure how often organizers confirm vs bypass structured alerts and how many affected attendees use `"Free my spot"`.
+- **Outcome Measure:** Share of material venue/accessibility edits producing verified attendee acknowledgments (`>= 60%`) and zero post-event "inaccessible surprise" correction reports.
+- **Reason to Reject:** Reject if `> 75%` of pilot organizers dismiss the structured diff as friction and revert to unverified free-text announcements, or if accessibility edits occur in `< 1%` of published events.
 
-- **Person:** Grassroots LGBTQ+ / trans / sober community organizer running recurring local gatherings in sensitive or semi-private venues (book clubs, peer support circles, DIY queer nights), plus safety-conscious attendees who want to attend without exposing their identity on public platforms.
-- **Triggering Event:** Organizer creates a sensitive event in `/organize/events/new` and enters a private venue address — or an attendee discovers a queer event in a neighborhood where public street-address publishing risks harassment, counter-protesters, or doxxing.
-- **Successful Starting Point:** **[Observed]** OpenPride already ships `/organize/events/new` with `Visibility` (`Public`, `Unlisted`, `Private`) and an `Exact address (private)` field promising `"Only shown to people with a confirmed place. Never appears publicly."` — plus strict cross-user isolation and zero ad-tech.
-- **Remaining Burden (Post-Bug):** **[Observed]** `Exact address (private)` has **no `"Require host approval"` toggle**. Any stranger or throwaway account clicking `Register` gets instant self-RSVP confirmation and immediately unlocks the private street address without organizer vetting. Consequently, grassroots collectives refuse to host sensitive events on OpenPride and fall back to private Instagram Close Friends + manual DM vetting + Partiful/Luma.
-- **Frequency & Stakes:** Weekly/monthly per grassroots collective; **extreme stakes** — a single leaked street address for a trans youth circle or underground queer gathering can cause physical harassment, doxxing, or venue shutdown.
-- **Strongest Alternative & Remaining Gap:** **[Observed]** **Luma** (`"Restrict Location to Guests"` + manual approval queue) and **Partiful** (private host-approved events) paired with private Instagram/WhatsApp. *Remaining gap:* Neither provides LGBTQ+-specific verified accessibility provenance, Link Policy v2 zero-tracker privacy, discreet lock-screen notices, or cross-organizer city discovery in one ad-free safe space.
-- **Measurable Target to Beat:** Cut organizer pre-event vetting & address-distribution labor from **15–30 min of Instagram DM / WhatsApp copy-pasting** down to **< 2 min batch approval** inside OpenPride, with **0 unvetted address disclosures** before the configured unlock window.
-- **Predicted Competitive Threat:** **[Forecast]** Luma and Partiful adding recurring community hubs + WhatsApp username-only communities will permanently lock grassroots queer collectives out of dedicated directories unless OpenPride matches or beats their privacy-gated venue reveal.
-- **New Capability:** Add a `"Require host approval before revealing exact address"` toggle on `/organize/events/new` (optional 1-question community vouch/screening prompt + optional `"Unlock exact address N hours before start"` window, e.g., 2–4h pre-event). Public event pages display only `neighborhood + nearest transit stop` (e.g., `Arroios · Intendente Metro`) and practical accessibility facts; exact street address & door notes unlock solely for explicitly approved attendees and remain 1-tap revocable.
-- **First Useful Result:** On their very first event, a grassroots organizer publishes an openly discoverable neighborhood listing (gaining reach to new local community members) while knowing the exact door address cannot be scraped or unlocked by throwaway self-RSVPs.
-- **Hidden Clue:** **[Observed]** OpenPride already built `Exact address (private)` in `/organize/events/new` AND already ships `private_inbox` + `blocks` + `audit` — meaning the backend data boundary already exists, and only the approval state machine (`pending_approval` → `approved` → time-windowed reveal + `revoked`) is missing.
-- **Concrete Counterexample / False Alarm:** Auto-revealing private venue addresses on instant self-RSVP (current behavior) or auto-approving guests based on unverified profile attributes allows a single hostile throwaway account to harvest sensitive addresses at scale. Conversely, forcing approval gates onto large public municipal Pride marches creates unnecessary friction.
-- **Safe Recovery:** Keep `"Require host approval"` **opt-in per event** (default off for large public venues, recommended for private/unlisted/sensitive venues), support 1-tap revocation (immediately hiding the address and rotating door instructions with a discreet generic push alert to remaining approved guests), and enforce strict rate limits on RSVP requests per account/IP.
-- **Next Natural Occasion:** Every recurring weekly/monthly session of the same series — organizers can carry forward `"Previously approved for this series"` trust so returning regulars don't re-vet every week while new attendees still go through host approval.
-- **Organic Recommendation Benefit:** When an organizer shares a neighborhood-only OpenPride link in an Instagram bio or WhatsApp broadcast, friends immediately see verified accessibility, transit stop, and `"Address shared after host approval"` — giving both host and guest a concrete reason to move out of fragile DM chains.
-- **Competing Explanation:** **[Hypothesis]** Grassroots collectives might stay on Instagram/Partiful purely due to existing follower distribution rather than address-vetting safety; or Lisbon pilot supply might stall primarily on human admin onboarding (`real-data-lisboa-2026-12-18.md`) rather than missing host-approval controls.
-- **Validation Experiment:** Recruit 5 real grassroots LGBTQ+ organizers (e.g., Lisboa/Porto volunteer collectives) who currently use private Instagram + Partiful/Luma for address-gated events; run a 4-week concierge/prototype pilot comparing listings with `"Host-approved address reveal"` enabled vs standard public OpenPride listings.
-- **Outcome Measure:** (1) % of recruited collectives who publish ≥ 2 real events with private addresses on OpenPride (target: ≥ 60% vs < 15% without approval gating); (2) organizer self-reported vetting time saved per event; (3) zero unauthorized address-leak incidents.
-- **Reason to Reject:** Reject or defer if ≥ 4 of 5 recruited grassroots organizers report that they never withhold addresses (or still refuse to link from Instagram even when host-approved address reveal is available, proving distribution—not safety gating—is the binding constraint).
+#### Rank 2 — Non-Destructive Plan Link Rotation & Parallel Sub-Track Branching ("Lock Roster / Split Without Outing")
+- **Person:** Queer friend-group or Pride-weekend trip coordinator managing a 5–12 person private plan in Lisboa or Porto where invite links get forwarded across group chats and friends have different energy levels, budgets, or accessibility/sobriety needs.
+- **Triggering Event:** Half the group has already joined the private plan when either (a) the host wants to stop further forwarding of the invite link without kicking anyone out, or (b) two friends want a quiet, alcohol-free dinner while four others want a late-night club — without creating a whole separate disconnected chat.
+- **Successful Starting Point:** **[Observed]** OpenPride Private Plans already nail privacy fundamentals: zero-PII invite previews, `"Participant 1 — attendance hidden"` defaults, anonymous `Decide together` voting, offline day caching, and `.ics` export.
+- **Remaining Burden (Post-Bug):** **[Observed]** Even after fixing the missing confirmation dialog on `Revoke`, plans remain strictly single-track linear lists with binary invite revocation (`link revoked == members evicted`). Groups with mixed sobriety/budget/accessibility needs either split back into parallel WhatsApp chats (breaking OpenPride's continuity) or keep a leaky invite link open forever out of fear of removing friends.
+- **Frequency / Stakes:** **[Hypothesis]** Occurs in almost every multi-person Pride weekend or group outing (`> 50%` of plans with `>= 4` members); stakes are both **anti-outing safety** (stopping leaked links cleanly) and **social inclusion** (not sidelining sober, lower-budget, or low-energy friends).
+- **Best Workaround Today:** **[Published Claim]** Spawning messy sub-chats in WhatsApp/Signal ("Dinner crew", "Club crew") where meetup handoff times and `.ics` schedules immediately go out of sync.
+- **Evidence:** **[Observed]** Pass 2D–2E (`PlanDetail.tsx:230-269`, `plans.ts:222-240`): `Invites` has only `Create link` and destructive `Revoke` (`removed: 1`), while `Suggestions` is a single vote-sorted list with no parallel-track grouping or shared anchor stop.
+- **New Capability:** (1) **"Lock link / Rotate invite"** control that freezes new joins immediately while preserving 100% of current members and votes (distinct from targeted member removal); (2) **"Parallel stop branch"** (e.g., *20:00 Option A: Quiet Dinner* / *20:00 Option B: Club Pre-Drinks* → *22:30 Rejoin Anchor*) with per-member private opt-in so each person's `.ics` export contains only *their* chosen track plus shared rejoin stops.
+- **First Useful Result:** A 6-person crew freezes a leaked invite link in 1 tap without losing a single friend or vote, and every member exports a personalized `.ics` calendar that keeps sober and nightlife tracks synced around the shared meetup anchor.
+- **Hidden Clue:** **[Observed]** `PlanDetail` already stores per-member `show_attendance` privacy flags and per-plan `calendar.ics` generation (`plans.ts:124`) — generating a per-viewer filtered `.ics` from parallel branches fits directly onto existing privacy primitives.
+- **Possible False Alarm / Counterexample:** Automatically partitioning members into "accessible" or "sober" sub-tracks based on their private profile/filters would silently **out** a member's hidden disability, neurodivergence, or recovery status to the rest of the group.
+- **Safe Recovery:** Never auto-assign or infer branches from private needs; branches use neutral user-authored labels (`Option A / Option B`), attendance visibility stays hidden by default, and locking/rotating a link is immediately reversible by issuing a fresh link without touching existing membership.
+- **Next Natural Occasion:** Every Pride weekend, festival, or multi-stop Friday night — the host reuses OpenPride for the next group outing because nobody felt pressured or stranded in a splinter chat.
+- **Concrete Referral Benefit:** Every friend invited to a multi-track plan experiences OpenPride's zero-PII join flow and personalized `.ics` export firsthand, converting passive invitees into future plan hosts.
+- **Strongest Alternative, Gap, Target to Beat & Competitive Threat:**
+  - *Strongest Alternative:* Partiful + WhatsApp sub-groups.
+  - *Gap:* Partiful assumes one uniform event/itinerary per link and exposes guest phone/identity metadata; WhatsApp sub-groups lose shared schedule/change-alert sync.
+  - *Measurable Target to Beat:* `>= 40%` of plans with `>= 4` members using either Link Lock/Rotation or a Parallel Branch, with `>= 25%` higher invited-guest retention to a 2nd plan within 30 days.
+  - *Predicted Competitive Threat [Forecast]:* WhatsApp Communities adding nested poll-driven sub-events with username privacy.
+- **Competing Explanation:** Most OpenPride plans may stay 1–2 people (personal bookmarks) rather than multi-person groups, making branching overkill until group-plan adoption rises.
+- **Validation Experiment:** Ship Link Lock vs Burn first (low complexity) alongside a lightweight "Mark as alternative to another stop" toggle on plan items for 30 days; measure adoption rate on plans with `>= 3` members.
+- **Outcome Measure:** Fraction of multi-member plans (`>= 3` members) creating `>= 1` parallel stop or using Link Lock without member-eviction support tickets.
+- **Reason to Reject:** Reject parallel branching if `< 10%` of multi-member plans add competing same-timeslot stops over 60 days.
 
----
-
-#### Rank 2 — Private Pre-Arrival Accessibility Confirmation Pings (Turning 1-to-1 Questions into Reusable Event Facts)
-
-- **Person:** Disabled, neurodivergent, chronically ill, or sober LGBTQ+ attendee deciding whether they can physically and comfortably attend a local queer event — without publicly announcing their access needs on an open discussion board.
-- **Triggering Event:** Attendee filters `/concierge` (`My needs`) or reads `Before you go` on an event page and sees `"Step-free entry: Not confirmed"` or `"Quiet space: Not confirmed"`.
-- **Successful Starting Point:** **[Observed]** OpenPride already ships a rule-based accessibility matcher (`My needs`), `Before you go` checklists, `/compare` practical matrices, and venue-level accessibility provenance (`/places/*` with site-visit evidence dates).
-- **Remaining Burden (Post-Bug):** **[Observed]** In Pass 1, **5 of 5** events matched for `Step-free entry` still showed `Not confirmed` at the event level. Even once the broken `"Contact the organiser"` link (`QA-OPENPRIDE-WEB-20261219-03`) is fixed to point to an external email/IG handle, every attendee who needs step-free entry, captions, or a quiet room must privately DM the organizer one by one (avoiding public `Discussion`), and the organizer's answer dies in a private inbox instead of helping the next 20 attendees.
-- **Frequency & Stakes:** Every event attendance decision for disabled/neurodivergent/sober attendees; **high stakes** — arriving at an inaccessible stairs-only venue or loud bar with no quiet space means wasted transit, physical pain, or leaving immediately.
-- **Strongest Alternative & Remaining Gap:** **[Observed]** Messaging organizers on **Instagram DMs** or asking in **WhatsApp** groups. *Remaining gap:* Zero permanence — every attendee repeats the same private question, answers are never attached to structured event filters, and DMs expose the attendee's personal social profile/phone number.
-- **Measurable Target to Beat:** Turn ≥ 40% of organizer-answered pre-arrival accessibility questions into structured, timestamped `Organizer-confirmed` badges within 24 hours, cutting repeat accessibility DMs to organizers by ≥ 50%.
-- **Predicted Competitive Threat:** **[Forecast]** Community-maintained Google Maps accessibility attributes and Everywhere Is Queer venue tags cover static venues, but neither updates per-event setups (e.g., temporary ramp, quiet room, ASL interpreter, alcohol-free night).
-- **New Capability:** Replace generic `"Ask before you go"` with a **1-tap anonymous/pseudonymous Fact Confirmation Ping** for specific unconfirmed checklist items (`Step-free entry`, `Accessible toilet`, `Quiet space`, `Seating`, `Captions`, `Alcohol-free`). The organizer receives a single structured notification with 3 tap buttons (`Confirmed for this event` / `Not available` / `Add 1-line note`). Answering privately notifies the requester AND atomically updates the event's `Before you go` badge (`Confirmed by organiser · <date>`) for all future visitors.
-- **First Useful Result:** One attendee taps `"Ask organiser to confirm step-free entry"` without revealing their name or social profile; when the organizer taps `Confirmed — ramp at side entrance`, both that attendee and every subsequent visitor immediately see verified, actionable entry facts.
-- **Hidden Clue:** **[Observed]** OpenPride already models structured `practical_facts` (migration `0023`), venue site-visit dates, and `corrections` — the missing link is closing the loop between attendee uncertainty and organizer 1-tap confirmation without exposing attendee identity.
-- **Concrete Counterexample / False Alarm:** Allowing unvetted crowd-sourced `"Confirmed"` overrides without organizer or steward verification can produce dangerous false positives (e.g., someone mistakenly marking a 2-step entrance as "step-free"), or allowing free-text anonymous pings could become a harassment vector against queer organizers.
-- **Safe Recovery:** Restrict pings to **predefined structured checklist fields only** (zero arbitrary free-text spam), deduplicate identical open pings per event (so 10 attendees asking about step-free entry generate 1 aggregated counter for the organizer), rate-limit per member, and mark every badge with provenance (`Organiser-confirmed` vs `Venue history` vs `Not confirmed`) plus a 1-tap `"Report inaccurate accessibility info"` fallback.
-- **Next Natural Occasion:** Recurring event series — once an organizer confirms accessibility for a venue/series, OpenPride pre-fills `"Same setup as last session?"` as a 1-tap confirmation on the next occurrence.
-- **Organic Recommendation Benefit:** Disabled and sober community members reliably share OpenPride event links in local peer groups specifically because `"this page actually confirms step-free entry and quiet space instead of making you DM the host"`.
-- **Competing Explanation:** **[Hypothesis]** Volunteer organizers may ignore structured OpenPride pings if they rarely log in to OpenPride after an event is imported via CSV/source feed.
-- **Validation Experiment:** On a pilot cohort of 15–20 real events with claimed organizers (e.g., ILGA Portugal Centro LGBTI+ programme), enable structured 1-tap email/in-app confirmation pings for unconfirmed `Before you go` fields for 30 days.
-- **Outcome Measure:** (1) Organizer response rate within 48h (target: ≥ 40%); (2) RSVP conversion lift on events once ≥ 2 accessibility facts transition from `Not confirmed` → `Organiser-confirmed`; (3) zero harassment/abuse reports on ping flows.
-- **Reason to Reject:** Reject if organizer response rate stays < 15% over 30 days even with 1-tap magic-link confirmation (indicating organizers won't answer asynchronous pings outside their primary messaging channel).
-
----
-
-#### Rank 3 — Consent-First Ephemeral Transit-Checkpoint Buddy Arrival inside Private Plans
-
-- **Person:** Solo first-time attendee or visibly queer/trans member attending an evening event in an unfamiliar neighborhood who wants to walk the final 5 minutes from the metro/bus stop with someone they trust, without broadcasting their location or phone number.
-- **Triggering Event:** Member has registered for an event (or joined a small friend `/me/plans` itinerary) starting after dark and sees the suggested transit stop on the event page (e.g., `Intendente · Verde`).
-- **Successful Starting Point:** **[Observed]** OpenPride already pairs event pages with nearby transit stops, offers private shared `/me/plans` with expiring/revocable invite links (no email required), and supports `Suggest → Travel` legs plus discreet generic lock-screen change alerts.
-- **Remaining Burden (Post-Bug):** **[Observed]** `Suggest → Travel` only posts static text notes, and the primary event share button (`Share · WhatsApp`) pushes day-of arrival coordination back into WhatsApp — forcing solo/new attendees to share phone numbers or juggle a second app right before walking into a venue.
-- **Frequency & Stakes:** Every evening/unfamiliar-venue outing; **high personal-safety & emotional stakes** — fear of walking into a queer space alone after dark is a top drop-off barrier between RSVP and actual attendance.
-- **Strongest Alternative & Remaining Gap:** **[Observed]** **WhatsApp / Signal group chats** (`"I'm at the metro exit, anyone else here?"`) or live location sharing. *Remaining gap:* Exposes phone numbers on WhatsApp, leaks permanent chat/location history on shared devices, and disconnects from the event's time/door updates.
-- **Measurable Target to Beat:** Increase RSVP-to-attended confidence and reduce day-of WhatsApp bounce among shared-plan participants (≥ 30% of multi-person `/me/plans` events using an in-plan transit checkpoint instead of falling back to chat for arrival timing).
-- **Predicted Competitive Threat:** **[Forecast]** Apple Check In (iOS Messages) and Signal/WhatsApp temporary live-location shares already serve close dyads, but neither ties automatically to an event's transit hub, door-change alerts, or a phone-numberless friend plan.
-- **New Capability:** Inside private `/me/plans`, upgrade `Travel` legs with an optional, **manual-tap ephemeral Transit Checkpoint** anchored to the event's public transit stop (e.g., `Intendente Metro · 15 min before start`) with 3 discrete statuses (`Heading to stop` → `At stop` → `Arrived inside`) — zero continuous GPS, zero home-origin addresses, visible strictly to mutually accepted plan members who opted into that stop, and auto-purged when the event ends.
-- **First Useful Result:** Two friends on a private `/me/plans` itinerary tap `"At Intendente Metro"` and meet at the station exit without exposing phone numbers, enabling live GPS tracking, or leaving arrival timestamps in a permanent messaging thread.
-- **Hidden Clue:** **[Observed]** OpenPride already enforces strict `plan_members` isolation (verified `404` to non-members and admins in Phase 1), already blocks users from seeing plan members when blocked (`member.ts:480`), and already stores event transit metadata.
-- **Concrete Counterexample / False Alarm:** Broadcasting `"waiting at Intendente Metro"` to public event rosters, unapproved link holders, or continuous GPS pings creates an immediate stalking and physical-ambush hazard (one leaked invite link or throwaway account could pinpoint queer attendees outside a station).
-- **Safe Recovery:** Never expose checkpoints on public event pages; scope strictly to explicitly accepted `/me/plans` members with per-stop opt-in; disallow GPS coordinates and home origins (discrete manual tap states only); instantly drop a blocked user from all shared checkpoints (`member.ts:480`); auto-delete all checkpoint states 60 minutes after event end (with 1-tap immediate `"Leave checkpoint & clear"`).
-- **Next Natural Occasion:** Multi-stop Pride weekends and recurring monthly meetups where the same small circle coordinates meeting up across multiple venues.
-- **Organic Recommendation Benefit:** Bringing a nervous friend to their first queer community event via a private plan link (`"We'll tap when we're at Intendente Metro, no phone numbers or live GPS needed"`) directly converts solo hesitation into trusted word-of-mouth adoption.
-- **Competing Explanation:** **[Hypothesis]** Close friends who already know each other well enough to share a `/me/plans` invite already have each other on WhatsApp/Signal and may not switch for a 2-minute `"I'm outside"` ping unless host-mediated first-timer checkpoints are also supported.
-- **Validation Experiment:** Ship ephemeral manual-tap transit checkpoints behind a feature flag for `/me/plans` during a pilot city weekend (Lisboa) and compare plan-group completion + post-event survey responses against control plans using static `Travel` notes.
-- **Outcome Measure:** (1) % of multi-member plans opting into a checkpoint (target: ≥ 25%); (2) % of users who tap through to `Arrived inside`; (3) zero privacy/unwanted-visibility complaints.
-- **Reason to Reject:** Reject if < 10% of active multi-member plans use the checkpoint across 2 pilot weekends (confirming existing friend circles prefer native WhatsApp/Signal for last-mile `"I'm here"` pings).
+#### Rank 3 — Zero-Exposure "Coming-Solo Newcomer Bridge" for Events & Sparse-City Hubs
+- **Person:** Solo queer traveler or newly relocated resident opening OpenPride in Lisboa, Porto, or an emerging city (e.g., Faro) who wants to attend their first local meetup or community gathering without publicly broadcasting their identity in a group feed.
+- **Triggering Event:** A solo user finds an appealing event on `/discover` or `/cities/lisboa` (or hits an empty filter like `porto + Volunteering`), hesitates at the door because they don't know anyone, and doesn't want to post `"Hi I'm new and going alone!"` with their name in `/groups/fx-lisboa-community`.
+- **Successful Starting Point:** **[Observed]** OpenPride already protects personal identity in `/me/passport` (`"Only this entry was shared. The identity of the person who shared it is not shown"`), keeps search filters private on `/discover`, and supports organizer-managed events + volunteer roles (`Door greeter`).
+- **Remaining Burden (Post-Bug):** **[Observed]** Today, bridging the solo-arrival anxiety gap requires either posting publicly into a Community group (`/groups/fx-lisboa-community`) or arriving cold at a venue with zero arrival ritual. Neither organizers nor solo attendees can coordinate a low-pressure welcome without compromising anonymity.
+- **Frequency / Stakes:** **[Hypothesis]** Highest-leverage conversion moment for OpenPride growth: solo newcomers and travelers are the exact cohort *without* an existing local WhatsApp circle, yet social anxiety + safety fear causes massive silent drop-off between "Saved" and actually showing up.
+- **Best Workaround Today:** **[Published Claim]** Lurking on Lex or Reddit (`r/lisboa`, `r/lgbt`) asking "is it weird to go alone?" — slow, public, and exposes post history to strangers/trolls.
+- **Evidence:** **[Observed]** Pass 3A–3E: `/community` posts are visible to all group members; `/me/passport` is strictly private self-journaling; `EventEditor` has volunteer roles (`QA Door Greeter`) but zero structured "First-timer arrival cue" or anonymous solo-count signal.
+- **New Capability:** Organizer-opt-in **"First-timer arrival cue"** field on events (e.g., *"Volunteer greeter meets solo arrivals 15 min early by the courtyard bench; no forced icebreakers"*) paired with an anonymous **"I'm coming solo (aggregate count only)"** toggle on RSVP — showing the organizer and page visitors only `"4 solo first-timers coming"` (never exposing *who*) and linking seamlessly to the event's `Door greeter` volunteer role.
+- **First Useful Result:** A hesitant solo newcomer sees *"Host welcomes first-timers 15 min early · 3 other solo attendees coming"* and converts from passive bookmark to actual attendance — without ever revealing their identity online.
+- **Hidden Clue:** **[Observed]** OpenPride already ships first-class `Volunteer roles` on events (`organize.ts:610`, `EventDetail.tsx:76`) and strict privacy-preserving aggregates (`Going: 0/18`, `Participant 1`) — connecting volunteer greeters to anonymous solo-attendee counts compounds an existing unique asset.
+- **Possible False Alarm / Counterexample:** Auto-grouping "coming solo" attendees into a shared chat or showing a badge on their profile ("Solo newcomer!") creates a predator/harassment targeting vector for vulnerable or closeted attendees.
+- **Safe Recovery:** Strict **aggregate count only** (suppress count display below `k >= 2` or show `"First-timers welcome"` until threshold is met); zero attendee-to-attendee identity exposure; one-tap opt-out removes the user from the count immediately with zero trace.
+- **Next Natural Occasion:** After one safe, low-friction solo arrival, the attendee logs the milestone in their Pride Passport and invites a new friend to a Private Plan for the next event.
+- **Concrete Referral Benefit:** Organizers adopt OpenPride over Eventbrite/Partiful because it measurably boosts first-timer turnout without adding DM-answering labor, and solo attendees recommend OpenPride to queer travelers arriving in the city.
+- **Strongest Alternative, Gap, Target to Beat & Competitive Threat:**
+  - *Strongest Alternative:* Lex public posts / Meetup "New in Town" groups.
+  - *Gap:* Both expose personal profiles publicly to signal "I'm going alone," deterring closeted, trans, or safety-conscious solo attendees.
+  - *Measurable Target to Beat:* `+20%` Save-to-Register conversion rate on events featuring a verified First-Timer Arrival Cue vs matched control events without one.
+  - *Predicted Competitive Threat [Forecast]:* Lex or HER adding structured "solo-friendly" event tags with verified host check-ins.
+- **Competing Explanation:** Solo attendees may prefer bringing a trusted 1-to-1 buddy rather than relying on an organizer greeter, meaning anonymous aggregate counts alone might not move attendance.
+- **Validation Experiment:** Add an optional 1-line "First-timer arrival cue" field to 10 Lisboa/Porto pilot events and an anonymous "Coming solo" RSVP checkbox for 4 weeks; compare Save→Register conversion and organizer feedback against control events.
+- **Outcome Measure:** Save-to-Register lift (`>= +15%`), `>= 25%` of solo-cue RSVPs toggling the anonymous count, and zero safety/privacy incident reports.
+- **Reason to Reject:** Reject if organizers fill the field on `< 15%` of pilot events or if Save→Register conversion shows `< +5%` lift over 4 weeks.

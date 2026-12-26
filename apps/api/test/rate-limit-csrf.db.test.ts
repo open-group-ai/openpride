@@ -30,6 +30,50 @@ test('a refused rate limit answers 429 with the remaining window as Retry-After'
   assert.equal(ok.headers['retry-after'], undefined);
 });
 
+async function member(tag: string) {
+  const { createSession } = await import('../src/auth.ts');
+  const { hashPassword } = await import('../src/lib/security.ts');
+  const email = `limit-${tag}-${randomBytes(4).toString('hex')}@example.org`;
+  const { rows: [u] } = await pool.query(`INSERT INTO users(email, password_hash, display_name, account_type) VALUES ($1,$2,'Limit test','test') RETURNING id`, [email, await hashPassword('Correct-horse-9')]);
+  const cookies: string[] = [];
+  const reply: any = { setCookie: (n: string, v: string) => { cookies.push(`${n}=${v}`); return reply; }, header: () => reply };
+  const csrf = await createSession(reply, u.id, 'test');
+  return { id: u.id as string, email, headers: { cookie: cookies.join('; '), 'x-csrf-token': csrf as string } };
+}
+
+test('shared address: signed-in writes count per account, and reads or beacons never use up writes', { skip }, async () => {
+  const shared = `203.0.113.${Math.floor(Math.random() * 200) + 20}`;
+  const [a, b] = [await member('a'), await member('b')];
+  const save = (m: Awaited<ReturnType<typeof member>>) => app.inject({ method: 'DELETE', url: '/api/v1/me/saved-searches/00000000-0000-4000-8000-000000000000', remoteAddress: shared, headers: m.headers });
+  for (let i = 0; i < 130; i++) await app.inject({ url: '/healthz-none', remoteAddress: shared });
+  for (let i = 0; i < 121; i++) await app.inject({ method: 'POST', url: '/api/v1/analytics/events', remoteAddress: shared, payload: {} });
+  assert.notEqual((await save(a)).statusCode, 429, 'reads and beacons on this address do not block a write');
+  let last = 0;
+  for (let i = 0; i < 120; i++) last = (await save(a)).statusCode;
+  assert.equal(last, 429, 'one account still has a write limit');
+  assert.notEqual((await save(b)).statusCode, 429, 'another account on the same address is unaffected');
+  await pool.query('DELETE FROM users WHERE id = ANY($1)', [[a.id, b.id]]);
+});
+
+test('sign-in: failures lock one account and address, not the network; success is not counted; forged headers change nothing', { skip }, async () => {
+  const shared = `192.0.2.${Math.floor(Math.random() * 200) + 20}`;
+  const [a, b] = [await member('c'), await member('d')];
+  const login = (email: string, password: string, addr = shared, fwd?: string) => app.inject({ method: 'POST', url: '/api/v1/auth/login', remoteAddress: addr,
+    headers: fwd ? { 'x-forwarded-for': fwd } : {}, payload: { email, password } });
+  for (let i = 0; i < 12; i++) assert.equal((await login(b.email, 'Correct-horse-9')).statusCode, 200, 'successful sign-ins are not counted');
+  for (let i = 0; i < 10; i++) assert.equal((await login(a.email, 'wrong-password', shared, `10.0.0.${i}`)).statusCode, 401);
+  const locked = await login(a.email, 'Correct-horse-9', shared, '10.0.0.99');
+  assert.equal(locked.statusCode, 429); assert.ok(Number(locked.headers['retry-after']) > 0);
+  assert.equal((await login(b.email, 'Correct-horse-9')).statusCode, 200, 'another member on the same address can sign in');
+  assert.equal((await login(a.email, 'Correct-horse-9', '192.0.2.250')).statusCode, 200, 'the owner can sign in from elsewhere');
+  await pool.query('UPDATE rate_limits SET count = 30 WHERE bucket = $1', [`login-account:${a.email}`]);
+  assert.equal((await login(a.email, 'Correct-horse-9', '192.0.2.251')).statusCode, 429, 'guessing spread over addresses is stopped');
+  await pool.query('UPDATE rate_limits SET count = 60 WHERE bucket = $1', [`login-ip:${shared}`]);
+  assert.equal((await login(b.email, 'Correct-horse-9')).statusCode, 429, 'one address trying many accounts is stopped');
+  await pool.query(`DELETE FROM rate_limits WHERE bucket LIKE 'login%' AND (bucket LIKE '%' || $1 || '%' OR bucket LIKE '%' || $2 || '%' OR bucket LIKE '%' || $3 || '%')`, [a.email, b.email, shared]);
+  await pool.query('DELETE FROM users WHERE id = ANY($1)', [[a.id, b.id]]);
+});
+
 // ---- web client (apps/web/src/lib/api.ts) with a scripted fetch ----
 type Step = { status: number; body?: unknown; headers?: Record<string, string> };
 async function client(script: Record<string, Step[]>) {
