@@ -9,7 +9,7 @@ import { fmtDateTime } from '../../lib/format';
 import { Async, Empty, PageHeader, RequireAuth, Tabs } from '../../components/ui';
 import { StatusBadge } from './shared';
 
-type OrgEvent = { id: string; slug: string; title: string; status: string; visibility: string; starts_at: string; city: string; capacity: number | null; org_id: string | null; org_name: string | null; going: number; waitlist: number; saves: number };
+type OrgEvent = { id: string; slug: string; title: string; status: string; visibility: string; starts_at: string; timezone: string; city: string | null; country: string | null; capacity: number | null; org_id: string | null; org_name: string | null; going: number; waitlist: number; saves: number };
 type MyOrg = { id: string; slug: string; name: string; kind: string; verification: string; role: string };
 
 type OrgInvite = { id: string; role: string; org_name: string; org_slug: string; invited_by: string | null; expires_at: string };
@@ -70,7 +70,7 @@ function OrganizeHome() {
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap gap-1.5 mb-1"><StatusBadge status={e.status} />{e.visibility !== 'public' && <span className="badge">{t(`visibility.${e.visibility}`)}</span>}</div>
                       <h2 className="font-bold text-[17px]"><Link to={`/organize/events/${e.id}`} className="hover:underline">{e.title}</Link></h2>
-                      <p className="text-sub text-[14px]">{fmtDateTime(e.starts_at, locale)} · {e.city}{e.org_name ? ` · ${e.org_name}` : ''}</p>
+                      <p className="text-sub text-[14px]">{fmtDateTime(e.starts_at, locale, e.timezone)} · {e.city ? [e.city, e.country].filter(Boolean).join(', ') : t('attend.placeOnline')}{e.org_name ? ` · ${e.org_name}` : ''}</p>
                     </div>
                     <dl className="flex gap-5 text-center text-[13px]">
                       <div><dt className="text-sub">{t('organize.stats.going')}</dt><dd className="font-bold text-[18px]">{e.going}{e.capacity ? <span className="text-sub text-[13px] font-medium">/{e.capacity}</span> : null}</dd></div>

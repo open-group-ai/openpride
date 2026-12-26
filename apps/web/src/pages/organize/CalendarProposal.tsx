@@ -84,7 +84,7 @@ function Schedule({ team }: { team: Team }) {
       </li>;
     })}</ul>}</Async>
     <p role="status" className="my-3 font-semibold">{receipt}</p>
-    {team.verification !== 'verified' ? <p>{t('proposal.unverified')}</p> :
+    {team.verification !== 'verified' ? <div className="notice flex flex-col gap-2 items-start"><p>{t('proposal.unverified')}</p><p>{t('proposal.verifyHow')}</p><Link className="btn btn-outline btn-sm" to="/support">{t('proposal.verifyCta')}</Link></div> :
       <Async q={cities}>{({ hubs }) => <form className="card p-5 grid gap-4" onSubmit={async e => {
         e.preventDefault();
         const form = e.currentTarget;

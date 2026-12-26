@@ -2,6 +2,8 @@
 // pt-PT UI catalogue. Source of truth for keys (en/es must match exactly).
 export const pt = {
   "proposal": {
+    "verifyHow": "A equipa verifica cada organização à mão. Escreve ao suporte com o nome dela e uma página pública que mostre que a geres.",
+    "verifyCta": "Contactar o suporte",
     "title": "Enviar um calendário",
     "intro": "Os proprietários e administradores de equipas verificadas podem propor um calendário público para revisão diária. Usa ligações HTTPS públicas sem chaves nem parâmetros. A equipa analisa os direitos e as datas antes de publicar.",
     "login": "Inicia sessão para enviar",
@@ -113,6 +115,7 @@ export const pt = {
     "scrollableTable": "Tabela (desliza na horizontal para ver tudo)"
   },
   "inbox": {
+    "range": "{from} a {to}",
     "status": "Estado",
     "missing": "Este cartão já não está disponível.",
     "googleConfirm": "Enviar o título, a data e o local para o teu calendário principal da Google como evento privado? Sem hora de fim, ficam reservadas duas horas.",
@@ -904,7 +907,7 @@ export const pt = {
       "attend": "Qualquer forma de participar (+{n})"
     },
     "recoveryKept": "A cidade, o preço e as escolhas de segurança e acessibilidade mantêm-se.",
-    "recoveryResources": "Ver {n} recursos locais revistos",
+    "recoveryResources": "Ver {n} recursos de apoio locais",
     "recoveryApplied": "Alteraste uma condição: {label}.",
     "recoveryUndo": "Anular"
   },
@@ -928,6 +931,9 @@ export const pt = {
     "free": "Só gratuitos",
     "upTo": "Até {n} €",
     "window": "Procurar nos próximos",
+    "listings": "Eventos",
+    "realOnly": "Só reais",
+    "already": "Já tens um alerta privado para esta pesquisa.",
     "days": "{n} dias",
     "expires": "Parar após",
     "revoke": "Eliminar este alerta",
@@ -2833,6 +2839,7 @@ export const pt = {
     }
   },
   "trust": {
+    "checkedOnly": "Fonte consultada {when}. Detalhes por confirmar",
     "status": {
       "source_verified": "Verificado na fonte",
       "org_claimed": "Indicado pela organização",
@@ -3341,7 +3348,7 @@ export const pt = {
     "show_attendance": "Mostrar se vou",
     "open": "Abrir plano",
     "joinTitle": "Convite para um plano",
-    "joinBody": "Ao entrar, o grupo vê o teu nome e se vais. Podes ocultar ambos depois. O plano é privado.",
+    "joinBody": "Entras como participante numerado. O teu nome e se vais ficam ocultos até escolheres mostrá-los. O plano é privado.",
     "inviteExpires": "Convite válido até {date}.",
     "signInToJoin": "Inicia sessão para entrar no plano.",
     "join": "Entrar no plano",
@@ -3960,7 +3967,7 @@ export const pt = {
     "directions": "Direções",
     "reviewChange": "Ver alteração",
     "source": "Fonte",
-    "sourceChecked": "Fonte verificada {when}",
+    "sourceChecked": "Fonte consultada {when}",
     "notChecked": "Ainda não verificado",
     "night": "Paragens desta noite",
     "statusPast": "Feito",

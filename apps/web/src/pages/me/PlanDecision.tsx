@@ -4,7 +4,7 @@ import { CalendarPlus, Check, Lock, Scale, Star } from 'lucide-react';
 import { del, post, put, uuid } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useQuery } from '../../lib/hooks';
-import { fmtDateTime, fmtMoney } from '../../lib/format';
+import { fmtDateTime, fmtMoney, noteParts } from '../../lib/format';
 import type { DecisionChoice, DecisionOption, DecisionView, PlanItem } from '../../lib/types';
 import { Dialog, Field } from '../../components/ui';
 
@@ -112,7 +112,7 @@ function StartRound({ planId, items, onStarted }: { planId: string; items: PlanI
                 <label key={i.id} className="check">
                   <input type="checkbox" checked={picked.includes(i.id)} disabled={!picked.includes(i.id) && picked.length >= 8}
                     onChange={(e) => setPicked((p) => (e.target.checked ? [...p, i.id] : p.filter((x) => x !== i.id)))} />
-                  <span className="break-words min-w-0">{i.title ?? i.note}</span>
+                  <span className="break-words min-w-0">{i.title ?? noteParts(i.note).title}</span>
                 </label>
               ))}
             </fieldset>

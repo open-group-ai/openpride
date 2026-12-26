@@ -16,7 +16,13 @@ Dispatch ci.yml on develop. Pipe the development JSON described below to `bash d
 
 Development readiness runs hourly on the self-hosted pool. A failed run alerts on unhealthy or unrecognized development revisions and runtime changes outstanding for over an hour. Reproduce with `bash deploy/check-dev-drift.sh` from a full develop checkout. Compare the failed revision to the release receipt before redeploying.
 
+A readiness failure that reports no usable reply says nothing about drift. Check first that the runner can reach the public development address from its own host.
+
 Use the eight OpenPride development demo items and the designated OpenPride iOS App Review test login for the reviewer field. Pass the JSON only through stdin with keys member, organizer, nonprofit, creator, moderator, admin, aiMember, aiOrganizer and reviewer. Keep all passwords out of release files, service configuration, command arguments and logs. Verify each login by HTTP status only.
+
+### Saved search scope and plan venue rollout
+
+The only permitted schema change from 346c32294678 is 0050_search_scope_and_stop_venue.sql. It adds one boolean with a default and two nullable text columns, so the prior release ignores them. Keep the columns on application rollback.
 
 ### Phone sign-in rollout
 

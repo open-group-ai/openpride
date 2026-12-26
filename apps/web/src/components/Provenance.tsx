@@ -53,12 +53,18 @@ export function freshnessText(p: Provenance, t: (k: string, v?: Record<string, s
   return t(`trust.fresh.${p.freshness}`, { when });
 }
 
-/** Compact trust + freshness pill. Pass `withFreshness={false}` where space is tight. */
+/** Compact trust + freshness pill. Pass `withFreshness={false}` where space is tight. A listing whose source was checked but
+ *  whose details nobody confirmed gets one badge that says both, instead of "Unverified" next to "Checked". */
 export function TrustBadge({ p, withFreshness = true, checkedOnly = false, className = '' }: { p: Provenance; withFreshness?: boolean; checkedOnly?: boolean; className?: string }) {
   const { t, locale } = useApp();
   // Support resources are link-checked by staff: next to "Checked 3 days ago", an "Unverified" pill contradicts itself.
   const st = p.trustStatus && !(checkedOnly && p.trustStatus === 'unverified' && p.lastCheckedAt) ? TRUST_STYLE[p.trustStatus] : null;
   const fresh = freshnessText(p, t, locale);
+  if (withFreshness && !checkedOnly && p.trustStatus === 'unverified' && p.lastCheckedAt) return (
+    <span className={`badge !whitespace-normal max-w-full ${p.freshness === 'stale' ? 'badge-warn' : ''} ${className}`} title={t('trust.statusHint.unverified')}>
+      <CircleHelp size={12} className="shrink-0" aria-hidden />{t('trust.checkedOnly', { when: p.freshness === 'fresh' ? fmtRelative(p.lastCheckedAt, locale) : fmtDate(p.lastCheckedAt, locale) })}
+    </span>
+  );
   return (
     <span className={`inline-flex flex-wrap items-center gap-1.5 ${className}`}>
       {st && p.trustStatus && (

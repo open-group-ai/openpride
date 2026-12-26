@@ -154,7 +154,7 @@ const EVENT_PROV_COLS = `e.source_id, e.source_attribution, e.data_license, e.tr
 export async function cityEvents(cityId: string, opts: { from?: Date; to?: Date; free?: boolean; accessible?: boolean; limit?: number }) {
   const params: unknown[] = [cityId];
   const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
-  const w = [EVENT_IN_CITY('$1'), `e.status IN ('published','cancelled')`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`, demoFilter('e')];
+  const w = [EVENT_IN_CITY('$1'), `e.status = 'published'`, `e.visibility = 'public'`, `coalesce(e.ends_at, e.starts_at) >= now() - interval '6 hours'`, demoFilter('e')];
   if (opts.from) w.push(`e.starts_at >= ${p(opts.from.toISOString())}::timestamptz`);
   if (opts.to) w.push(`e.starts_at <= ${p(opts.to.toISOString())}::timestamptz`);
   if (opts.free) w.push(`e.price_status = 'free'`);

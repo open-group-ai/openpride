@@ -151,3 +151,29 @@ export function fmtRangeLong(start: string, end: string | null, locale: string, 
   const e = new Date(end); if (Number.isNaN(e.getTime())) return full.format(s);
   try { return full.formatRange(s, e).replace(/\s*[–—]\s*/g, ` ${rangeWord(locale)} `); } catch { return `${full.format(s)} ${rangeWord(locale)} ${full.format(e)}`; }
 }
+
+/** A stop kept as a note: its first line is the title. The venue is shown on its own, so its line is not repeated. */
+export function noteParts(note: string, venue?: string | null) {
+  const [title = '', ...rest] = note.split('\n').map((l) => l.trim()).filter(Boolean);
+  return { title, details: rest.filter((l) => !venue || (l !== venue && !venue.startsWith(`${l}, `) && !venue.endsWith(`, ${l}`))).join('\n') };
+}
+
+/** Localised time of a saved card, always naming the zone used. Dates stay dates, and "UTC" or a bare offset shows in the reader's zone. */
+export function fmtCardTime(d: { starts_at: string | null; ends_at: string | null; timezone: string | null }, locale: string, range: (from: string, to: string) => string) {
+  const start = d.starts_at;
+  if (!start || Number.isNaN(Date.parse(start))) return start;
+  const end = d.ends_at && Date.parse(d.ends_at) > Date.parse(start) ? d.ends_at : null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+    const day = (v: string) => fmtDate(v, locale, 'UTC');
+    return end && day(end) !== day(start) ? range(day(start), day(end)) : day(start);
+  }
+  const absolute = /(Z|[+-]\d{2}:?\d{2})$/.test(start);
+  const named = d.timezone?.includes('/') ? safeTz(d.timezone) : undefined;
+  // Without an offset the value is already the clock time at the venue: format it as written.
+  const tz = absolute ? named ?? browserTz() : 'UTC';
+  const iso = (v: string) => (/(Z|[+-]\d{2}:?\d{2})$/.test(v) || !/T/.test(v) ? v : `${v}Z`);
+  const at = (v: string) => `${fmtDate(iso(v), locale, tz)}, ${fmtTime(iso(v), locale, tz)}`;
+  const zone = absolute ? tz : d.timezone;
+  const text = !end ? at(start) : range(at(start), fmtDate(iso(end), locale, tz) === fmtDate(iso(start), locale, tz) ? fmtTime(iso(end), locale, tz) : at(end));
+  return zone ? `${text} (${zone})` : text;
+}

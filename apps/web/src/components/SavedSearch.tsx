@@ -10,7 +10,7 @@ import { useAction, useQuery } from '../lib/hooks';
 import { fmtDate } from '../lib/format';
 import { ErrorState, Loading, Section } from './ui';
 
-type Scope = { city: string | null; windowDays: number; category: string | null; attend: string | null; free: boolean; maxCost: number | null };
+type Scope = { city: string | null; windowDays: number; category: string | null; attend: string | null; free: boolean; maxCost: number | null; real?: boolean };
 type Saved = { id: string; revision: number; status: 'active' | 'paused' | 'expired' | 'silent'; expires_at: string; scope: Scope; matches: number };
 
 function ScopeList({ s }: { s: Scope }) {
@@ -20,10 +20,15 @@ function ScopeList({ s }: { s: Scope }) {
     [t('watch.category'), s.category ? t(`categories.${s.category}`) : t('watch.any')],
     [t('watch.attend'), s.attend ? t(`attend.format.${s.attend}`) : t('watch.any')],
     [t('watch.budget'), s.free ? t('watch.free') : s.maxCost != null ? t('watch.upTo', { n: s.maxCost }) : t('watch.any')],
+    ...(s.real ? [[t('watch.listings'), t('watch.realOnly')] as [string, string]] : []),
     [t('watch.window'), t('watch.days', { n: s.windowDays })],
   ];
   return <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[14px]">{rows.map(([k, v]) => <Fragment key={k}><dt className="text-sub">{k}</dt><dd>{v}</dd></Fragment>)}</dl>;
 }
+
+/** Same filters, whatever the look-ahead window: one alert is enough, and its window can be changed in My life. */
+const sameFilters = (a: Scope, b: Scope) => (a.city ?? '').toLowerCase() === (b.city ?? '').toLowerCase() && a.category === b.category
+  && a.attend === b.attend && a.free === b.free && a.maxCost === b.maxCost && !!a.real === !!b.real;
 
 /**
  * §3.2 "Get a private alert for this search" on Discover. Only coarse, structured filters are offered for saving; the
@@ -37,23 +42,26 @@ export function WatchSearch({ sp, primary = false }: { sp: URLSearchParams; prim
   const [expires, setExpires] = useState(90);
   const heading = useId();
   const attempt = useRef<{ body: string; key: string } | null>(null);
-  const [saved, setSaved] = useState<Saved | null>(null);
+  const [created, setSaved] = useState<Saved | null>(null);
   const attend = ['online', 'in_person', 'hybrid'].includes(sp.get('attend') ?? '') ? sp.get('attend') : null;
   const city = attend === 'online' ? null : sp.get('city');
-  if (!city && attend !== 'online') return null;
+  const watchable = !!city || attend === 'online';
+  const existing = useQuery<{ searches: Saved[] }>(user && watchable ? '/me/saved-searches' : null);
+  if (!watchable) return null;
   const maxCost = sp.get('free') !== 'true' && sp.get('maxCost') && Number.isFinite(Number(sp.get('maxCost'))) ? Number(sp.get('maxCost')) : null;
   const free = sp.get('free') === 'true' && maxCost == null;
-  const scope: Scope = { city, windowDays, category: sp.get('category'), attend, free, maxCost };
+  const scope: Scope = { city, windowDays, category: sp.get('category'), attend, free, maxCost, ...(sp.get('real') === 'true' ? { real: true } : {}) };
+  const saved = created ?? existing.data?.searches.find((s) => s.status === 'active' && sameFilters(s.scope, scope)) ?? null;
   if (!user) {
     return <p className="mt-4 text-[14px]"><Link className={primary ? 'btn btn-primary btn-sm' : 'link'} to={`/signin?next=${encodeURIComponent(`/discover?${sp}`)}`}><Bell size={14} className="inline mr-1" aria-hidden />{t('watch.guestCta')}</Link></p>;
   }
   if (saved) return (
     <div className="mt-4 notice text-[14px] flex flex-wrap gap-2 items-center">
-      <span role="status">{t('watch.saved')} {t('watch.expiresOn', { date: fmtDate(saved.expires_at, locale) })}</span>
+      <span role="status">{t(created ? 'watch.saved' : 'watch.already')} {t('watch.expiresOn', { date: fmtDate(saved.expires_at, locale) })}</span>
       <Link className="link" to="/me/saved">{t('watch.sectionTitle')}</Link>
       <button type="button" className="btn btn-sm btn-outline" disabled={!!pending} onClick={async () => {
         if (await run('revoke', () => del(`/me/saved-searches/${saved.id}`), t('watch.deleted'))) {
-          attempt.current = null; setSaved(null); setOpen(false);
+          attempt.current = null; setSaved(null); setOpen(false); existing.reload();
         }
       }}>{t('watch.revoke')}</button>
     </div>

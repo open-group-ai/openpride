@@ -19,6 +19,7 @@ export const captureErrorBody = (e: CaptureError) => (e.message === 'meeting_lin
 const hasMeetingText = (...v: (string | null | undefined)[]) => v.some((x) => typeof x === 'string' && findPrivateAccess(x) !== null);
 import { addPlanItem, planAccess, refIsPublic } from './plans.ts';
 import { safeGetText } from '../lib/safeFetch.ts';
+import { validTimeZone } from '../lib/sourceImport.ts';
 
 const SURFACES = ['web', 'ios', 'android', 'chrome', 'share_target', 'concierge'] as const;
 const createSchema = z.object({ url: z.string().max(2048), surface: z.enum(SURFACES).default('web') });
@@ -50,6 +51,8 @@ export async function eventFacts(id: string | null, client?: import('../db.ts').
       AND e.stale_hidden_at IS NULL AND e.status IN ('published','cancelled') AND (NOT $2 OR NOT e.is_demo) ${client ? 'FOR SHARE' : ''}`, [id, config.env === 'production'], client);
 }
 
+/** A named zone such as Europe/Lisbon says where the clock is. "UTC" or a bare offset does not, so it is not kept as the stop's zone. */
+export const placeZone = (tz: string | null) => (tz?.includes('/') && validTimeZone(tz) ? tz : null);
 /** Convert a draft wall-clock time to an ISO instant for the plan note item, when a zone is known. */
 export function toInstant(local: string | null, tz: string | null): string | null {
   try {
@@ -107,7 +110,8 @@ export async function saveCaptureToPlan(cx: Cx, userId: string, c: any, target: 
     kind = 'note';
     const note = [d.title, [d.venue, d.city].filter(Boolean).join(', '), d.notes, c.url].filter(Boolean).join('\n').slice(0, 1000);
     const startsAt = toInstant(d.starts_at, d.timezone); const endsAt = toInstant(d.ends_at, d.timezone);
-    itemId = await addPlanItem(planId!, userId, { kind: 'note', note, startsAt, endsAt: startsAt && endsAt && endsAt > startsAt ? endsAt : null }, cx as any);
+    itemId = await addPlanItem(planId!, userId, { kind: 'note', note, startsAt, endsAt: startsAt && endsAt && endsAt > startsAt ? endsAt : null,
+      venue: [d.venue, d.city].filter(Boolean).join(', '), timezone: placeZone(d.timezone) }, cx as any);
   }
   const receipt = { plan_id: planId, item_id: itemId, kind, ...(kind === 'event' ? { event_id: c.event_id } : {}), confirmed_at: new Date().toISOString(), contract_version: CAPTURE_CONTRACT_VERSION };
   await cx.query(`UPDATE captures SET state = 'confirmed', confirm_key = $2, receipt = $3, resume_hash = NULL, resume_expires_at = NULL, updated_at = now() WHERE id = $1`, [c.id, key, receipt]);

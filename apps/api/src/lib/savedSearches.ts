@@ -11,7 +11,7 @@ import { optionsFor, deriveFormat } from './attendance.ts';
  */
 export type SavedSearchRow = {
   id: string; user_id: string; city: string | null; window_days: number; category: string | null; attend: string | null;
-  free: boolean; max_cost: string | null; locale: string; timezone: string; alerts: string; paused_at: string | null;
+  free: boolean; max_cost: string | null; real_only: boolean; locale: string; timezone: string; alerts: string; paused_at: string | null;
   expires_at: string; revision: number; created_at: string; updated_at: string;
 };
 
@@ -23,7 +23,7 @@ export function filtersFor(s: SavedSearchRow, now = new Date()): EventFilters {
   return {
     city: s.attend === 'online' ? undefined : s.city ?? undefined, category: s.category ?? undefined,
     attend: (s.attend ?? undefined) as EventFilters['attend'], free: s.free, maxCost: s.max_cost == null ? undefined : Number(s.max_cost),
-    from: now.toISOString(), to: to.toISOString(), geoOptional: true,
+    from: now.toISOString(), to: to.toISOString(), geoOptional: true, realOnly: s.real_only,
   };
 }
 
@@ -47,7 +47,7 @@ export function publicSearch(s: SavedSearchRow) {
   const status = new Date(s.expires_at) <= new Date() ? 'expired' : s.paused_at ? 'paused' : s.alerts === 'none' ? 'silent' : 'active';
   return {
     id: s.id, status, revision: s.revision, alerts: s.alerts, expires_at: s.expires_at, created_at: s.created_at,
-    scope: { city: s.city, windowDays: s.window_days, category: s.category, attend: s.attend, free: s.free, maxCost: s.max_cost == null ? null : Number(s.max_cost) },
+    scope: { city: s.city, windowDays: s.window_days, category: s.category, attend: s.attend, free: s.free, maxCost: s.max_cost == null ? null : Number(s.max_cost), real: s.real_only },
   };
 }
 
