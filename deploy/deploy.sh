@@ -9,7 +9,7 @@ prior=${3:-}
 repo=open-group-ai/openpride
 test "$(gh repo view --json nameWithOwner -q .nameWithOwner)" = "$repo"
 test -z "$(git status --porcelain)"
-git fetch -q origin main develop
+git fetch -q origin +refs/heads/main:refs/remotes/origin/main +refs/heads/develop:refs/remotes/origin/develop
 base=$(git rev-parse origin/main)
 head=$(git rev-parse origin/develop)
 test "$(git rev-parse HEAD)" = "$head"
@@ -74,7 +74,8 @@ remote release-eu-01 "sudo -n cat /srv/artifacts/openpride/$digest.tar.gz" |
   remote prod-n-r "umask 077; set -Ce; cat >/tmp/openpride-$digest.tar.gz; echo '$digest  /tmp/openpride-$digest.tar.gz' | sha256sum -c"
 check_pr
 gh pr merge "$pr" --merge --match-head-commit "$head"
-git fetch origin main
+# A clone that tracks only develop would leave origin/main stale and stop here after the merge.
+git fetch -q origin +refs/heads/main:refs/remotes/origin/main
 test "$(git rev-parse 'origin/main^{tree}')" = "$tree"
 test "$(git rev-parse 'origin/main^1')" = "$base"
 sha=$(git rev-parse --short=12 origin/main)
