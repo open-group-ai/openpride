@@ -612,3 +612,36 @@ test('EuroPride follows deduplicate across clients, isolate members and alert on
   assert.equal(alerts.rowCount,2);
   assert.deepEqual(alerts.rows.find((r:{payload:{revision:number}})=>r.payload.revision===3)?.payload.fields,['ends_at']);
 });
+
+test('inbox calendar file: plan keeps its date, venue and zone; all-day events stay dates', { skip }, async () => {
+  const a = await mkUser();
+  const path = '/api/v1/me/inbox';
+  const ics = (...lines: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:' + crypto.randomUUID(), ...lines, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const save = async (value: string) => {
+    const r = await call('POST', path, a, { kind: 'ics', value, idempotencyKey: crypto.randomUUID() });
+    assert.equal(r.statusCode, 200, r.body);
+    return (await call('GET', path, a)).json().items.find((x: any) => x.id === r.json().id);
+  };
+  const toPlan = async (id: string, body: object = {}) => {
+    const { planId } = (await call('POST', `${path}/${id}/plan`, a, body)).json();
+    const d = (await call('GET', `/api/v1/plans/${planId}`, a)).json();
+    return { ...d, days: [d.plan.starts_on, d.plan.ends_on] };
+  };
+  const venue = 'Centro LGBTI+, Rua dos Fanqueiros 40, Lisboa';
+  const evening = await save(ics('SUMMARY:Queer Poetry Evening', 'DTSTART:20270110T233000Z', 'DTEND:20270111T013000Z', `LOCATION:${venue.replaceAll(',', '\\,')}`));
+  assert.equal(evening.facts.starts_at, '2027-01-10T23:30:00.000Z');
+  const p = await toPlan(evening.id);
+  assert.deepEqual(p.days.map((x: string) => x.slice(0, 10)), ['2027-01-10', '2027-01-10'], 'a late night stays on the evening it began');
+  assert.equal(p.items[0].venue_name, venue); assert.equal(p.items[0].note.split('\n')[0], 'Queer Poetry Evening');
+  // The member's own zone decides the calendar date when the file only gives UTC.
+  const madrid = await toPlan((await save(ics('SUMMARY:Late UTC', 'DTSTART:20270110T233000Z'))).id, { timezone: 'Europe/Madrid' });
+  assert.equal(madrid.days[0].slice(0, 10), '2027-01-11'); assert.equal(madrid.items[0].timezone, 'Europe/Madrid'); assert.equal(madrid.plan.timezone, 'Europe/Madrid');
+  // A named zone in the file wins.
+  const named = await toPlan((await save(ics('SUMMARY:Berlin night', 'DTSTART;TZID=Europe/Berlin:20270110T200000', 'DTEND;TZID=Europe/Berlin:20270110T220000'))).id, { timezone: 'Europe/Lisbon' });
+  assert.equal(named.items[0].timezone, 'Europe/Berlin'); assert.equal(new Date(named.items[0].starts_at).toISOString(), '2027-01-10T19:00:00.000Z');
+  const days = await save(ics('SUMMARY:Pride weekend', 'DTSTART;VALUE=DATE:20270612', 'DTEND;VALUE=DATE:20270614'));
+  assert.deepEqual([days.facts.starts_at, days.facts.ends_at, days.facts.timezone], ['2027-06-12', '2027-06-13', null]);
+  const weekend = await toPlan(days.id);
+  assert.deepEqual(weekend.days.map((x: string) => x.slice(0, 10)), ['2027-06-12', '2027-06-13']);
+  assert.equal(weekend.items[0].starts_at, null, 'no invented time');
+});

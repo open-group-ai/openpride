@@ -1,4 +1,5 @@
 import { calendarClient, inboxCalendarRoutes } from './inboxCalendar.ts';
+import { validTimeZone } from '../lib/sourceImport.ts';
 import { CaptureError } from '../lib/capture.ts';
 import { IntakeError } from "../lib/intake.ts";
 import { actOnPrivate, addPrivate, inboxInput, listPrivate } from '../lib/privateInbox.ts';
@@ -363,8 +364,9 @@ export function agentRoutes(app: FastifyInstance) {
       const {id} = req.params as {id:string};
       if (action === 'suggest' && !z.object({consent:z.literal(true)}).strict().safeParse(req.body).success)
         return reply.code(400).send({error:'consent_required'});
+      const zone = z.object({timezone:z.string().max(64).refine(validTimeZone)}).safeParse(req.body);
       try {
-        const result = isUuid(id) && await actOnPrivate(u.id,id,action);
+        const result = isUuid(id) && await actOnPrivate(u.id,id,action,zone.data?.timezone);
         return result || reply.code(404).send({error:'not_found'});
       } catch (err) {
         if (!(err instanceof CaptureError)) throw err;

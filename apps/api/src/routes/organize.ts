@@ -339,7 +339,7 @@ export function organizeRoutes(app: FastifyInstance) {
   /* Events */
   app.get('/api/v1/organize/events', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    const events = await q(`SELECT e.id, e.slug, e.title, e.status, e.visibility, e.starts_at, e.city, e.capacity, e.org_id, o.name AS org_name,
+    const events = await q(`SELECT e.id, e.slug, e.title, e.status, e.visibility, e.starts_at, e.timezone, e.city, e.country, e.capacity, e.org_id, o.name AS org_name,
         (SELECT count(*)::int FROM rsvps r WHERE r.event_id = e.id AND r.status = 'going') AS going,
         (SELECT count(*)::int FROM rsvps r WHERE r.event_id = e.id AND r.status = 'waitlist') AS waitlist,
         (SELECT count(*)::int FROM saved_items s WHERE s.kind = 'event' AND s.ref_id = e.id::text) AS saves

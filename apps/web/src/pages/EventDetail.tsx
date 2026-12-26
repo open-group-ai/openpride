@@ -244,7 +244,7 @@ export default function EventDetail() {
             }} />
             {e.status === 'published' && e.ticket_url && e.source_kind === 'organizer' && <a href={e.ticket_url} target="_blank" rel="noopener noreferrer" className="btn btn-outline">{t('event.tickets')}<ExternalLink size={16} aria-hidden /></a>}
             <div className="flex flex-wrap gap-2">
-              {user && <button type="button" className="btn btn-sm btn-outline" aria-pressed={d.viewer.saved} disabled={pending === 'save'} onClick={toggleSave}>
+              {user && (e.status !== 'cancelled' || d.viewer.saved) && <button type="button" className="btn btn-sm btn-outline" aria-pressed={d.viewer.saved} disabled={pending === 'save'} onClick={toggleSave}>
                 {d.viewer.saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}{d.viewer.saved ? t('event.saved') : t('event.save')}</button>}
               {e.status === 'published' && <>
               <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
@@ -254,7 +254,7 @@ export default function EventDetail() {
               <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
               </>}
               {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}
-              <AddToPassport refKind="event" refId={e.id} title={e.title} />
+              {e.status !== 'cancelled' && <AddToPassport refKind="event" refId={e.id} title={e.title} />}
               <ReportButton kind="event" id={e.id} />
             </div>
             {d.viewer.isOrganizer && e.source_kind === 'organizer' && <Link to={`/organize/events/${e.id}`} className="btn btn-dark">{t('event.manage')}</Link>}

@@ -36,6 +36,10 @@ export async function rateLimit(bucket: string, limit: number, windowSec: number
   if (!ok) { const scope = requestScope.getStore(); if (scope) scope.retryAfter = Math.max(scope.retryAfter ?? 0, row?.wait ?? windowSec); }
   return ok;
 }
+/** Give back one attempt, for limits that should only count failures. Call after rateLimit() counted it. */
+export async function refundRateLimit(buckets: string[]) {
+  await pool.query('UPDATE rate_limits SET count = greatest(0, count - 1) WHERE bucket = ANY($1) AND reset_at >= now()', [buckets]);
+}
 export async function cleanupRateLimits() {
   await pool.query(`DELETE FROM rate_limits WHERE reset_at < now() - interval '1 hour'`);
 }

@@ -47,7 +47,7 @@ test('only structured, coarse filters are accepted; scope is shown back exactly'
   assert.equal((await call('POST', '/me/saved-searches', u, { city, free: true, maxCost: 5 })).json().error, 'free_or_budget');
   const r = await call('POST', '/me/saved-searches', u, { city, category: 'culture', windowDays: 14, maxCost: 10, expiresInDays: 30 });
   assert.equal(r.statusCode, 201);
-  assert.deepEqual(r.json().search.scope, { city, windowDays: 14, category: 'culture', attend: null, free: false, maxCost: 10 });
+  assert.deepEqual(r.json().search.scope, { city, windowDays: 14, category: 'culture', attend: null, free: false, maxCost: 10, real: false });
   assert.equal(r.json().search.status, 'active');
   const online = await call('POST', '/me/saved-searches', u, { city, attend: 'online' });
   assert.equal(online.json().search.scope.city, null); // online-only searches are not tied to a place
@@ -57,6 +57,30 @@ test('only structured, coarse filters are accepted; scope is shown back exactly'
   assert.equal((await call('PATCH', `/me/saved-searches/${r.json().search.id}`, other, { paused: true })).statusCode, 404);
   await call('DELETE', `/me/saved-searches/${r.json().search.id}`, other);
   assert.equal((await call('GET', '/me/saved-searches', u)).json().searches.length, 2);
+});
+
+test('real listings only is kept and never matches demo events; asking twice keeps one alert', { skip }, async () => {
+  const u = await mkUser();
+  const place = `Realtown ${tag}`;
+  await pool.query('UPDATE events SET is_demo = true WHERE id = $1', [await publish('ss-demo', { city: place })]);
+  const make = (body: object, key?: string) => app.inject({ method: 'POST', url: '/api/v1/me/saved-searches', headers: { ...u.headers, ...(key ? { 'idempotency-key': key } : {}) }, payload: { city: place, ...body } });
+  const real = (await make({ real: true })).json().search;
+  assert.equal(real.scope.real, true); assert.equal(real.matches, 0);
+  assert.equal((await call('GET', `/me/saved-searches/${real.id}/matches`, u)).json().events.length, 0);
+  const all = await make({});
+  assert.equal(all.statusCode, 201); assert.equal(all.json().search.matches, 1, 'without the filter the demo event still counts outside production');
+  const key = randomUUID();
+  const [a, b] = await Promise.all([make({ real: true, expiresInDays: 180, city: place.toUpperCase() }, key), make({ real: true })]);
+  assert.deepEqual([a.statusCode, b.statusCode], [200, 200]);
+  assert.deepEqual([a.json().search.id, b.json().search.id], [real.id, real.id]);
+  const list = (await call('GET', '/me/saved-searches', u)).json().searches;
+  assert.equal(list.length, 2);
+  assert.ok(new Date(list.find((x: any) => x.id === real.id).expires_at) > new Date(real.expires_at), 'the later end date is kept');
+  // An edit from an app that does not know the filter keeps it.
+  assert.equal((await call('PATCH', `/me/saved-searches/${real.id}`, u, { windowDays: 14 })).json().search.scope.real, true);
+  // A paused alert is not silently reported as active.
+  await call('PATCH', `/me/saved-searches/${real.id}`, u, { paused: true });
+  assert.equal((await make({ real: true, windowDays: 14 })).statusCode, 201);
 });
 
 test('one private update per matching publication across retries; non-matches never deliver', { skip }, async () => {

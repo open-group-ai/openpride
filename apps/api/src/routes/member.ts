@@ -491,8 +491,7 @@ export function memberRoutes(app: FastifyInstance) {
 
   app.post('/api/v1/reports', async (req, reply) => {
     const p = reportInputSchema.safeParse(req.body); if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const ipKey = String(req.headers['x-forwarded-for'] ?? req.ip).split(',')[0];
-    if (!(await rateLimit(`report:${req.user?.id ?? sha256(ipKey)}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    if (!(await rateLimit(`report:${req.user?.id ?? sha256(req.ip)}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     if (!(await targetExists(p.data.targetKind, p.data.targetId))) return reply.code(404).send({ error: 'not_found' });
     if (req.user) {
       // One open report per member and target: repeats would inflate counts without adding evidence.
