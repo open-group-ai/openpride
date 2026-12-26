@@ -54,9 +54,10 @@ export function freshnessText(p: Provenance, t: (k: string, v?: Record<string, s
 }
 
 /** Compact trust + freshness pill. Pass `withFreshness={false}` where space is tight. */
-export function TrustBadge({ p, withFreshness = true, className = '' }: { p: Provenance; withFreshness?: boolean; className?: string }) {
+export function TrustBadge({ p, withFreshness = true, checkedOnly = false, className = '' }: { p: Provenance; withFreshness?: boolean; checkedOnly?: boolean; className?: string }) {
   const { t, locale } = useApp();
-  const st = p.trustStatus ? TRUST_STYLE[p.trustStatus] : null;
+  // Support resources are link-checked by staff: next to "Checked 3 days ago", an "Unverified" pill contradicts itself.
+  const st = p.trustStatus && !(checkedOnly && p.trustStatus === 'unverified' && p.lastCheckedAt) ? TRUST_STYLE[p.trustStatus] : null;
   const fresh = freshnessText(p, t, locale);
   return (
     <span className={`inline-flex flex-wrap items-center gap-1.5 ${className}`}>
@@ -99,7 +100,7 @@ export function ProvenancePanel({ p, kind, entityId, title, className = '' }: { 
 }
 
 /** "Suggest a correction" → POST /corrections. Reviewed by a human moderator; never auto-applied. */
-export function SuggestCorrection({ kind, entityId, title, className = 'btn btn-sm btn-outline self-start' }: { kind: 'place' | 'event' | 'organization' | 'resource' | 'city'; entityId: string; title?: string; className?: string }) {
+export function SuggestCorrection({ kind, entityId, title, iconOnly = false, className = 'btn btn-sm btn-outline self-start' }: { kind: 'place' | 'event' | 'organization' | 'resource' | 'city'; entityId: string; title?: string; iconOnly?: boolean; className?: string }) {
   const { t, user, toast, errorText } = useApp();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<'correction' | 'duplicate' | 'stale'>('correction');
@@ -109,7 +110,7 @@ export function SuggestCorrection({ kind, entityId, title, className = 'btn btn-
   const close = () => { setOpen(false); setErr(null); };
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)}><Flag size={14} aria-hidden />{t('trust.suggest')}</button>
+      <button type="button" className={`inline-flex items-center gap-1.5 ${className}`} title={iconOnly ? t('trust.suggest') : undefined} onClick={() => setOpen(true)}><Flag size={14} aria-hidden /><span className={iconOnly ? 'sr-only' : undefined}>{t('trust.suggest')}{iconOnly && title ? `: ${title}` : ''}</span></button>
       <Dialog open={open} onClose={close} title={t('trust.suggestTitle')}
         footer={user ? <>
           <button type="button" className="btn btn-ghost" onClick={close}>{t('common.cancel')}</button>

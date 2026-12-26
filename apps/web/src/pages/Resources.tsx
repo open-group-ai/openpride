@@ -10,6 +10,7 @@ import { ContactText } from '../components/ContactText';
 import type { Resource } from '../lib/types';
 import { Async, DemoBadge, Empty, PageHeader } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
+import { regionLabel, resourceIcon, sortNearest } from '../components/ResourceTile';
 import { SuggestCorrection, TrustBadge, resourceProvenance } from '../components/Provenance';
 
 export function CrisisBanner() {
@@ -73,23 +74,31 @@ export default function Resources() {
         <Async q={res}>
           {(d) => d.resources.length ? (
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {d.resources.map((r) => (
-                <li key={r.id} className="card p-5 flex flex-col gap-2">
-                  <div className="flex flex-wrap gap-1.5"><span className={`badge ${r.category === 'crisis' ? 'badge-danger' : 'badge-accent'}`}>{t(`resources.cat.${r.category}`)}</span>
-                    <span className="badge">{r.geography === 'global' ? t('resources.global') : r.geography.toUpperCase()}</span><DemoBadge show={r.is_demo} /></div>
-                  <h2 className="text-[17px] font-bold">{r.name}</h2>
-                  {r.provider && r.provider !== r.name && <p className="text-[14px] text-sub">{r.provider}</p>}
-                  <p className="text-[15px]">{r.description}</p>
-                  {r.eligibility && <p className="text-[14px] text-sub">{t('resources.eligibility', { text: r.eligibility })}</p>}
-                  {r.contact && <p className="text-[14px]">{t('resources.contact', { text: '' }).trim()} <ContactText text={r.contact} /></p>}
-                  {r.languages?.length > 0 && <p className="text-[13px] text-sub">{t('event.languages')}: {fmtLanguages(r.languages, locale)}</p>}
-                  <span className="flex flex-wrap items-center gap-2"><TrustBadge p={resourceProvenance(r)} /><SuggestCorrection kind="resource" entityId={r.id} title={r.name} className="link text-[13px] min-h-[32px]" /></span>
-                  <div className="flex flex-wrap items-center gap-2 mt-auto pt-2">
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline">{t('resources.visit')}<ExternalLink size={14} aria-hidden /></a>
-                    <SaveResource id={r.id} />
-                  </div>
-                </li>
-              ))}
+              {sortNearest(d.resources, locale).map((r) => {
+                const Icon = resourceIcon(r.category);
+                return (
+                  <li key={r.id} className="card p-5 flex flex-col gap-3">
+                    <div className="flex items-start gap-3">
+                      <span className="w-12 h-12 shrink-0 rounded-[14px] bg-accent-soft text-accent flex items-center justify-center" aria-hidden><Icon size={22} /></span>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-[18px] font-bold leading-snug break-words">{r.name}</h2>
+                        <p className="text-[14px] text-sub">{t(`resources.cat.${r.category}`)} · {regionLabel(r.geography, locale, t)}</p>
+                      </div>
+                      <DemoBadge show={r.is_demo} />
+                      <SuggestCorrection kind="resource" entityId={r.id} title={r.name} iconOnly className="btn btn-sm btn-ghost btn-icon -mr-2 -mt-1 shrink-0 self-start" />
+                    </div>
+                    <p className="text-[15px]">{r.description}</p>
+                    {r.eligibility && <p className="text-[14px] text-sub">{t('resources.eligibility', { text: r.eligibility })}</p>}
+                    {r.contact && <p className="text-[14px]">{t('resources.contact', { text: '' }).trim()} <ContactText text={r.contact} /></p>}
+                    {r.languages?.length > 0 && <p className="text-[13px] text-sub">{t('event.languages')}: {fmtLanguages(r.languages, locale)}</p>}
+                    <div className="flex flex-wrap items-center gap-2 mt-auto pt-1">
+                      <a href={r.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-primary">{t('resources.visit')}<ExternalLink size={14} aria-hidden /></a>
+                      <SaveResource id={r.id} />
+                      <TrustBadge p={resourceProvenance(r)} checkedOnly />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : <Empty icon={<LifeBuoy size={28} />} title={t('resources.empty')} body={category && !dq ? t('resources.emptyCategory', { cat: t(`resources.cat.${category}`).toLowerCase() }) : t('resources.emptyBody')}
             action={category ? <button type="button" className="btn btn-outline btn-sm" onClick={() => setSp({}, { replace: true })}>{t('common.all')}</button> : undefined} />}

@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { post } from '../../lib/api';
+import { rangeWord } from '../../lib/format';
 import { Async, PageHeader } from '../../components/ui';
 
 type Team = { id: string; name: string; role: string; verification: string };
@@ -63,7 +64,7 @@ function Schedule({ team }: { team: Team }) {
                 <p key={key} className="font-bold">{t('admin.launch.imp.aiReview.' + key)}</p>)}
               {d.warnings?.includes('age_review') && <p>{t('admin.launch.imp.ageReview')}</p>}
               {d.cancelled && <span className="badge badge-danger">{t('proposal.cancelled')}</span>}
-              <p>{format(d.startsAt)}{d.endsAt && ' – ' + format(d.endsAt)} · {d.timezone}</p>
+              <p>{format(d.startsAt)}{d.endsAt && ' ' + rangeWord(locale) + ' ' + format(d.endsAt)} · {d.timezone}</p>
               {d.venue && <p>{d.venue}</p>}{d.url && <p>{d.url}</p>}
             </li>;
           })}</ol>
@@ -95,7 +96,7 @@ function Schedule({ team }: { team: Team }) {
         if (result) { setReceipt(t('proposal.sent') + ' ' + result.id); form.reset(); list.reload(); }
       }}>
         <label>{t('proposal.city')}<select className="input" required name="citySlug" defaultValue="">
-          <option value="" disabled>—</option>
+          <option value="" disabled>…</option>
           {hubs.filter(c => !c.is_demo).map(c => <option key={c.slug} value={c.slug}>{c.name}, {c.country}</option>)}
         </select></label>
         <label>{t('proposal.format')}<select className="input" name="format">

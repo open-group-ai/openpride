@@ -28,7 +28,7 @@ function TeamInvites({ onJoined }: { onJoined: () => void }) {
       <ul className="mt-2 grid gap-2" role="list">
         {q.data.invites.map((i) => (
           <li key={i.id} className="flex flex-col sm:flex-row sm:items-center gap-2">
-            <p className="flex-1 min-w-0 break-words">{t('organize.invites.line', { org: i.org_name, role: t(`organize.roles.${i.role}`), from: i.invited_by ?? '—' })}</p>
+            <p className="flex-1 min-w-0 break-words">{t('organize.invites.line', { org: i.org_name, role: t(`organize.roles.${i.role}`), from: i.invited_by ?? '…' })}</p>
             <div className="flex gap-2">
               <button type="button" className="btn btn-sm btn-primary" disabled={!!pending} onClick={() => act(i, 'accept')}>{t('organize.invites.accept')}</button>
               <button type="button" className="btn btn-sm btn-outline" disabled={!!pending} onClick={() => act(i, 'decline')}>{t('organize.invites.decline')}</button>

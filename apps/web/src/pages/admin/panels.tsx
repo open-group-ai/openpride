@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { patch, post, put, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDebounced, useQuery } from '../../lib/hooks';
-import { fmtDateTime, fmtRelative } from '../../lib/format';
+import { fmtDateTime, fmtRelative, rangeWord } from '../../lib/format';
 import type { Integration } from '../../lib/types';
 import { Async, Dialog, Empty, Field, Section } from '../../components/ui';
 
@@ -710,7 +710,7 @@ export function CapturesPanel() {
       {links.data?.seasonDrafts?.map(d => <section key={d.source} className="card p-4 mb-3">
         <h3 className="font-bold">Pride 2027 · {t('inbox.draft')}</h3>
         <a className="underline" href={d.source} target="_blank" rel="noreferrer">{d.title}</a>
-        <p>{d.first} – {d.last} · {d.zone}</p>
+        <p>{d.first} {rangeWord(locale)} {d.last} · {d.zone}</p>
         <small>{t('inbox.checked')} {d.checked}</small>
       </section>)}
       <Async q={links}>{({items}) => items.length ? <section className="card p-4">

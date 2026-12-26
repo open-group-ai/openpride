@@ -5,7 +5,7 @@ import { RESOURCE_CATEGORIES } from '@openpride/shared';
 import { ApiError, get, post } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useQuery } from '../../lib/hooks';
-import { fmtDateTime, fmtMoney, fmtRelative, fmtTime } from '../../lib/format';
+import { fmtDateTime, fmtMoney, fmtRelative, fmtTime, rangeWord } from '../../lib/format';
 import type { Place, Provenance, WorkflowProposal, WorkflowRun, WorkflowState } from '../../lib/types';
 import { TrustBadge } from '../../components/Provenance';
 import { CopyButton, DemoBadge, Field, SignInPrompt, Spinner } from '../../components/ui';
@@ -312,7 +312,7 @@ function Itinerary({ it, events }: { it: any; events: WfEvent[] }) {
         {it.slots.map((s: any) => (
           <li key={s.eventId} className="card px-4 py-3 text-[14px] flex flex-col gap-0.5 min-w-0">
             <span className="font-semibold break-words">{byId.get(s.eventId) ? <Link to={`/events/${byId.get(s.eventId)!.slug}`} className="hover:underline">{s.title}</Link> : s.title}</span>
-            <span className="text-sub text-[13px]">{fmtDateTime(s.startsAt, locale)} – {fmtDateTime(s.endsAt, locale)}{s.endEstimated ? ` (${t('workflows.endEstimated')})` : ''}
+            <span className="text-sub text-[13px]">{fmtDateTime(s.startsAt, locale)} {rangeWord(locale)} {fmtDateTime(s.endsAt, locale)}{s.endEstimated ? ` (${t('workflows.endEstimated')})` : ''}
               {' · '}{s.cost === 0 ? t('event.free') : s.cost != null ? fmtMoney(s.cost, s.currency, locale) : t('event.checkPrice')}</span>
           </li>
         ))}
@@ -350,7 +350,7 @@ function Findings({ name, f }: { name: string; f: Record<string, any> }) {
         <dl className="card p-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[14px] min-w-0">
           {(['title', 'starts_at', 'ends_at', 'timezone', 'venue_name', 'city', 'country', 'category'] as const).map((k) => (
             <div key={k} className="contents"><dt className="text-sub">{t(`workflows.d.${k}`)}</dt>
-              <dd className={`break-words ${f.uncertain?.includes(k) ? 'text-warn font-semibold' : ''}`}>{f.draft[k] ?? '—'}{f.uncertain?.includes(k) ? ` (${t('workflows.uncertain')})` : ''}</dd></div>
+              <dd className={`break-words ${f.uncertain?.includes(k) ? 'text-warn font-semibold' : ''}`}>{f.draft[k] ?? '…'}{f.uncertain?.includes(k) ? ` (${t('workflows.uncertain')})` : ''}</dd></div>
           ))}
         </dl>
         {f.ai === false && <p className="hint">{t('workflows.ruleBased')}</p>}
@@ -454,7 +454,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const shown = ([k, v]: [string, unknown]) => !HIDDEN_INPUTS.has(k) && !(typeof v === 'string' && UUID.test(v)) && v !== null && v !== undefined && v !== '' && !(Array.isArray(v) && !v.length);
 function fmtInput(v: unknown, t: (k: string, p?: any) => string): string {
   if (typeof v === 'boolean') return v ? t('workflows.input.yes') : t('workflows.input.no');
-  if (Array.isArray(v)) return v.length ? (v.every((x) => typeof x === 'string' && !UUID.test(x)) ? v.join(', ') : t('workflows.input.count', { n: v.length })) : '—';
+  if (Array.isArray(v)) return v.length ? (v.every((x) => typeof x === 'string' && !UUID.test(x)) ? v.join(', ') : t('workflows.input.count', { n: v.length })) : '…';
   if (v && typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}: ${String(x)}`).join(', ');
   const s = String(v ?? ''); return s.length > 120 ? `${s.slice(0, 117)}…` : s;
 }

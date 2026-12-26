@@ -3,11 +3,11 @@ import { eventLinks } from '../lib/eventLinks';
 import { SeriesPlanner } from '../components/SeriesPlanner';
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Accessibility, ArrowLeft, Bell, BellRing, Bookmark, BookmarkCheck, CalendarPlus, Clock, ExternalLink, Globe2, MapPin, Share2, ShieldCheck, Ticket, Users } from 'lucide-react';
+import { ChevronDown, Accessibility, ArrowLeft, Bell, BellRing, Bookmark, BookmarkCheck, CalendarPlus, Clock, ExternalLink, Globe2, MapPin, Share2, ShieldCheck, Ticket, Users } from 'lucide-react';
 import { del, get, post, put, uuid } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtCountry, fmtDate, fmtDateTime, fmtLanguages, fmtRange } from '../lib/format';
+import { fmtCountry, fmtDate, fmtDateTime, fmtLanguages, fmtRange, rangeWord } from '../lib/format';
 import type { EventDetail as Ev, Post, SeriesDate, SeriesSummary, VolunteerRole } from '../lib/types';
 import { EventBadges, EventCover, priceLabel, sourceName } from '../components/EventCard';
 import { PostCard } from '../components/PostCard';
@@ -86,7 +86,7 @@ function VolunteerRoles({ roles, cap, onChange }: { roles: VolunteerRole[]; cap?
           <li key={r.id} className="card p-4 flex flex-col gap-2">
             <p className="font-bold">{r.title}</p>
             {r.description && <p className="text-[14px] text-sub">{r.description}</p>}
-            {r.shift_start && <p className="text-[13px] text-sub">{fmtDateTime(r.shift_start, locale)}{r.shift_end ? ` – ${fmtDateTime(r.shift_end, locale)}` : ''}</p>}
+            {r.shift_start && <p className="text-[13px] text-sub">{fmtDateTime(r.shift_start, locale)}{r.shift_end ? ` ${rangeWord(locale)} ${fmtDateTime(r.shift_end, locale)}` : ''}</p>}
             <p className="text-[13px]">{t('event.slots', { filled: r.filled, slots: r.slots })}</p>
             {user ? (
               r.mine ? <button type="button" className="btn btn-sm btn-outline self-start" disabled={!!pending} onClick={async () => { if (await run(r.id, () => post(`/volunteer-roles/${r.id}/signup`, { leave: true }), t('event.volunteerLeft'))) onChange(); }}>{t('event.volunteerLeave')}</button>
@@ -247,16 +247,23 @@ export default function EventDetail() {
               {user && <button type="button" className="btn btn-sm btn-outline" aria-pressed={d.viewer.saved} disabled={pending === 'save'} onClick={toggleSave}>
                 {d.viewer.saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}{d.viewer.saved ? t('event.saved') : t('event.save')}</button>}
               {e.status === 'published' && <>
-              <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
-              <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
-              <small className="basis-full text-sub">{t('event.calendarCopy')}</small>
-              <a className="btn btn-sm btn-outline" href={whatsapp} target="_blank" rel="noopener noreferrer">{t('common.share')} · WhatsApp<ExternalLink size={14} aria-hidden /></a>
-              <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
+                <a href={`/api/v1/events/${e.id}/calendar.ics`} className="btn btn-sm btn-outline" title={t('event.calendarCopy')} download><CalendarPlus size={16} aria-hidden />{t('event.addToCalendar')}</a>
+                <button type="button" className="btn btn-sm btn-outline" onClick={share}><Share2 size={16} aria-hidden />{t('common.share')}</button>
               </>}
-              {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}
-              <AddToPassport refKind="event" refId={e.id} title={e.title} />
-              <ReportButton kind="event" id={e.id} />
             </div>
+            <details className="group -my-2">
+              <summary className="flex min-h-[44px] cursor-pointer list-none items-center gap-1.5 text-[14px] font-semibold text-sub hover:text-ink [&::-webkit-details-marker]:hidden">{t('event.moreActions')}<ChevronDown size={16} aria-hidden className="transition-transform group-open:rotate-180" /></summary>
+              <div className="flex flex-wrap gap-2 pb-2">
+                {e.status === 'published' && <>
+                  <a href={googleCalendarUrl(e)} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-outline"><CalendarPlus size={16} aria-hidden />{t('event.addToGoogle')}<ExternalLink size={14} aria-hidden /></a>
+                  <a className="btn btn-sm btn-outline" href={whatsapp} target="_blank" rel="noopener noreferrer">WhatsApp<ExternalLink size={14} aria-hidden /></a>
+                </>}
+                {e.practical && e.status === 'published' && <CompareToggle id={e.id} />}
+                <AddToPassport refKind="event" refId={e.id} title={e.title} />
+                <ReportButton kind="event" id={e.id} />
+                {e.status === 'published' && <p className="basis-full text-[13px] text-sub">{t('event.calendarCopy')}</p>}
+              </div>
+            </details>
             {d.viewer.isOrganizer && e.source_kind === 'organizer' && <Link to={`/organize/events/${e.id}`} className="btn btn-dark">{t('event.manage')}</Link>}
           </div>
           <div className="card p-5 flex flex-col gap-2 text-[14px]">
@@ -284,7 +291,7 @@ export default function EventDetail() {
               {[e.family_friendly && t('event.familyFriendly'), e.alcohol_free && t('event.alcoholFree')].filter(Boolean).join(' · ')}</dd></div>}
           </dl>
 
-          <TravelInfo e={e} />
+          {(e.forecast || e.metro) && <div className="mt-6 grid gap-4"><TravelInfo e={e} /></div>}
           {e.practical && <BeforeYouGo p={e.practical} />}
 
           <VolunteerRoles roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />

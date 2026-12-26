@@ -98,7 +98,7 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
     if (preview) await run('discard', () => post(`/plans/${planId}/recovery/${preview.id}/cancel`), t('plan.recovery.discarded'));
     setPreview(null);
   };
-  const title = (id: string) => items.find((i) => i.id === id)?.title ?? '—';
+  const title = (id: string) => items.find((i) => i.id === id)?.title ?? '…';
 
   return (
     <section className="card p-5 flex flex-col gap-3" aria-labelledby="recovery-h">
@@ -110,7 +110,7 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
           <ul className="flex flex-col gap-2">
             {diff.map((c) => (
               <li key={c.item_id} className="rounded-xl border border-line p-3 text-[14px] flex flex-col gap-1">
-                <p className="font-semibold break-words">{c.title ?? '—'}</p>
+                <p className="font-semibold break-words">{c.title ?? '…'}</p>
                 <p className="text-sub text-[13px]">{t('plan.recovery.revisionRange', { from: c.from_revision, to: c.to_revision })}{c.changed_at && ` · ${fmtDateTime(c.changed_at, locale)}`}</p>
                 <ul className="flex flex-col gap-0.5">
                   {c.changes.map((ch) => (
@@ -153,7 +153,7 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
             </div>
             {suggested && <p className="hint" role="status">{t(suggested === 'concierge' ? 'plan.recovery.byConcierge' : 'plan.recovery.byRules')}</p>}
             {problems.map((i) => (
-              <label key={i.id} className="flex flex-col gap-1 text-[14px]"><span className="label break-words">{i.title ?? '—'}</span>
+              <label key={i.id} className="flex flex-col gap-1 text-[14px]"><span className="label break-words">{i.title ?? '…'}</span>
                 <select className="input" value={choice[i.id] ?? ''} onChange={(e) => setChoice((c) => ({ ...c, [i.id]: e.target.value }))}>
                   <option value="">{t('plan.recovery.keepItem')}</option>
                   <option value="remove">{t('plan.recovery.removeItem')}</option>
@@ -173,13 +173,13 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
             <ul className="flex flex-col gap-1">
               {preview.proposal.buffer && <li>{t('plan.recovery.bufferChange', { from: preview.proposal.buffer.from, to: preview.proposal.buffer.to })}</li>}
               {preview.proposal.replacements.map((r) => (
-                <li key={r.item_id} className="break-words">{r.from_title ?? '—'} <ArrowRight size={12} className="inline" aria-label="→" /> <strong>{r.to_title}</strong>
+                <li key={r.item_id} className="break-words">{r.from_title ?? '…'} <ArrowRight size={12} className="inline" aria-label="→" /> <strong>{r.to_title}</strong>
                   <span className="text-sub"> · {fmtDateTime(r.to_starts_at, locale)}{r.to_venue_name ? ` · ${r.to_venue_name}` : ''}</span>
                   {' '}<span className="badge">{t(r.suggested ? 'plan.recovery.suggested' : 'plan.recovery.yourChoice')}</span>
                   {r.source_url && <> <a href={r.source_url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-center gap-1 hover:underline text-[13px]">{t('plan.continuity.source')}<ExternalLink size={12} aria-hidden /></a></>}
                 </li>
               ))}
-              {preview.proposal.removals.map((r) => <li key={r.item_id} className="break-words">{t('plan.recovery.removeLine', { title: r.title ?? '—' })}</li>)}
+              {preview.proposal.removals.map((r) => <li key={r.item_id} className="break-words">{t('plan.recovery.removeLine', { title: r.title ?? '…' })}</li>)}
             </ul>
             <p className="label mt-1">{t('plan.recovery.order')}</p>
             <ol className="list-decimal ps-5 flex flex-col gap-0.5">
@@ -203,8 +203,8 @@ export function PlanRecovery({ planId, isOwner, items, bufferMin, revision, onli
               <li key={r.recovery_id} className="break-words">
                 <p className="text-sub text-[13px]">{t('plan.recovery.receiptLine', { from: r.previous_revision, to: r.plan_revision, date: fmtDateTime(r.confirmed_at, locale) })}</p>
                 {r.buffer && <p>{t('plan.recovery.bufferChange', { from: r.buffer.from, to: r.buffer.to })}</p>}
-                {r.replaced.map((x) => <p key={x.item_id}>{x.from_title ?? '—'} → <strong>{x.to_title}</strong></p>)}
-                {r.removed_titles.map((x, n) => <p key={n}>{t('plan.recovery.removeLine', { title: x ?? '—' })}</p>)}
+                {r.replaced.map((x) => <p key={x.item_id}>{x.from_title ?? '…'} → <strong>{x.to_title}</strong></p>)}
+                {r.removed_titles.map((x, n) => <p key={n}>{t('plan.recovery.removeLine', { title: x ?? '…' })}</p>)}
               </li>
             ))}
           </ul>

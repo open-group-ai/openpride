@@ -40,7 +40,7 @@ export const en: Messages = {
   },
   "app": {
     "name": "OpenPride",
-    "tagline": "LGBTQ+ community, events and support — with a concierge that never makes things up."
+    "tagline": "LGBTQ+ community, events and support, with a concierge that never makes things up."
   },
   "common": {
     "callNumber": "Call {n}",
@@ -80,7 +80,7 @@ export const en: Messages = {
     "showMore": "Show more",
     "done": "Done",
     "demo": "Demo",
-    "demoHint": "Demo content for testing — not a real event or organisation.",
+    "demoHint": "Demo content for testing. Not a real event or organisation.",
     "updated": "Updated",
     "lastVerified": "Last verified: {date}",
     "open": "Open",
@@ -164,7 +164,7 @@ export const en: Messages = {
     "personal": "Me",
     "skip": "Skip to content",
     "primary": "Main navigation",
-    "homeAria": "OpenPride — home",
+    "homeAria": "OpenPride, home",
     "home": "Home",
     "discover": "Discover",
     "community": "Community",
@@ -186,7 +186,7 @@ export const en: Messages = {
   },
   "footer": {
     "support": "Support",
-    "tagline": "The public, safe and adult-content-free platform for the LGBTQ+ community. An Open Group app.",
+    "tagline": "Safe, public and free of adult content.",
     "nav": "Footer links",
     "about": "About",
     "safety": "Safety and rules",
@@ -203,6 +203,7 @@ export const en: Messages = {
   },
   "settings": {
     "language": "Language",
+    "themeLabel": "Theme",
     "themeToggle": "Theme: {theme}. Change theme",
     "theme": {
       "system": "System theme",
@@ -300,7 +301,7 @@ export const en: Messages = {
     "rate_limited": "Too many requests. Wait a moment and try again.",
     "rate_limited_seconds": "Too many requests. Try again in {n} seconds.",
     "rate_limited_minutes": "Too many requests. Try again in about {n} minutes.",
-    "service_busy": "OpenPride is busy right now. Try again in a few seconds — nothing was lost.",
+    "service_busy": "OpenPride is busy right now. Try again in a few seconds. Nothing was lost.",
     "suspended": "This account is suspended. Check your moderation decisions or contact us.",
     "invalid_credentials": "Incorrect email or password.",
     "email_in_use": "An account with this email already exists. Please sign in.",
@@ -417,14 +418,17 @@ export const en: Messages = {
     "signInToContinue": "Sign in or create an account to continue.",
     "signInTitle": "Sign in to OpenPride",
     "signInSubtitle": "Good to see you again.",
+    "whyInbox": "Sign in to save events and links.",
+    "whyPlans": "Sign in to keep your plans.",
+    "whyPublish": "Sign in to publish for free.",
     "signUpTitle": "Create account",
     "signUpSubtitle": "Join the community. It's free.",
     "email": "Email",
     "password": "Password",
     "newPassword": "New password",
     "displayName": "Display name",
-    "displayNameHint": "It can be a chosen name or a nickname. You can change it whenever you like.",
-    "passwordHint": "At least 10 characters. A long phrase is safer than symbols.",
+    "displayNameHint": "A nickname is fine.",
+    "passwordHint": "At least 10 characters.",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "submitSignIn": "Sign in",
@@ -445,7 +449,7 @@ export const en: Messages = {
     "acceptTermsAnd": "and the",
     "acceptTermsPrivacy": "Privacy policy",
     "acceptTermsRequired": "You must accept the terms and the privacy policy.",
-    "identityNote": "You never need to share your sexual orientation, gender identity or pronouns. Everything you add to your profile has visibility controlled by you.",
+    "identityNote": "We never ask for your orientation, gender identity or pronouns.",
     "invalidEmail": "Enter a valid email.",
     "passwordRequired": "Enter your password.",
     "passwordTooShort": "The password needs at least 10 characters.",
@@ -504,10 +508,10 @@ export const en: Messages = {
   },
   "about": {
     "title": "About OpenPride",
-    "subtitle": "The LGBTQ+ community's public platform to live, find and organise — with no adult content and without selling your data.",
+    "subtitle": "Live, find and organise. No adult content, no selling your data.",
     "s1": {
       "title": "Our mission",
-      "p1": "OpenPride is a community and lifestyle platform for LGBTQ+ people and allies, created by Open Group. We want it to be easy to find events, groups, organisations and support near you — in a public, safe space without adult content.",
+      "p1": "OpenPride is a community and lifestyle platform for LGBTQ+ people and allies, created by Open Group. We want it to be easy to find events, groups, organisations and support near you, in a public, safe space without adult content.",
       "p2": "We're not a dating app or an adult network. We're a meeting point for the community: culture, sports, activism, volunteering, wellbeing and parties."
     },
     "s2": {
@@ -561,8 +565,8 @@ export const en: Messages = {
       "i1": "Harass, intimidate or threaten someone.",
       "i2": "Promote hate or discrimination against any person or group.",
       "i3": "Deliberately misgender someone or use their deadname.",
-      "i4": "Out someone — revealing their orientation, gender identity or health status without consent. Strictly forbidden.",
-      "i5": "Dox someone — publishing their address, contact details, workplace or other personal data. Strictly forbidden.",
+      "i4": "Out someone: revealing their orientation, gender identity or health status without consent. Strictly forbidden.",
+      "i5": "Dox someone: publishing their address, contact details, workplace or other personal data. Strictly forbidden.",
       "i6": "Post adult or sexually explicit content. OpenPride is not an adult platform.",
       "i7": "Try to scam, sell fraudulent products or collect other people's data.",
       "i8": "Impersonate another person or organisation."
@@ -610,7 +614,7 @@ export const en: Messages = {
     "s2": {
       "title": "What data we collect",
       "i1": "Account: email, display name and password (stored only as a hash).",
-      "i2": "Optional profile: chosen name, pronouns, bio, interests, languages and city — only if you decide to fill them in.",
+      "i2": "Optional profile: chosen name, pronouns, bio, interests, languages and city, only if you decide to fill them in.",
       "i3": "Activity: event registrations, saved items, plans, groups, posts, comments and reports.",
       "i4": "Security: active sessions, browser type and sign-in history, to protect your account.",
       "i5": "Requests to Pride Concierge and their results, if you're signed in.",
@@ -620,7 +624,7 @@ export const en: Messages = {
     "s3": {
       "title": "Why we process it (legal bases)",
       "i1": "Performance of a contract: to create your account and provide the service.",
-      "i2": "Consent: for product emails, AI personalisation and statistics — you can withdraw it at any time.",
+      "i2": "Consent: for product emails, AI personalisation and statistics. You can withdraw it at any time.",
       "i3": "Legitimate interest: for security, abuse prevention and moderation.",
       "i4": "Legal obligation: when the law requires us to keep or disclose data."
     },
@@ -637,7 +641,7 @@ export const en: Messages = {
     },
     "s6": {
       "title": "Artificial intelligence",
-      "p1": "Requests to Pride Concierge and to the organising tools are processed through Open Group's inference gateway. Requests are not used to train models or to profile you. When you're signed in, we keep your conversation history so you can pick up where you left off — you can delete it at any time on the Concierge page. Conversation text is cleared automatically after 180 days without activity."
+      "p1": "Requests to Pride Concierge and to the organising tools are processed through Open Group's inference gateway. Requests are not used to train models or to profile you. When you're signed in, we keep your conversation history so you can pick up where you left off. You can delete it at any time on the Concierge page. Conversation text is cleared automatically after 180 days without activity."
     },
     "s7": {
       "title": "Your rights",
@@ -694,9 +698,9 @@ export const en: Messages = {
     }
   },
   "pricing": {
-    "title": "Plans",
-    "subtitle": "Free for the community. Paid plans are ideas, not live.",
-    "noPayment": "We don't currently charge any payment or ask for payment details.",
+    "title": "Free, for everyone",
+    "subtitle": "Free for everyone.",
+    "noPayment": "No card needed.",
     "available": "Available",
     "notYet": "Not available yet",
     "free": "Free",
@@ -705,7 +709,7 @@ export const en: Messages = {
     "ctaSignedIn": "Explore events",
     "plans": {
       "community": {
-    "feedEmptyUseful": "Community is just getting started here. Groups are run by members and reviewed by moderators — start one for your city or interest, or meet people at an upcoming event.",
+    "feedEmptyUseful": "Community is just getting started here. Groups are run by members and reviewed by moderators. Start one for your city or interest, or meet people at an upcoming event.",
     "emptyJoin": "Create an account to start a group",
     "emptyEvents": "Find events",
     "emptyResources": "Support resources",
@@ -753,14 +757,14 @@ export const en: Messages = {
     "ctaJoin": "Create a free account",
     "ask": "Ask",
     "conciergeTitle": "What do you feel like doing?",
-    "conciergeBody": "Tell me the city, the date and the budget. I'll look for real events, groups and support — I never make anything up.",
+    "conciergeBody": "Real events, groups and support. Nothing made up.",
     "conciergeEx1": "Plan my weekend in Lisboa for under €30",
     "conciergeEx2": "Alcohol-free, family-friendly events in Porto",
     "conciergeEx3": "I need LGBTQ+ legal support",
     "upcoming": "Upcoming events",
     "demoNote": "Events marked “Demo” are test examples, not real events.",
     "noEventsTitle": "No events published yet",
-    "noEventsBody": "We're just getting started. If you organise LGBTQ+ events, publish your first one — it's free.",
+    "noEventsBody": "Get an alert when the first one is listed, or publish yours for free.",
     "organiserCta": "Publish an event",
     "pillarsTitle": "Everything in one place",
     "pillars": {
@@ -787,7 +791,7 @@ export const en: Messages = {
     "readSafety": "Community rules",
     "readPrivacy": "Privacy policy",
     "organisersTitle": "Do you organise events or run a collective?",
-    "organisersBody": "Publish events, manage registrations and waitlists, volunteering and announcements — for free.",
+    "organisersBody": "Publish events, manage registrations and waitlists, volunteering and announcements, for free.",
     "organisersHint": "Paste a text or a link and the AI prepares the draft. You review everything before publishing.",
     "hello": "Hi, {name}",
     "memberSub": "Here's what's happening in your community.",
@@ -804,7 +808,7 @@ export const en: Messages = {
     "groupActivity": "Activity in your groups",
     "noGroupActivity": "Nothing new in your groups.",
     "suggestedGroups": "Suggested public groups",
-    "suggestedGroupsHint": "You haven't joined a group yet, so there is no group activity. These are public groups you could explore — not posts from your groups.",
+    "suggestedGroupsHint": "Public groups you can explore.",
     "noNotifications": "No notifications.",
     "forYou": "For you",
     "forYouHint": "Based on what you chose to follow.",
@@ -830,7 +834,7 @@ export const en: Messages = {
       "organizer": "Organiser? List or claim an event"
     },
     "captureLink": "Save an event from a link",
-    "captureTrust": "We check the source before you save it to a private plan."
+    "captureTrust": "Private until you share it."
   },
   "discover": {
     "askConciergeQ": "Ask Pride Concierge: “{q}”",
@@ -860,7 +864,7 @@ export const en: Messages = {
     "window": "Start time",
     "startAfter": "Starts after",
     "startBefore": "Starts before",
-    "windowHint": "Each event's local time. E.g. 22:00–02:00 includes after midnight.",
+    "windowHint": "Each event's local time. E.g. 22:00 to 02:00 includes after midnight.",
     "timezone": "Time zone for dates",
     "timezoneHint": "Choose it yourself; we never ask for your location.",
     "maxCostHint": "Use free events or a stated starting price in euros within your limit. Unknown prices are excluded.",
@@ -1086,6 +1090,7 @@ export const en: Messages = {
     "calendarCopy": "Calendar copies won’t update. Subscribe in My Life for changes to saved dates. Following a series adds no dates.",
     "addToCalendar": "Add to calendar",
     "addToGoogle": "Google Calendar",
+    "moreActions": "More",
     "manage": "Manage event",
     "organisedBy": "Organised by",
     "importedFrom": "Imported from {source}.",
@@ -1144,7 +1149,7 @@ export const en: Messages = {
     "seriesFollowHint": "Get private in-app updates about new, moved or cancelled dates. Mute or stop following in My life. Saved dates stay in your plan.",
     "allDay": "All day",
     "priceUnknown": "Price not stated",
-    "accessibilityUnknown": "Not stated by the organiser — check before you go."
+    "accessibilityUnknown": "Not stated by the organiser. Check before you go."
   },
   "orgs": {
     "title": "Organisations",
@@ -1198,7 +1203,7 @@ export const en: Messages = {
     "notVerified": "Not verified yet",
     "empty": "No resources found",
     "emptyBody": "Try another category or search.",
-    "emptyCategory": "We haven't verified any {cat} resources yet. We only list services the team has checked — see all categories or try a search.",
+    "emptyCategory": "We haven't verified any {cat} resources yet. We only list services the team has checked. See all categories or try a search.",
     "disclaimer": "We check each resource periodically, but contact details can change. Always confirm on the official website."
   },
   "community": {
@@ -1234,7 +1239,7 @@ export const en: Messages = {
     "myGroups": "My groups",
     "noMyGroups": "You're not in any groups yet.",
     "guidelinesTitle": "Community rules",
-    "guidelinesBody": "Respect above all. Harassment, hate, deliberate misgendering, outing and doxxing are forbidden. Report what you see — we review everything.",
+    "guidelinesBody": "Respect above all. Harassment, hate, deliberate misgendering, outing and doxxing are forbidden. Report what you see. We review everything.",
     "announcement": "Announcement",
     "poll": "Poll",
     "votes": "{n} {n|vote|votes}",
@@ -1353,7 +1358,7 @@ export const en: Messages = {
   },
   "concierge": {
     "shortPrompt": "Ask about events",
-    "subtitle": "Events, plans and support — only what's really on OpenPride.",
+    "subtitle": "Events, plans and support. Only what's really on OpenPride.",
     "promise": "Concierge never makes up events, prices or availability, and doesn't do anything on your behalf without you confirming exactly what.",
     "inputLabel": "Message to Pride Concierge",
     "placeholder": "Ask about events or plans…",
@@ -1435,7 +1440,7 @@ export const en: Messages = {
       "planFailed": "Couldn't create the plan.",
       "draft": "Event drafts are created in the form.",
       "openForm": "Open form",
-      "invalid": "Invalid action — ignored."
+      "invalid": "Invalid action, ignored."
     },
     "history": "History",
     "noHistory": "You don't have any saved conversations yet.",
@@ -1540,7 +1545,7 @@ export const en: Messages = {
       "deleteBody": "The plan “{title}” will be deleted for you and for the people you invited. The events aren't affected.",
       "deleted": "Plan deleted.",
       "inviteTitle": "Invite to the plan",
-      "inviteBody": "Enter the email of someone who already has an OpenPride account. They'll get an invitation and decide whether to accept — nothing is shared before that. For privacy, the response is the same whether or not the email has an account.",
+      "inviteBody": "Enter the email of someone who already has an OpenPride account. They'll get an invitation and decide whether to accept. Nothing is shared before that. For privacy, the response is the same whether or not the email has an account.",
       "inviteSent": "If that email has an account, the invitation has been sent.",
       "acceptedToast": "You accepted the invitation.",
       "declinedToast": "You declined the invitation."
@@ -1681,7 +1686,7 @@ export const en: Messages = {
         "consent": "I allow this assistant to read my plans' decision summaries and my OpenPride account capabilities. It cannot create, change, invite, publish or pay for anything.",
         "create": "Create agent token",
         "created": "Agent token created",
-        "start": "Agents – Start here!",
+        "start": "Agents: start here",
         "copyEndpoint": "Copy endpoint",
         "revoke": "Revoke token",
         "revoked": "Token revoked",
@@ -1905,12 +1910,12 @@ export const en: Messages = {
       "yours": "Yours",
       "status_draft": "Draft",
       "status_cancelled": "Cancelled",
-      "continue": "It is a different event — save the draft",
+      "continue": "It is a different event. Save the draft",
       "cancel": "Go back"
     },
     "extract": {
       "title": "Create from text, poster or link",
-      "intro": "Paste or dictate the text, upload a poster (image or PDF), or enter a public link. The AI fills in a draft — you review everything and nothing is published automatically.",
+      "intro": "Paste or dictate the text, upload a poster (image or PDF), or enter a public link. The AI fills in a draft. You review everything and nothing is published automatically.",
       "fromText": "Text",
       "fromLink": "Link",
       "textLabel": "Event text",
@@ -1919,8 +1924,8 @@ export const en: Messages = {
       "run": "Fill in draft",
       "working": "Reading…",
       "applied": "Draft filled in. Review the highlighted fields.",
-      "fromCapture": "Your saved link was loaded into the form. Nothing has been saved or published — check the marked fields, then save the draft.",
-      "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published — review it and save when ready.",
+      "fromCapture": "Your saved link was loaded into the form. Nothing has been saved or published. Check the marked fields, then save the draft.",
+      "fromWorkflow": "Concierge draft loaded into the form. Nothing has been saved or published. Review it and save when ready.",
       "reviewTitle": "Review required",
       "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published.",
       "fromFile": "Poster or PDF",
@@ -2366,7 +2371,7 @@ export const en: Messages = {
       "meta": "Details"
     },
     "captures": {
-      "note": "Member link saves that need help. For privacy we show only the site and a link fingerprint — never the member, the full link or what they typed.",
+      "note": "Member link saves that need help. For privacy we show only the site and a link fingerprint, never the member, the full link or what they typed.",
       "filter": "Show",
       "failed": "Unreadable",
       "stale": "Waiting 3+ days",
@@ -2391,7 +2396,7 @@ export const en: Messages = {
       "unreadable": "The page still can't be read"
     },
     "outbox": {
-      "note": "For privacy, we only show the topic and status — never recipients or content.",
+      "note": "For privacy, we only show the topic and status, never recipients or content.",
       "topic": "Topic",
       "attempts": "Attempts",
       "lastError": "Last error",
@@ -2532,7 +2537,7 @@ export const en: Messages = {
         "category": "Default category",
         "preview": "Preview",
         "commit": "Publish {n} {n|event|events}",
-        "approveReason": "Why approve this batch? (8–500 characters)",
+        "approveReason": "Why approve this batch? (8 to 500 characters)",
         "rejectReason": "Rejection reason",
         "rejectBatch": "Reject batch",
         "rejected": "Rejected",
@@ -2889,7 +2894,7 @@ export const en: Messages = {
     "subtitle": "What’s on, where to go and who’s active.",
     "upcomingCount": "{n} upcoming {n|event|events}",
     "placesCount": "{n} {n|place|places}",
-    "guideSoon": "Guide coming soon · See events",
+    "guideSoon": "Guide opening soon",
     "launch": {
       "development": "In development",
       "pilot": "Pilot",
@@ -2902,7 +2907,7 @@ export const en: Messages = {
     },
     "hubSubtitle": "The essentials of {city}: this week, free, places, organisations and support.",
     "devNotice": "This city is still in development. Listings marked “Demo” are test examples, not real places.",
-    "accessibleOnly": "Evidence-backed accessibility only",
+    "accessibleOnly": "Checked accessibility only",
     "accessibleHint": "Only listings whose accessibility information is backed by evidence are shown.",
     "viewLabel": "View",
     "list": "List",
@@ -2928,7 +2933,7 @@ export const en: Messages = {
     "quality": {
       "title": "Data quality",
       "explain": "Calculated from {n} public {n|listing|listings}: completeness {c}, freshness {f} and source confidence {s}.",
-      "notMembers": "Measures only the quality of published listings — it never uses member information or behaviour.",
+      "notMembers": "Measures only the quality of published listings. It never uses member information or behaviour.",
       "lowDensity": "Only {n} of the at least {min} listings needed: this city is still being built."
     },
     "fresh": {
@@ -2967,10 +2972,10 @@ export const en: Messages = {
     "emptyNone": "No places listed yet",
     "emptyNoneBody": "Places appear here once their source is checked.",
     "listNote": "Queer-owned businesses appear only with their owner’s consent.",
-    "noAccessEvidence": "No evidence-backed accessibility information. This does not mean the place is inaccessible — only that it has not been checked.",
+    "noAccessEvidence": "No evidence-backed accessibility information. This does not mean the place is inaccessible, only that it has not been checked.",
     "evidence": "Evidence: {evidence}",
     "accessTitle": "Accessibility",
-    "hoursNotVerified": "Opening hours not verified — check with the place before you go.",
+    "hoursNotVerified": "Opening hours not verified. Check with the place before you go.",
     "share": "Copy link",
     "events": "Upcoming events here",
     "related": "Related",
@@ -3032,7 +3037,7 @@ export const en: Messages = {
     "revoke": "Revoke link",
     "revoked": "Link revoked. It no longer works.",
     "shareTitle": "Share link",
-    "shareBody": "Anyone with this link sees only this entry — not your name or other entries.",
+    "shareBody": "Anyone with this link sees only this entry, not your name or other entries.",
     "shareOnce": "Copy it now: for security we show it only once. You can revoke it at any time.",
     "deleteTitle": "Delete entry?",
     "deleteBody": "“{title}” will be permanently deleted.",
@@ -3338,7 +3343,7 @@ export const en: Messages = {
     "show_attendance": "Show whether I’m going",
     "open": "Open plan",
     "joinTitle": "Plan invitation",
-    "joinBody": "When you join, the group sees your name and whether you’re going — you can hide both later. The plan is private.",
+    "joinBody": "When you join, the group sees your name and whether you’re going. You can hide both later. The plan is private.",
     "inviteExpires": "Invite valid until {date}.",
     "signInToJoin": "Sign in to join the plan.",
     "join": "Join plan",
@@ -3737,7 +3742,7 @@ export const en: Messages = {
       "refresh_listings": "Confirm {n} {n|listing|listings} not updated in over {days} days",
       "publish_drafts": "Review and publish {n} {n|draft|drafts}",
       "approve_social": "Approve {n} social {n|draft|drafts} awaiting approval",
-      "add_event": "Add your next event — there are no upcoming published events",
+      "add_event": "Add your next event. There are no upcoming published events",
       "request_verification": "Request verification from your public page",
       "add_volunteer_roles": "Add volunteer roles to {n} busy {n|event|events}"
     },
@@ -3867,7 +3872,7 @@ export const en: Messages = {
   "capture": {
     "organize": {
       "title": "Do you organise this event?",
-      "body": "Start a public draft from this link. Only the event details and the link are used — never your notes. You review every field, see possible duplicates, and publish only when you choose.",
+      "body": "Start a public draft from this link. Only the event details and the link are used, never your notes. You review every field, see possible duplicates, and publish only when you choose.",
       "cta": "Start an organiser draft"
     },
     "eyebrow": "Save from a link",
@@ -3966,7 +3971,7 @@ export const en: Messages = {
     "statusCancelled": "Cancelled",
     "statusLater": "Later",
     "tzNote": "{tz} time",
-    "locationUnknown": "Location not confirmed — see source",
+    "locationUnknown": "Location not confirmed. See source",
     "offline": "You're offline. Showing this plan as of {time}. Changes are paused.",
     "offlineTitle": "Offline plan",
     "reconnect": "Reconnect to open your plan.",
@@ -3998,7 +4003,7 @@ export const en: Messages = {
       "partial": "Partly available",
       "not_available": "Not available at this event",
       "venue_only": "Only general venue information, not confirmed for this event",
-      "stale": "Out of date — check before you go",
+      "stale": "Out of date. Check before you go",
       "conflicting": "Sources disagree",
       "unknown": "Not confirmed"
     },
@@ -4070,11 +4075,36 @@ export const en: Messages = {
     "adminOff": "Practical details are switched off (feature flag practical_facts).",
     "unavailable": "This option is not available right now. Event pages still show their details."
   },
+  "install": {
+    "title": "Add to Home Screen",
+    "iphone": "iPhone",
+    "android": "Android",
+    "aria": "Add OpenPride to your {device} Home Screen",
+    "open": "Open openpride.run in Safari on your iPhone.",
+    "openAndroid": "Open openpride.run in Chrome on your phone.",
+    "share": "Tap Share.",
+    "menu": "Tap the menu.",
+    "add": "Choose Add to Home Screen.",
+    "done": "OpenPride is on your Home Screen."
+  },
   "landing": {
+    "support": "Find support",
+    "dropChip": "Save an event",
+    "sample": "Sample",
+    "sampleEvent": "Picnic in the park",
+    "sampleWhen": "Saturday, 17:00",
+    "sampleLink": "A link from a friend",
+    "samplePlan": "Your plan",
+    "sampleA": "Added to your calendar",
+    "sampleB": "2 friends invited",
+    "sampleC": "Reminder the day before",
+    "heroAlt": "People at a Pride march, one wearing a rainbow flag",
+    "soonBody": "The {city} guide is not open yet. Here is what already works.",
+    "soonEvents": "Events in {city}",
     "title": "Find your people. Plan your Pride.",
-    "sub": "LGBTQ+ events, places and community in Lisboa and Porto.",
+    "sub": "Save any event, plan it together and find LGBTQ+ support.",
     "askLabel": "Ask Pride Concierge",
-    "askPlaceholder": "Try “free events this weekend”",
+    "askPlaceholder": "What are you looking for?",
     "ask": "Ask",
     "quick": "Quick filters",
     "today": "Today",
@@ -4084,27 +4114,26 @@ export const en: Messages = {
     "online": "Online",
     "soon": "Happening soon",
     "empty": "No events listed right now.",
-    "emptyAlert": "No events yet.",
+    "emptyAlert": "Be first to know when events open near you.",
     "getAlerts": "Alert me",
     "cities": "Cities",
     "explore": "Explore",
     "cityEvents": "{n} upcoming {n|event|events}",
     "orgs": "Community organisations",
     "how": "How it works",
-    "step1": "Discover",
-    "step1Body": "Events, places and groups near you.",
-    "step2": "Save",
-    "step2Body": "Drop any link, invite or poster.",
-    "step3": "Plan",
-    "step3Body": "AI builds your plan. You confirm.",
+    "step1": "Drop",
+    "step1Body": "A link, invite or poster.",
+    "step2": "Check",
+    "step2Body": "AI fills in the details.",
+    "step3": "Go",
+    "step3Body": "Plan, calendar and friends.",
     "safe": "Safe by design",
-    "p1": "No identity questions",
-    "p2": "No outing, ever",
-    "p3": "Your data stays yours",
-    "p4": "AI asks first",
+    "p1": "Never asks who you are",
+    "p2": "Never outs you",
+    "p3": "Never sells your data",
+    "p4": "AI asks before it acts",
     "news": "Latest news",
     "orgTitle": "Organising something?",
-    "orgBody": "Publish free. Paste a link and AI drafts it.",
-    "photo": "Photo"
+    "orgBody": "Publish free. Paste a link and AI drafts it."
   }
 };

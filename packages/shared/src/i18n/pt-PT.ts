@@ -38,7 +38,7 @@ export const pt = {
   },
   "app": {
     "name": "OpenPride",
-    "tagline": "Comunidade, eventos e apoio LGBTQ+ — com um concierge que não inventa nada."
+    "tagline": "Comunidade, eventos e apoio LGBTQ+, com um concierge que não inventa nada."
   },
   "common": {
     "callNumber": "Ligar para {n}",
@@ -78,7 +78,7 @@ export const pt = {
     "showMore": "Mostrar mais",
     "done": "Feito",
     "demo": "Demo",
-    "demoHint": "Conteúdo de demonstração para testes — não é um evento ou organização real.",
+    "demoHint": "Conteúdo de demonstração para testes. Não é um evento ou organização real.",
     "updated": "Atualizado",
     "lastVerified": "Última verificação: {date}",
     "open": "Abrir",
@@ -162,7 +162,7 @@ export const pt = {
     "personal": "Eu",
     "skip": "Saltar para o conteúdo",
     "primary": "Navegação principal",
-    "homeAria": "OpenPride — início",
+    "homeAria": "OpenPride, início",
     "home": "Início",
     "discover": "Descobrir",
     "community": "Comunidade",
@@ -184,7 +184,7 @@ export const pt = {
   },
   "footer": {
     "support": "Apoio",
-    "tagline": "A plataforma pública, segura e sem conteúdo adulto da comunidade LGBTQ+. Uma app do Open Group.",
+    "tagline": "Seguro, público e sem conteúdo adulto.",
     "nav": "Ligações do rodapé",
     "about": "Sobre",
     "safety": "Segurança e regras",
@@ -201,6 +201,7 @@ export const pt = {
   },
   "settings": {
     "language": "Idioma",
+    "themeLabel": "Tema",
     "themeToggle": "Tema: {theme}. Mudar tema",
     "theme": {
       "system": "Tema do sistema",
@@ -298,7 +299,7 @@ export const pt = {
     "rate_limited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
     "rate_limited_seconds": "Demasiados pedidos. Tenta novamente daqui a {n} segundos.",
     "rate_limited_minutes": "Demasiados pedidos. Tenta novamente daqui a cerca de {n} minutos.",
-    "service_busy": "O OpenPride está ocupado neste momento. Tenta novamente daqui a alguns segundos — nada se perdeu.",
+    "service_busy": "O OpenPride está ocupado neste momento. Tenta novamente daqui a alguns segundos. Nada se perdeu.",
     "suspended": "Esta conta está suspensa. Consulta as tuas decisões de moderação ou contacta-nos.",
     "invalid_credentials": "Email ou palavra-passe incorretos.",
     "email_in_use": "Já existe uma conta com este email. Inicia sessão.",
@@ -415,14 +416,17 @@ export const pt = {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
     "signInTitle": "Entrar no OpenPride",
     "signInSubtitle": "Bom ver-te de volta.",
+    "whyInbox": "Inicia sessão para guardar eventos e links.",
+    "whyPlans": "Inicia sessão para guardar os teus planos.",
+    "whyPublish": "Inicia sessão para publicar grátis.",
     "signUpTitle": "Criar conta",
     "signUpSubtitle": "Junta-te à comunidade. É gratuito.",
     "email": "Email",
     "password": "Palavra-passe",
     "newPassword": "Nova palavra-passe",
     "displayName": "Nome a mostrar",
-    "displayNameHint": "Pode ser um nome escolhido ou uma alcunha. Podes alterá-lo quando quiseres.",
-    "passwordHint": "Pelo menos 10 caracteres. Uma frase longa é mais segura do que símbolos.",
+    "displayNameHint": "Pode ser uma alcunha.",
+    "passwordHint": "Pelo menos 10 caracteres.",
     "showPassword": "Mostrar palavra-passe",
     "hidePassword": "Esconder palavra-passe",
     "submitSignIn": "Entrar",
@@ -443,7 +447,7 @@ export const pt = {
     "acceptTermsAnd": "e a",
     "acceptTermsPrivacy": "Política de privacidade",
     "acceptTermsRequired": "Tens de aceitar os termos e a política de privacidade.",
-    "identityNote": "Nunca precisas de partilhar a tua orientação sexual, identidade de género ou pronomes. Tudo o que acrescentares ao perfil tem visibilidade controlada por ti.",
+    "identityNote": "Nunca pedimos a tua orientação, identidade de género ou pronomes.",
     "invalidEmail": "Indica um email válido.",
     "passwordRequired": "Indica a palavra-passe.",
     "passwordTooShort": "A palavra-passe precisa de pelo menos 10 caracteres.",
@@ -502,10 +506,10 @@ export const pt = {
   },
   "about": {
     "title": "Sobre o OpenPride",
-    "subtitle": "A plataforma pública da comunidade LGBTQ+ para viver, encontrar e organizar — sem conteúdo adulto e sem vender os teus dados.",
+    "subtitle": "Viver, encontrar e organizar. Sem conteúdo adulto e sem vender os teus dados.",
     "s1": {
       "title": "A nossa missão",
-      "p1": "O OpenPride é uma plataforma de comunidade e estilo de vida para pessoas LGBTQ+ e aliadas, criada pelo Open Group. Queremos que seja simples encontrar eventos, grupos, organizações e apoio perto de ti — num espaço público, seguro e sem conteúdo adulto.",
+      "p1": "O OpenPride é uma plataforma de comunidade e estilo de vida para pessoas LGBTQ+ e aliadas, criada pelo Open Group. Queremos que seja simples encontrar eventos, grupos, organizações e apoio perto de ti, num espaço público, seguro e sem conteúdo adulto.",
       "p2": "Não somos uma app de encontros nem uma rede adulta. Somos um ponto de encontro para a comunidade: cultura, desporto, ativismo, voluntariado, bem-estar e festa."
     },
     "s2": {
@@ -559,8 +563,8 @@ export const pt = {
       "i1": "Assediem, intimidem ou ameacem alguém.",
       "i2": "Promovam ódio ou discriminação contra qualquer pessoa ou grupo.",
       "i3": "Façam misgendering deliberado ou usem o nome morto de alguém.",
-      "i4": "Façam outing — revelar a orientação, identidade de género ou estado de saúde de alguém sem consentimento. Estritamente proibido.",
-      "i5": "Façam doxxing — publicar moradas, contactos, locais de trabalho ou outros dados pessoais de alguém. Estritamente proibido.",
+      "i4": "Façam outing: revelar a orientação, identidade de género ou estado de saúde de alguém sem consentimento. Estritamente proibido.",
+      "i5": "Façam doxxing: publicar moradas, contactos, locais de trabalho ou outros dados pessoais de alguém. Estritamente proibido.",
       "i6": "Publiquem conteúdo adulto ou sexualmente explícito. O OpenPride não é uma plataforma adulta.",
       "i7": "Tentem burlar, vender produtos fraudulentos ou recolher dados de outras pessoas.",
       "i8": "Se façam passar por outra pessoa ou organização."
@@ -608,7 +612,7 @@ export const pt = {
     "s2": {
       "title": "Que dados recolhemos",
       "i1": "Conta: email, nome a mostrar e palavra-passe (guardada apenas como hash).",
-      "i2": "Perfil opcional: nome escolhido, pronomes, biografia, interesses, idiomas e cidade — só se decidires preenchê-los.",
+      "i2": "Perfil opcional: nome escolhido, pronomes, biografia, interesses, idiomas e cidade, só se decidires preenchê-los.",
       "i3": "Atividade: inscrições em eventos, itens guardados, planos, grupos, publicações, comentários e denúncias.",
       "i4": "Segurança: sessões ativas, tipo de navegador e histórico de acessos, para proteger a tua conta.",
       "i5": "Pedidos ao Pride Concierge e os respetivos resultados, se tiveres sessão iniciada.",
@@ -618,7 +622,7 @@ export const pt = {
     "s3": {
       "title": "Porque os tratamos (bases legais)",
       "i1": "Execução do contrato: para criar a tua conta e prestar o serviço.",
-      "i2": "Consentimento: para emails de produto, personalização com IA e estatísticas — podes retirá-lo a qualquer momento.",
+      "i2": "Consentimento: para emails de produto, personalização com IA e estatísticas. Podes retirá-lo a qualquer momento.",
       "i3": "Interesse legítimo: para segurança, prevenção de abusos e moderação.",
       "i4": "Obrigação legal: quando a lei nos exige conservar ou comunicar dados."
     },
@@ -635,7 +639,7 @@ export const pt = {
     },
     "s6": {
       "title": "Inteligência artificial",
-      "p1": "Os pedidos ao Pride Concierge e às ferramentas de organização são processados através do gateway de inferência do Open Group. Os pedidos não são usados para treinar modelos nem para te classificar. Quando tens sessão iniciada, guardamos o histórico das conversas para poderes continuar — podes apagá-lo a qualquer momento na página do Concierge. O texto das conversas é apagado automaticamente após 180 dias sem atividade."
+      "p1": "Os pedidos ao Pride Concierge e às ferramentas de organização são processados através do gateway de inferência do Open Group. Os pedidos não são usados para treinar modelos nem para te classificar. Quando tens sessão iniciada, guardamos o histórico das conversas para poderes continuar. Podes apagá-lo a qualquer momento na página do Concierge. O texto das conversas é apagado automaticamente após 180 dias sem atividade."
     },
     "s7": {
       "title": "Os teus direitos",
@@ -692,9 +696,9 @@ export const pt = {
     }
   },
   "pricing": {
-    "title": "Planos",
-    "subtitle": "Grátis para a comunidade. Os planos pagos são ideias, ainda não existem.",
-    "noPayment": "Neste momento não cobramos nenhum pagamento nem pedimos dados de pagamento.",
+    "title": "Gratuito, para toda a gente",
+    "subtitle": "Gratuito para todas as pessoas.",
+    "noPayment": "Sem cartão.",
     "available": "Disponível",
     "notYet": "Ainda não disponível",
     "free": "Gratuito",
@@ -703,7 +707,7 @@ export const pt = {
     "ctaSignedIn": "Explorar eventos",
     "plans": {
       "community": {
-    "feedEmptyUseful": "A comunidade está a começar aqui. Os grupos são geridos por membros e revistos pela moderação — cria um para a tua cidade ou interesse, ou conhece pessoas num evento.",
+    "feedEmptyUseful": "A comunidade está a começar aqui. Os grupos são geridos por membros e revistos pela moderação. Cria um para a tua cidade ou interesse, ou conhece pessoas num evento.",
     "emptyJoin": "Cria uma conta para começar um grupo",
     "emptyEvents": "Encontrar eventos",
     "emptyResources": "Recursos de apoio",
@@ -751,14 +755,14 @@ export const pt = {
     "ctaJoin": "Criar conta gratuita",
     "ask": "Perguntar",
     "conciergeTitle": "O que te apetece fazer?",
-    "conciergeBody": "Diz-me a cidade, a data e o orçamento. Eu procuro eventos, grupos e apoio reais — nunca invento nada.",
+    "conciergeBody": "Eventos, grupos e apoio reais. Nada inventado.",
     "conciergeEx1": "Planeia o meu fim de semana em Lisboa até 30 €",
     "conciergeEx2": "Eventos sem álcool e para famílias no Porto",
     "conciergeEx3": "Preciso de apoio jurídico LGBTQ+",
     "upcoming": "Próximos eventos",
     "demoNote": "Os eventos marcados como «Demo» são exemplos de teste, não eventos reais.",
     "noEventsTitle": "Ainda não há eventos publicados",
-    "noEventsBody": "Estamos a começar. Se organizas eventos LGBTQ+, publica o primeiro — é gratuito.",
+    "noEventsBody": "Recebe um aviso quando o primeiro for publicado ou publica o teu gratuitamente.",
     "organiserCta": "Publicar um evento",
     "pillarsTitle": "Tudo num só lugar",
     "pillars": {
@@ -785,7 +789,7 @@ export const pt = {
     "readSafety": "Regras da comunidade",
     "readPrivacy": "Política de privacidade",
     "organisersTitle": "Organizas eventos ou geres um coletivo?",
-    "organisersBody": "Publica eventos, gere inscrições e listas de espera, voluntariado e comunicados — gratuitamente.",
+    "organisersBody": "Publica eventos, gere inscrições e listas de espera, voluntariado e comunicados, gratuitamente.",
     "organisersHint": "Cola um texto ou uma ligação e a IA prepara o rascunho. Tu revês tudo antes de publicar.",
     "hello": "Olá, {name}",
     "memberSub": "Aqui está o que se passa na tua comunidade.",
@@ -802,7 +806,7 @@ export const pt = {
     "groupActivity": "Atividade nos teus grupos",
     "noGroupActivity": "Sem novidades nos teus grupos.",
     "suggestedGroups": "Grupos públicos sugeridos",
-    "suggestedGroupsHint": "Ainda não aderiste a nenhum grupo, por isso não há atividade de grupos. Estes são grupos públicos que podes explorar — não são publicações dos teus grupos.",
+    "suggestedGroupsHint": "Grupos públicos que podes explorar.",
     "noNotifications": "Sem notificações.",
     "forYou": "Para ti",
     "forYouHint": "Com base no que escolheste seguir.",
@@ -828,7 +832,7 @@ export const pt = {
       "organizer": "Organizas? Publica ou reivindica um evento"
     },
     "captureLink": "Guardar um evento a partir de um link",
-    "captureTrust": "Verificamos a fonte antes de guardares num plano privado."
+    "captureTrust": "Privado até o partilhares."
   },
   "discover": {
     "askConciergeQ": "Perguntar ao Pride Concierge: «{q}»",
@@ -858,7 +862,7 @@ export const pt = {
     "window": "Hora de início",
     "startAfter": "Depois das",
     "startBefore": "Antes das",
-    "windowHint": "Hora local de cada evento. Ex.: 22:00–02:00 inclui a madrugada.",
+    "windowHint": "Hora local de cada evento. Ex.: das 22:00 às 02:00 inclui a madrugada.",
     "timezone": "Fuso horário das datas",
     "timezoneHint": "Escolhe à mão; nunca pedimos a tua localização.",
     "maxCostHint": "Inclui eventos gratuitos ou com preço inicial em euros dentro do teu limite. Os preços desconhecidos ficam de fora.",
@@ -1084,6 +1088,7 @@ export const pt = {
     "calendarCopy": "As cópias não são atualizadas. Subscreve em A minha vida para receber alterações às datas guardadas. Seguir uma série não adiciona datas.",
     "addToCalendar": "Adicionar ao calendário",
     "addToGoogle": "Google Calendar",
+    "moreActions": "Mais",
     "manage": "Gerir evento",
     "organisedBy": "Organizado por",
     "importedFrom": "Importado de {source}.",
@@ -1142,7 +1147,7 @@ export const pt = {
     "seriesFollowHint": "Recebe avisos privados na aplicação sobre datas novas, alteradas ou canceladas. Podes silenciar ou deixar de seguir em A minha vida. As datas guardadas mantêm-se.",
     "allDay": "Todo o dia",
     "priceUnknown": "Preço não indicado",
-    "accessibilityUnknown": "Não indicada pela organização — confirma antes de ires."
+    "accessibilityUnknown": "Não indicada pela organização. Confirma antes de ires."
   },
   "orgs": {
     "title": "Organizações",
@@ -1196,7 +1201,7 @@ export const pt = {
     "notVerified": "Ainda não verificado",
     "empty": "Nenhum recurso encontrado",
     "emptyBody": "Experimenta outra categoria ou pesquisa.",
-    "emptyCategory": "Ainda não verificámos recursos de {cat}. Só listamos serviços confirmados pela equipa — vê todas as categorias ou faz uma pesquisa.",
+    "emptyCategory": "Ainda não verificámos recursos de {cat}. Só listamos serviços confirmados pela equipa. Vê todas as categorias ou faz uma pesquisa.",
     "disclaimer": "Verificamos periodicamente cada recurso, mas os contactos podem mudar. Confirma sempre no site oficial."
   },
   "community": {
@@ -1232,7 +1237,7 @@ export const pt = {
     "myGroups": "Os meus grupos",
     "noMyGroups": "Ainda não estás em nenhum grupo.",
     "guidelinesTitle": "Regras da comunidade",
-    "guidelinesBody": "Respeito acima de tudo. Assédio, ódio, misgendering deliberado, outing e doxxing são proibidos. Denuncia o que vires — revemos tudo.",
+    "guidelinesBody": "Respeito acima de tudo. Assédio, ódio, misgendering deliberado, outing e doxxing são proibidos. Denuncia o que vires. Revemos tudo.",
     "announcement": "Anúncio",
     "poll": "Sondagem",
     "votes": "{n} {n|voto|votos}",
@@ -1351,7 +1356,7 @@ export const pt = {
   },
   "concierge": {
     "shortPrompt": "Pergunta por eventos",
-    "subtitle": "Eventos, planos e apoio — só o que existe mesmo no OpenPride.",
+    "subtitle": "Eventos, planos e apoio. Só o que existe mesmo no OpenPride.",
     "promise": "O Concierge nunca inventa eventos, preços ou disponibilidade, e não faz nada em teu nome sem confirmares exatamente o quê.",
     "inputLabel": "Mensagem para o Pride Concierge",
     "placeholder": "Pergunta sobre eventos ou planos…",
@@ -1433,7 +1438,7 @@ export const pt = {
       "planFailed": "Não foi possível criar o plano.",
       "draft": "Os rascunhos de eventos são criados no formulário.",
       "openForm": "Abrir formulário",
-      "invalid": "Ação inválida — ignorada."
+      "invalid": "Ação inválida, ignorada."
     },
     "history": "Histórico",
     "noHistory": "Ainda não tens conversas guardadas.",
@@ -1538,7 +1543,7 @@ export const pt = {
       "deleteBody": "O plano «{title}» será eliminado para ti e para quem convidaste. Os eventos não são afetados.",
       "deleted": "Plano eliminado.",
       "inviteTitle": "Convidar para o plano",
-      "inviteBody": "Escreve o email de alguém que já tenha conta no OpenPride. A pessoa recebe um convite e decide se aceita — nada é partilhado antes disso. Por privacidade, a resposta é igual quer o email tenha conta ou não.",
+      "inviteBody": "Escreve o email de alguém que já tenha conta no OpenPride. A pessoa recebe um convite e decide se aceita. Nada é partilhado antes disso. Por privacidade, a resposta é igual quer o email tenha conta ou não.",
       "inviteSent": "Se esse email tiver conta, o convite foi enviado.",
       "acceptedToast": "Aceitaste o convite.",
       "declinedToast": "Recusaste o convite."
@@ -1679,7 +1684,7 @@ export const pt = {
         "consent": "Autorizo este assistente a ler os resumos de decisão dos meus planos e as capacidades da minha conta OpenPride. Não pode criar, alterar, convidar, publicar nem pagar nada.",
         "create": "Criar token de agente",
         "created": "Token de agente criado",
-        "start": "Agentes – Começa aqui",
+        "start": "Agentes: começa aqui",
         "copyEndpoint": "Copiar endereço",
         "revoke": "Revogar token",
         "revoked": "Token revogado",
@@ -1903,12 +1908,12 @@ export const pt = {
       "yours": "Teu",
       "status_draft": "Rascunho",
       "status_cancelled": "Cancelado",
-      "continue": "É um evento diferente — guardar rascunho",
+      "continue": "É um evento diferente. Guardar rascunho",
       "cancel": "Voltar"
     },
     "extract": {
       "title": "Criar a partir de texto, cartaz ou link",
-      "intro": "Cola o texto, dita-o, carrega um cartaz (imagem ou PDF) ou indica um link público. A IA preenche um rascunho — revê tudo e nada é publicado automaticamente.",
+      "intro": "Cola o texto, dita-o, carrega um cartaz (imagem ou PDF) ou indica um link público. A IA preenche um rascunho. Revê tudo e nada é publicado automaticamente.",
       "fromText": "Texto",
       "fromLink": "Ligação",
       "textLabel": "Texto do evento",
@@ -1917,8 +1922,8 @@ export const pt = {
       "run": "Preencher rascunho",
       "working": "A ler…",
       "applied": "Rascunho preenchido. Revê os campos assinalados.",
-      "fromCapture": "A tua ligação guardada foi carregada no formulário. Nada foi guardado nem publicado — verifica os campos assinalados e guarda o rascunho.",
-      "fromWorkflow": "Rascunho do Concierge carregado no formulário. Nada foi guardado nem publicado — revê e guarda quando quiseres.",
+      "fromCapture": "A tua ligação guardada foi carregada no formulário. Nada foi guardado nem publicado. Verifica os campos assinalados e guarda o rascunho.",
+      "fromWorkflow": "Rascunho do Concierge carregado no formulário. Nada foi guardado nem publicado. Revê e guarda quando quiseres.",
       "reviewTitle": "Revisão obrigatória",
       "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado.",
       "fromFile": "Cartaz ou PDF",
@@ -2364,7 +2369,7 @@ export const pt = {
       "meta": "Detalhes"
     },
     "captures": {
-      "note": "Links guardados por membros que precisam de ajuda. Por privacidade, mostramos só o site e uma impressão digital do link — nunca o membro, o link completo nem o que escreveu.",
+      "note": "Links guardados por membros que precisam de ajuda. Por privacidade, mostramos só o site e uma impressão digital do link, nunca o membro, o link completo nem o que escreveu.",
       "filter": "Mostrar",
       "failed": "Ilegíveis",
       "stale": "Em espera há 3+ dias",
@@ -2389,7 +2394,7 @@ export const pt = {
       "unreadable": "A página continua ilegível"
     },
     "outbox": {
-      "note": "Por privacidade, só mostramos o tópico e o estado — nunca destinatários nem conteúdo.",
+      "note": "Por privacidade, só mostramos o tópico e o estado, nunca destinatários nem conteúdo.",
       "topic": "Tópico",
       "attempts": "Tentativas",
       "lastError": "Último erro",
@@ -2530,7 +2535,7 @@ export const pt = {
         "category": "Categoria por omissão",
         "preview": "Pré-visualizar",
         "commit": "Publicar {n} {n|evento|eventos}",
-        "approveReason": "Porquê aprovar este lote? (8–500 caracteres)",
+        "approveReason": "Porquê aprovar este lote? (8 a 500 caracteres)",
         "rejectReason": "Motivo da rejeição",
         "rejectBatch": "Rejeitar lote",
         "rejected": "Rejeitado",
@@ -2887,7 +2892,7 @@ export const pt = {
     "subtitle": "O que acontece, onde ir e quem está ativo.",
     "upcomingCount": "{n} {n|evento próximo|eventos próximos}",
     "placesCount": "{n} {n|local|locais}",
-    "guideSoon": "Guia em breve · Ver eventos",
+    "guideSoon": "O guia abre em breve",
     "launch": {
       "development": "Em preparação",
       "pilot": "Piloto",
@@ -2926,7 +2931,7 @@ export const pt = {
     "quality": {
       "title": "Qualidade dos dados",
       "explain": "Calculada a partir de {n} {n|registo público|registos públicos}: completude {c}, atualidade {f} e confiança na fonte {s}.",
-      "notMembers": "Mede apenas a qualidade dos dados publicados — nunca usa informação ou comportamento de membros.",
+      "notMembers": "Mede apenas a qualidade dos dados publicados. Nunca usa informação ou comportamento de membros.",
       "lowDensity": "Só {n} de pelo menos {min} registos necessários: esta cidade ainda está a ser construída."
     },
     "fresh": {
@@ -2965,10 +2970,10 @@ export const pt = {
     "emptyNone": "Ainda não há locais",
     "emptyNoneBody": "Os locais aparecem aqui depois de verificarmos a fonte.",
     "listNote": "Os negócios queer só aparecem com o consentimento do dono.",
-    "noAccessEvidence": "Sem informação de acessibilidade comprovada. Isto não significa que o local não seja acessível — apenas que ainda não foi verificado.",
+    "noAccessEvidence": "Sem informação de acessibilidade comprovada. Isto não significa que o local não seja acessível, apenas que ainda não foi verificado.",
     "evidence": "Evidência: {evidence}",
     "accessTitle": "Acessibilidade",
-    "hoursNotVerified": "Horários de abertura não verificados — confirma junto do local antes de ires.",
+    "hoursNotVerified": "Horários de abertura não verificados. Confirma junto do local antes de ires.",
     "share": "Copiar link",
     "events": "Próximos eventos aqui",
     "related": "Relacionado",
@@ -3030,7 +3035,7 @@ export const pt = {
     "revoke": "Revogar link",
     "revoked": "Link revogado. Já não funciona.",
     "shareTitle": "Link de partilha",
-    "shareBody": "Quem tiver este link vê apenas este registo — sem o teu nome nem outros registos.",
+    "shareBody": "Quem tiver este link vê apenas este registo, sem o teu nome nem outros registos.",
     "shareOnce": "Copia-o agora: por segurança, só o mostramos uma vez. Podes revogá-lo a qualquer momento.",
     "deleteTitle": "Apagar registo?",
     "deleteBody": "«{title}» será apagado de forma permanente.",
@@ -3336,7 +3341,7 @@ export const pt = {
     "show_attendance": "Mostrar se vou",
     "open": "Abrir plano",
     "joinTitle": "Convite para um plano",
-    "joinBody": "Ao entrar, o grupo vê o teu nome e se vais — podes ocultar ambos depois. O plano é privado.",
+    "joinBody": "Ao entrar, o grupo vê o teu nome e se vais. Podes ocultar ambos depois. O plano é privado.",
     "inviteExpires": "Convite válido até {date}.",
     "signInToJoin": "Inicia sessão para entrar no plano.",
     "join": "Entrar no plano",
@@ -3735,7 +3740,7 @@ export const pt = {
       "refresh_listings": "Confirmar {n} {n|evento|eventos} sem atualização há mais de {days} dias",
       "publish_drafts": "Rever e publicar {n} {n|rascunho|rascunhos}",
       "approve_social": "Aprovar {n} {n|publicação social|publicações sociais} em espera",
-      "add_event": "Adicionar o próximo evento — não há eventos publicados futuros",
+      "add_event": "Adicionar o próximo evento. Não há eventos publicados futuros",
       "request_verification": "Pedir a verificação da organização na página pública",
       "add_volunteer_roles": "Criar funções de voluntariado para {n} {n|evento concorrido|eventos concorridos}"
     },
@@ -3865,7 +3870,7 @@ export const pt = {
   "capture": {
     "organize": {
       "title": "Organiza este evento?",
-      "body": "Cria um rascunho público a partir desta ligação. Só são usados os detalhes do evento e a ligação — nunca as tuas notas. Revê cada campo, vê possíveis duplicados e só publica quando decidires.",
+      "body": "Cria um rascunho público a partir desta ligação. Só são usados os detalhes do evento e a ligação, nunca as tuas notas. Revê cada campo, vê possíveis duplicados e só publica quando decidires.",
       "cta": "Criar rascunho de organizador"
     },
     "eyebrow": "Guardar a partir de um link",
@@ -3964,7 +3969,7 @@ export const pt = {
     "statusCancelled": "Cancelado",
     "statusLater": "Mais tarde",
     "tzNote": "Hora de {tz}",
-    "locationUnknown": "Local por confirmar — vê a fonte",
+    "locationUnknown": "Local por confirmar. Vê a fonte",
     "offline": "Estás offline. A mostrar este plano tal como estava às {time}. As alterações estão em pausa.",
     "offlineTitle": "Plano offline",
     "reconnect": "Volta a ligar-te para abrir o plano.",
@@ -3996,7 +4001,7 @@ export const pt = {
       "partial": "Parcialmente disponível",
       "not_available": "Não disponível neste evento",
       "venue_only": "Só há informação geral do espaço, não confirmada para este evento",
-      "stale": "Desatualizado — confirma antes de ires",
+      "stale": "Desatualizado. Confirma antes de ires",
       "conflicting": "As fontes não coincidem",
       "unknown": "Não confirmado"
     },
@@ -4068,11 +4073,36 @@ export const pt = {
     "adminOff": "Os detalhes práticos estão desligados (flag practical_facts).",
     "unavailable": "Esta opção não está disponível de momento. As páginas dos eventos continuam a mostrar os detalhes."
   },
+  "install": {
+    "title": "Adicionar ao ecrã principal",
+    "iphone": "iPhone",
+    "android": "Android",
+    "aria": "Adicionar o OpenPride ao ecrã principal do teu {device}",
+    "open": "Abre openpride.run no Safari do teu iPhone.",
+    "openAndroid": "Abre openpride.run no Chrome do teu telemóvel.",
+    "share": "Toca em Partilhar.",
+    "menu": "Toca no menu.",
+    "add": "Escolhe Adicionar ao ecrã principal.",
+    "done": "O OpenPride já está no teu ecrã principal."
+  },
   "landing": {
+    "support": "Encontra apoio",
+    "dropChip": "Guardar um evento",
+    "sample": "Exemplo",
+    "sampleEvent": "Piquenique no parque",
+    "sampleWhen": "Sábado, 17:00",
+    "sampleLink": "Um link de um amigo",
+    "samplePlan": "O teu plano",
+    "sampleA": "No teu calendário",
+    "sampleB": "2 amigos convidados",
+    "sampleC": "Lembrete na véspera",
+    "heroAlt": "Pessoas numa marcha do Orgulho, uma com uma bandeira arco-íris",
+    "soonBody": "O guia de {city} ainda não abriu. Isto já funciona.",
+    "soonEvents": "Eventos em {city}",
     "title": "Encontra a tua gente. Planeia o teu Orgulho.",
-    "sub": "Eventos, espaços e comunidade LGBTQ+ em Lisboa e no Porto.",
+    "sub": "Guarda qualquer evento, planeia em grupo e encontra apoio LGBTQ+.",
     "askLabel": "Perguntar ao Pride Concierge",
-    "askPlaceholder": "Experimenta “eventos grátis este fim de semana”",
+    "askPlaceholder": "O que procuras?",
     "ask": "Perguntar",
     "quick": "Filtros rápidos",
     "today": "Hoje",
@@ -4082,27 +4112,26 @@ export const pt = {
     "online": "Online",
     "soon": "Em breve",
     "empty": "De momento não há eventos.",
-    "emptyAlert": "Ainda não há eventos.",
+    "emptyAlert": "Sabe primeiro quando houver eventos perto de ti.",
     "getAlerts": "Avisar-me",
     "cities": "Cidades",
     "explore": "Explorar",
     "cityEvents": "{n} {n|evento|eventos} em breve",
     "orgs": "Organizações da comunidade",
     "how": "Como funciona",
-    "step1": "Descobre",
-    "step1Body": "Eventos, espaços e grupos perto de ti.",
-    "step2": "Guarda",
-    "step2Body": "Larga qualquer link, convite ou cartaz.",
-    "step3": "Planeia",
-    "step3Body": "A IA monta o plano. Tu confirmas.",
+    "step1": "Larga",
+    "step1Body": "Um link, convite ou cartaz.",
+    "step2": "Confirma",
+    "step2Body": "A IA preenche os detalhes.",
+    "step3": "Vai",
+    "step3Body": "Plano, calendário e amigos.",
     "safe": "Seguro de raiz",
-    "p1": "Sem perguntas sobre identidade",
-    "p2": "Nunca expomos ninguém",
-    "p3": "Os teus dados são teus",
-    "p4": "A IA pergunta primeiro",
+    "p1": "Nunca pergunta quem és",
+    "p2": "Nunca te expõe",
+    "p3": "Nunca vende os teus dados",
+    "p4": "A IA pergunta antes de agir",
     "news": "Últimas notícias",
     "orgTitle": "Estás a organizar algo?",
-    "orgBody": "Publica grátis. Cola um link e a IA prepara o rascunho.",
-    "photo": "Foto"
+    "orgBody": "Publica grátis. Cola um link e a IA prepara o rascunho."
   }
 };

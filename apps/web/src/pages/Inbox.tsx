@@ -9,6 +9,7 @@ import { Async, RequireAuth } from '../components/ui';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
 import { del, post } from '../lib/api';
+import { rangeWord } from '../lib/format';
 
 type Card = {
   id:string; kind:string; source_url:string|null; check_after:string|null; revision:number;
@@ -35,7 +36,7 @@ export default function PrivateInbox() {
   return <RequireAuth><Cards /></RequireAuth>;
 }
 function Cards() {
-  const {t,toast} = useApp();
+  const {t,toast,locale} = useApp();
   const nav = useNavigate();
   const {hash} = useLocation();
   const focus = focusedItem(hash);
@@ -118,7 +119,7 @@ function Cards() {
       const last = d.ends_at || d.starts_at;
       const range = d.starts_at && last && /^\d{4}-\d{2}-\d{2}$/.test(d.starts_at) && /^\d{4}-\d{2}-\d{2}$/.test(last)
         && last >= d.starts_at && Number.isFinite(Date.parse(last));
-      const fields={time:range && d.ends_at && d.starts_at!==d.ends_at ? d.starts_at+' – '+d.ends_at : d.starts_at,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
+      const fields={time:range && d.ends_at && d.starts_at!==d.ends_at ? d.starts_at+' '+rangeWord(locale)+' '+d.ends_at : d.starts_at,zone:d.timezone,venue:d.venue,price,access:d.accessibility};
       const endpoint=path+'/'+item.id;
       const valid=(v:string|null)=>v && /(Z|[+-]\d\d:?\d\d)$/.test(v) && Number.isFinite(Date.parse(v));
       const dates=range ? [d.starts_at!,new Date(Date.parse(last!)+86400000).toISOString().slice(0,10)]
