@@ -329,7 +329,7 @@ export const en: Messages = {
     "organization_unknown": "The source link doesn't identify an Eventbrite organisation.",
     "provider_auth": "The provider refused access. The connection is paused until an organiser re-authorizes.",
     "provider_rate_limited": "The provider asked us to wait. Try again shortly.",
-    "agenda_incomplete": "AgendaLX stopped before the last page. No preview was saved. Check the source and retry.",
+    "agenda_incomplete": "The source stopped before the last page. No preview was saved. Check the source and retry.",
     "fetch_failed": "We couldn't read that link.",
     "fetch_blocked": "That link can't be read.",
     "not_org_editor": "You can't publish on behalf of this organisation.",
@@ -2617,6 +2617,7 @@ export const en: Messages = {
         "eventbriteHint": "Reads the organisation's public listings through the authorized Eventbrite API. Unlisted, private or invite-only events are never staged."
       },
       "s": {
+        "fill": "Fill in for",
         "name": "Name",
         "kind": "Type",
         "owner": "Owner",

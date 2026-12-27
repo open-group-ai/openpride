@@ -9,6 +9,7 @@ import { one, pool, q } from '../db.ts';
 import { EVENT_IN_CITY } from './cityGraph.ts';
 import { uniqueSlug } from './security.ts';
 import { safeGetText } from './safeFetch.ts';
+import { fetchIlgaProgramme, parseIlgaProgramme } from './ilgaProgramme.ts';
 import { audit, notify } from './audit.ts';
 import { readComponents, IcsOverflow, ICS_LIMITS, parseTime, instant, wallToUtc, toLocal, slotKey, parseRule, expandRule, dateList, type IcsComponent } from './icsRecurrence.ts';
 import { SEEN_FIELDS } from './attendance.ts';
@@ -366,7 +367,7 @@ export function parseAgendaLx(items: unknown, fallbackTz: string, defaultCategor
   }
   return out;
 }
-type PageFetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string; retryAfter?: string | null } | null>;
+export type PageFetcher = (url: string, opts: { maxBytes: number; timeoutMs: number; accept: string }) => Promise<{ status: number; body: string; retryAfter?: string | null } | null>;
 /**
  * Only the empty terminal array proves the feed is complete. A partial import must
  * never confirm freshness, clear mismatches or become a committable preview.
@@ -753,7 +754,7 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
           ORDER BY b.committed_at DESC LIMIT 1) END AS input_kind
     ) latest
     WHERE s.enabled AND NOT s.is_demo AND s.terms_reviewed_at IS NOT NULL AND s.refresh_policy <> 'manual' AND ${REFRESH_DUE} AND ${liveRights}
-      AND (latest.input_kind IN ('csv','agendalx','jsonld') OR (NOT $2::boolean AND latest.input_kind='ics'))
+      AND (latest.input_kind IN ('csv','agendalx','ilga','jsonld') OR (NOT $2::boolean AND latest.input_kind='ics'))
     ORDER BY s.last_refresh_at NULLS FIRST LIMIT $1`, [limit, config.pauseExpansion]);
   const out: Record<string, unknown>[] = [];
   for (const src of due) {
@@ -775,10 +776,11 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
       out.push({ sourceId: src.id, ...state });
     };
     let agx: Awaited<ReturnType<typeof fetchAgendaLx>> | null = null;
-    const res = src.input_kind === 'agendalx' ? null
+    const paged = src.input_kind === 'agendalx' || src.input_kind === 'ilga';
+    const res = paged ? null
       : src.input_kind === 'ics' ? await fetchPublicCalendar(src.canonical_url, fetcher, src.calendar_etag)
       : await fetcher(src.canonical_url, { maxBytes: 1_000_000, timeoutMs: 10_000, accept: src.input_kind === 'jsonld' ? 'text/html' : 'text/csv,text/plain,*/*;q=0.1' }).catch(() => null);
-    if (src.input_kind === 'agendalx') agx = await fetchAgendaLx(src.canonical_url, fetcher)
+    if (paged) agx = await (src.input_kind === 'ilga' ? fetchIlgaProgramme(fetcher) : fetchAgendaLx(src.canonical_url, fetcher))
       .catch(() => ({ ok: false as const, error: 'invalid_feed', pages: 0, items: [] }));
     // Force a complete check on the next cycle. A 304 never renews individual records.
     if (src.input_kind === 'ics' && src.calendar_etag && res?.status === 304) {
@@ -796,7 +798,7 @@ export async function scheduledRefresh(fetcher: FeedFetcher = safeGetText, limit
     try {
       const rows = holdRows(src.input_kind === 'jsonld'
         ? parseWebsite(res!.body, src.canonical_url, src.city_name, src.city_tz, 'community')
-        : agx ? parseAgendaLx(agx.items, src.city_tz, 'community') : src.input_kind === 'ics'
+        : agx ? (src.input_kind === 'ilga' ? parseIlgaProgramme : parseAgendaLx)(agx.items, src.city_tz, 'community') : src.input_kind === 'ics'
         ? parseIcs(res!.body, src.city_tz, 'community') : parseCsv(res!.body, src.city_tz, 'community').rows);
       planned = await planRows(rows.map((r) => applyAllowedFields(r, src.allowed_fields)), src.id, src.city_id);
     } catch { await fail('fetch_failed'); continue; }

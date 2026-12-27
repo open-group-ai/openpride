@@ -91,6 +91,15 @@ function ReadinessCard({ slug }: { slug: string }) {
 
 const emptySource = { name: '', kind: 'manual', owner: '', canonicalUrl: '', license: '', licenseUrl: '', attribution: '', refreshPolicy: 'manual', retentionDays: 365, national: false };
 
+/** Public Lisboa programmes with a tested importer. A person still reviews the terms, checks the preview and commits. */
+const LISBOA_SOURCES = [
+  { ...emptySource, name: 'ILGA Portugal, Centro LGBTI+', kind: 'official_api', owner: 'ILGA Portugal', canonicalUrl: 'https://ilga-portugal.pt/centro-lgbti/programacao/',
+    license: 'facts-with-attribution', attribution: 'ILGA Portugal, ilga-portugal.pt', refreshPolicy: 'daily' },
+  { ...emptySource, name: 'Agenda Cultural de Lisboa', kind: 'municipal_dataset', owner: 'Município de Lisboa', canonicalUrl: 'https://www.agendalx.pt/wp-json/agendalx/v1/events',
+    license: 'facts-with-attribution', attribution: 'Agenda Cultural de Lisboa, Município de Lisboa', refreshPolicy: 'daily' },
+];
+const isIlga = (url: string | null) => !!url?.startsWith(LISBOA_SOURCES[0].canonicalUrl);
+
 function SourcesSection({ slug, canEdit }: { slug: string; canEdit: boolean }) {
   const { t, locale, toast, errorText } = useApp();
   const q = useQuery<{ sources: Source[] }>(`/admin/sources${qs({ city: slug })}`);
@@ -178,8 +187,9 @@ type Batch = { rejection?: string; id: string; status: string; summary: Record<s
 const ACTION_TONE: Record<string, string> = { create: 'badge-ok', update: 'badge-ok', duplicate: 'badge-warn', invalid: 'badge-danger', expired: '', unchanged: '' };
 
 /** Source import (§2.1): paste or fetch ICS/CSV → preview with dedup → human commit → rollback. */
-type ImpKind = 'ticketmaster' | 'jsonld' | 'ics' | 'csv' | 'agendalx' | 'eventbrite' | 'google_calendar';
+type ImpKind = 'ilga' | 'ticketmaster' | 'jsonld' | 'ics' | 'csv' | 'agendalx' | 'eventbrite' | 'google_calendar';
 const PROVIDER_KINDS: ImpKind[] = ['eventbrite', 'google_calendar'];
+const FETCH_KINDS: ImpKind[] = ['jsonld', 'ticketmaster', 'ilga'];
 function PlaceImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, toast, errorText } = useApp();
   const [busy, setBusy] = useState(false);
@@ -213,9 +223,9 @@ function PlaceImportDialog({ src, onClose }: { src: Source; onClose: () => void 
 function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
   const { t, locale, toast, errorText } = useApp();
   const hist = useQuery<{ batches: Batch[] }>(`/admin/sources/${src.id}/imports`);
-  const [kind, setKind] = useState<ImpKind>(src.rights_until ? (src.kind === 'partner_feed' ? 'jsonld' : 'ics') : src.kind === 'csv' ? 'csv' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : /calendar\.google\.com|@group\.calendar\.google\.com$/.test(src.canonical_url ?? '') ? 'google_calendar' : 'ics');
+  const [kind, setKind] = useState<ImpKind>(src.rights_until ? (src.kind === 'partner_feed' ? 'jsonld' : 'ics') : src.kind === 'csv' ? 'csv' : isIlga(src.canonical_url) ? 'ilga' : /agendalx\.pt/.test(src.canonical_url ?? '') ? 'agendalx' : /eventbrite\./.test(src.canonical_url ?? '') ? 'eventbrite' : /calendar\.google\.com|@group\.calendar\.google\.com$/.test(src.canonical_url ?? '') ? 'google_calendar' : 'ics');
   const [text, setText] = useState('');
-  const [fetchUrl, setFetchUrl] = useState(!!src.rights_until);
+  const [fetchUrl, setFetchUrl] = useState(!!src.rights_until || /agendalx\.pt/.test(src.canonical_url ?? ''));
   const [category, setCategory] = useState('community');
   const [preview, setPreview] = useState<{ batch: Batch; termsReviewed: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -228,7 +238,7 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
     setRejection('');
     setBusy(true);
     try {
-      const r = await post<{ batch: Batch | null; termsReviewed?: boolean; noChanges?: boolean }>(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...((kind === 'jsonld' || kind === 'ticketmaster') ? { fetch: true } : PROVIDER_KINDS.includes(kind) ? { text: '' } : fetchUrl ? { fetch: true } : { text }), defaultCategory: category });
+      const r = await post<{ batch: Batch | null; termsReviewed?: boolean; noChanges?: boolean }>(`/admin/sources/${src.id}/imports`, { inputKind: kind, ...(FETCH_KINDS.includes(kind) ? { fetch: true } : PROVIDER_KINDS.includes(kind) ? { text: '' } : fetchUrl ? { fetch: true } : { text }), defaultCategory: category });
       if (r.noChanges || !r.batch) toast(t('admin.launch.imp.noChanges')); else setPreview({ batch: r.batch, termsReviewed: !!r.termsReviewed });
     }
     catch (e) { err(e); } finally { setBusy(false); }
@@ -247,16 +257,16 @@ function ImportDialog({ src, onClose }: { src: Source; onClose: () => void }) {
         }}>{t('admin.launch.imp.commit', { n })}</button>
       </> : <>
         <button type="button" className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="btn btn-primary" disabled={busy || (kind !== 'ticketmaster' && kind !== 'jsonld' && !PROVIDER_KINDS.includes(kind) && !fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
+        <button type="button" className="btn btn-primary" disabled={busy || (!FETCH_KINDS.includes(kind) && !PROVIDER_KINDS.includes(kind) && !fetchUrl && text.trim().length < 10)} onClick={run}>{t('admin.launch.imp.preview')}</button>
       </>}>
       {!preview ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label={t('admin.launch.imp.format')}>{(p) => (
-            <select disabled={!!src.rights_until} {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}><option value="ticketmaster">Ticketmaster · LGBTQ / Pride (PT / ES)</option><option value="jsonld">Schema.org Event (JSON-LD)</option><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option><option value="google_calendar">{t('admin.launch.imp.googleCalendar')}</option></select>)}</Field>
+            <select disabled={!!src.rights_until} {...p} className="input" value={kind} onChange={(e) => setKind(e.target.value as ImpKind)}>{isIlga(src.canonical_url) && <option value="ilga">ILGA Portugal</option>}<option value="ticketmaster">Ticketmaster · LGBTQ / Pride (PT / ES)</option><option value="jsonld">Schema.org Event (JSON-LD)</option><option value="ics">ICS</option><option value="csv">CSV</option><option value="agendalx">{t('admin.launch.imp.agendalx')}</option><option value="eventbrite">{t('admin.launch.imp.eventbrite')}</option><option value="google_calendar">{t('admin.launch.imp.googleCalendar')}</option></select>)}</Field>
           <Field label={t('admin.launch.imp.category')}>{(p) => (
             <select {...p} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
               {EVENT_CATEGORIES.map((c) => <option key={c} value={c}>{t(`categories.${c}`)}</option>)}</select>)}</Field>
-          {(kind === 'jsonld' || kind === 'ticketmaster') ? <p className="hint break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</p> : kind === 'google_calendar' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.googleCalendarHint')}</p> : kind === 'eventbrite' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.eventbriteHint')}</p> : <>
+          {FETCH_KINDS.includes(kind) ? <p className="hint break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</p> : kind === 'google_calendar' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.googleCalendarHint')}</p> : kind === 'eventbrite' ? <p className="hint sm:col-span-2">{t('admin.launch.imp.eventbriteHint')}</p> : <>
           <label className="check sm:col-span-2"><input disabled={!!src.rights_until} type="checkbox" checked={fetchUrl} onChange={(e) => setFetchUrl(e.target.checked)} /> <span className="min-w-0 break-all">{t('admin.launch.imp.fetch')} ({src.canonical_url})</span></label>
           {!fetchUrl && <div className="sm:col-span-2"><Field label={t('admin.launch.imp.paste')} hint={t('admin.launch.imp.pasteHint')}>{(p) => (
             <textarea {...p} className="input font-mono text-[13px]" rows={8} maxLength={900000} value={text} onChange={(e) => setText(e.target.value)} />)}</Field></div>}
@@ -352,6 +362,10 @@ function SourceDialog({ open, slug, onClose, onDone }: { open: boolean; slug: st
         }}>{t('admin.launch.addSource')}</button>
       </>}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {slug === 'lisboa' && <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <span className="text-sub text-[13px]">{t('admin.launch.s.fill')}</span>
+          {LISBOA_SOURCES.map((s) => <button key={s.name} type="button" className="btn btn-sm btn-outline" onClick={() => setF(s)}>{s.name}</button>)}
+        </div>}
         {text('name', t('admin.launch.s.name'), true)}
         <Field label={t('admin.launch.s.kind')}>{(p) => (
           <select {...p} className="input" value={f.kind} onChange={(e) => set('kind', e.target.value)}>
