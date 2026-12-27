@@ -279,7 +279,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** `QA-OPENPRIDE-WEB-20261224-01`
 - **Timestamp:** `2026-12-24T05:12:25Z`
 - **Priority:** `P1`
-- **Status:** `open`
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `https://dev.openpride.run/me/plans/:id` — `apps/web/src/pages/me/PlanDetail.tsx:256` & `apps/api/src/routes/plans.ts:217-240` (`DELETE /api/v1/plans/:id/invites/:inviteId`)
 - **Scenario:** A Private Plan owner creates an invite link, shares it with a friend who joins, and then clicks `Revoke` on the invite link (either to stop additional strangers from joining or immediately after pasting the link into the wrong chat).
@@ -299,7 +299,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** `QA-OPENPRIDE-WEB-20261224-02`
 - **Timestamp:** `2026-12-24T05:09:05Z`
 - **Priority:** `P2`
-- **Status:** `open`
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `https://dev.openpride.run/events/:slug` — `apps/web/src/pages/EventDetail.tsx:76-94,290` (`VolunteerRoles`)
 - **Scenario:** A signed-in member visits a cancelled event that has volunteer roles and clicks `"I want to help"`.
@@ -318,7 +318,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** `QA-OPENPRIDE-WEB-20261224-03`
 - **Timestamp:** `2026-12-24T05:12:30Z`
 - **Priority:** `P2`
-- **Status:** `open`
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `https://dev.openpride.run/me/plans/:id` — `apps/api/src/routes/plans.ts:289-297` & `apps/web/src/pages/me/PlanDetail.tsx:342,400`
 - **Scenario:** A member who created a Private Plan (for a cancelled outing, mistaken duplicate, or sensitive event they want wiped from their account) tries to delete, archive, or leave the plan.
@@ -337,7 +337,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** `QA-OPENPRIDE-WEB-20261224-04`
 - **Timestamp:** `2026-12-24T05:08:15Z`
 - **Priority:** `P2`
-- **Status:** `open`
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `PUT https://dev.openpride.run/api/v1/organize/events/:id` — `apps/api/src/routes/organize.ts:405-424`
 - **Scenario:** After attendees register for an event specifically advertised with `Step-free access`, `Accessible toilet`, `Alcohol-free`, or `Quiet space` (or a specific venue), the organizer edits the event to remove that accessibility/safety guarantee without changing the start timestamp.

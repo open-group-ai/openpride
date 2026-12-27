@@ -129,14 +129,14 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useApp();
   const loc = useLocation();
   if (!ready) return <div className="container-op py-16"><Spinner /></div>;
-  if (!user) return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  if (!user) return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} replace />;
   return <>{children}</>;
 }
 
 export function SignInPrompt({ text }: { text?: string }) {
   const t = useT();
   const loc = useLocation();
-  const next = encodeURIComponent(loc.pathname + loc.search);
+  const next = encodeURIComponent(loc.pathname + loc.search + loc.hash);
   return (
     <div className="notice notice-accent flex flex-wrap items-center gap-3 justify-between">
       <span>{text ?? t('auth.signInToContinue')}</span>{' '}

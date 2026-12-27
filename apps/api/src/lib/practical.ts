@@ -27,6 +27,10 @@ export async function practicalFor(events: EventLike[], now = new Date(), client
     FROM event_practical_facts WHERE event_id = ANY($1::uuid[])`, [ids], client);
   const venues = await q<{ id: string; accessibility: Record<string, any> }>(`SELECT e.id, p.accessibility FROM events e JOIN places p ON p.id = e.place_id
     WHERE e.id = ANY($1::uuid[]) AND p.status = 'active'`, [ids], client);
+  // "Contact the organiser" only leads to a page that has a website or contact on it.
+  const slugs = [...new Set(events.map((e) => e.org_slug).filter((s): s is string => !!s))];
+  const reachable = new Set(slugs.length ? (await q<{ slug: string }>(`SELECT slug FROM organizations
+    WHERE slug = ANY($1::text[]) AND coalesce(nullif(website, ''), nullif(contact_public, '')) IS NOT NULL`, [slugs], client)).map((o) => o.slug) : []);
   const byEvent = new Map<string, PracticalFactRow[]>();
   for (const f of facts) { const l = byEvent.get(f.event_id); if (l) l.push(f); else byEvent.set(f.event_id, [f]); }
   const venueOf = new Map(venues.map((v) => [v.id, v.accessibility]));
@@ -35,7 +39,7 @@ export async function practicalFor(events: EventLike[], now = new Date(), client
       facts: byEvent.get(e.id) ?? [],
       legacyTags: e.accessibility ?? [], legacyObservedAt: e.last_verified_at ?? null, legacyLabel: e.org_name ?? 'Organizer',
       venue: venueOf.get(e.id) ?? null,
-      sourceUrl: e.source_url, ticketUrl: e.ticket_url, orgSlug: e.org_slug, now,
+      sourceUrl: e.source_url, ticketUrl: e.ticket_url, orgSlug: e.org_slug && reachable.has(e.org_slug) ? e.org_slug : null, now,
     }));
   }
   return out;

@@ -414,7 +414,9 @@ export function memberRoutes(app: FastifyInstance) {
   });
   app.delete('/api/v1/me/plans/:id', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
-    await pool.query('DELETE FROM plans WHERE id = $1 AND owner_id = $2', [(req.params as any).id, u.id]);
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const r = await pool.query('DELETE FROM plans WHERE id = $1 AND owner_id = $2', [id, u.id]);
+    if (r.rowCount) await audit(u.id, 'plan.deleted', { kind: 'plan', id });
     return { ok: true };
   });
   /** Invite an existing member to a plan by their exact email. The invitee decides; nothing is shared until accepted. */

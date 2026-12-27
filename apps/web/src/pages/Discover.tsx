@@ -197,7 +197,7 @@ export default function Discover() {
         <QuickRow sp={sp} setSp={setSp} />
       </div>
       <div className="grid gap-6 mt-5">
-        <aside id="disc-filters" className={showFilters ? 'block' : 'hidden'} aria-label={t('common.filters')}>
+        <aside id="disc-filters" onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) dismissFilters(false); }} className={showFilters ? 'block' : 'hidden'} aria-label={t('common.filters')}>
           <form className="card card-shadow p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3 items-start [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); dismissFilters(true); }}>
             <button type="button" className="btn btn-outline justify-self-end sm:col-span-2 lg:col-span-3" onClick={() => dismissFilters(false)}>
               <X size={18} aria-hidden />{t('common.close')}

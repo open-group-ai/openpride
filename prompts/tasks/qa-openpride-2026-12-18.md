@@ -58,7 +58,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-WEB-20261218-01
 - **Timestamp:** 2026-12-18T15:39:00Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/me/inbox`
 - **Description:** The authenticated Private Inbox page renders two nested `<main>` landmarks, violating HTML/WAI-ARIA single-`<main>` landmark semantics.
@@ -119,7 +119,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-WEB-20261218-05
 - **Timestamp:** 2026-12-18T15:36:00Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/404-qa-20261218`, `/.well-known/openid-configuration`, `GET /a2a`
 - **Description:** Unknown frontend paths render the `"Page not found"` SPA view with HTTP `200 OK` (soft 404), and unimplemented protocol endpoints (`GET /.well-known/openid-configuration`, `GET /a2a`) also fall through to SPA HTML `200 OK` instead of returning HTTP `404`.

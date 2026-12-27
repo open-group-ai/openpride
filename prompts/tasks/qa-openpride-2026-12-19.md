@@ -100,7 +100,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-WEB-20261219-01`
 - **Timestamp:** `2026-12-19T11:17:23Z`
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web` / `api`
 - **Location:** `open-group-ai/openpride@develop`: `apps/api/src/routes/auth.ts:216-252` (`GET /api/v1/me/export`)
 - **Scenario:** Signed-in member downloads their personal data archive from `/me/privacy` (`openpride-export.json`).
@@ -117,7 +117,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-WEB-20261219-02`
 - **Timestamp:** `2026-12-19T11:26:10Z`
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web` / `chrome-extension`
 - **Location:** `open-group-ai/openpride@develop`: `apps/web/src/components/ui.tsx:132,139` (`RequireAuth`, `SignInPrompt`) interacting with `apps/web/src/pages/Inbox.tsx:48-57` and `open-group-ai-chrome-extension` `src/apps/openpride/transfer.js:6`
 - **Scenario:** Signed-out user saves an event link, invitation, or poster from the Chrome extension (`v1.15.21`), which navigates the tab to `/me/inbox#pride=<extId>.<ticket>` (120s TTL), or opens a deep link to `/me/inbox#season`.
@@ -153,7 +153,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-WEB-20261219-03`
 - **Timestamp:** `2026-12-19T11:20:45Z`
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `https://dev.openpride.run/events/*` (`Before you go` section) → `/organizations/*` (e.g. `/organizations/demo-collective`)
 - **Scenario:** Attendee sees unconfirmed accessibility facts in `Before you go` and clicks `"Contact the organiser"` to verify step-free entry or quiet-space availability before attending.
@@ -223,7 +223,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-WEB-20261219-06`
 - **Timestamp:** `2026-12-19T11:34:05Z`
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `https://dev.openpride.run/concierge?tab=needs`
 - **Scenario:** User follows a direct/shared link to the Concierge accessibility matcher (`My needs` tab) via `?tab=needs`.
@@ -240,7 +240,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-WEB-20261219-07`
 - **Timestamp:** `2026-12-19T11:22:05Z`
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `https://dev.openpride.run/me/inbox` (`apps/web/src/pages/Inbox.tsx:82`)
 - **Scenario:** Screen-reader user navigates landmarks on `/me/inbox`.
@@ -257,7 +257,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-WEB-20261219-08`
 - **Timestamp:** `2026-12-19T11:33:45Z`
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web`
 - **Location:** `https://dev.openpride.run/discover` (`Filters` disclosure panel)
 - **Scenario:** Keyboard user opens the `Filters` panel on `/discover` and presses `Escape` to dismiss it.

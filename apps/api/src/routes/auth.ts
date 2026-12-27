@@ -246,6 +246,21 @@ export function authRoutes(app: FastifyInstance) {
       corrections_filed: await q('SELECT entity_kind, entity_id, kind, status, created_at FROM corrections WHERE reporter_id = $1', [id]),
       // The feed token itself is never stored (only its hash), so only the feed's status is exportable.
       calendar_feed: await one('SELECT created_at, rotated_at FROM calendar_feeds WHERE user_id = $1', [id]),
+      passkeys: await q('SELECT credential_id, created_at FROM passkeys WHERE user_id = $1', [id]),
+      linked_identities: await q('SELECT provider, created_at FROM linked_identities WHERE user_id = $1', [id]),
+      private_inbox: await q('SELECT id, kind, source_url, facts, plan_id, created_at FROM private_inbox WHERE user_id = $1 ORDER BY created_at', [id]),
+      captures: await q('SELECT id, url, state, event_id, draft, source_surface, created_at, updated_at FROM captures WHERE owner_id = $1 ORDER BY created_at', [id]),
+      topic_follows: await q('SELECT kind, key, created_at FROM topic_follows WHERE user_id = $1', [id]),
+      volunteer_signups: await q('SELECT r.event_id, r.title AS role, s.created_at FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id WHERE s.user_id = $1', [id]),
+      reactions: await q('SELECT post_id, kind FROM reactions WHERE user_id = $1', [id]),
+      poll_votes: await q('SELECT post_id, option_index FROM poll_votes WHERE user_id = $1', [id]),
+      plan_items_added: await q('SELECT plan_id, kind, ref_id, note, starts_at, ends_at, created_at FROM plan_items WHERE added_by = $1', [id]),
+      plan_decision_answers: await q('SELECT round_id, option_id, choice FROM plan_decision_answers WHERE user_id = $1', [id]),
+      plan_decision_requirements: await q('SELECT round_id, earliest_start, latest_end, max_budget, needs_step_free FROM plan_decision_constraints WHERE user_id = $1', [id]),
+      organizations: await q('SELECT org_id, role, created_at FROM org_members WHERE user_id = $1', [id]),
+      organization_claims: await q('SELECT org_id, evidence, status, created_at FROM org_claims WHERE user_id = $1', [id]),
+      events_created: await q('SELECT id, slug, title, status, starts_at, created_at FROM events WHERE created_by = $1', [id]),
+      appeals: await q('SELECT report_id, body, status, created_at FROM appeals WHERE user_id = $1', [id]),
       push_subscriptions: await q('SELECT endpoint, created_at, last_success_at, failures FROM push_subscriptions WHERE user_id = $1', [id]),
     };
     await pool.query('INSERT INTO access_history(user_id, action) VALUES ($1, $2)', [id, 'data_export']);
