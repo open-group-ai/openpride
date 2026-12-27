@@ -8,6 +8,7 @@ import { EventGrid } from '../../components/EventCard';
 import { ProvenancePanel } from '../../components/Provenance';
 import { Async, CopyButton, DemoBadge, Section } from '../../components/ui';
 import { AccessList, MapLinks, placeKind } from './shared';
+import { AddPlaceToPlan } from '../../components/AddPlaceToPlan';
 import { AddToPassport } from '../me/Passport';
 
 type Detail = {
@@ -53,7 +54,7 @@ export default function PlaceDetail() {
                   {p.website && <p className="flex gap-2 min-w-0"><Globe2 size={18} className="text-accent shrink-0 mt-0.5" aria-hidden /><a href={p.website} target="_blank" rel="noopener noreferrer" className="link break-all">{p.website.replace(/^https?:\/\//, '')}</a></p>}
                   {p.languages.length > 0 && <p className="flex gap-2"><Languages size={18} className="text-accent shrink-0 mt-0.5" aria-hidden />{fmtLanguages(p.languages, locale)}</p>}
                   <p className="hint">{t('places.hoursNotVerified')}</p>
-                  <div className="flex flex-wrap gap-2"><CopyButton text={window.location.href} label={t('places.share')} className="btn btn-sm btn-outline" /><AddToPassport refKind="place" refId={p.id} title={p.name} /></div>
+                  <div className="flex flex-wrap gap-2"><AddPlaceToPlan placeId={p.id} name={p.name} /><CopyButton text={window.location.href} label={t('places.share')} className="btn btn-sm btn-outline" /><AddToPassport refKind="place" refId={p.id} title={p.name} /></div>
                 </div>
 
                 <section>
