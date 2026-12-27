@@ -65,7 +65,8 @@ export default function Discover() {
     });
   };
   const [showFilters, setShowFilters] = useState(false);
-  const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>('/cities');
+  // Real listings only: suggest a city by its real events, or two empty cities keep pointing at each other.
+  const cities = useQuery<{ cities: { city: string; country: string; events: number }[] }>(sp.get('real') === 'true' ? '/cities?real=true' : '/cities');
 
   const setSp = (next: URLSearchParams, opts?: { replace: boolean }) => {
     setDevice(next);
