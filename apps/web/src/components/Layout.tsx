@@ -1,8 +1,8 @@
 import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
-import { primarySection } from '../lib/navigation';
-import { Bell, Building2, ChevronDown, Compass, Inbox, LogIn, LogOut, Moon, Settings, Shield, Sparkles, Sun, User, UserPlus, CalendarHeart } from 'lucide-react';
+import { authHref, primarySection } from '../lib/navigation';
+import { Bell, Building2, ChevronDown, Compass, Inbox, LogOut, Moon, Settings, Shield, Sparkles, Sun, User, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
@@ -104,7 +104,8 @@ const PRIMARY = [
 
 function Header() {
   const { user, t, ready } = useApp();
-  const { pathname } = useLocation();
+  const loc = useLocation();
+  const { pathname } = loc;
   const unread = user?.unreadNotifications ?? 0;
   return (
     <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-md border-b border-line">
@@ -120,9 +121,9 @@ function Header() {
         </nav>
         <div className="ml-auto flex items-center gap-1 max-[379px]:gap-0 min-w-0">
           <Link to="/concierge" aria-current={primarySection(pathname) === 'concierge' ? 'page' : undefined} className="btn btn-primary btn-sm !min-h-[44px] max-[539px]:!px-3 aria-[current=page]:ring-2 aria-[current=page]:ring-accent aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-bg">
-            <Sparkles size={16} aria-hidden /><span className="max-[539px]:sr-only min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span>
+            <Sparkles size={16} aria-hidden /><span className="max-[374px]:sr-only min-[375px]:max-[539px]:hidden min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span><span className="hidden min-[375px]:max-[539px]:inline">{t('nav.askShort')}</span>
           </Link>
-          <div className="shrink-0"><ThemeToggle /></div>
+          <div className="shrink-0 max-[539px]:hidden"><ThemeToggle /></div>
           {user && (
             <Link to="/me/notifications" className="btn btn-ghost btn-icon relative" aria-label={unread ? t('nav.notificationsUnread', { n: unread }) : t('nav.notifications')}>
               <Bell size={20} aria-hidden />
@@ -132,11 +133,11 @@ function Header() {
           {!user && (
             // Hidden but in place until the session is known, so the header does not jump.
             <div className={ready ? 'contents' : 'contents invisible'}>
-              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[44px] max-[459px]:!px-2.5 min-[900px]:max-[1199px]:!px-2.5">
-                <LogIn size={18} aria-hidden className="hidden max-[459px]:inline" /><span className="max-[459px]:sr-only">{t('nav.signIn')}</span>
+              <Link to={authHref('/signin', loc)} className="btn btn-ghost btn-sm !min-h-[44px] whitespace-nowrap max-[459px]:!px-2 min-[900px]:max-[1199px]:!px-2.5">
+                <span className="max-sm:hidden">{t('nav.signIn')}</span><span className="sm:hidden">{t('nav.signInShort')}</span>
               </Link>
-              <Link to="/signup" className="btn btn-dark btn-sm !min-h-[44px] max-sm:!px-2 whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
-                <UserPlus size={18} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">{t('nav.signUp')}</span>
+              <Link to={authHref('/signup', loc)} className="btn btn-dark btn-sm !min-h-[44px] max-sm:!px-3 whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
+                <span className="max-sm:hidden">{t('nav.signUp')}</span><span className="sm:hidden">{t('nav.signUpShort')}</span>
               </Link>
             </div>
           )}

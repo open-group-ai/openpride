@@ -1,12 +1,12 @@
 # openpride.run | QA Verification & Core Product Discovery (2026-12-26)
 
-STATUS: completed
+STATUS: pending
 OWNER: none
-UPDATED: 2026-12-26T23:56:04Z
-DONE: Fixed D01 to D05 in #520 and released. Development serves 669669d644eb and production serves 81daa4400192, both with migration 0050 and a healthy database at /readyz. A production backup was taken first. Affected database, unit and release tests passed in CI.
-NEXT: None. Later findings get their own task.
+UPDATED: 2026-12-27T15:48:58Z
+DONE: Prior D01-D05 and OP-WEB-01..04 were independently verified fixed on dev.openpride.run (rev f9640faa, migration 0051_ilga_import.sql), alongside PR #527/#529/#531/#532 features across homepage, desktop/mobile web (member, organizer, moderator, admin), and live Chrome extension v1.15.66.
+NEXT: Fix three new defects: Discover real=true empty-city ping-pong loop (QA-OPENPRIDE-20261226R3-D01), Chrome extension v1.15.66 Markdown/WhatsApp link rejection (QA-OPENPRIDE-20261226R3-D02), and header Sign in dropping return URL (QA-OPENPRIDE-20261226R3-D03). Evaluate ranked opportunities O01 and O02.
 BLOCKER: none
-REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521
+REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521 https://github.com/open-group-ai/openpride/pull/525 https://github.com/open-group-ai/openpride/pull/527 https://github.com/open-group-ai/openpride/pull/529 https://github.com/open-group-ai/openpride/pull/531 https://github.com/open-group-ai/openpride/pull/532
 
 ---
 
@@ -238,3 +238,230 @@ REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.c
   - *Validation experiment:* Pilot `"Ask organiser to confirm"` on 10 real Lisboa events with missing `practical` fields once real supply is imported, measuring prompt-to-confirmation rate over 14 days.
   - *Outcome measure:* Share of prompted events receiving a structured organizer response (`Yes` / `No` / `Note`) within 24h and subsequent `My needs` shortlist conversion.
   - *Concrete reason to reject:* Reject if <15% of prompted organizers respond within 48h or if organizers perceive prompts as nagging.
+---
+
+## Fresh QA Verification & Core Product Discovery (2026-12-26 Pass R3)
+
+### Pre-Timer Context, Fresh Scope & Environment
+
+- **Target Tested (Dev Only):** `https://dev.openpride.run` (`GET /readyz`: `ok: true`, `env: "development"`, `revision: "f9640faa35c93303f9a574bd08a0cfbb30d824f3"`, `builtAt: "2026-12-27T02:51:40Z"`, `db: "ok"`, migrations `0001_init.sql` through `0051_ilga_import.sql`). Production (`https://openpride.run`) was NEVER touched.
+- **Execution Environment:** Isolated Playwright Chromium runs on `master-execute` (RAM check: `49,736 MiB` available of `128,765 MiB`, `38.6%` free) with ephemeral browser profiles (`/tmp/qa-r3-openpride-run-*`, removed after each pass) and live Xvfb Chromium for the shared Chrome extension (`v1.15.66`, unpacked at `/home/ubuntu/qa-op-20261226-r3/chrome-ext-dev-unpacked`, `openpride` module). Evidence stored on `master-execute:/home/ubuntu/qa-op-20261226-r3/evidence/openpride.run/`.
+- **Fresh Scope Selected:** Prior Dec 26 runs tested revision `ae811ad0` (Dec 18 build). Pass R3 tested the newly deployed `f9640faa` revision covering PRs `#520`, `#525`, `#527`, `#529`, `#531`, and `#532`, using fresh roles (`member`, `organizer`, `moderator`, `admin`) and untested journeys: Discover Back/Reload privacy-preserving filter restoration, unknown route 404 handling, `/cities/lisboa` cancelled exclusion, `/resources` status and save persistence, `/discover?real=true` saved search and empty-city suggestions, `/concierge` multi-city and plain-sentence answers, `/me/inbox` `.ics` upload into `/me/plans/:id`, cross-role safer plan invite revocation and plan deletion, `/me/privacy` complete JSON export, `/places` and `/community` exploration, mobile `390x844` layout, `moderator` vs `admin` boundary checks, live Chrome extension `v1.15.66` paste edge cases, and native iOS/Android CI availability checks.
+
+### Refreshed Competitive Benchmark (Pre-Timer Research, Accessed 2026-12-26 / 2026-12-27)
+
+| Category | Product | Evidence & Positioning (Published Claims vs Observed) | Pricing & Model |
+|---|---|---|---|
+| **Strongest Competing Product (Queer Community & Events)** | **Lex** ([lex.lgbt](https://lex.lgbt)) & **HER** ([weareher.com](https://weareher.com)) | **Published claims & reviews:** Lex offers text-first queer local feeds, groups, and events; users praise low-pressure text format while noting app bugs and thin coverage outside big cities. HER is a large queer dating and event app; following Match Group acquisition, users frequently cite strict automated bans, bot sweeps, and photo-ID verification privacy concerns (Trustpilot reviews). | Lex: free core browsing/posting; optional Lex Plus. HER: free tier; Gold/Platinum ~$7.50/mo annual up to $14.99-$31.99/mo. |
+| **Strongest Queer Directory Substitute** | **Everywhere Is Queer (EIQ)** ([everywhereisqueer.com](https://www.everywhereisqueer.com), App Store/Play reviews) | **Published claims & reviews:** Free global interactive map of queer-owned businesses and community hubs (4.5+ stars), emphasizing travel discovery and not selling user data, though rural coverage is thinner and it lacks multi-stop group outing plans or event ticketing. | Free map and community groups; optional business listing tiers. |
+| **Emerging Challengers (Modern Event & Social Planning)** | **Luma** ([lu.ma](https://lu.ma)) & **Partiful** ([partiful.com](https://partiful.com)) | **Published claims:** Luma leads modern recurring community calendars with unlimited free events, email/SMS/WhatsApp reminders, and public discovery. Partiful dominates casual social gatherings with animated link RSVPs, text blasts, and neighborhood "Peek" previews, but lacks permanent group hubs or civic directories. | Luma: $0 base (5% fee on paid tickets + Stripe); Luma Plus $59/mo annual ($69/mo monthly, 0% platform fee, API/Zapier). Partiful: $0 free events; Partiful Plus ~$4.99/mo; paid tickets ~10% + $2.00. |
+| **Adjacent Platform Services** | **Apple Invites** ([apple.com](https://www.apple.com)), **Instagram Broadcast Channels** ([instagram.com](https://www.instagram.com)), **WhatsApp Communities** | **Published claims:** Apple Invites (launched Feb 2025, adding interactive polls through 2025-2026) lets iCloud+ hosts share cross-platform web RSVP links (`icloud.com/invites`) with shared photo albums and playlists. Instagram Broadcast Channels deliver direct, algorithm-free event alerts into followers' DMs. WhatsApp Communities organize end-to-end encrypted announcement and subgroup chats. | Apple Invites: included with iCloud+ (guests free on web). Instagram & WhatsApp: free software funded by Meta's broader ecosystem. |
+| **Best Real Workaround** | **Google Maps Shared Lists + WhatsApp Group Chat + Nonprofit Web Pages** | **Observed & published:** Local residents and travelers pin cafés/bookshops in Google Maps, paste links from ILGA Portugal or Instagram into WhatsApp, and track times manually. High coordination friction and Google/Meta tracking exposure. | $0 software cost; high manual effort and weak privacy. |
+
+- **Concrete Job & Realistic Exception:**
+  - *Job:* A Lisboa local or weekend visitor wants to plan a safe, alcohol-free Saturday outing combining a queer-run café or bookshop from `/places` with an upcoming community event, share a private revocable invite link with friends, and keep the stop details offline without exposing their identity to Google Maps or Meta trackers.
+  - *Exception:* A city's real public event feed currently has 0 upcoming events (observed on `dev.openpride.run/discover?real=true&city=Lisboa` and `/admin` Overview), or a friend shares an event link copied from WhatsApp/Discord formatting or an external nonprofit webpage not yet listed on OpenPride.
+- **Benchmark (Effort / Cost / Reliability / Result):**
+  - *Workaround (Google Maps + WhatsApp + manual links):* Effort: 10-20 min switching across 3-4 apps and re-sharing updates. Cost: $0 cash, high ad/location tracking cost. Reliability: moderate for static places, poor for schedule updates and unconfirmed accessibility.
+  - *OpenPride observed (`dev.openpride.run`, rev `f9640faa`):* Effort: <2 min for `.ics` capture into a dated plan, privacy-first numbered-participant invite, and safe link-only revocation; zero cost and zero tracking. However, `/places` cannot feed `/me/plans` in one tap, `/discover?real=true` loops empty city suggestions, and Chrome extension `v1.15.66` still rejects Markdown/WhatsApp-formatted links.
+- **Plausible Future Entrant / Platform Shift & Signal (Forecast):**
+  - *Forecast:* Platform-native group planning (Apple Invites + Apple Maps, WhatsApp Communities + Events, Instagram Broadcast Channels) and private-equity/conglomerate consolidation of queer social apps (Match Group acquiring HER; Bumble acquiring Geneva and entering its Oct 2026 Ithaca take-private deal; Meetup raising organizer subscriptions to $29.99-$55/mo under Bending Spoons) will pull casual single-event RSVPs into OS/chat wallets while leaving privacy-conscious LGBTQ+ locals and travelers underserved for trusted, non-dating neighborhood itineraries and community calendars.
+
+---
+
+### Three Consecutive Timed Active Passes (All <= 5 Active Minutes)
+
+- **Pass 1 (Desktop Web `1440x900` + Homepage, Guest):**
+  - `start_utc`: `2026-12-27T15:39:57.897Z` | `end_utc`: `2026-12-27T15:40:48.825Z` (`51s` active).
+  - Tested `/` (0 broken images, 0 horizontal overflow), `/nonexistent-qa-route-404` (real HTTP `404` + clean page), `/discover` privacy-preserving search (`q="pride"`) + Filters drawer (`Family-friendly`, `Alcohol-free`) + `Escape` close + navigate to `/events/demo-pride-run-training` + browser `Back` + `Reload` (all restored via `history.state.usr.filters` with zero URL query leakage), `/cities/lisboa` (zero cancelled events), `/events/fx-cancelled-gathering`, `/concierge` multi-city (`"events in Lisboa or Porto"`), no-preposition (`"sober events Lisbon"`), empty-reason (`"step-free wheelchair events in Lisboa"` -> `"I found no matching events in Lisboa. Without confirmed accessibility: 6."`, zero en dashes), `Concierge` nav active highlight, `/concierge?tab=needs`, `/me/saved-searches` redirect, `/resources`, `/community`, `/news`, `/organizations`, `/places`.
+  - Console errors: `1` (expected HTTP 404 on intentional `/nonexistent-qa-route-404` probe) | Page errors: `0` | Unexpected HTTP >= 400: `0`.
+- **Pass 2 (Desktop `1440x900` `member` + Mobile `390x844` `organizer` Cross-Role & Verification Pass):**
+  - `start_utc`: `2026-12-27T15:42:19.956Z` | `end_utc`: `2026-12-27T15:43:32.569Z` (`73s` active).
+  - Signed in as `member` from `/places` via header `"Sign in"` (captured D03 return-URL drop) and concurrently as `organizer` at `390x844` mobile (0 HTTP 429s). Verified `/me/saved-searches` -> `/me/saved`, `/resources` Save + `/me/saved` persistence, `/discover?real=true&city=Lisboa` private alert creation (`scope.real: true`, `matches: 0`, reload active indicator, clean Delete) AND caught empty-city ping-pong (`Porto (2)` -> `0` events -> `Lisboa (9)`), `/events/fx-cancelled-gathering` hiding Save/RSVP, `/me/inbox` single `<main>` + `.ics` localized date/timezone -> `/me/plans/:id` with proper date header and separate venue, `/me/privacy` complete `17,979`-byte JSON export (42 sections, zero secret/hash keys), mobile `390x844` `0` horizontal overflow across 6 routes (`/`, `/discover`, `/concierge`, `/organize`, `/organize?calendar=1`, `/places`), `/organize` city/country cards and verification instructions, `/places/demo-arco-books` detail, and `/community` Groups tab.
+  - Console errors: `0` | Page errors: `0` | HTTP >= 400: `0`.
+- **Pass 3 (Live Chrome Extension `v1.15.66` under Xvfb + Cross-Role Safer Plan Revoke/Delete + `moderator` & `admin` Boundaries + Native CI Check):**
+  - `start_utc`: `2026-12-27T15:44:59.768Z` | `end_utc`: `2026-12-27T15:45:44.488Z` (`45s` active).
+  - Loaded unpacked `v1.15.66` in headed Chromium under `xvfb-run -a` (`extId: aceijljhphmeahifbfebepkfblhkdpbm`), verified `schema.org/Event` JSON-LD on `/events/demo-pride-run-training`, tested 6 paste inputs in `#app-openpride` (confirming tracker stripping, plain invite acceptance, Zoom/localhost refusal, and catching Markdown + WhatsApp bold link rejections), and inspected `/capture?via=chrome#url=...`. Completed cross-role plan test on `/me/plans/64c5a134-ecd2-4b91-b70b-b6135052494d`: inspected `"Suggest"` modal (confirming `Event | Place | Note or time slot | Travel` tabs), created invite link, verified accurate guest privacy copy (`"You join as a numbered participant. Your name and whether you are going stay hidden until you choose to show them."`), joined as `organizer`, clicked `"Revoke"` as `member` and verified confirmation dialog (`"Also remove the 1 person who joined with it"` unchecked by default), confirmed link-only revocation kept `organizer` in the plan while revoking the link (`"This invite was revoked"`), then deleted the plan via confirmation dialog. Verified `moderator` vs `admin` tab boundaries on `/admin` and checked `openpride-ios` / `openpride-android` repo and CI status.
+  - Console errors: `0` | Page errors: `0` | HTTP >= 400: `0`.
+
+---
+
+### Prior Defects Independently Verified Fixed (on rev `f9640faa`)
+
+- `QA-OPENPRIDE-20261226-D01`: **VERIFIED_FIXED** (`POST /api/v1/me/saved-searches` persists `"real": true`, reports `0 upcoming matches now` with `"Listings: Real only"`, and shows active alert on reload).
+- `QA-OPENPRIDE-20261226-D02` & `OP-WEB-20261226-01`: **VERIFIED_FIXED** (`0` HTTP `429` responses across 4 roles and concurrent write operations from `master-execute`).
+- `QA-OPENPRIDE-20261226-D03`: **VERIFIED_FIXED** (`/resources` no longer displays contradictory `"Unverified"` above `"Checked"`).
+- `QA-OPENPRIDE-20261226-D04`: **VERIFIED_FIXED** (`/organize` cards display `Lisboa, PT · Demo Collective`; `/organize?calendar=1` explains hand-verification and provides `"Contact support"`).
+- `QA-OPENPRIDE-20261226-D05`: **VERIFIED_FIXED** (`/me/saved-searches` routes cleanly to `/me/saved` when authenticated and `/signin?next=%2Fme%2Fsaved` when logged out).
+- `OP-WEB-20261226-02`: **VERIFIED_FIXED** (`.ics` inbox cards render localized dates with explicit time zone and create dated `/me/plans/:id` plans with structured venue cleanly separated).
+- `OP-WEB-20261226-03`: **VERIFIED_FIXED** (`/cities/lisboa` lists published events only with zero cancelled events).
+- `OP-WEB-20261226-04`: **VERIFIED_FIXED** (`/events/fx-cancelled-gathering` hides Save/Passport/RSVP; `/plan-invites/:token` accurately states default numbered-participant hidden-attendance privacy).
+
+---
+
+### Untested Areas & Access Gaps (Reported Honestly)
+
+- **Native iOS (`open-group-ai/openpride-ios`):** `untested`. Default branch `develop` (`f58ad1e`, last commit `2026-12-18`) has `0` GitHub Actions workflow runs (`gh run list` returned no runs), and Mac48 personal simulator/UI control is out of scope. Never inferred from web.
+- **Native Android (`open-group-ai/openpride-android`):** `untested`. Default branch `develop` (`3ae29f5a`, `2026-12-27`) has passing CI (`ci` run `52128527656`, `2026-12-27T15:14:44Z`), but no matching OpenPride dev APK or OpenPride AVD exists in `/home/ubuntu/.android/avd` on `master-execute`. Never inferred from web.
+- **Admin `Sources` (PR #525 ILGA import UI) & `Integrations` (`QA-OPENPRIDE-WEB-20261217-03` `<pre>` check):** `untested` interactively in Pass 3 because the generic link selector matched header/footer `"Support resources"` instead of an admin tab, navigating away before clicking `Integrations`.
+- **Event Attendee Change Notice (PR #527):** `untested` interactively to avoid editing shared demo events owned by `organizer` without guaranteed state restoration.
+- **Helper CLI `stage-op-cred`:** Required explicit `--vault n3e7eifweuyfu3why6zh3m4nqe` via `op item get` under the 1Password service account token to stage dev demo credentials onto `master-execute`.
+
+---
+
+### 1. Verified Capabilities (Pass R3)
+
+| Section | Role | Platform | Scenario | Result | Proof |
+|---|---|---|---|---|---|
+| Landing (`/`) & 404 | Guest | `homepage` / `web` | Hero integrity, 0 broken images, 0 overflow (`1440` & `390`), unknown URL returns HTTP `404` | `passed` | `p1_01_homepage.png`, `pass1_report.json` (`brokenImgs: []`, `overflowX: false`, `/nonexistent-qa-route-404` -> `404` `"Page not found"`). |
+| Discover Back/Reload & Escape | Guest | `web` | Type `"pride"`, open Filters, toggle `Family-friendly` + `Alcohol-free`, press `Escape`, open event, click `Back` and `Reload` | `passed` | `p1_02_discover_filtered.png`, `pass1_report.json`: drawer closed on `Escape`, URL stayed `/discover`, both `q` and filters restored on `Back` and `Reload` via `history.state.usr.filters`. |
+| Discover `real=true` & Alerts | `member` | `web` | Create/reload/delete `real=true` private alert; test `"Other cities with events"` suggestion | `partial` | Alert lifecycle passed (`scope.real: true`, `matches: 0`, reload active indicator, clean Delete), but `"Other cities with events"` loops empty `Porto (2)` <-> `Lisboa (9)` (see `D01`). |
+| City Hub & Cancelled Event | Guest & `member` | `web` | `/cities/lisboa` excludes cancelled events; `/events/fx-cancelled-gathering` hides Save/Passport/RSVP | `passed` | `p1_03_cities_lisboa.png` (`hasCancelledWord: false`); `pass2_report.json` (`hasSaveOrGoing: false`). |
+| Support Resources & `/me/saved-searches` | `member` | `web` | Single status check, Save resource -> `/me/saved` persistence, `/me/saved-searches` routing | `passed` | `p1_04_resources.png`, `pass2_report.json`: `"Unverified"` gone, Save -> `"Saved"` persisted on `/me/saved` with `0` `429`s, `/me/saved-searches` opened `/me/saved`. |
+| Pride Concierge | Guest | `web` | Multi-city query, no-preposition query, accessibility empty reason, plain sentence without en dashes, nav highlight, `?tab=needs` | `passed` | `p1_07_concierge_chat.png`, `pass1_report.json`: Lisboa+Porto returned both cities; `"sober events Lisbon"` matched Lisboa; `"step-free wheelchair events in Lisboa"` returned `"Without confirmed accessibility: 6."` with `hasEnDash: false`; `aria-current="page"` on Concierge only; `?tab=needs` selected `"My needs"`. |
+| Private Inbox `.ics` -> Plan | `member` | `web` | Single `<main>`, upload `.ics`, verify localized time/zone, click `"Plan"`, verify date header and separated venue | `passed` | `p2_03_inbox_ics.png`, `p2_04_inbox_to_plan.png`: `mainCount: 1`, `Jan 15, 2027, 07:00 PM to 09:00 PM (UTC)`, plan header `Friday, January 15, 2027`, venue cleanly separated. |
+| Safer Plan Invite Revoke & Plan Delete | `member` + `organizer` | `web` | Create invite link, verify guest copy, join as `organizer`, revoke link only (keeping joined member), verify link rejected, delete plan | `passed` | `p3_05_invite_guest_copy.png`, `p3_06_safer_revoke_dialog.png`, `p3_07_delete_plan_dialog.png`: dialog checkbox unchecked by default, `orgStillHasPlanAccess: true`, revoked link shows `"This invite was revoked"`, `"Delete plan"` confirmed and returned to `/me/plans`. |
+| Privacy Data Export | `member` | `web` | Click `"Export data"` on `/me/privacy`, inspect downloaded JSON keys and secret hygiene | `passed` | `p2_08_privacy_member.png`, `pass2_report.json`: downloaded `17,979` bytes covering 42 sections including `private_inbox`, `captures`, `passkeys`, `linked_identities`, `organizations`, `volunteer_signups`, `plan_decision_answers`; `hasSecretOrHashKeys: false`. |
+| Organize Dashboard & Mobile `390x844` | `organizer` | `web` | Mobile layout across 6 routes, `/organize` city/country cards, `/organize?calendar=1` verification guidance | `passed` | `p2_09_mobile_organize.png`, `p2_10_mobile_organize_cal.png`: `overflowX: false` (`scrollW: 390`) on all 6 routes; cards show `Lisboa, PT · Demo Collective`; unverified org shows manual verification steps + `"Contact support"`. |
+| Role Boundaries (`/admin`) | `moderator` & `admin` | `web` | Verify `moderator` sees moderation/content tabs only while `admin` sees full ops tabs | `passed` | `p3_08_moderator_admin_boundary.png`, `p3_09_admin_overview.png`: `moderator` limited to 9 content/moderation tabs; `admin` exposes all 23 operational tabs. |
+| Shared Chrome Extension `v1.15.66` | Guest | `chrome-extension` | Live Xvfb Chromium load, JSON-LD event check, tracker stripping, plain invite, private/meeting refusal, Markdown & WhatsApp formatted links, `/capture` landing | `partial` | `p3_01_ext_popup_openpride.png`, `p3_02_ext_tracking_stripped.png`, `p3_02b_ext_markdown_case.png`, `p3_03_capture_landing.png`: tracker stripping (`2 trackers removed`), plain invite, Zoom/localhost refusal, and `/capture` landing passed; Markdown and WhatsApp bold links rejected (see `D02`). |
+| Native iOS App | N/A | `ios` | Interactive simulator / runner check | `untested` | `open-group-ai/openpride-ios` (`develop` `f58ad1e`, 2026-12-18) has 0 CI runs; personal Mac48 simulators out of scope. |
+| Native Android App | N/A | `android` | Interactive emulator / APK check | `untested` | `open-group-ai/openpride-android` (`develop` `3ae29f5a`) CI run `52128527656` passed, but no OpenPride dev APK or AVD on `master-execute`. |
+
+---
+
+### 2. Functional Defects (Pass R3 - Strictly Non-Cosmetic)
+
+#### QA-OPENPRIDE-20261226R3-D01
+- **ID:** `QA-OPENPRIDE-20261226R3-D01`
+- **Timestamp:** `2026-12-27T15:42:46Z`
+- **Priority:** P2
+- **Status:** open
+- **Platform:** web
+- **Location:** `https://dev.openpride.run/discover?real=true&city=Lisboa` and `https://dev.openpride.run/discover?city=Porto&real=true` (`GET /api/v1/cities` called without `?real=true`)
+- **Scenario:** A visitor or signed-in member opens Discover in real-listings mode (`real=true`) for Lisboa where `0` real events exist, sees `"Other cities with events: Porto (2)"`, and clicks `Porto (2)`.
+- **Expected:** When `real=true` is active in Discover, the empty-state city switcher should query `GET /api/v1/cities?real=true` (which PR #520 already fixed server-side to exclude demo events) and hide cities with `0` real upcoming events.
+- **Actual:** Discover calls `GET /api/v1/cities` without `?real=true`, returning demo event counts (`Lisboa: 9`, `Porto: 2`). On `/discover?real=true&city=Lisboa`, the empty state suggests `"Other cities with events: Porto (2)"`. Clicking `Porto (2)` opens `/discover?city=Porto&real=true`, which shows `"No events match these filters"` (`0` events) and immediately suggests `"Other cities with events: Lisboa (9)"`, trapping users in an infinite empty-city ping-pong loop.
+- **Steps to Reproduce:**
+  1. Visit `https://dev.openpride.run/discover?real=true&city=Lisboa`.
+  2. Observe `"No events match these filters"` followed by `"Other cities with events: Porto (2)"`.
+  3. Click `Porto (2)` and observe `/discover?city=Porto&real=true` showing `"No events match these filters"` and `"Other cities with events: Lisboa (9)"`.
+- **Evidence:** `pass1_report.json` (`GET /api/v1/cities` returning `Lisboa: 9, Porto: 2`), `pass2_report.json` (`d01_and_real_porto.portoSuggestionCheck`: `url: "https://dev.openpride.run/discover?city=Porto&real=true"`, `eventCount: 0`, `hasNoEventsMsg: true`), screenshot `p2_02_real_porto_after_suggestion.png`.
+- **Impact:** Misleads real-mode users with phantom demo counts and creates a dead-end loop between empty city pages.
+- **Proposed Correction:** Pass `real=true` to `GET /api/v1/cities` whenever Discover is in `real=true` mode, and suppress the `"Other cities with events"` block when no other city has real upcoming events.
+
+#### QA-OPENPRIDE-20261226R3-D02
+- **ID:** `QA-OPENPRIDE-20261226R3-D02`
+- **Timestamp:** `2026-12-27T15:45:09Z`
+- **Priority:** P2
+- **Status:** open
+- **Platform:** chrome-extension
+- **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.15.66` dev unpacked build: `src/apps/openpride/url.js:50-72`, `fromSharedText`) exercised live in Xvfb Chromium (`extId: aceijljhphmeahifbfebepkfblhkdpbm`)
+- **Scenario:** User opens the OpenGroup AI extension popup, selects OpenPride (`Save an event`), and pastes real-world event shares containing one public HTTPS URL wrapped in Markdown (`"Check out [Lisboa Queer Film](https://example.org/queer-film) tonight!"`) or WhatsApp bold asterisks (`"Join us: *https://ilga-portugal.pt/centro-lgbti/* at 19:00"`).
+- **Expected:** Both single-URL public event shares are cleanly unwrapped, validated against `linkPolicy.js`, displayed for review, and enable `#pride-go` (`"Continue in OpenPride"`).
+- **Actual:** Both inputs are rejected with `"Include one link starting with https://"` and leave `#pride-go` disabled (`goDisabled: true`). Although PR #532's changelog referenced extension fixes in `open-group-ai-chrome-extension#419`, the active `v1.15.66` dev build still fails on `[label](https://...)` tokens (previously reported in `OP-EXT-20261226-01`) as well as `*https://...*` / `_https://..._` WhatsApp emphasis wrappers.
+- **Steps to Reproduce:**
+  1. Load `/home/ubuntu/qa-op-20261226-r3/chrome-ext-dev-unpacked` (`v1.15.66`) in Chromium and open `chrome-extension://<id>/src/popup.html`.
+  2. Select `OpenPride` (`Save an event`).
+  3. Paste `"Check out [Lisboa Queer Film](https://example.org/queer-film) tonight!"` or `"Join us: *https://ilga-portugal.pt/centro-lgbti/* at 19:00"` into the paste box.
+  4. Observe error `"Include one link starting with https://"` and disabled `"Continue in OpenPride"` button.
+- **Evidence:** `pass3_report.json` (`chrome_extension.pasteCases`: `markdown_link_op_ext_01` `goDisabled: true`, `whatsapp_bold_url` `goDisabled: true`), screenshots `p3_01_ext_popup_openpride.png` and `p3_02b_ext_markdown_case.png`.
+- **Impact:** Breaks the primary paste-and-save companion workflow for event links copied from Discord, Slack, Reddit, Notion, and bold-formatted WhatsApp announcements.
+- **Proposed Correction:** Update `fromSharedText` in `src/apps/openpride/url.js` (and rebuild the dev extension bundle beyond `v1.15.66`) to unwrap Markdown `[text](https://...)` links and paired formatting markers (`*...*`, `_..._`, `~...~`, `` `...` ``) before enforcing `^https://`, with unit tests covering both cases.
+
+#### QA-OPENPRIDE-20261226R3-D03
+- **ID:** `QA-OPENPRIDE-20261226R3-D03`
+- **Timestamp:** `2026-12-27T15:42:28Z`
+- **Priority:** P3
+- **Status:** open
+- **Platform:** web
+- **Location:** Header `"Sign in"` link on public pages (reproduced from `https://dev.openpride.run/places` -> `https://dev.openpride.run/signin`)
+- **Scenario:** A logged-out visitor browsing `/places` clicks `"Sign in"` in the top header to sign in and save venues or continue browsing.
+- **Expected:** Consistent with PR #527 (`"Sign-in returns to the exact place on the page"`), clicking header `"Sign in"` from `/places` should carry the current location (`?next=%2Fplaces`) and return the signed-in user to `/places`.
+- **Actual:** Clicking header `"Sign in"` from `/places` navigates to bare `https://dev.openpride.run/signin` without a `next` parameter (unlike protected-route redirects such as `/me/saved-searches` -> `/signin?next=%2Fme%2Fsaved`), and completing password sign-in redirects to `https://dev.openpride.run/`, discarding the user's browsing context.
+- **Steps to Reproduce:**
+  1. While signed out, visit `https://dev.openpride.run/places`.
+  2. Click `"Sign in"` in the top navigation bar and inspect the URL (`/signin` with no `next` parameter).
+  3. Complete email/password sign-in and observe landing on `/` instead of `/places`.
+- **Evidence:** `pass2_report.json` (`member_signin`: started at `/places`, `signinUrl: "https://dev.openpride.run/signin"`, `landedUrl: "https://dev.openpride.run/"`, `signedIn: true`), screenshot `p2_01_member_after_signin.png`.
+- **Impact:** Visitors who sign in from `/places`, `/resources`, or `/community` lose their current page and must navigate back manually.
+- **Proposed Correction:** Include the current relative path + search + hash as `?next=...` on the header `"Sign in"` link (for non-auth routes) so voluntary sign-in returns users to the exact page they were reading.
+
+---
+
+### 3. Core Product Opportunities (Pass R3 - Ranked, Fresh Evidence-Backed Needs)
+
+*(Note: Strictly excludes UI polish, defect repairs, and prior opportunities already logged in O01/O02 and OP-OPP-01/02. Both needs below remain even if every defect above is fixed.)*
+
+#### QA-OPENPRIDE-20261226R3-O01 (Rank 1 - Priority: P1 - Evidence Strength: strong)
+- **ID:** `QA-OPENPRIDE-20261226R3-O01`
+- **Timestamp:** `2026-12-27T15:46:00Z`
+- **Priority:** P1
+- **Status:** proposed
+- **Platform:** web (with mobile parity)
+- **Location:** `https://dev.openpride.run/places/:slug` and `https://dev.openpride.run/me/plans/:id`
+- **Title:** One-Tap "Add to Plan" on Place Pages & Opt-In Nearby Verified Places Drawer inside Plans
+- **Person & Triggering Event:** A queer traveler visiting Lisboa or Porto for a weekend, or a local resident hosting friends for a Saturday evening (coffee at a queer-run café -> browsing a queer bookshop in Príncipe Real -> attending an evening community event).
+- **Successful Starting Point:** OpenPride already provides a curated, source-verified City Graph at `/places` (`Demo: Arco Books`, `Demo: Rainbow Garden Café`, neighborhood links `Located in: Príncipe Real`, `Nearby: Demo: Rainbow Garden Café`, `Checked accessibility only` filter) AND `/me/plans/:id` ALREADY supports `Place` as a first-class stop type inside `"Suggest to the group"` (`Event | Place | Note or time slot | Travel`) alongside `Next stop`, `Directions`, and `"Save for offline use"`.
+- **Remaining Burden:** Even with zero defects, `/places/:slug` offers ONLY `"Copy link"`, `"Save to Passport"`, and `"Suggest a correction"` with ZERO `"Add to plan"` action. A user who discovers an LGBTQ+ bookshop or café on `/places` cannot start or append to an outing plan from that page; they must leave `/places`, open `/me/plans`, click `"Suggest"`, switch to the `Place` tab, and search again by name, with no visibility of nearby venues around a scheduled event stop.
+- **Frequency & Stakes:** Every weekend outing, Pride day, or city trip involves 2 to 4 stops (food/coffee + cultural space + event), and `/places` is evergreen inventory even during quiet weeks when `/discover?real=true` has 0 upcoming events. Leaving Places disconnected from Plans sends users back to Google Maps Saved Lists and WhatsApp.
+- **Best Workaround:** Saving venues in a shared Google Maps list (exposing sensitive venue history to Google's ad profile) and pasting external links into WhatsApp alongside event times.
+- **Observed Evidence (strictly separated from hypotheses):**
+  - *Observed:* `/places/demo-arco-books` (`p2_11_place_detail.png`, `pass2_report.json`) renders `Located in: Príncipe Real`, `Nearby: Demo: Rainbow Garden Café`, `Opening hours not verified. Check with the place before you go.`, `"Copy link"`, `"Save to Passport"`, and `"Suggest a correction"`, with zero `"Add to plan"` button.
+  - *Observed:* `/me/plans/64c5a134-ecd2-4b91-b70b-b6135052494d` `"Suggest"` modal (`p3_04_plan_suggest_modal.png`, `pass3_report.json`) exposes 4 tabs: `Event`, `Place`, `Note or time slot`, `Travel`.
+  - *Observed:* `/discover?real=true&city=Lisboa` (`p1_05_discover_real_lisboa.png`) and `/admin` Overview (`p3_09_admin_overview.png`) show `0` real upcoming events today, making evergreen verified Places a vital source of day-one planning utility.
+- **New Capability & Day-One Useful Result:** Add a one-tap `"Add to plan"` button (append to an existing plan or start a new private plan) directly on every `/places/:slug` page alongside `"Save to Passport"`, plus an opt-in `"Browse nearby verified places"` drawer inside `/me/plans/:id` using OpenPride's existing City Graph `Nearby` / neighborhood relationships so a host can turn a single book club or café find into a complete 2-3 stop private outing in two taps.
+- **Hidden Clue, Counterexample (False Alarm) & Safe Recovery / Permissions / User Verification:**
+  - *Hidden clue:* `/places/:slug` already computes `Nearby` venue links (`Demo: Rainbow Garden Café`) and `/me/plans/:id` already accepts `Place` suggestions, proving the underlying City Graph and plan schema are already built on both sides.
+  - *Counterexample (false alarm):* A group organizing an alcohol-free recovery circle, youth meetup, or sensitive support session would find unsolicited bar/club suggestions ("Grab drinks nearby!") unsafe or intrusive; recommending a venue with unverified opening hours as `"Open before your event"` could send attendees to a locked door.
+  - *Safe recovery & permission boundary:* Never auto-insert venues or show unsolicited nightlife prompts; keep nearby browsing strictly opt-in (`"Browse nearby verified places"` click required); automatically suppress `Bar` and `Club` categories whenever a plan includes an `alcohol-free`, `family-friendly`, `youth`, or `support` stop; carry explicit provenance warnings (`"Opening hours not verified - check before you go"`, `"Accessibility not confirmed"`) onto every added Place stop; allow 1-click removal of any stop.
+  - *User verification:* The user immediately sees the chosen Place appear in the plan's `Suggestions` list with its verified neighborhood, provenance note, and `Remove` control, included in `Export calendar` and `"Save for offline use"`.
+- **Next Natural Repeat Occasion & Concrete Tell-a-Friend Benefit:**
+  - *Repeat occasion:* Every weekend outing with friends, visiting queer guests, or weekend trip between Lisboa and Porto.
+  - *Tell-a-friend benefit:* *"I built our entire Príncipe Real Saturday (bookshop, café, and evening meetup) in one private OpenPride link in 30 seconds without handing our location list to Google Maps."*
+- **Strongest Alternative, Remaining Gap, Measurable Target & Predicted Threat:**
+  - *Strongest alternative:* Everywhere Is Queer (free queer business map) + Google Maps Shared Lists + Partiful / Apple Invites.
+  - *Remaining gap:* Everywhere Is Queer has no private group outing planner or offline stop mode; Google Maps ties LGBTQ+ venues to ad profiles; Partiful/Apple Invites focus on single events rather than verified queer neighborhood itineraries.
+  - *Measurable target to beat:* Reach `>= 35%` multi-stop plans (`>= 2` stops) among active Lisboa/Porto plans and `>= 25%` completion rate within `< 20s` from clicking `"Add to plan"` on `/places/:slug` to a saved stop.
+  - *Predicted competitive threat (with dated signal):* Apple Invites (launched Feb 2025, expanded with collaborative polls and Apple Maps integration in 2025-2026) and Google Maps AI list itineraries increasingly bundle place discovery with group sharing, while Match Group's ownership of HER and Bumble/Geneva's Oct 2026 take-private shift squeeze independent queer apps toward ad/subscription monetization.
+- **Competing Explanation, Validation Experiment, Outcome Measure & Reason to Reject:**
+  - *Competing explanation:* Visitors may use `/places` strictly as a quick address lookup (jumping straight to Apple/Google Maps) and prefer keeping `/me/plans` strictly for single-event RSVPs.
+  - *Validation experiment:* Ship `"Add to plan"` on `/places/:slug` and the opt-in `"Browse nearby verified places"` drawer (with alcohol-free/support suppression) for 30 days once real Lisboa/Porto places and events are active.
+  - *Outcome measure:* Share of signed-in `/places/:slug` views clicking `"Add to plan"` vs `"Save to Passport"`, plus 7-day repeat plan opens and `"Save for offline use"` / `"Export calendar"` usage on multi-stop plans.
+  - *Explicit reason to reject:* Reject and remove the nearby drawer if `< 10%` of signed-in Place detail visitors click `"Add to plan"` over 30 days, or if `> 40%` of added Place stops are deleted before the outing date due to unverified opening hours.
+
+#### QA-OPENPRIDE-20261226R3-O02 (Rank 2 - Priority: P2 - Evidence Strength: moderate)
+- **ID:** `QA-OPENPRIDE-20261226R3-O02`
+- **Timestamp:** `2026-12-27T15:46:00Z`
+- **Priority:** P2
+- **Status:** proposed
+- **Platform:** web & chrome-extension
+- **Location:** `https://dev.openpride.run/capture?via=chrome#url=...`, `/me/inbox`, and `/admin` (`Link saves` tab)
+- **Title:** Opt-In Anonymous "Suggest for City Calendar" Nomination on Verified Public HTTPS Captures
+- **Person & Triggering Event:** A local Lisboa or Porto member finds a public queer film night, book launch, or association workshop on a venue webpage, saves it using the OpenGroup AI Chrome extension (`"Save an event"` -> `/capture?via=chrome#url=...`), and sees `"This link does not match a verified OpenPride event yet. Sign in to create a private draft. The link stays private to your account and expires in 14 days."`
+- **Successful Starting Point:** Pass 3 verified that the Chrome extension (`v1.15.66`) cleanly strips tracking parameters (`2 trackers removed` from `https://ilga-portugal.pt/centro-lgbti/?utm_source=instagram&fbclid=xyz999`), enforces strict `linkPolicy.js` refusal of private/meeting URLs (`zoom.us`, `localhost`), hands only the canonical public URL to `/capture`, AND `/admin` ALREADY has a human-reviewed `Link saves` workflow (`Unreadable link saves: 0`, `Link saves waiting: 0`).
+- **Remaining Burden:** Even after fixing all defects, every external public URL clipped by a community member stays trapped as a 14-day private draft for that one account and never contributes to solving OpenPride's `0 real upcoming events` cold-start problem unless an admin separately finds and configures that host's feed.
+- **Frequency & Stakes:** Recurs every time an early adopter clips an unlisted local public event via Chrome extension or `/capture`; stakes are high during city launches because an empty Discover feed prevents weekly return visits.
+- **Best Workaround:** Members paste the event link into local WhatsApp/Telegram groups or Instagram Stories where it scrolls away, while OpenPride's public Discover stays empty.
+- **Observed Evidence (strictly separated from hypotheses):**
+  - *Observed:* Live Chrome extension capture (`p3_02_ext_tracking_stripped.png`, `p3_03_capture_landing.png`) sent `https://ilga-portugal.pt/centro-lgbti/` to `/capture`, which displayed `"This link does not match a verified OpenPride event yet. Sign in to create a private draft. ... The link stays private to your account and expires in 14 days."`
+  - *Observed:* `/admin` Overview (`p3_09_admin_overview.png`) reports `Upcoming events: 0`, `Organisations: 0`, `Unreadable link saves: 0`, `Link saves waiting: 0` on `dev.openpride.run`.
+- **New Capability & Day-One Useful Result:** On `/capture` (strictly for verified public HTTPS URLs passing `linkPolicy.js`, never plain-text invites or private links), offer an **unchecked-by-default** toggle: `"Also suggest this public page for OpenPride's city calendar (your account is not linked to the suggestion)"`. Opting in sends ONLY the stripped canonical HTTPS URL and city hint into `/admin` -> `Link saves` for human editorial verification and optional public listing.
+- **Hidden Clue, Counterexample (False Alarm) & Safe Recovery / Permissions / User Verification:**
+  - *Hidden clue:* `/admin` already exposes a dedicated `Link saves` queue (`Link saves waiting`) and the Chrome extension already separates public HTTPS event pages from private/meeting links client-side.
+  - *Counterexample (false alarm):* A user may clip an unlisted underground house party, closed trans youth support page, or private Eventbrite link that uses HTTPS without an obvious token query parameter. Auto-submitting links by default or attaching the submitter's user ID would breach OpenPride's `"Never outs you"` promise and risk exposing private gatherings.
+  - *Safe recovery & permission boundary:* Strictly opt-in (unchecked by default); unavailable for plain-text invites, `.ics` uploads, or ambiguous/meeting links; strips all tracking params and detaches submitter identity before enqueuing to `Link saves`; requires human moderator/admin verification that the event is genuinely public before publishing; allows moderators to reject/blocklist domains in 1 click.
+  - *User verification:* `/capture` displays the exact stripped URL (`"We will send only this public link: https://..."`) before submission and confirms `"Suggested anonymously for editorial review"`; once approved, matching `real=true` Saved Search alerts trigger automatically.
+- **Next Natural Repeat Occasion & Concrete Tell-a-Friend Benefit:**
+  - *Repeat occasion:* Each week when engaged residents spot independent queer screenings, markets, or workshops outside major associations and clip them with the browser extension.
+  - *Tell-a-friend benefit:* *"I saved a queer film night with the OpenPride Chrome extension for my own plan, ticked 'suggest for Lisboa calendar', and two days later everyone in our saved alerts got it verified without anyone knowing who sent it."*
+- **Strongest Alternative, Remaining Gap, Measurable Target & Predicted Threat:**
+  - *Strongest alternative:* Meetup, Eventbrite, Luma Discover, and grassroots Instagram accounts / Broadcast Channels.
+  - *Remaining gap:* Ticketing platforms only list hosts who register and pay/post directly there; Instagram Broadcast Channels bury dates inside ephemeral chat feeds with no calendar export or accessibility schema.
+  - *Measurable target to beat:* Convert `>= 20%` of opted-in public-URL captures into human-verified public Discover listings within `<= 48h` median review time, expanding real Lisboa/Porto organizer coverage from `0` to `>= 15` unique sources/month with `0` unconsented private-event leaks.
+  - *Predicted competitive threat (with dated signal):* Instagram Broadcast Channels (adopted heavily by local collectives across 2025-2026 for algorithm-free DM announcements) and WhatsApp Communities keep independent event discovery inside Meta silos unless OpenPride turns everyday personal clipping into effortless, anonymous civic supply.
+- **Competing Explanation, Validation Experiment, Outcome Measure & Reason to Reject:**
+  - *Competing explanation:* Users clipping events for themselves may rarely tick a community suggestion box, or human review of arbitrary third-party URLs may cost more staff time than direct org feed connectors like PR #525 (ILGA Portugal import).
+  - *Validation experiment:* Enable the opt-in anonymous nomination toggle on `/capture` for 30 days in Lisboa and Porto, measuring opt-in rate, editorial approval rate, and moderator review minutes per published event.
+  - *Outcome measure:* Net new verified public events published per week from anonymous nominations and moderator minutes per published event.
+  - *Explicit reason to reject:* Reject if `< 5%` of public-URL captures opt in, if `> 30%` of nominations are spam/private/unusable links creating moderator fatigue, or if automated org feed imports already cover `> 90%` of nominated events.

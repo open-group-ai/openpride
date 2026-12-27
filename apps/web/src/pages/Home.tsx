@@ -14,7 +14,6 @@ import { CityTile } from '../components/CityTile';
 import { NewsCard } from './News';
 import { InstallApp } from '../components/InstallApp';
 import { ResourceTile, nearestResources } from '../components/ResourceTile';
-import { SourceCover } from '../components/SourceCover';
 import { Async, Empty, Section } from '../components/ui';
 import { fmtDate, fmtRelative } from '../lib/format';
 import { notificationText } from '../lib/notifications';
@@ -175,19 +174,9 @@ function Landing() {
 
         {headlines.length > 0 && (
           <Section title={t('landing.news')} action={<Link to="/news" className={seeAll}>{t('common.seeAll')}</Link>}>
-            {headlines.length === 1 ? <NewsCard n={headlines[0]} lead /> : <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 -mx-4 px-4 pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] sm:overflow-visible">
-              {headlines.map((n) => (
-                <li key={n.id} className="snap-start shrink-0 w-[78%] sm:w-auto">
-                  <Link to={`/news/${n.id}`} className="card h-full overflow-hidden flex flex-col hover:border-sub/40 transition-colors">
-                    <SourceCover name={n.source_name} />
-                    <span className="p-4 flex flex-1 flex-col gap-3">
-                      <span className="font-bold text-[16px] leading-snug line-clamp-3 [overflow-wrap:anywhere]">{n.title}</span>
-                      <time dateTime={n.published_at} className="text-sub text-[13px] mt-auto">{fmtRelative(n.published_at, locale)}</time>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>}
+            <ul className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 -mx-4 px-4 pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible">
+              {headlines.map((n) => <li key={n.id} className="snap-start shrink-0 w-[78%] sm:w-auto"><NewsCard n={n} /></li>)}
+            </ul>
           </Section>
         )}
 

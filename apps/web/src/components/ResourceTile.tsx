@@ -1,14 +1,14 @@
-import { ArrowUpRight, HeartPulse, House, LifeBuoy, Phone, Scale, Sprout, Users, type LucideIcon } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { useApp } from '../lib/app';
+import { OrgLogo } from './OrgLogo';
 import type { Resource } from '../lib/types';
 
-const ICONS: Record<string, LucideIcon> = { crisis: Phone, housing: House, legal: Scale, rights: Scale, health: HeartPulse, wellbeing: HeartPulse, youth: Sprout, community: Users };
-export const resourceIcon = (category: string) => ICONS[category] ?? LifeBuoy;
 
 /** Region codes read as places: "pt" is Portugal. */
 export function regionLabel(geography: string, locale: string, t: (k: string) => string) {
   if (geography === 'global') return t('resources.global');
   if (geography.toLowerCase() === 'europe') return t('news.regions.eu'); // browsers have no display name for region 150
+  if (geography === 'africa' || geography === 'oceania') return t(`news.regions.${geography}`);
   const code = geography.toLowerCase() === 'uk' ? 'GB' : geography.toUpperCase();
   try { return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? geography; } catch { return geography; }
 }
@@ -24,10 +24,9 @@ export const nearestResources = (all: Resource[], locale: string, n: number) => 
 
 export function ResourceTile({ r }: { r: Resource }) {
   const { t, locale } = useApp();
-  const Icon = resourceIcon(r.category);
   return (
     <a href={r.url} target="_blank" rel="noopener noreferrer" className="card group h-full p-4 flex items-center gap-3 hover:border-sub/40 transition-colors">
-      <span className="w-12 h-12 shrink-0 rounded-[14px] bg-accent-soft text-accent flex items-center justify-center" aria-hidden><Icon size={22} /></span>
+      <OrgLogo url={r.url} name={r.name} size={52} />
       <span className="min-w-0 flex-1">
         <span className="block font-bold text-[16px] leading-snug break-words">{r.name}</span>
         <span className="block text-sub text-[13px]">{t(`resources.cat.${r.category}`)} · {regionLabel(r.geography, locale, t)}</span>

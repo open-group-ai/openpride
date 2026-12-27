@@ -1,47 +1,49 @@
 import { Link } from 'react-router';
-import { ExternalLink, Rss } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, BadgeCheck, ExternalLink, Newspaper, Sparkles, type LucideIcon } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtRelative } from '../lib/format';
+import { fmtLanguages } from '../lib/format';
+import { regionLabel } from '../components/ResourceTile';
+import { OrgLogo } from '../components/OrgLogo';
 import { Async, Empty, PageHeader } from '../components/ui';
 
-type Source = { id: string; name: string; owner: string; homepage: string; type: string; geography: string; language: string; topics: string[]; default_kind: string; reliability_notes: string; access_method: string; last_fetched_at: string | null; healthy: boolean };
+type Source = { id: string; name: string; owner: string; homepage: string; geography: string; language: string; default_kind: string; healthy: boolean };
 
+const PROMISES: [LucideIcon, string][] = [[BadgeCheck, 'how1'], [ExternalLink, 'how2'], [Sparkles, 'how3']];
 export default function NewsSources() {
   const { t, locale } = useApp();
   useDocumentTitle(t('news.sourcesTitle'));
   const q = useQuery<{ sources: Source[] }>('/news-sources');
   return (
     <div className="container-op">
-      <PageHeader title={t('news.sourcesTitle')} subtitle={t('news.sourcesSubtitle')} actions={<Link to="/news" className="btn btn-outline btn-sm">{t('news.title')}</Link>} />
-      <div className="prose-op max-w-3xl mb-8">
-        <h2>{t('news.howTitle')}</h2>
-        <ul>
-          <li>{t('news.how1')}</li><li>{t('news.how2')}</li><li>{t('news.how3')}</li><li>{t('news.how4')}</li>
-        </ul>
-      </div>
+      <PageHeader title={t('news.sourcesTitle')} subtitle={t('news.sourcesSubtitle')} eyebrow={<Link to="/news" className="inline-flex min-h-[44px] items-center gap-1.5"><ArrowLeft size={16} aria-hidden />{t('news.title')}</Link>} />
+      <ul className="grid gap-3 sm:grid-cols-3 mb-8">
+        {PROMISES.map(([Icon, k]) => (
+          <li key={k} className="rounded-[18px] bg-accent-soft p-4 flex items-center gap-3 font-semibold text-[15px] leading-snug"><Icon size={22} aria-hidden className="shrink-0 text-accent" />{t(`news.${k}`)}</li>
+        ))}
+      </ul>
       <Async q={q}>
         {(d) => d.sources.length ? (
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {d.sources.map((s) => (
-              <li key={s.id} className="card p-5 flex flex-col gap-2">
-                <div className="flex items-start justify-between gap-3">
-                  <div><h3 className="font-bold text-[17px]">{s.name}</h3><p className="text-[14px] text-sub">{t('news.owner', { owner: s.owner })}</p></div>
-                  <span className={`badge ${s.healthy ? 'badge-ok' : 'badge-warn'}`}>{s.healthy ? t('news.healthy') : t('news.unhealthy')}</span>
-                </div>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[14px]">
-                  <dt className="text-sub">{t('news.region')}</dt><dd>{s.geography}</dd>
-                  <dt className="text-sub">{t('settings.language')}</dt><dd>{s.language}</dd>
-                  <dt className="text-sub">{t('news.kind')}</dt><dd>{t(`news.kinds.${s.default_kind}`)}</dd>
-                  <dt className="text-sub">{t('news.access')}</dt><dd className="inline-flex items-center gap-1"><Rss size={14} aria-hidden />{s.access_method}</dd>
-                  <dt className="text-sub">{t('news.lastFetched')}</dt><dd>{s.last_fetched_at ? fmtRelative(s.last_fetched_at, locale) : t('news.never')}</dd>
-                </dl>
-                {s.reliability_notes && <p className="text-[14px] notice">{s.reliability_notes}</p>}
-                <a href={s.homepage} target="_blank" rel="noopener noreferrer" className="link text-[14px] inline-flex items-center gap-1 self-start">{t('news.visitSource')}<ExternalLink size={13} aria-hidden /></a>
+              <li key={s.id}>
+                <a href={s.homepage} target="_blank" rel="noopener noreferrer" className="card group h-full p-4 flex items-center gap-4 transition-[border-color,box-shadow] hover:border-accent-line hover:shadow-card">
+                  <OrgLogo url={s.homepage} name={s.name} size={56} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-bold text-[17px] leading-snug group-hover:text-accent transition-colors">{s.name}</span>
+                    <span className="block text-[13px] text-sub">{regionLabel(s.geography === 'eu' ? 'europe' : s.geography, locale, t)} · {fmtLanguages([s.language], locale)}</span>
+                    {s.owner !== s.name && <span className="block text-[13px] text-sub line-clamp-2">{t('news.owner', { owner: s.owner })}</span>}
+                    {(s.default_kind !== 'reporting' || !s.healthy) && <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {s.default_kind !== 'reporting' && <span className="badge">{t(`news.kinds.${s.default_kind}`)}</span>}
+                      {!s.healthy && <span className="badge badge-warn">{t('news.unhealthy')}</span>}
+                    </span>}
+                  </span>
+                  <ArrowUpRight size={18} aria-hidden className="shrink-0 self-start text-sub transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </a>
               </li>
             ))}
           </ul>
-        ) : <Empty icon={<Rss size={28} />} title={t('news.noSources')} />}
+        ) : <Empty icon={<Newspaper size={28} />} title={t('news.noSources')} />}
       </Async>
     </div>
   );
