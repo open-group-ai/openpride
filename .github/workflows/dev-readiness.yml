@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  deployments: read
 jobs:
   drift:
     runs-on:
@@ -18,3 +19,5 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bash deploy/check-dev-drift.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

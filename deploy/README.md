@@ -14,9 +14,9 @@ Use the pinned prod-n-r SSH alias. The deployer drops privileges to openpride-de
 
 Dispatch ci.yml on develop. Pipe the development JSON described below to `bash deploy/deploy-dev.sh RUN_ID` from the clean tip after CI passes. This verifies the GitHub artifact and migration contents, runs the idempotent seed and migration under a clean environment, switches the units and compares local and public readiness to the full commit. A local readiness failure restores the previous release when available. Check routing separately on public failure.
 
-Development readiness runs hourly on the self-hosted pool. A failed run alerts on unhealthy or unrecognized development revisions and runtime changes outstanding for over an hour. Reproduce with `bash deploy/check-dev-drift.sh` from a full develop checkout. Compare the failed revision to the release receipt before redeploying.
+The hourly drift check compares `develop` with the last development deployment that `deploy-dev.sh` verified and recorded on GitHub. It fails when runtime changes have waited over an hour. It does not test whether the site is up. Reproduce with `bash deploy/check-dev-drift.sh` from a full develop checkout. Compare the failed revision to the release receipt before redeploying.
 
-A readiness failure that reports no usable reply says nothing about drift. Check first that the runner can reach the public development address from its own host.
+The check reads GitHub because the runners are isolated from the host that serves development. After a manual activation, record the deployment the same way as the end of `deploy-dev.sh`.
 
 Use the eight OpenPride development demo items and the designated OpenPride iOS App Review test login for the reviewer field. Pass the JSON only through stdin with keys member, organizer, nonprofit, creator, moderator, admin, aiMember, aiOrganizer and reviewer. Keep all passwords out of release files, service configuration, command arguments and logs. Verify each login by HTTP status only.
 

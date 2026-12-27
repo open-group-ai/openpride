@@ -6,7 +6,7 @@ import { Accessibility, ArrowLeft, CalendarPlus, Link2, LogOut, MapPin, Plus, Sp
 import { del, get, patch, post, put, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
-import { TIMEZONES, browserTz, fmtDate, fmtDateTime, fmtMoney, fmtRange, localInputToIso, noteParts } from '../../lib/format';
+import { TIMEZONES, browserTz, fmtDate, fmtDateTime, fmtMoney, fmtRange, localInputToIso, noteParts, rangeWord } from '../../lib/format';
 import type { EventItem, Place, PlanDetail as Detail, PlanInvite, PlanItem } from '../../lib/types';
 import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/ui';
 import { placeKind } from '../cities/shared';
@@ -331,7 +331,7 @@ function PlanDetailInner({ saved, save, previous }: {
                   <span className="badge">{t('plan.private')}</span>
                 </div>
                 <h1 className="text-[28px] sm:text-[36px] font-extrabold break-words">{p.title}</h1>
-                <p className="text-sub">{p.starts_on ? (p.ends_on && p.ends_on !== p.starts_on ? `${fmtDate(p.starts_on, locale, 'UTC')} – ${fmtDate(p.ends_on, locale, 'UTC')}` : fmtDate(p.starts_on, locale, 'UTC', { dateStyle: 'full' })) : t('me.plans.noDate')}</p>
+                <p className="text-sub">{p.starts_on ? (p.ends_on && p.ends_on !== p.starts_on ? `${fmtDate(p.starts_on, locale, 'UTC')} ${rangeWord(locale)} ${fmtDate(p.ends_on, locale, 'UTC')}` : fmtDate(p.starts_on, locale, 'UTC', { dateStyle: 'full' })) : t('me.plans.noDate')}</p>
                 <details className="my-3 text-sm">
                   <summary className="cursor-pointer font-semibold py-2">{t('plan.tripBefore')}</summary>
                   <ul className="list-disc ps-5 space-y-1">

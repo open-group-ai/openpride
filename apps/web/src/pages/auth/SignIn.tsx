@@ -9,6 +9,9 @@ import type { Me } from '../../lib/types';
 import { Field } from '../../components/ui';
 import { AuthCard, FormError, PasswordInput, safeNext, type AuthMethods } from './AuthShell';
 
+/** A guest sent here from a private page is told what signing in gets them. */
+const why = (next: string) => next.startsWith('/me/inbox') ? 'auth.whyInbox' : next.startsWith('/me/plans') ? 'auth.whyPlans' : next.startsWith('/organize') ? 'auth.whyPublish' : 'auth.signInSubtitle';
+
 export default function SignIn() {
   const { t, user, ready, signedIn, errorText } = useApp();
   const [sp] = useSearchParams();
@@ -73,8 +76,8 @@ export default function SignIn() {
 
   const magic = methods.data?.magicLink;
   return (
-    <AuthCard title={t('auth.signInTitle')} subtitle={t('auth.signInSubtitle')}
-      footer={<>{t('auth.noAccount')} <Link className="link" to={`/signup${sp.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('nav.signUp')}</Link></>}>
+    <AuthCard title={t('auth.signInTitle')} subtitle={t(why(next))}
+      footer={<>{t('auth.noAccount')} <Link className="btn btn-sm btn-outline" to={`/signup${sp.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`}>{t('nav.signUp')}</Link></>}>
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FormError msg={err ?? (sp.get('identity')==='failed' ? t('auth.identityFailed') : null)} />
         <Field label={t('auth.email')} error={errs.email} required>

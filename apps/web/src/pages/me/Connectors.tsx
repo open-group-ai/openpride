@@ -137,7 +137,7 @@ export function PushPanel() {
       setTestResult(t('connectors.push.testOk', { n: r.delivered, total: r.attempted }));
     } catch (e) {
       const b = e instanceof ApiError ? (e.body as { delivered?: number; attempted?: number; results?: { error?: string }[] }) : null;
-      if (b && typeof b.attempted === 'number') setTestResult(t('connectors.push.testFailed', { n: b.delivered ?? 0, total: b.attempted, error: b.results?.map((x) => x.error).filter(Boolean).join(', ') || '—' }));
+      if (b && typeof b.attempted === 'number') setTestResult(t('connectors.push.testFailed', { n: b.delivered ?? 0, total: b.attempted, error: b.results?.map((x) => x.error).filter(Boolean).join(', ') || '…' }));
       else if (e instanceof ApiError && e.code === 'no_subscriptions') setTestResult(t('connectors.push.noSubscriptions'));
       else setTestResult(errorText(e));
     } finally { setBusy(null); }

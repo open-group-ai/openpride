@@ -161,8 +161,14 @@ export function Section({ title, action, children, className = '', id }: { title
 }
 
 export function Tabs<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { id: T; label: ReactNode; count?: number }[]; label: string }) {
+  const row = useRef<HTMLDivElement>(null);
+  // Phones show one swipeable row: keep the open tab in view without moving the page.
+  useEffect(() => {
+    const el = row.current; const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && on) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
   return (
-    <div className="tabbar" role="tablist" aria-label={label}>
+    <div ref={row} className="tabbar" role="tablist" aria-label={label}>
       {items.map((it) => (
         <button key={it.id} type="button" role="tab" aria-selected={value === it.id} className={`chip ${value === it.id ? 'is-active' : ''}`} onClick={() => onChange(it.id)}
           onFocus={(e) => { try { e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch { /* old browsers */ } }}>

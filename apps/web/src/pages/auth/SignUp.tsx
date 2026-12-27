@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { ShieldCheck } from 'lucide-react';
 import { emailSignupSchema, signupSchema } from '@openpride/shared';
 import { ApiError, post } from '../../lib/api';
 import { useApp } from '../../lib/app';
@@ -86,7 +87,7 @@ export default function SignUp() {
           </label>
           {errs.acceptTerms && <p id="accept-err" className="err">{errs.acceptTerms}</p>}
         </div>
-        <p className="notice notice-accent text-[14px]">{t('auth.identityNote')}</p>
+        <p className="flex items-start gap-2 text-[14px] text-sub"><ShieldCheck size={18} className="text-accent shrink-0 mt-0.5" aria-hidden />{t('auth.identityNote')}</p>
         <button type="submit" className="btn btn-primary w-full" disabled={busy}>{busy ? t('auth.creating') : t('auth.submitSignUp')}</button>
       </form>
     </AuthCard>

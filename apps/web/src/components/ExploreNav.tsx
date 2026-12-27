@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useT } from '../lib/app';
 
@@ -20,8 +21,13 @@ export const exploreActive = (to: string, p: string) => p === to || p.startsWith
 export function ExploreNav() {
   const t = useT();
   const { pathname } = useLocation();
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const row = nav.current; const chip = row?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (row && chip) row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.clientWidth) / 2;
+  }, [pathname]);
   return (
-    <nav aria-label={t('explore.label')} className="tabbar pt-4 -mb-2">
+    <nav ref={nav} aria-label={t('explore.label')} className="tabbar tabbar-scroll pt-4 -mb-2">
       {EXPLORE.map((x) => (
         <Link key={x.to} to={x.to} aria-current={exploreActive(x.to, pathname) ? 'page' : undefined}
           className={`chip ${exploreActive(x.to, pathname) ? 'is-active' : ''}`}>{t(x.key === 'community' ? 'nav.community' : `explore.${x.key}`)}</Link>

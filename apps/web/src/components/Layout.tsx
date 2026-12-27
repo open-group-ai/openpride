@@ -2,7 +2,7 @@ import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { primarySection } from '../lib/navigation';
-import { Bell, Building2, ChevronDown, Compass, Inbox, LogIn, LogOut, Monitor, Moon, Settings, Shield, Sparkles, Sun, User, UserPlus, CalendarHeart } from 'lucide-react';
+import { Bell, Building2, ChevronDown, Compass, Inbox, LogIn, LogOut, Moon, Settings, Shield, Sparkles, Sun, User, UserPlus, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
 import { useOnClickOutside } from '../lib/hooks';
@@ -37,15 +37,27 @@ export function LocaleSelect({ id = 'locale-select', className = '', labelledExt
   );
 }
 
+const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+/** One tap between light and dark, showing the theme in use. "Same as device" is in the footer and in Settings. */
 export function ThemeToggle() {
   const { theme, setTheme, t } = useApp();
-  const next: Record<ThemePref, ThemePref> = { system: 'light', light: 'dark', dark: 'system' };
-  const Icon = theme === 'dark' ? Moon : theme === 'light' ? Sun : Monitor;
+  const now = theme === 'system' ? (systemDark() ? 'dark' : 'light') : theme;
+  const Icon = now === 'dark' ? Moon : Sun;
   return (
-    <button type="button" className="btn btn-ghost btn-icon" onClick={() => setTheme(next[theme])}
-      aria-label={t('settings.themeToggle', { theme: t(`settings.theme.${theme}`) })} title={t(`settings.theme.${theme}`)}>
+    <button type="button" className="btn btn-ghost btn-icon" onClick={() => setTheme(now === 'dark' ? 'light' : 'dark')}
+      aria-label={t('settings.themeToggle', { theme: t(`settings.theme.${now}`) })} title={t(`settings.theme.${now}`)}>
       <Icon size={20} aria-hidden />
     </button>
+  );
+}
+
+function ThemeSelect({ id }: { id: string }) {
+  const { theme, setTheme, t } = useApp();
+  return (
+    <select id={id} aria-label={t('settings.themeLabel')} className="input !min-h-[44px] !py-1 !w-auto !text-[14px]" value={theme} onChange={(e) => setTheme(e.target.value as ThemePref)}>
+      {(['system', 'light', 'dark'] as const).map((x) => <option key={x} value={x}>{t(`settings.theme.${x}`)}</option>)}
+    </select>
   );
 }
 
@@ -155,30 +167,31 @@ function BottomNav() {
 function Footer() {
   const { t } = useApp();
   const links = [['/about', 'about'], ['/support', 'support'], ['/safety', 'safety'], ['/resources', 'resources'], ['/organizations', 'organizations'], ['/news/sources', 'newsSources'], ['/pricing', 'pricing'], ['/privacy', 'privacy'], ['/terms', 'terms']];
+  // QA-20261209-OP-LP-004: public, non-adult Open Group sibling apps only; plain links, no tracking parameters.
+  const siblings = [['https://openparty.run/', 'OpenParty', 'siblingOpenParty'], ['https://openmedia.run/', 'OpenMedia', 'siblingOpenMedia']];
+  const item = 'inline-flex min-h-[44px] items-center text-[15px] text-sub hover:text-ink';
   return (
-    <footer className="mt-20 border-t border-line bg-bg2 site-footer">
-      <div className="container-op py-10 flex flex-col gap-6 md:flex-row md:justify-between">
-        <div className="max-w-sm flex flex-col gap-3">
-          <Logo />
-          <p className="text-sub text-[14px]">{t('footer.tagline')}</p>
-          <a href="/agents" className="link font-semibold min-h-[44px] inline-flex items-center">{t('me.privacy.agents.start')}</a>
-          {/* QA-20261209-OP-LP-004: public, non-adult Open Group sibling apps only; plain links, no tracking parameters. */}
-          <nav aria-label={t('footer.siblingsLabel')} className="text-[14px]">
-            <p className="text-sub">{t('footer.siblingsLabel')}</p>
-            <ul className="flex flex-wrap gap-x-4">
-              <li><a href="https://openparty.run/" rel="noopener" className="link inline-flex min-h-[44px] items-center">OpenParty<span className="text-sub ml-1">· {t('footer.siblingOpenParty')}</span></a></li>
-              <li><a href="https://openmedia.run/" rel="noopener" className="link inline-flex min-h-[44px] items-center">OpenMedia<span className="text-sub ml-1">· {t('footer.siblingOpenMedia')}</span></a></li>
-            </ul>
-          </nav>
-          <div className="flex items-center gap-2"><LocaleSelect id="footer-locale" /><ThemeToggle /></div>
+    <footer className="mt-16 border-t border-line bg-bg2 site-footer">
+      <div className="container-op py-8 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div><Logo /><p className="text-sub text-[14px] mt-1">{t('footer.tagline')}</p></div>
+          <div className="flex flex-wrap items-center gap-2"><LocaleSelect id="footer-locale" /><ThemeSelect id="footer-theme" /></div>
         </div>
-        <nav aria-label={t('footer.nav')}>
-          <ul className="grid grid-cols-2 gap-x-10 gap-y-1">
-            {links.map(([to, k]) => <li key={to}><Link to={to} className="inline-flex min-h-[44px] items-center text-[15px] text-sub hover:text-ink">{t(`footer.${k}`)}</Link></li>)}
+        <nav aria-label={t('footer.nav')} className="border-t border-line pt-3">
+          <ul className="grid grid-cols-2 gap-x-6 sm:flex sm:flex-wrap">
+            {links.map(([to, k]) => <li key={to}><Link to={to} className={item}>{t(`footer.${k}`)}</Link></li>)}
+            <li><a href="/agents" className={item}>{t('me.privacy.agents.start')}</a></li>
           </ul>
         </nav>
+        <div className="border-t border-line pt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-[13px] text-sub">
+          <p>{t('footer.legal', { year: new Date().getFullYear() })}</p>
+          <nav aria-label={t('footer.siblingsLabel')}>
+            <ul className="flex flex-wrap gap-x-5">
+              {siblings.map(([href, name, k]) => <li key={href}><a href={href} rel="noopener" title={t(`footer.${k}`)} className="inline-flex min-h-[44px] items-center font-semibold hover:text-ink">{name}</a></li>)}
+            </ul>
+          </nav>
+        </div>
       </div>
-      <div className="container-op pb-8 text-[13px] text-sub">{t('footer.legal', { year: new Date().getFullYear() })}</div>
     </footer>
   );
 }

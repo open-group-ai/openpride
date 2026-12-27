@@ -4,8 +4,10 @@ import { NEWS_TOPICS } from '@openpride/shared';
 import { qs } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtDate } from '../lib/format';
+import { fmtRelative } from '../lib/format';
 import type { NewsItem } from '../lib/types';
+import { ExploreNav } from '../components/ExploreNav';
+import { SourceCover } from '../components/SourceCover';
 import { Async, Empty, PageHeader } from '../components/ui';
 
 export function summaryFor(n: NewsItem, locale: string) {
@@ -25,21 +27,29 @@ export function AiSummary({ n, clamp = false }: { n: NewsItem; clamp?: boolean }
   );
 }
 
-export function NewsCard({ n }: { n: NewsItem }) {
-  const { t, locale } = useApp();
+function NewsFlags({ n }: { n: NewsItem }) {
+  const { t } = useApp();
+  if (n.kind === 'reporting' && n.status !== 'retracted' && !n.corrections) return null;
   return (
-    <article className="card p-5 flex flex-col gap-2">
-      <p className="text-[13px] flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span aria-hidden className="grid place-items-center size-6 rounded-full bg-accent-soft text-accent text-[12px] font-bold">{n.source_name.charAt(0).toUpperCase()}</span>
-        <a href={n.url} target="_blank" rel="noopener noreferrer" className="font-bold text-ink hover:underline inline-flex items-center gap-1" aria-label={t('news.readOriginal', { source: n.source_name })}>{n.source_name}<ExternalLink size={12} aria-hidden /></a>
-        <span className="text-sub">· <time dateTime={n.published_at}>{fmtDate(n.published_at, locale)}</time></span>
-        {n.kind !== 'reporting' && <span className={`badge ${n.kind === 'opinion' ? 'badge-warn' : ''}`}>{t(`news.kinds.${n.kind}`)}</span>}
-        {n.status === 'retracted' && <span className="badge badge-danger">{t('news.retracted')}</span>}
-        {!!n.corrections && <span className="badge badge-warn">{t('news.corrected', { n: n.corrections })}</span>}
-      </p>
-      <h2 className="text-[18px] font-bold leading-snug"><Link to={`/news/${n.id}`} className="hover:underline">{n.title}</Link></h2>
-      {n.excerpt && !summaryFor(n, locale) && <p className="text-[14px] text-sub line-clamp-3">{n.excerpt}</p>}
-      <AiSummary n={n} clamp />
+    <span className="flex flex-wrap gap-1.5">
+      {n.kind !== 'reporting' && <span className={`badge ${n.kind === 'opinion' ? 'badge-warn' : ''}`}>{t(`news.kinds.${n.kind}`)}</span>}
+      {n.status === 'retracted' && <span className="badge badge-danger">{t('news.retracted')}</span>}
+      {!!n.corrections && <span className="badge badge-warn">{t('news.corrected', { n: n.corrections })}</span>}
+    </span>
+  );
+}
+
+/** Headline first. The summary and the original link live on the story page. */
+export function NewsCard({ n, lead = false }: { n: NewsItem; lead?: boolean }) {
+  const { locale } = useApp();
+  return (
+    <article className={`card h-full overflow-hidden relative flex flex-col hover:border-sub/40 transition-colors ${lead ? 'md:grid md:grid-cols-2' : 'max-sm:flex-row'}`}>
+      <SourceCover name={n.source_name} large={lead} className={lead ? '' : 'max-sm:w-[104px] max-sm:shrink-0 max-sm:p-3'} />
+      <div className={`flex flex-1 flex-col gap-3 ${lead ? 'p-5 sm:p-8 md:min-h-[240px] md:justify-center' : 'p-4'}`}>
+        <NewsFlags n={n} />
+        <h2 className={`font-bold leading-snug [overflow-wrap:anywhere] ${lead ? 'text-[22px] sm:text-[28px]' : 'text-[17px] line-clamp-4'}`}><Link to={`/news/${n.id}`} className="after:absolute after:inset-0">{n.title}</Link></h2>
+        <time dateTime={n.published_at} className={`text-sub text-[13px] ${lead ? '' : 'mt-auto'}`}>{fmtRelative(n.published_at, locale)}</time>
+      </div>
     </article>
   );
 }
@@ -53,6 +63,7 @@ export default function News() {
   const res = useQuery<{ news: NewsItem[] }>(`/news${qs({ topic, kind, region, limit: 40 })}`);
   return (
     <div className="container-op">
+      <ExploreNav />
       <PageHeader title={t('news.title')} subtitle={t('news.subtitle')} actions={<Link to="/news/sources" className="btn btn-outline btn-sm">{t('news.sourcesLink')}</Link>} />
       <div className="flex flex-col gap-3 mb-5">
         <div className="tabbar" role="group" aria-label={t('news.topic')}>
@@ -69,7 +80,7 @@ export default function News() {
       </div>
       <Async q={res}>
         {(d) => d.news.length ? (
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{d.news.map((n) => <li key={n.id}><NewsCard n={n} /></li>)}</ul>
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">{d.news.map((n, i) => <li key={n.id} className={i === 0 ? 'sm:col-span-2 lg:col-span-3' : ''}><NewsCard n={n} lead={i === 0} /></li>)}</ul>
         ) : <Empty icon={<Newspaper size={28} />} title={t('news.empty')} body={t('news.emptyBody')} action={<Link to="/news/sources" className="btn btn-outline">{t('news.sourcesLink')}</Link>} />}
       </Async>
     </div>

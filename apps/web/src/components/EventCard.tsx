@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Accessibility, Baby, BookOpen, Columns3, CupSoda, Dumbbell, Flag, Globe2, HandHeart, HeartPulse, MapPin, Megaphone, Music, Palette, Sparkles, Theater, Users, Wrench } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useApp } from '../lib/app';
-import { dayParts, fmtDateTime, fmtMoney } from '../lib/format';
+import { dayParts, fmtDateTime, fmtMoney, rangeWord } from '../lib/format';
 import type { EventItem } from '../lib/types';
 import { DemoBadge } from './ui';
 import { toggleCompare, useCompare } from '../lib/compare';
@@ -13,7 +13,7 @@ export function priceLabel(e: Pick<EventItem, 'is_free' | 'cost_min' | 'cost_max
   if (e.price_status ? e.price_status === 'free' : e.is_free) return t('event.free');
   const min = fmtMoney(e.cost_min, e.currency, locale);
   const max = fmtMoney(e.cost_max, e.currency, locale);
-  if (min && max && min !== max) return `${min}–${max}`;
+  if (min && max && min !== max) return `${min} ${rangeWord(locale)} ${max}`;
   if (min) return t('event.fromPrice', { price: min });
   return t('event.checkPrice');
 }

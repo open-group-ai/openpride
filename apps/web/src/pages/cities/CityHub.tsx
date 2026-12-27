@@ -2,8 +2,10 @@ import { Anywhere } from '../../components/Anywhere';
 import { PortugalContext } from '../../components/PortugalContext';
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { del, put } from '../../lib/api';
-import { Accessibility, Bell, BellRing, ExternalLink, Gauge, LifeBuoy, List, Map as MapIcon, Sparkles } from 'lucide-react';
+import { ApiError, del, put } from '../../lib/api';
+import { PHOTOS, isPhotoCity, type PhotoCity } from '../../lib/photos';
+import NotFound from '../NotFound';
+import { Accessibility, ArrowRight, Bell, BellRing, CalendarSearch, ExternalLink, Gauge, LifeBuoy, List, Map as MapIcon, Sparkles } from 'lucide-react';
 import { useApp } from '../../lib/app';
 import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import { fmtRelative } from '../../lib/format';
@@ -76,6 +78,35 @@ function FollowCity({ slug }: { slug: string }) {
   );
 }
 
+/** A city we know but have not opened yet: say so plainly and lead to what already works there. */
+function GuideSoon({ city }: { city: PhotoCity }) {
+  const { t } = useApp();
+  const { name, src } = PHOTOS[city];
+  const links = [
+    { to: `/discover?city=${name}&real=true`, icon: CalendarSearch, label: t('landing.soonEvents', { city: name }) },
+    { to: '/resources', icon: LifeBuoy, label: t('landing.support') },
+    { to: `/concierge?workflow=explore_city&city=${name}`, icon: Sparkles, label: t('cities.askConcierge') },
+  ];
+  return (
+    <div className="mt-6" data-testid="guide-soon">
+      <header className="relative isolate overflow-hidden rounded-[24px] min-h-[260px] sm:min-h-[340px] flex flex-col justify-end p-6 sm:p-9 text-white bg-[#1a0b3d]">
+        <img src={src} alt="" className="absolute inset-0 -z-10 w-full h-full object-cover" />
+        <span className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 via-50% to-transparent" aria-hidden />
+        <h1 className="text-[36px] sm:text-[52px] font-extrabold">{name}</h1>
+        <p className="mt-1 max-w-xl text-[16px] sm:text-[18px] text-white/95">{t('landing.soonBody', { city: name })}</p>
+      </header>
+      <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+        {links.map((l) => (
+          <li key={l.to}><Link to={l.to} className="card h-full p-4 flex items-center gap-3 font-semibold hover:border-sub/40 transition-colors">
+            <span className="w-11 h-11 shrink-0 rounded-[14px] bg-accent-soft text-accent flex items-center justify-center" aria-hidden><l.icon size={20} /></span>
+            <span className="min-w-0 flex-1">{l.label}</span><ArrowRight size={18} className="text-sub shrink-0" aria-hidden />
+          </Link></li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function CityHub() {
   const { slug = '' } = useParams();
   const { t } = useApp();
@@ -83,13 +114,15 @@ export default function CityHub() {
   const accessible = sp.get('accessible') === 'true';
   const view = sp.get('view') === 'map' ? 'map' : 'list';
   const q = useQuery<Hub>(`/cities/${encodeURIComponent(slug)}${accessible ? '?accessible=true' : ''}`);
-  useDocumentTitle(q.data?.city.name ?? t('cities.title'));
+  useDocumentTitle(q.data?.city.name ?? (isPhotoCity(slug) ? PHOTOS[slug].name : t('cities.title')));
   const set = (k: string, v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSp(n, { replace: true }); };
 
+  const missing = !q.data && q.error instanceof ApiError && q.error.status === 404;
+  if (missing && !isPhotoCity(slug)) return <NotFound />;
   return (
     <div className="container-op">
       <ExploreNav />
-      <Async q={q} rows={4}>
+      {missing && isPhotoCity(slug) ? <GuideSoon city={slug} /> : <Async q={q} rows={4}>
         {(d) => (
           <div>
             <header className="pt-6 pb-4 sm:pt-8 flex flex-col gap-3">
@@ -116,7 +149,7 @@ export default function CityHub() {
 
             {view === 'map' ? <MapView slug={d.city.slug} name={d.city.name} /> : (
               <>
-                <nav aria-label={t('cities.jump')} className="tabbar mb-2">
+                <nav aria-label={t('cities.jump')} className="tabbar tabbar-scroll mb-2">
                   {(['week', 'free', 'places', 'orgs', 'resources'] as const).map((k) => <a key={k} href={`#${k}`} className="chip">{t(`cities.sec.${k}`)}</a>)}
                 </nav>
                 <Section id="week" title={t('cities.sec.week')} className="!mt-6" action={<Link to={`/discover?city=${encodeURIComponent(d.city.name)}`} className="link text-[15px]">{t('common.seeAll')}</Link>}>
@@ -145,7 +178,7 @@ export default function CityHub() {
                   ) : <Empty title={t('cities.noOrgs')} />}
                 </Section>
                 <Section id="resources" title={t('cities.sec.resources')} action={<Link to="/resources" className="link text-[15px]">{t('common.seeAll')}</Link>}>
-                  {d.city.country === "PT" && <PortugalContext />}
+                  {d.city.country === "PT" && <div className="mb-3"><PortugalContext /></div>}
                   {d.resources.length ? (
                     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {d.resources.map((r) => (
@@ -153,7 +186,7 @@ export default function CityHub() {
                           <p className="font-bold flex items-center gap-2 break-words"><LifeBuoy size={16} className="text-accent shrink-0" aria-hidden />{r.name}<DemoBadge show={r.is_demo} /></p>
                           <p className="text-sub text-[14px] line-clamp-2">{r.description}</p>
                           <a href={r.url} target="_blank" rel="noopener noreferrer" className="link text-[14px] inline-flex items-center gap-1 self-start">{t('resources.visit')}<ExternalLink size={12} aria-hidden /></a>
-                          <TrustBadge p={r.provenance} />
+                          <TrustBadge p={r.provenance} checkedOnly />
                         </li>
                       ))}
                     </ul>
@@ -183,7 +216,7 @@ export default function CityHub() {
             </Section>
           </div>
         )}
-      </Async>
+      </Async>}
     </div>
   );
 }

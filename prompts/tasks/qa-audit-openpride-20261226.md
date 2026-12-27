@@ -1,12 +1,12 @@
 # QA and Product Discovery Audit: openpride.run (2026-12-26)
 
-STATUS: pending
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-26T10:24:35Z
-DONE: Completed 3 consecutive timed QA and product discovery passes on https://dev.openpride.run (revision ae811ad04ce2, built 2026-12-18) and shared OpenGroup AI Chrome extension v1.15.65 on master-execute (Pass 1: 28s, Pass 2: 138s, Pass 3: 105s). Independently verified 5 prior Dec 17 fixes (homepage WebP hero, mobile Concierge layout, /me/inbox client-side Link Policy v2, agent-card.json description, and extension paste fixes). Identified 5 actionable defects (1 P1, 3 P2, 1 P3) and 2 evidence-backed product discovery experiments.
-NEXT: Fix shared-IP global write rate limiting blocking /me/inbox DELETE and multi-user shared-Wi-Fi logins (OP-WEB-20261226-01), fix .ics inbox timestamp formatting and Plan handoff metadata loss (OP-WEB-20261226-02), filter cancelled events from /cities/lisboa and demo counts from /api/v1/cities?real=true (OP-WEB-20261226-03), fix Markdown link paste handling in chrome-extension url.js (OP-EXT-20261226-01), clean up cancelled event and invite copy (OP-WEB-20261226-04), and run validation experiments OP-OPP-20261226-01 and OP-OPP-20261226-02.
+UPDATED: 2026-12-26T23:56:04Z
+DONE: Fixed OP-WEB-20261226-01, 02 and 03 in #520 and released. Development serves 669669d644eb and production serves 81daa4400192, both with migration 0050 and a healthy database at /readyz. A production backup was taken first. Affected database, unit and release tests passed in CI.
+NEXT: None. Later findings get their own task.
 BLOCKER: none
-REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/open-group-ai-chrome-extension https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android
+REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/open-group-ai-chrome-extension https://github.com/open-group-ai/openpride-ios https://github.com/open-group-ai/openpride-android https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521
 
 ## Audit Scope and Verification of Prior Fixes
 
