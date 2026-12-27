@@ -12,6 +12,7 @@ import { Async, CopyButton, Dialog, Field, RequireAuth } from '../../components/
 import { placeKind } from '../cities/shared';
 import { ContinuityBadge, ContinuityPanel, PlanAlerts } from './PlanContinuity';
 import { PlanDecision } from './PlanDecision';
+import { NearbyPlaces } from './PlanNearby';
 import { PlanRecovery } from './PlanRecovery';
 import { NextStop, useOnline } from './PlanDay';
 
@@ -360,6 +361,7 @@ function PlanDetailInner({ saved, save, previous }: {
                 {p.notes && <p className="whitespace-pre-line max-w-2xl">{p.notes}</p>}
                 <div className="flex flex-wrap gap-2 mt-2">
                   <AddItem planId={p.id} onAdded={q.reload} />
+                  <NearbyPlaces planId={p.id} onAdded={q.reload} />
                   <a href={`/api/v1/plans/${p.id}/calendar.ics`} download className="btn btn-outline" title={t('day.calendarHint')}><CalendarPlus size={18} aria-hidden />{t('plan.ics')}</a>
                   {d.role === 'member' && <button type="button" className="btn btn-danger-outline" onClick={() => setLeaving(true)}><LogOut size={18} aria-hidden />{t('plan.leave')}</button>}
                 </div>

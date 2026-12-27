@@ -11,6 +11,7 @@ import { hashLinkToken, inviteExpiry, inviteState, isLinkToken, newLinkToken } f
 import { icsForPlan } from '../lib/ics.ts';
 import { alternatives, changesFor, conflicts, continuityState } from '../lib/planContinuity.ts';
 import { bumpRevision } from '../lib/planDecisions.ts';
+import { nearbyPlaces } from '../lib/planNearby.ts';
 
 /**
  * Shared group plans. A plan is visible only to its owner and its members; plans never appear
@@ -134,6 +135,16 @@ export function planRoutes(app: FastifyInstance) {
       members: await planMembersView(plan.id, owner_id, u.id),
       invites: invites.map((i) => ({ ...i, state: inviteState(i) })),
     };
+  });
+
+  /** Source-checked places near the plan's stops. Asked for by a participant and never added automatically. */
+  app.get('/api/v1/plans/:id/nearby', async (req, reply) => {
+    reply.header('cache-control', 'private, no-store');
+    const u = requireUser(req, reply); if (!u) return;
+    const acc = await planAccess((req.params as any).id, u.id);
+    if (!acc || acc.role === 'invited') return reply.code(404).send({ error: 'not_found' });
+    if (!(await rateLimit(`plan-nearby:${u.id}`, 120, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    return nearbyPlaces(acc.plan, u.id);
   });
 
   app.post('/api/v1/plans/:id/items', async (req, reply) => {
