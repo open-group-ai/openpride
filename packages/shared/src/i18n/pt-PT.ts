@@ -3085,6 +3085,17 @@ export const pt = {
     "sharedPrivacy": "Só este registo foi partilhado. A identidade de quem o partilhou não é mostrada."
   },
   "plan": {
+    "nearby": {
+      "open": "Ver locais verificados por perto",
+      "title": "Locais verificados perto das tuas paragens",
+      "noNightlife": "Os bares e as discotecas ficam de fora porque este plano tem uma paragem sem álcool, para famílias, de bem-estar, para jovens ou de apoio.",
+      "empty": "Ainda não há mais locais verificados aqui.",
+      "noCity": "Adiciona primeiro um evento ou um local a este plano e os locais por perto aparecem aqui.",
+      "near": "Perto de {stop}",
+      "accessUnknown": "Acessibilidade não confirmada.",
+      "add": "Adicionar",
+      "addNamed": "Adicionar {name} a este plano"
+    },
     "decide": {
       "title": "Decidir em grupo",
       "intro": "Escolhe opções deste plano e deixa o grupo responder em privado. Ninguém vê quem respondeu o quê.",

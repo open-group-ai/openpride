@@ -3087,6 +3087,17 @@ export const es: Messages = {
     "sharedPrivacy": "Solo se compartió este registro. No se muestra la identidad de quien lo compartió."
   },
   "plan": {
+    "nearby": {
+      "open": "Ver lugares verificados cercanos",
+      "title": "Lugares verificados cerca de tus paradas",
+      "noNightlife": "No se muestran bares ni discotecas porque este plan tiene una parada sin alcohol, familiar, de bienestar, para jóvenes o de apoyo.",
+      "empty": "Todavía no hay más lugares verificados aquí.",
+      "noCity": "Añade primero un evento o un lugar a este plan y los lugares cercanos aparecerán aquí.",
+      "near": "Cerca de {stop}",
+      "accessUnknown": "Accesibilidad sin confirmar.",
+      "add": "Añadir",
+      "addNamed": "Añadir {name} a este plan"
+    },
     "decide": {
       "title": "Decidir en grupo",
       "intro": "Elige opciones de este plan y deja que el grupo responda en privado. Nadie ve quién respondió qué.",
