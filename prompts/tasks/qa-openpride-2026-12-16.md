@@ -68,7 +68,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved via 1Password servi
 - **ID:** QA-OPENPRIDE-IOS-20261216-01
 - **Timestamp:** 2026-12-16T07:51:56Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** ios
 - **Location:** `open-group-ai/openpride-ios` (`develop` @ `b89f7ac`): `ios/App/Sources/Core/LinkPolicy.swift:79` & `ios/App/Tests/SharedSessionTests.swift:63`
 - **Description:** Running the iOS unit test suite (`OpenPrideTests`) on latest `openpride-ios` `develop` (`b89f7ac`) fails in `SharedSessionTests.testShareLinkFromSharedText` (`145 passed, 1 failed`). `LinkPolicy.swift:79` lists `"dev.openpride.run"`, `"staging.openpride.run"`, and `"qa.openpride.run"` inside the `reserved` non-public hosts list, so `LinkPolicy.captureRefusal("https://dev.openpride.run/events/demo-community-picnic")` returns `"private_url"`, causing `ShareCapture.link(from:)` to return `nil` for staging OpenPride links and breaking the test suite (as well as preventing the iOS Share Extension from sharing staging `dev.openpride.run` event links during staging QA).
@@ -85,7 +85,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved via 1Password servi
 - **ID:** QA-OPENPRIDE-CHROME-EXTENSION-20261216-01
 - **Timestamp:** 2026-12-16T07:47:53Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** chrome-extension
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.12.5`, `878679b`, PR #111): `src/apps/openpride/detect.js:19`
 - **Description:** The new `"Find event on this page"` JSON-LD detector (`eventLink()` in `src/apps/openpride/detect.js:19`) only checks for exact `@type` matches `["Event", "https://schema.org/Event", "http://schema.org/Event"]`. It ignores all standard Schema.org `Event` subtypes (`SocialEvent`, `MusicEvent`, `Festival`, `DanceEvent`, `SportsEvent`, `TheaterEvent`, `ScreeningEvent`, `ExhibitionEvent`, `ComedyEvent`, `EducationEvent`, `LiteraryEvent`, `FoodEvent`, `VisualArtsEvent`, `ChildrensEvent`, `BusinessEvent`, `SaleEvent`). Because major event platforms, concerts, pride festivals, theaters, and community sites routinely emit specific Schema.org subtypes like `"SocialEvent"`, `"MusicEvent"`, or `"Festival"`, clicking `"Find event on this page"` fails to detect the event and falls back to manual entry.
@@ -109,7 +109,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved via 1Password servi
 - **ID:** QA-OPENPRIDE-CHROME-EXTENSION-20261216-02
 - **Timestamp:** 2026-12-16T07:47:53Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** chrome-extension
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.12.5`, `878679b`): `src/apps/openpride/url.js:47-61` (`fromSharedText`)
 - **Description:** In the OpenPride popup textarea (`#pride-text`), `fromSharedText()` has two remaining real-world paste defects when users copy event invitations from WhatsApp, Instagram, or email:
@@ -131,7 +131,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved via 1Password servi
 - **ID:** QA-OPENPRIDE-WEB-20261216-01
 - **Timestamp:** 2026-12-16T07:50:48Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/concierge` — Pride Concierge chat message renderer
 - **Description:** Pride Concierge assistant replies containing Markdown bold formatting (`**...**`) render the raw double-asterisk syntax literally in the UI instead of formatting text as `<strong>` or stripping Markdown delimiters.
@@ -148,7 +148,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved via 1Password servi
 - **ID:** QA-OPENPRIDE-IOS-20261216-02
 - **Timestamp:** 2026-12-16T07:47:19Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** ios
 - **Location:** `open-group-ai/openpride-ios` (`develop` @ `b89f7ac`): `EventDetailScreen` top badge row (at `accessibility-extra-large` Dynamic Type)
 - **Description:** On `EventDetailScreen` when iOS Dynamic Type is set to `accessibility-extra-large` (`AX XL`), the horizontal row of event pills (`Social`, `Demo`, `Cancelled`) forces each badge into a narrow column, wrapping short words awkwardly mid-word (`"Dem"` / `"o"` and `"Cancell"` / `"ed"`).
@@ -165,7 +165,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved via 1Password servi
 - **ID:** QA-OPENPRIDE-WEB-20261216-02
 - **Timestamp:** 2026-12-16T07:58:07Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/concierge?tab=shortlist` (`"Find options I can attend"`)
 - **Description:** When a user selects one or more accessibility requirements (e.g., `Step-free entry`, `Accessible toilet`) in `"Find options I can attend"` and clicks `"Show options"`, every event card with unconfirmed accessibility renders duplicated `"Not confirmed — Not confirmed"` copy per requirement.

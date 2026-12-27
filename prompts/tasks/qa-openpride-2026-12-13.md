@@ -80,7 +80,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-WEB-20261213-01
 - **Timestamp:** 2026-12-13T01:53:35Z
 - **Priority:** P1
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/capture` & `POST /api/v1/captures` (`apps/api/src/lib/capture.ts`)
 - **Description:** Server-side capture validation STILL accepts non-public/reserved hostnames `https://service.onion/event` and `https://localhost.localdomain/event`, returning `HTTP 200`, creating a `"Private draft"` record, and rendering them as clickable Source links on `/capture?id=...`. Link Policy v2 `non_public_host` enforcement is bypassed on the server capture endpoint itself (while Zoom meeting links are properly refused client- and server-side).
@@ -96,7 +96,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-CHROME-EXTENSION-20261213-01
 - **Timestamp:** 2026-12-13T01:48:17Z
 - **Priority:** P1
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** chrome-extension
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.5.0`, `src/apps/`, `_locales/`) vs standalone `open-group-ai/openpride-chrome-extension` (`0.1.0`)
 - **Description:** OpenPride is completely absent from the shared `open-group-ai-chrome-extension` (`v1.5.0`), which currently ships 7 sibling apps (`Open Home`, `OpenDate`, `OpenDeals`, `OpenList`, `Open Media`, `OpenMail`, `Open Tax`) and explicitly enforces the Open Group policy: *"one shared extension for all apps, never an individual app extension"*. Meanwhile, OpenPride remains stranded in a standalone `openpride-chrome-extension` repo blocked on a separate Chrome Web Store listing (`OP-CHR-001`). Additionally, `open-group-ai-chrome-extension/_locales/` only contains `en`, `es`, `pt_PT` (missing `es_ES`, `es_419`, `pt_BR`), causing regional Spanish/Portuguese Chromium profiles to fall back to English.
@@ -111,7 +111,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-WEB-20261213-02
 - **Timestamp:** 2026-12-13T01:46:53Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/` & `https://dev.openpride.run/discover` (`packages/shared/src/i18n/{en,pt-PT,es}.ts`, `apps/web/src/components/EventCard.tsx:63`)
 - **Description:** Event cards for `fx-cancelled-gathering` (which has API `"category": "social"`) render the raw untranslated i18n key `"categories.social"` literally because `social` is absent from the `categories` dictionary in `packages/shared/src/i18n/*.ts` (which only defines `pride`, `party`, `culture`, `arts`, `sports`, `community`, `workshop`, `volunteering`, `family`, `wellbeing`, `education`, `activism`).
@@ -126,7 +126,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-WEB-20261213-03
 - **Timestamp:** 2026-12-13T01:45:40Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `apps/api/src/routes/agents.ts` (`/.well-known/agent-card.json`, `/llms-full.txt`, `/openapi.json`, `/AGENTS.md`, `DELETE /api/v1/me/agent-tokens/:id`)
 - **Description:** Two Pass 22 (`495fbec`) member-scope MCP defects: (1) Agent discovery endpoints are out of sync with the newly shipped `member:read` Bearer token flow — `/.well-known/agent-card.json` still declares `"authentication":{"schemes":["none"]}` and lists only the 6 `public:read` skills; `/llms-full.txt` has zero mention of `member:read`, `opat_`, or member tools; `/openapi.json` `/mcp` summary still says `"public:read tools only"`; `/AGENTS.md` `## Errors` omits `-32001` (`invalid_token`, HTTP `401`); and `WWW-Authenticate` points `resource_metadata` to Markdown `/AGENTS.md` while `/.well-known/oauth-protected-resource` returns HTTP `200 text/html` (SPA fallback). (2) `DELETE /api/v1/me/agent-tokens/:id` unconditionally inserts `consents(kind='agent_access', granted=false)` even when the member still has other active `member:read` tokens.
@@ -141,7 +141,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-WEB-20261213-04
 - **Timestamp:** 2026-12-13T01:53:35Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/me/privacy` (`apps/web/src/pages/me/AgentAccess.tsx`)
 - **Description:** In the new Pass 22 `"Agent access (MCP)"` section on `/me/privacy`, (1) the token revocation button reuses `t('me.privacy.revoke')` which renders as `"End session"` (intended for browser sessions) instead of `"Revoke"` / `"Revoke token"`, and (2) the MCP endpoint URL wraps mid-word across lines as `https://dev.openpride.run/m` / `cp`.
@@ -156,7 +156,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-HOMEPAGE-20261213-01
 - **Timestamp:** 2026-12-13T01:48:15Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** homepage
 - **Location:** `apps/api/src/server.ts:193-207`, `apps/web/index.html`, `/`, `/about`, `/support`, `/safety`, `/pricing`, `/privacy`, `/terms`, `/news/sources`
 - **Description:** Server-side HTML shell localization (`server.ts:196`) only replaces `<title>` on `/`, leaving `<meta name="description">` hardcoded in Portuguese (`"OpenPride: a plataforma pública e segura da comunidade LGBTQ+..."`) on ALL English/Spanish pages, and leaving `<title>` hardcoded in Portuguese (`"OpenPride — comunidade, eventos e Pride Concierge"`) on non-home static routes (`/about`, `/support`, `/safety`, `/pricing`, `/privacy`, `/terms`, `/news/sources`).
@@ -171,7 +171,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-WEB-20261213-05
 - **Timestamp:** 2026-12-13T01:46:53Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `apps/web/src/components/ui.tsx:86-111` (`Dialog`) & `https://dev.openpride.run/events/demo-pride-run-training` (`ReportDialog`)
 - **Description:** Pressing the `Escape` key while the Report modal dialog is open does not dismiss the dialog, leaving the modal open and blocking page interaction until the user clicks the `Close` button.
@@ -187,7 +187,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-WEB-20261213-06
 - **Timestamp:** 2026-12-13T01:53:35Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `apps/web/src/styles.css:142` (`select.input`), `/discover`, `/me/privacy`, `/me/profile`, and footer language selector
 - **Description:** Despite Pass 20 attempting to eliminate double carets, `<select class="input">` controls across `/discover` (`Category`, `Time zone for dates`), `/me/privacy` (`Expires after`), `/me/profile` (`Who can see`), and the footer language selector STILL render double dropdown chevrons (`▼ ⌄`) side-by-side in Chromium/webview.
@@ -202,7 +202,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-WEB-20261213-07
 - **Timestamp:** 2026-12-13T01:53:35Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `apps/web/src/pages/EventDetail.tsx:250-251` & `https://dev.openpride.run/events/fx-cancelled-gathering` / `/events/fx-hybrid-circle-1`
 - **Description:** Three event-detail defects: (1) On cancelled events (`fx-cancelled-gathering`), `"Add to calendar"` (`/calendar.ics`) and `"Google Calendar"` remain rendered and clickable (whereas `CompareToggle` on line 253 checks `e.status === 'published'`); (2) an empty `"Your plan (private)"` container renders on cancelled events with no attendance actions inside; (3) events with `atmosphere: null` render literal `"Atmosphere None"` in metadata pills (seen on both `fx-cancelled-gathering` and `fx-hybrid-circle-1`).
@@ -232,7 +232,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-ANDROID-20261213-01
 - **Timestamp:** 2026-12-13T01:52:00Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** android
 - **Location:** `openpride-android`: `app/src/main/java/run/openpride/app/ui/OpenPrideApp.kt:212-220` (`StatusChips`)
 - **Description:** Event status/price/demo badges (`Cancelled`, `Rescheduled`, `Free`, `Demo`) are rendered using interactive `AssistChip(onClick = {}, ...)` inside a non-wrapping `Row`. This causes TalkBack and switch-access users to encounter dead clickable buttons that announce `"double tap to activate"` yet perform no action, and risks clipping the rightmost chip at `2.0x` font scale when 3+ chips appear together.
@@ -247,7 +247,7 @@ The original observations below are preserved at their original revision. [PR #2
 - **ID:** QA-OPENPRIDE-IOS-20261213-01
 - **Timestamp:** 2026-12-13T01:50:15Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** ios
 - **Location:** `OpenPride.app` (`1.0.0`, `22ab129`/`d560f1d`) — Event Detail `"Not found"` empty state `"Try again"` button at `accessibility-extra-large` Dynamic Type
 - **Description:** When `OpenPride.app` renders the Event Detail `"Not found"` empty state at `accessibility-extra-large` Dynamic Type on iPhone 18 Pro, the `"Try again"` button text descenders (`y`, `g`) visually clip/touch the bottom edge of the capsule button background due to tight vertical padding or fixed button height.

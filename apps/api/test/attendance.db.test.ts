@@ -214,6 +214,23 @@ test('Concierge: "free online book club after seven my time" from Bangkok, hones
   assert.ok((await ask(`online book club ${tag} after seven my time`)).json().missing.includes('timezone'));
 });
 
+test('Concierge: two listed cities are both searched, and an empty answer names the wish in the way', { skip }, async () => {
+  const host = await mkUser(); const soon = new Date(Date.now() + 3 * 86400_000).toISOString();
+  const a = await mkEvent(host.id, `Alfama walk ${tag} (QA synthetic)`, soon, 'Sala QA'); const b = await mkEvent(host.id, `Ribeira walk ${tag} (QA synthetic)`, soon, 'Sala QA');
+  const letters = tag.replace(/\d/g, (d) => "ghijklmnop"[+d]); const [one, two] = [`Alfa${letters}`, `Beta${letters}`];
+  await pool.query(`UPDATE events SET city = $2, alcohol_free = true WHERE id = $1`, [a, one]);
+  await pool.query(`UPDATE events SET city = $2, alcohol_free = true WHERE id = $1`, [b, two]);
+  const ask = async (message: string) => (await app.inject({ method: 'POST', url: '/api/v1/concierge', headers: { 'x-forwarded-for': `10.8.${randomBytes(1)[0]}.${randomBytes(1)[0]}` },
+    payload: { message, locale: 'en' } })).json();
+  const both = await ask(`sober events ${one} or ${two}`);
+  assert.deepEqual(both.events.map((e: any) => e.id).sort(), [a, b].sort());
+  assert.match(both.reply, new RegExp(`Cities · ${one}, ${two}`));
+  const none = await ask(`accessible sober events in ${one}`);
+  assert.equal(none.events.length, 0);
+  assert.deepEqual(none.relaxation, { kind: 'any_access', count: 1 });
+  assert.match(none.reply, /Without confirmed accessibility: 1\./);
+});
+
 test('withdrawal history: withdrawn ≠ never supplied, member sees "withdrawn", re-added option continues its revision', { skip }, async () => {
   const host = await mkUser(); const reader = await mkUser();
   const ev = await mkEvent(host.id, `Hybrid talk ${tag} (QA synthetic)`, new Date(Date.now() + 6 * 86400_000).toISOString(), 'Sala QA');
