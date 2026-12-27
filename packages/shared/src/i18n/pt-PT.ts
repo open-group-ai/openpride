@@ -192,7 +192,7 @@ export const pt = {
     "support": "Apoio",
     "tagline": "Seguro, público e sem conteúdo adulto.",
     "nav": "Ligações do rodapé",
-    "about": "Sobre",
+    "about": "A nossa missão",
     "safety": "Segurança e regras",
     "resources": "Recursos de apoio",
     "organizations": "Organizações",
@@ -511,44 +511,9 @@ export const pt = {
     }
   },
   "about": {
-    "title": "Sobre o OpenPride",
+    "title": "A nossa missão",
     "subtitle": "Viver, encontrar e organizar. Sem conteúdo adulto e sem vender os teus dados.",
-    "s1": {
-      "title": "A nossa missão",
-      "p1": "O OpenPride é uma plataforma de comunidade e estilo de vida para pessoas LGBTQ+ e aliadas, criada pelo Open Group. Queremos que seja simples encontrar eventos, grupos, organizações e apoio perto de ti, num espaço público, seguro e sem conteúdo adulto.",
-      "p2": "Não somos uma app de encontros nem uma rede adulta. Somos um ponto de encontro para a comunidade: cultura, desporto, ativismo, voluntariado, bem-estar e festa."
-    },
-    "s2": {
-      "title": "Eventos e descoberta local",
-      "p1": "Os eventos são o coração do OpenPride. Organizações e coletivos publicam os seus eventos, e mostramos sempre a origem: quando um evento vem de outra plataforma, como o OpenParty, indicamos a fonte e encaminhamos-te para a inscrição original.",
-      "p2": "Filtra por cidade, data, categoria, preço, acessibilidade, ambiente familiar ou sem álcool."
-    },
-    "s3": {
-      "title": "Pride Concierge",
-      "p1": "O Pride Concierge é o nosso assistente. Pede-lhe um plano para o fim de semana, um grupo de corrida ou apoio jurídico, e ele procura apenas no que existe realmente no OpenPride.",
-      "i1": "Nunca inventa eventos, notícias, preços ou disponibilidade.",
-      "i2": "Pergunta antes de agir: nada é guardado, reservado ou criado sem a tua confirmação explícita.",
-      "i3": "Depois de confirmares, mostra-te um recibo com o que realmente aconteceu.",
-      "i4": "Quando a IA não está disponível, funciona em modo básico e avisa-te."
-    },
-    "s4": {
-      "title": "Notícias com fonte",
-      "p1": "Agregamos notícias de fontes revistas pela nossa equipa editorial. A fonte é sempre visível, os resumos gerados por IA estão identificados como tal e cada artigo liga ao original. As correções ficam registadas publicamente."
-    },
-    "s5": {
-      "title": "Os nossos princípios sobre dados",
-      "i1": "Nunca vendemos os teus dados.",
-      "i2": "Nunca inferimos a tua orientação sexual, identidade de género ou outros dados sensíveis, nem os usamos para publicidade ou classificação.",
-      "i3": "Nunca te pedimos que reveles a tua orientação, identidade de género ou pronomes.",
-      "i4": "A lista de membros de grupos privados, as moradas privadas de eventos e as listas de participantes nunca são públicas.",
-      "i5": "Podes exportar ou eliminar os teus dados a qualquer momento."
-    },
-    "s6": {
-      "title": "Open Group",
-      "p1": "O OpenPride faz parte do Open Group, uma família de apps independentes. Cada app é dona dos seus dados e integra-se com as outras apenas através de APIs verificadas e autorizadas."
-    },
-    "ctaSafety": "Ler as regras da comunidade",
-    "ctaPrivacy": "Ler a política de privacidade"
+    "ctaSafety": "Ler as regras da comunidade"
   },
   "safety": {
     "title": "Segurança e regras da comunidade",
