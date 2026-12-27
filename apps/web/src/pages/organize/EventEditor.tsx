@@ -178,7 +178,11 @@ function ExtractPanel({ onDraft }: { onDraft: (r: ExtractResult) => void }) {
           </Field>
         ) : (
           <Field label={t('organize.extract.fileLabel')} hint={t('organize.extract.fileHint')}>
-            {(p) => <input {...p} type="file" className="input" accept={FILE_TYPES.join(',')} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />}
+            {(p) => <span className="input file-field">
+              <span className="file-field-pick" aria-hidden>{t('organize.extract.fileChoose')}</span>
+              {file && <span className="file-field-name" aria-hidden>{file.name}</span>}
+              <input {...p} type="file" accept={FILE_TYPES.join(',')} onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErr(null); }} />
+            </span>}
           </Field>
         )}
         {err && <p className="err" role="alert">{err}</p>}
