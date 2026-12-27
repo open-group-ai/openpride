@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
-import { AlertTriangle, CalendarPlus, CheckCircle2, Link2, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, CheckCircle2, Pencil, ShieldCheck, Smartphone, Trash2 } from 'lucide-react';
 import { ApiError, del, get, patch, post } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
@@ -30,6 +30,8 @@ export function sharedUrl(sp: URLSearchParams): string {
   }
   return '';
 }
+/** Offered while typing a time zone; browsers without the list still take the typed name. */
+const ZONES: string[] = Intl.supportedValuesOf?.('timeZone') ?? [];
 const newKey = () => (crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, '');
 
 export default function CapturePage() {
@@ -81,9 +83,8 @@ export default function CapturePage() {
   return (
     <div className="container-op max-w-2xl py-8 flex flex-col gap-5">
       <header className="flex flex-col gap-2">
-        <p className="text-sm font-semibold text-accent flex items-center gap-2"><Link2 size={16} aria-hidden />{t('capture.eyebrow')}</p>
         <h1 className="text-[28px] font-extrabold leading-tight">{t('capture.title')}</h1>
-        <p className="text-sub">{t('capture.lead')}</p>
+        {!cap && <p className="text-sub">{t('capture.lead')}</p>}
       </header>
 
       {cap ? (
@@ -265,13 +266,34 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
 
   const fromPage = cap.evidence.filter((e) => e.source === 'jsonld' || e.source === 'og').map((e) => t(`capture.field.${e.field}`, {}));
   const missing = MISSING_ORDER.filter((m) => cap.missing.includes(m));
+  // With a title the event reads as a card and the form waits behind "Edit details"; without one the form comes first.
+  const summarised = editable && !!cap.draft.title;
+  const source = <a href={cap.url} target="_blank" rel="noopener noreferrer nofollow" className="link break-all text-[14px]">{cap.url}</a>;
+  const canSuggest = !new URL(cap.url).search;
+  const facts = [cap.draft.starts_at && fmtDateTime(cap.draft.starts_at.slice(0, 16), locale), [cap.draft.venue, cap.draft.city].filter(Boolean).join(', ')].filter(Boolean);
+  const price = cap.draft.is_free ? t('capture.free') : cap.draft.price ? t('capture.price', { price: `${cap.draft.price} ${cap.draft.currency ?? ''}`.trim() }) : null;
+
+  const editor = (
+    <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
+      <p className={cap.state === 'manual' ? 'notice' : 'hint'}>{cap.state === 'manual' ? t('capture.manual') : fromPage.length ? t('capture.fromPage', { fields: fromPage.join(', ') }) : t('capture.draftHint')}</p>
+      <Field label={t('capture.field.title')} required>{(p) => <input {...p} className="input" value={form.title} maxLength={200} onChange={(e) => setForm({ ...form, title: e.target.value })} />}</Field>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label={t('capture.field.starts_at')}>{(p) => <input {...p} className="input" type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />}</Field>
+        <Field label={t('capture.field.timezone')} hint={t('capture.tzHint')}>{(p) => <input {...p} className="input" value={form.timezone} placeholder="Europe/Lisbon" list="capture-zones" maxLength={64} onChange={(e) => setForm({ ...form, timezone: e.target.value })} />}</Field>
+        <datalist id="capture-zones">{ZONES.map((z) => <option key={z} value={z} />)}</datalist>
+      </div>
+      <Field label={t('capture.field.venue')}>{(p) => <input {...p} className="input" value={form.venue} maxLength={200} onChange={(e) => setForm({ ...form, venue: e.target.value })} />}</Field>
+      <Field label={t('capture.field.notes')}>{(p) => <textarea {...p} className="input min-h-[80px]" value={form.notes} maxLength={1000} onChange={(e) => setForm({ ...form, notes: e.target.value })} />}</Field>
+      {dirty && <button className="btn btn-outline self-start" disabled={busy}>{t('capture.saveDraft')}</button>}
+    </form>
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="card p-4 flex flex-col gap-1">
+      {!summarised && <div className="card p-4 flex flex-col gap-1">
         <p className="text-[13px] font-semibold text-sub">{t('capture.source')}</p>
-        <a href={cap.url} target="_blank" rel="noopener noreferrer nofollow" className="link break-all text-[14px]">{cap.url}</a>
-      </div>
+        {source}
+      </div>}
 
       {cap.state === 'confirmed' && cap.receipt ? (
         <div className="card p-5 flex flex-col gap-3" role="status">
@@ -283,54 +305,59 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
         <>
           {cap.state === 'matched' && cap.event && <EventCard key={cap.event.id} e={cap.event} choose={choose} busy={busy} />}
           {editable && (
-            <form className="card p-5 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); save(); }}>
-              <h2 className="text-[18px] font-bold">{t('capture.draftTitle')}</h2>
-              <p className={cap.state === 'manual' ? 'notice' : 'hint'}>{cap.state === 'manual' ? t('capture.manual') : fromPage.length ? t('capture.fromPage', { fields: fromPage.join(', ') }) : t('capture.draftHint')}</p>
+            <div className="card p-5 flex flex-col gap-3">
+              {summarised && <>
+                <h2 className="text-[20px] font-bold leading-snug break-words">{cap.draft.title}</h2>
+                {facts.length > 0 && <div className="flex flex-col gap-0.5">{facts.map((f) => <p key={f as string}>{f}</p>)}</div>}
+                {price && <p className="text-[14px]">{price}</p>}
+                {source}
+              </>}
               {cap.draft.cancelled && <p className="notice notice-danger" role="status">{t('capture.sourceCancelled')}</p>}
-              <Field label={t('capture.field.title')} required>{(p) => <input {...p} className="input" value={form.title} maxLength={200} onChange={(e) => setForm({ ...form, title: e.target.value })} />}</Field>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label={t('capture.field.starts_at')}>{(p) => <input {...p} className="input" type="datetime-local" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} />}</Field>
-                <Field label={t('capture.field.timezone')} hint={t('capture.tzHint')}>{(p) => <input {...p} className="input" value={form.timezone} placeholder="Europe/Lisbon" maxLength={64} onChange={(e) => setForm({ ...form, timezone: e.target.value })} />}</Field>
-              </div>
-              <Field label={t('capture.field.venue')}>{(p) => <input {...p} className="input" value={form.venue} maxLength={200} onChange={(e) => setForm({ ...form, venue: e.target.value })} />}</Field>
-              <Field label={t('capture.field.notes')}>{(p) => <textarea {...p} className="input min-h-[80px]" value={form.notes} maxLength={1000} onChange={(e) => setForm({ ...form, notes: e.target.value })} />}</Field>
-              {(cap.draft.price || cap.draft.is_free !== null) && <p className="text-[14px]">{cap.draft.is_free ? t('capture.free') : t('capture.price', { price: `${cap.draft.price ?? ''} ${cap.draft.currency ?? ''}`.trim() })} <span className="hint">· {t('capture.checkSource')}</span></p>}
-              {missing.length > 0 && <p className="hint">{t('capture.unknown', { fields: missing.map((m) => t(`capture.field.${m}`, {})).join(', ') })}</p>}
-              {dirty && <button className="btn btn-outline self-start" disabled={busy}>{t('capture.saveDraft')}</button>}
-            </form>
+              {summarised && missing.length > 0 && <p className="hint">{t('capture.unknown', { fields: missing.map((m) => t(`capture.field.${m}`, {})).join(', ') })}</p>}
+              {summarised ? (
+                <details open={cap.state === 'manual'}>
+                  <summary className="font-semibold cursor-pointer min-h-[44px] flex items-center gap-2"><Pencil size={16} aria-hidden />{t('capture.edit')}</summary>
+                  <div className="pt-2">{editor}</div>
+                </details>
+              ) : editor}
+            </div>
           )}
 
           {cap.state === 'matched' && !cap.event && <p role="status" className="notice">{t('errors.proposal_changed')}</p>}
           {(cap.state === 'matched' ? cap.event?.status === 'published' && Date.parse(cap.event.ends_at ?? cap.event.starts_at) >= Date.now() : !cap.draft.cancelled) && <div className="card p-5 flex flex-col gap-3">
             <h2 className="text-[18px] font-bold flex items-center gap-2"><CalendarPlus size={18} aria-hidden />{t('capture.addTitle')}</h2>
-            <Field label={t('capture.plan')}>
+            {!!plans.data?.plans.length && <Field label={t('capture.plan')}>
               {(p) => (
                 <select {...p} className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
                   <option value="new">{t('capture.newPlan')}</option>
-                  {(plans.data?.plans ?? []).map((pl) => <option key={pl.id} value={pl.id}>{pl.title}</option>)}
+                  {plans.data!.plans.map((pl) => <option key={pl.id} value={pl.id}>{pl.title}</option>)}
                 </select>
               )}
-            </Field>
+            </Field>}
             {target === 'new' && <Field label={t('capture.newPlanTitle')}>{(p) => <input {...p} className="input" value={planTitle} maxLength={120} placeholder={cap.draft.title || cap.event?.title || t('capture.defaultPlan')} onChange={(e) => setPlanTitle(e.target.value)} />}</Field>}
             <p className="hint">{t('capture.privateNote')}</p>
             <button type="button" className="btn btn-primary self-start" disabled={busy || dirty || (editable && !cap.draft.title)} onClick={confirm}>{busy ? t('common.sending') : t('capture.confirm')}</button>
             {dirty && <p className="hint">{t('capture.saveFirst')}</p>}
           </div>}
-          {editable && cap.draft.title && !cap.draft.cancelled && (
-            <div className="card p-5 flex flex-col gap-2" data-testid="capture-organize">
-              <h2 className="text-[17px] font-bold">{t('capture.organize.title')}</h2>
-              <p className="hint">{t('capture.organize.body')}</p>
-              <button type="button" className="btn btn-outline self-start" disabled={dirty}
-                onClick={() => nav('/organize/events/new', { state: organizerHandoff(cap) })}>{t('capture.organize.cta')}</button>
-            </div>
-          )}
-          {editable && !cap.draft.cancelled && !new URL(cap.url).search && (
-            <div className="card p-5 flex flex-col gap-2" data-testid="capture-suggest">
-              <h2 className="text-[17px] font-bold">{t('capture.suggest.title')}</h2>
-              {suggested ? <p role="status">{t('capture.suggest.sent')}</p> : <>
-                <p className="hint">{t('capture.suggest.body')}</p>
-                <button type="button" className="btn btn-outline self-start" disabled={busy} onClick={suggest}>{t('capture.suggest.cta')}</button>
-              </>}
+          {editable && !cap.draft.cancelled && (cap.draft.title || canSuggest) && (
+            <div className="card px-5 divide-y divide-line">
+              {cap.draft.title && (
+                <div className="py-5 flex flex-col gap-2" data-testid="capture-organize">
+                  <h2 className="text-[17px] font-bold">{t('capture.organize.title')}</h2>
+                  <p className="hint">{t('capture.organize.body')}</p>
+                  <button type="button" className="btn btn-outline self-start" disabled={dirty}
+                    onClick={() => nav('/organize/events/new', { state: organizerHandoff(cap) })}>{t('capture.organize.cta')}</button>
+                </div>
+              )}
+              {canSuggest && (
+                <div className="py-5 flex flex-col gap-2" data-testid="capture-suggest">
+                  <h2 className="text-[17px] font-bold">{t('capture.suggest.title')}</h2>
+                  {suggested ? <p role="status">{t('capture.suggest.sent')}</p> : <>
+                    <p className="hint">{t('capture.suggest.body')}</p>
+                    <button type="button" className="btn btn-outline self-start" disabled={busy} onClick={suggest}>{t('capture.suggest.cta')}</button>
+                  </>}
+                </div>
+              )}
             </div>
           )}
         </>
