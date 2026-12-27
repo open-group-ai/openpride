@@ -6,7 +6,7 @@ import { ACCESSIBILITY_NEEDS, EVENT_CATEGORIES, eventInputSchema } from '@openpr
 import { ApiError, del, get, patch, post, put } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
-import { TIMEZONES, browserTz, fmtDateTime, isoToLocalInput, localInputToIso } from '../../lib/format';
+import { TIMEZONES, browserTz, fmtDateTime, isoToLocalInput, localInputToIso, rangeWord } from '../../lib/format';
 import { CopyButton, Dialog, ErrorState, Field, Loading, PageHeader, RequireAuth, Section } from '../../components/ui';
 import { StatusBadge } from './shared';
 import { PublicationReview } from './PublicationReview';
@@ -634,7 +634,7 @@ function Roles({ data, reload }: { data: Manage; reload: () => void }) {
               <div className="basis-full sm:basis-0 flex-1 min-w-0">
                 <p className="font-semibold">{x.title}</p>
                 {x.description && <p className="text-sub text-[14px]">{x.description}</p>}
-                <p className="text-sub text-[13px]">{x.shift_start ? fmtDateTime(x.shift_start, locale, tz) : ''}{x.shift_end ? ` – ${fmtDateTime(x.shift_end, locale, tz)}` : ''}</p>
+                <p className="text-sub text-[13px]">{x.shift_start ? fmtDateTime(x.shift_start, locale, tz) : ''}{x.shift_end ? ` ${rangeWord(locale)} ${fmtDateTime(x.shift_end, locale, tz)}` : ''}</p>
                 {(() => { const names = (data.volunteers ?? []).filter((v) => v.role_id === x.id).map((v) => v.display_name); return names.length ? <p className="text-[13px] mt-1"><span className="font-semibold">{t('organize.roles.roster')}:</span> {names.join(', ')}</p> : null; })()}
               </div>
               <div className="flex items-center gap-1 ml-auto sm:ml-0" role="group" aria-label={t('organize.roles.slots')}>

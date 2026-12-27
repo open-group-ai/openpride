@@ -184,6 +184,12 @@ main:focus, main:focus-visible { box-shadow: none; }
   nav.tabbar, .tabbar[role="tablist"] { flex-wrap: wrap; overflow: visible; }
   nav.tabbar > *, .tabbar[role="tablist"] > * { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   @media (min-width: 1024px) { .tabbar { flex-wrap: wrap; overflow: visible; } }
+  /* Section nav: one swipeable row on phones, edge to edge so the cut-off chip shows there is more. */
+  @media (width < 900px) {
+    nav.tabbar.tabbar-scroll { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding-inline: 16px; }
+    .tabbar[role="tablist"] { flex-wrap: nowrap; overflow-x: auto; }
+    nav.tabbar.tabbar-scroll > *, .tabbar[role="tablist"] > * { white-space: nowrap; max-width: none; }
+  }
 
   .table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .table th { text-align: left; font-weight: 600; color: var(--sub); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -193,7 +199,8 @@ main:focus, main:focus-visible { box-shadow: none; }
   .prose-op h2 { font-size: 22px; margin: 32px 0 10px; }
   .prose-op h3 { font-size: 18px; margin: 24px 0 8px; }
   .prose-op p { margin: 0 0 14px; }
-  .prose-op ul { margin: 0 0 14px; padding-left: 22px; }
+  .prose-op ul { margin: 0 0 14px; padding-left: 22px; list-style: disc; }
+  .prose-op li::marker { color: var(--accent); }
   .prose-op li { margin: 4px 0; }
 
   .skeleton { background: linear-gradient(90deg, var(--bg2), var(--bg3), var(--bg2)); background-size: 200% 100%; animation: sk 1.4s infinite; border-radius: 12px; }

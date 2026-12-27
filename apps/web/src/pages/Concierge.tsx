@@ -245,7 +245,7 @@ function HistoryDialog({ open, onClose, onLoad }: { open: boolean; onClose: () =
           {runs.map((r) => (
             <li key={r.id} className="py-3 flex items-start gap-3">
               <div className="flex-1 min-w-0">
-                <p className="font-semibold truncate">{r.messages.find((m) => m.role === 'user')?.text ?? '—'}</p>
+                <p className="font-semibold truncate">{r.messages.find((m) => m.role === 'user')?.text ?? '…'}</p>
                 <p className="text-[13px] text-sub">{fmtRelative(r.updated_at, locale)} · {t(`concierge.status.${r.status}`)} · {t('concierge.msgCount', { n: r.messages.length })}</p>
               </div>
               <button type="button" className="btn btn-sm btn-outline" onClick={() => { onLoad(r); onClose(); }}>{t('common.open')}</button>

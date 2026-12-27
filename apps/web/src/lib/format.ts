@@ -24,12 +24,15 @@ export function fmtTime(iso: string | null | undefined, locale: string, tz?: str
   return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: safeTz(tz) }).format(new Date(iso));
 }
 
-/** "Sáb, 7 dez · 18:00–21:00 (Europe/Lisbon)" */
+/** Joins the two ends of a range in words, so no locale shows a dash: "18:00 to 21:00", "18:00 a 21:00". */
+export const rangeWord = (locale: string) => (/^(pt|es)/.test(locale) ? 'a' : 'to');
+
+/** "Sat, Dec 7, 18:00 to 21:00" in the event's own timezone. */
 export function fmtRange(start: string, end: string | null, locale: string, tz?: string | null) {
   const s = fmtDateTime(start, locale, tz);
   if (!end) return s;
   const sameDay = fmtDate(start, locale, tz) === fmtDate(end, locale, tz);
-  return `${s} – ${sameDay ? fmtTime(end, locale, tz) : fmtDateTime(end, locale, tz)}`;
+  return `${s} ${rangeWord(locale)} ${sameDay ? fmtTime(end, locale, tz) : fmtDateTime(end, locale, tz)}`;
 }
 
 export function dayParts(iso: string, locale: string, tz?: string | null) {
@@ -139,14 +142,14 @@ export function fmtCountry(code: string | null | undefined, locale: string): str
   try { return new Intl.DisplayNames([locale], { type: 'region' }).of(c.toUpperCase()) ?? c; } catch { return c; }
 }
 
-/** Full localized range for side-by-side comparisons: "sábado, 13 de dezembro de 2026, 18:00 – 22:00". */
+/** Full localized range for side-by-side comparisons: "sábado, 13 de dezembro de 2026, 18:00 a 22:00". */
 export function fmtRangeLong(start: string, end: string | null, locale: string, tz?: string | null) {
   const s = new Date(start); if (Number.isNaN(s.getTime())) return '';
   const zone = safeTz(tz);
   const full = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: zone });
   if (!end) return full.format(s);
   const e = new Date(end); if (Number.isNaN(e.getTime())) return full.format(s);
-  try { return full.formatRange(s, e); } catch { return `${full.format(s)} – ${full.format(e)}`; }
+  try { return full.formatRange(s, e).replace(/\s*[–—]\s*/g, ` ${rangeWord(locale)} `); } catch { return `${full.format(s)} ${rangeWord(locale)} ${full.format(e)}`; }
 }
 
 /** A stop kept as a note: its first line is the title. The venue is shown on its own, so its line is not repeated. */

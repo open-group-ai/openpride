@@ -1,7 +1,7 @@
 import { Anywhere } from '../components/Anywhere';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarSearch, Globe2, Link2, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Bell, CalendarSearch, Globe2, Link2, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 import { ATTEND, PRIVATE_KEYS, changedFilters, loadResults, publicFilters, recover, type Recovery, type Results } from '../lib/discoveryFilters';
 import { browserTz, fmtDate, presetRange, TIMEZONES } from '../lib/format';
@@ -10,6 +10,9 @@ import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import { EventGrid } from '../components/EventCard';
 import { Empty, ErrorState, Loading } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
+import { CityTile } from '../components/CityTile';
+import { ResourceTile, nearestResources } from '../components/ResourceTile';
+import type { Resource } from '../lib/types';
 import { track } from '../lib/analytics';
 import { WatchSearch } from '../components/SavedSearch';
 import { SearchSuggest } from '../components/SearchSuggest';
@@ -319,8 +322,7 @@ export default function Discover() {
 
             </>
           ) : more ? <p role="status">{t('discover.morePages')}</p> : (
-            <Empty icon={<CalendarSearch size={28} />} title={activeCount || qText ? t('discover.noMatch') : t('home.noEventsTitle')}
-              action={<Anywhere preview={false} />} />
+            activeCount || qText ? <Empty icon={<CalendarSearch size={28} />} title={t('discover.noMatch')} action={<Anywhere preview={false} />} /> : <NothingListed />
           )}
           {error && events ? <ErrorState error={error} onRetry={loadMore} /> : more && <div className="mt-5 text-center">
             <button type="button" className="btn btn-outline" disabled={paging} onClick={loadMore}>{t('common.showMore')}</button>
@@ -364,6 +366,33 @@ export default function Discover() {
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+/** Nothing is listed anywhere yet: offer an alert and what already works, instead of an empty box. */
+function NothingListed() {
+  const { t, user, locale } = useApp();
+  const resources = useQuery<{ resources: Resource[] }>('/resources');
+  const near = nearestResources(resources.data?.resources ?? [], locale, 3);
+  return (
+    <div className="flex flex-col gap-8" data-testid="nothing-listed">
+      <section className="card bg-accent-soft border-accent-line p-6 sm:p-8 flex flex-col gap-4 sm:flex-row sm:items-center">
+        <span className="w-14 h-14 shrink-0 rounded-[18px] bg-accent text-accent-ink flex items-center justify-center" aria-hidden><CalendarSearch size={26} /></span>
+        <div className="min-w-0 flex-1"><h2 className="text-[20px] font-extrabold">{t('home.noEventsTitle')}</h2><p className="text-sub mt-0.5">{t('home.noEventsBody')}</p></div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link className="btn btn-primary" to={user ? '/welcome?next=%2Fdiscover' : `/signup?next=${encodeURIComponent('/discover')}`}><Bell size={18} aria-hidden />{t('landing.getAlerts')}</Link>
+          <Link className="btn btn-outline" to="/me/inbox"><Link2 size={18} aria-hidden />{t('landing.dropChip')}</Link>
+        </div>
+      </section>
+      {near.length > 0 && <section>
+        <h2 className="text-[20px] font-bold mb-3">{t('landing.support')}</h2>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{near.map((r) => <li key={r.id}><ResourceTile r={r} /></li>)}</ul>
+      </section>}
+      <section>
+        <h2 className="text-[20px] font-bold mb-3">{t('landing.cities')}</h2>
+        <ul className="grid gap-4 sm:grid-cols-2">{(['lisboa', 'porto'] as const).map((c) => <li key={c}><CityTile city={c} to={`/cities/${c}`} note={t('cities.guideSoon')} /></li>)}</ul>
+      </section>
     </div>
   );
 }

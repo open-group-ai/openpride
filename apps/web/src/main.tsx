@@ -6,10 +6,12 @@ import './fonts.css';
 import './styles.css';
 import { AppProvider, applyTheme, initialLocale, initialTheme } from './lib/app';
 import { loadMessages } from './lib/i18n';
+import { listenForInstall } from './lib/install';
 import { router } from './router';
 
 // Apply the theme before first paint (no inline scripts allowed by CSP).
 applyTheme(initialTheme());
+listenForInstall();
 
 const render = () => createRoot(document.getElementById('root')!).render(
   <StrictMode>

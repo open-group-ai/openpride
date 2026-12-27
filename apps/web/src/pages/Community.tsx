@@ -6,6 +6,7 @@ import { post, qs } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
 import type { Group, Post } from '../lib/types';
+import { ExploreNav } from '../components/ExploreNav';
 import { PostCard } from '../components/PostCard';
 import { Async, DemoBadge, Dialog, Empty, Field, PageHeader, SignInPrompt, Tabs } from '../components/ui';
 
@@ -79,6 +80,7 @@ export default function Community() {
   const myIds = new Set(groups.data?.mine.map((g) => g.id) ?? []);
   return (
     <div className="container-op">
+      <ExploreNav />
       <PageHeader title={t('community.title')} subtitle={t('community.subtitle')}
         actions={user ? <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}><Plus size={18} aria-hidden />{t('community.createGroup')}</button> : undefined} />
       <Tabs label={t('community.title')} value={tab} onChange={(v) => setSp({ tab: v }, { replace: true })}
@@ -114,7 +116,7 @@ export default function Community() {
           )}
         </div>
         <aside className="flex flex-col gap-4">
-          {!user && <SignInPrompt text={t('community.signInToJoin')} />}
+          {!user && !!(tab === 'feed' ? feed.data?.posts : groups.data?.groups)?.length && <SignInPrompt text={t('community.signInToJoin')} />}
           {user && (
             <section className="card p-5">
               <h2 className="font-bold text-[17px] mb-3">{t('community.myGroups')}</h2>
