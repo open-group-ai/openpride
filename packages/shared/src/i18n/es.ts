@@ -2985,6 +2985,9 @@ export const es: Messages = {
     "accessTitle": "Accesibilidad",
     "hoursNotVerified": "Horarios no verificados. Confírmalos con el lugar antes de ir.",
     "share": "Copiar enlace",
+    "addToPlan": "Añadir a un plan",
+    "addedToPlan": "{name} está en tu plan.",
+    "openPlan": "Abrir plan",
     "events": "Próximos eventos aquí",
     "related": "Relacionado",
     "rel": {

@@ -1,7 +1,7 @@
 import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
-import { primarySection } from '../lib/navigation';
+import { authHref, primarySection } from '../lib/navigation';
 import { Bell, Building2, ChevronDown, Compass, Inbox, LogIn, LogOut, Moon, Settings, Shield, Sparkles, Sun, User, UserPlus, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
 import { useApp, type ThemePref } from '../lib/app';
@@ -104,7 +104,8 @@ const PRIMARY = [
 
 function Header() {
   const { user, t, ready } = useApp();
-  const { pathname } = useLocation();
+  const loc = useLocation();
+  const { pathname } = loc;
   const unread = user?.unreadNotifications ?? 0;
   return (
     <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-md border-b border-line">
@@ -132,10 +133,10 @@ function Header() {
           {!user && (
             // Hidden but in place until the session is known, so the header does not jump.
             <div className={ready ? 'contents' : 'contents invisible'}>
-              <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[44px] max-[459px]:!px-2.5 min-[900px]:max-[1199px]:!px-2.5">
+              <Link to={authHref('/signin', loc)} className="btn btn-ghost btn-sm !min-h-[44px] max-[459px]:!px-2.5 min-[900px]:max-[1199px]:!px-2.5">
                 <LogIn size={18} aria-hidden className="hidden max-[459px]:inline" /><span className="max-[459px]:sr-only">{t('nav.signIn')}</span>
               </Link>
-              <Link to="/signup" className="btn btn-dark btn-sm !min-h-[44px] max-sm:!px-2 whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
+              <Link to={authHref('/signup', loc)} className="btn btn-dark btn-sm !min-h-[44px] max-sm:!px-2 whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
                 <UserPlus size={18} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">{t('nav.signUp')}</span>
               </Link>
             </div>

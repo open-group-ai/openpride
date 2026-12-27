@@ -2983,6 +2983,9 @@ export const pt = {
     "accessTitle": "Acessibilidade",
     "hoursNotVerified": "Horários de abertura não verificados. Confirma junto do local antes de ires.",
     "share": "Copiar link",
+    "addToPlan": "Adicionar a um plano",
+    "addedToPlan": "{name} está no teu plano.",
+    "openPlan": "Abrir plano",
     "events": "Próximos eventos aqui",
     "related": "Relacionado",
     "rel": {
