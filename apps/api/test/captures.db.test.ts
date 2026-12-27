@@ -428,7 +428,7 @@ test('Concierge never silently drops Porto or offers a cancelled event', { skip 
   };
   const weekend = 'Plan my weekend in Lisbon, alcohol-free';
   const empty = await ask(weekend, 'Porto', 'en-US');
-  assert.match(empty.reply, /There are no published/);
+  assert.match(empty.reply, /I found no matching events/);
   assert.equal(empty.intent.city, 'Lisboa');
   assert.equal(new Date(empty.intent.date_to).getUTCDay(), 0);
   await pool.query(`UPDATE events SET status='published', city='Lisboa', price_status='paid', cost_min=12,

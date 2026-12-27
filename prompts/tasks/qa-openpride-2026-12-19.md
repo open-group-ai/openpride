@@ -135,7 +135,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-CHROME-EXTENSION-20261219-01`
 - **Timestamp:** `2026-12-19T11:15:10Z`
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27): open-group-ai-chrome-extension#419
 - **Platform:** `chrome-extension`
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.15.21`): `src/apps/openpride/url.js:71-75` (`fromPaste`)
 - **Scenario:** User pastes a URL-less plain-text event invitation copied from an email or chat that includes an organizer contact email or a missing-space period into the OpenPride extension panel (`#pride-text`).

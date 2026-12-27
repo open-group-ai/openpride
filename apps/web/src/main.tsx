@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router';
 import './fonts.css';
 import './styles.css';
 import { AppProvider, applyTheme, initialLocale, initialTheme } from './lib/app';
+import { loadLanguage, showReload } from './lib/boot';
 import { loadMessages } from './lib/i18n';
 import { listenForInstall } from './lib/install';
 import { router } from './router';
@@ -13,12 +14,13 @@ import { router } from './router';
 applyTheme(initialTheme());
 listenForInstall();
 
-const render = () => createRoot(document.getElementById('root')!).render(
+const root = document.getElementById('root')!;
+const render = () => createRoot(root).render(
   <StrictMode>
     <AppProvider>
       <RouterProvider router={router} />
     </AppProvider>
   </StrictMode>,
 );
-// Only the active locale's catalogue is fetched before first render; a failure falls back to Portuguese.
-loadMessages(initialLocale()).catch(() => loadMessages('pt-PT')).catch(() => undefined).finally(render);
+// Only the active locale's catalogue is fetched before first render.
+void loadLanguage(loadMessages, initialLocale()).then((ok) => (ok ? render() : showReload(root, initialLocale())));

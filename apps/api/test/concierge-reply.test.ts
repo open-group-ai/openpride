@@ -13,7 +13,7 @@ test('says in one sentence how many, where and when', () => {
 
 test('names every city it searched', () => {
   const reply = deterministicReply('en', plan({ intent: 'discover_events', date_from: null, date_to: null }), [], [], [], [], { cities: ['Lisboa', 'Porto'] });
-  assert.equal(reply, 'There are no published events in Lisboa and Porto yet.');
+  assert.equal(reply, 'I found no matching events in Lisboa and Porto.');
 });
 
 test('asks for a budget only when there is something to choose from', () => {

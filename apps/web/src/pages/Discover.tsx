@@ -1,9 +1,9 @@
 import { Anywhere } from '../components/Anywhere';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { Bell, CalendarSearch, Globe2, Link2, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { EVENT_CATEGORIES } from '@openpride/shared';
-import { ATTEND, PRIVATE_KEYS, changedFilters, loadResults, publicFilters, recover, type Recovery, type Results } from '../lib/discoveryFilters';
+import { ATTEND, PRIVATE_KEYS, changedFilters, loadResults, privateFilters, publicFilters, recover, rememberedFilters, type Recovery, type Results } from '../lib/discoveryFilters';
 import { browserTz, fmtDate, presetRange, TIMEZONES } from '../lib/format';
 import { useApp } from '../lib/app';
 import { useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
@@ -24,8 +24,11 @@ export default function Discover() {
   useDocumentTitle(t('discover.title'));
   const day = (v: string) => fmtDate(`${v}T12:00:00Z`, locale, 'UTC', { dateStyle: undefined, day: 'numeric', month: 'short' }) || v;
   const [url, writeUrl] = useSearchParams();
+  const { key: entry, state } = useLocation();
+  const arrival = useNavigationType();
+  const remembered = rememberedFilters(state);
   // Honor older inbound links once, then remove private fields from the address bar.
-  const [device, setDevice] = useState(() => new URLSearchParams(url));
+  const [device, setDevice] = useState(() => new URLSearchParams(PRIVATE_KEYS.some(k => url.has(k)) ? url : remembered));
   const sp = publicFilters(url);
   for (const k of PRIVATE_KEYS) {
     const value = url.get(k) ?? device.get(k);
@@ -34,9 +37,20 @@ export default function Discover() {
   useEffect(() => {
     if (PRIVATE_KEYS.some(k => url.has(k))) {
       setDevice(new URLSearchParams(url));
-      writeUrl(publicFilters(url), { replace: true });
+      writeUrl(publicFilters(url), { replace: true, preventScrollReset: true, state: { filters: privateFilters(url) } });
     }
   }, [url, writeUrl]);
+  // Back, Forward and reload bring back what this entry was showing. Only the browser's own history holds it.
+  useEffect(() => {
+    if (arrival === 'POP' && !PRIVATE_KEYS.some(k => url.has(k))) setDevice(new URLSearchParams(remembered));
+    // Only when the entry changes, so typing is never overwritten.
+  }, [entry]);
+  const chosen = privateFilters(sp);
+  useEffect(() => {
+    if (chosen === remembered || PRIVATE_KEYS.some(k => url.has(k))) return;
+    const timer = setTimeout(() => writeUrl(publicFilters(url), { replace: true, preventScrollReset: true, state: { filters: chosen } }), 350);
+    return () => clearTimeout(timer);
+  }, [chosen, remembered, url, writeUrl]);
   const qText = sp.get('q') ?? '';
   const debouncedQ = useDebounced(qText, 350);
   useEffect(() => { if (debouncedQ.trim()) track('search_performed'); }, [debouncedQ]);
@@ -56,7 +70,7 @@ export default function Discover() {
   const setSp = (next: URLSearchParams, opts?: { replace: boolean }) => {
     setDevice(next);
     const safe = publicFilters(next);
-    if (safe.toString() !== url.toString()) writeUrl(safe, opts);
+    if (safe.toString() !== url.toString()) writeUrl(safe, { ...opts, state: { filters: privateFilters(next) } });
   };
   const set = (k: string, v: string | null) => setSp(changedFilters(sp, {
     [k]: v || null, ...((k === 'attend' || (k === 'city' && !v)) ? { alsoOnline: null } : {}),

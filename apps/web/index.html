@@ -13,9 +13,15 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+    <style>
+      /* Replaced when the app starts. Appears only if the scripts have not arrived after a while. */
+      .boot-retry { visibility: hidden; margin: 20vh 16px; text-align: center; font: 600 17px/1.5 system-ui, sans-serif; animation: boot-retry 0s 8s forwards; }
+      .boot-retry a { display: inline-block; padding: 12px 20px; color: inherit; }
+      @keyframes boot-retry { to { visibility: visible; } }
+    </style>
   </head>
   <body>
-    <div id="root"><nav><a href="/agents">Agents</a></nav></div>
+    <div id="root"><nav><a href="/agents">Agents</a></nav><p class="boot-retry"><a href="">Tentar de novo / Try again / Intentar de nuevo</a></p></div>
     <noscript>OpenPride precisa de JavaScript. / OpenPride needs JavaScript.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

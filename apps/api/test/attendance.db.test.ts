@@ -224,7 +224,7 @@ test('Concierge: two listed cities are both searched, and an empty answer names 
     payload: { message, locale: 'en' } })).json();
   const both = await ask(`sober events ${one} or ${two}`);
   assert.deepEqual(both.events.map((e: any) => e.id).sort(), [a, b].sort());
-  assert.match(both.reply, new RegExp(`Cities · ${one}, ${two}`));
+  assert.match(both.reply, new RegExp(` in ${one} and ${two}`));
   const none = await ask(`accessible sober events in ${one}`);
   assert.equal(none.events.length, 0);
   assert.deepEqual(none.relaxation, { kind: 'any_access', count: 1 });

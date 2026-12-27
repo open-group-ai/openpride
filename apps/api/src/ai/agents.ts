@@ -338,7 +338,7 @@ export function deterministicReply(locale: string, intent: Intent, events: any[]
   const range = !from ? '' : to && to !== from ? t(`, de ${from} a ${to}`, `, del ${from} al ${to}`, `, ${from} to ${to}`) : t(`, ${from}`, `, ${from}`, ` on ${from}`);
   if (events.length === 1) parts.push(t(`Encontrei 1 evento${where}${range}.`, `Encontré 1 evento${where}${range}.`, `I found 1 event${where}${range}.`));
   else if (events.length) parts.push(t(`Encontrei ${events.length} eventos${where}${range}.`, `Encontré ${events.length} eventos${where}${range}.`, `I found ${events.length} events${where}${range}.`));
-  else if (looking) parts.push(t(`Ainda não há eventos publicados${where}${range}.`, `Todavía no hay eventos publicados${where}${range}.`, `There are no published events${where}${range} yet.`));
+  else if (looking) parts.push(t(`Não encontrei eventos que correspondam${where}${range}.`, `No encontré eventos que coincidan${where}${range}.`, `I found no matching events${where}${range}.`));
   if (events.length) {
     const facts = [
       intent.family && events.every(e => e.family_friendly === true) && t('para famílias', 'para familias', 'family-friendly'),
