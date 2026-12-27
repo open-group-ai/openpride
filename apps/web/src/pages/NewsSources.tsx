@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ArrowUpRight, BadgeCheck, ExternalLink, Newspaper, Sparkles, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, BadgeCheck, ExternalLink, Newspaper, Sparkles, type LucideIcon } from 'lucide-react';
 import { useApp } from '../lib/app';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtLanguages } from '../lib/format';
@@ -10,16 +10,13 @@ import { Async, Empty, PageHeader } from '../components/ui';
 type Source = { id: string; name: string; owner: string; homepage: string; geography: string; language: string; default_kind: string; healthy: boolean };
 
 const PROMISES: [LucideIcon, string][] = [[BadgeCheck, 'how1'], [ExternalLink, 'how2'], [Sparkles, 'how3']];
-/** Feeds use "africa" and "oceania", which are not country codes. */
-const AREAS: Record<string, string> = { africa: '002', oceania: '009', eu: 'europe' };
-
 export default function NewsSources() {
   const { t, locale } = useApp();
   useDocumentTitle(t('news.sourcesTitle'));
   const q = useQuery<{ sources: Source[] }>('/news-sources');
   return (
     <div className="container-op">
-      <PageHeader title={t('news.sourcesTitle')} subtitle={t('news.sourcesSubtitle')} actions={<Link to="/news" className="btn btn-outline btn-sm">{t('news.title')}</Link>} />
+      <PageHeader title={t('news.sourcesTitle')} subtitle={t('news.sourcesSubtitle')} eyebrow={<Link to="/news" className="inline-flex min-h-[44px] items-center gap-1.5"><ArrowLeft size={16} aria-hidden />{t('news.title')}</Link>} />
       <ul className="grid gap-3 sm:grid-cols-3 mb-8">
         {PROMISES.map(([Icon, k]) => (
           <li key={k} className="rounded-[18px] bg-accent-soft p-4 flex items-center gap-3 font-semibold text-[15px] leading-snug"><Icon size={22} aria-hidden className="shrink-0 text-accent" />{t(`news.${k}`)}</li>
@@ -34,7 +31,7 @@ export default function NewsSources() {
                   <OrgLogo url={s.homepage} name={s.name} size={56} />
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold text-[17px] leading-snug group-hover:text-accent transition-colors">{s.name}</span>
-                    <span className="block text-[13px] text-sub">{regionLabel(AREAS[s.geography] ?? s.geography, locale, t)} · {fmtLanguages([s.language], locale)}</span>
+                    <span className="block text-[13px] text-sub">{regionLabel(s.geography === 'eu' ? 'europe' : s.geography, locale, t)} · {fmtLanguages([s.language], locale)}</span>
                     {s.owner !== s.name && <span className="block text-[13px] text-sub line-clamp-2">{t('news.owner', { owner: s.owner })}</span>}
                     {(s.default_kind !== 'reporting' || !s.healthy) && <span className="mt-1.5 flex flex-wrap gap-1.5">
                       {s.default_kind !== 'reporting' && <span className="badge">{t(`news.kinds.${s.default_kind}`)}</span>}

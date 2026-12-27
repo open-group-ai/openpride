@@ -172,6 +172,9 @@ export const pt = {
     "news": "Notícias",
     "myLife": "A minha vida",
     "concierge": "Pride Concierge",
+    "askShort": "IA",
+    "signInShort": "Entrar",
+    "signUpShort": "Aderir",
     "notifications": "Notificações",
     "notificationsUnread": "Notificações: {n} por ler",
     "account": "Menu da conta",
@@ -1326,6 +1329,8 @@ export const pt = {
       "pt": "Portugal",
       "es": "Espanha",
       "eu": "Europa",
+      "africa": "África",
+      "oceania": "Oceânia",
       "global": "Global"
     },
     "aiSummary": "Resumo IA",

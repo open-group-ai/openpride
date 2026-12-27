@@ -8,6 +8,7 @@ import type { Resource } from '../lib/types';
 export function regionLabel(geography: string, locale: string, t: (k: string) => string) {
   if (geography === 'global') return t('resources.global');
   if (geography.toLowerCase() === 'europe') return t('news.regions.eu'); // browsers have no display name for region 150
+  if (geography === 'africa' || geography === 'oceania') return t(`news.regions.${geography}`);
   const code = geography.toLowerCase() === 'uk' ? 'GB' : geography.toUpperCase();
   try { return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? geography; } catch { return geography; }
 }

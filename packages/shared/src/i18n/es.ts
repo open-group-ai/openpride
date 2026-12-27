@@ -174,6 +174,9 @@ export const es: Messages = {
     "news": "Noticias",
     "myLife": "Mi vida",
     "concierge": "Pride Concierge",
+    "askShort": "IA",
+    "signInShort": "Entrar",
+    "signUpShort": "Únete",
     "notifications": "Notificaciones",
     "notificationsUnread": "Notificaciones: {n} sin leer",
     "account": "Menú de la cuenta",
@@ -1328,6 +1331,8 @@ export const es: Messages = {
       "pt": "Portugal",
       "es": "España",
       "eu": "Europa",
+      "africa": "África",
+      "oceania": "Oceanía",
       "global": "Global"
     },
     "aiSummary": "Resumen IA",

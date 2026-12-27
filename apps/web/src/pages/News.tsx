@@ -82,18 +82,23 @@ function SourcePicker({ all, value, onPick }: { all: NewsItem[]; value: string; 
   );
 }
 
+/** The lead story and four rows of three. */
+const PAGE = 13;
+
 export default function News() {
   const { t } = useApp();
   useDocumentTitle(t('news.title'));
   const [sp, setSp] = useSearchParams();
   const topic = sp.get('topic') ?? ''; const kind = sp.get('kind') ?? ''; const region = sp.get('region') ?? '';
   const [source, setSource] = useState('');
-  const set = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); setSource(''); setSp(n, { replace: true }); };
+  const [shown, setShown] = useState(PAGE);
+  const pick = (name: string) => { setSource(name); setShown(PAGE); };
+  const set = (k: string, v: string) => { const n = new URLSearchParams(sp); if (v) n.set(k, v); else n.delete(k); pick(''); setSp(n, { replace: true }); };
   const res = useQuery<{ news: NewsItem[] }>(`/news${qs({ topic, kind, region, limit: 40 })}`);
   return (
     <div className="container-op">
       <ExploreNav />
-      <PageHeader title={t('news.title')} subtitle={t('news.subtitle')} actions={<Link to="/news/sources" className="btn btn-outline btn-sm">{t('news.sourcesLink')}</Link>} />
+      <PageHeader title={t('news.title')} subtitle={t('news.subtitle')} />
       <div className="flex flex-col gap-3 mb-4 md:flex-row md:items-center md:justify-between">
         <div className="tabbar" role="group" aria-label={t('news.topic')}>
           <button type="button" className="chip" aria-pressed={!topic} onClick={() => set('topic', '')}>{t('common.all')}</button>
@@ -108,10 +113,14 @@ export default function News() {
         </div>
       </div>
       <Async q={res}>
-        {(d) => d.news.length ? (<>
-          <SourcePicker all={d.news} value={source} onPick={setSource} />
-          <ul className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">{d.news.filter((n) => !source || n.source_name === source).map((n, i) => <li key={n.id} className={i === 0 ? 'sm:col-span-2 lg:col-span-3' : ''}><NewsCard n={n} lead={i === 0} /></li>)}</ul>
-        </>) : <Empty icon={<Newspaper size={28} />} title={t('news.empty')} body={t('news.emptyBody')} action={<Link to="/news/sources" className="btn btn-outline">{t('news.sourcesLink')}</Link>} />}
+        {(d) => { const list = d.news.filter((n) => !source || n.source_name === source); return d.news.length ? (<>
+          <SourcePicker all={d.news} value={source} onPick={pick} />
+          <ul className="grid grid-cols-1 gap-3 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">{list.slice(0, shown).map((n, i) => <li key={n.id} className={i === 0 ? 'sm:col-span-2 lg:col-span-3' : ''}><NewsCard n={n} lead={i === 0} /></li>)}</ul>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            {list.length > shown && <button type="button" className="btn btn-outline" onClick={() => setShown(shown + PAGE - 1)}>{t('common.showMore')}</button>}
+            <Link to="/news/sources" className="btn btn-ghost">{t('news.sourcesLink')}</Link>
+          </div>
+        </>) : <Empty icon={<Newspaper size={28} />} title={t('news.empty')} body={t('news.emptyBody')} action={<Link to="/news/sources" className="btn btn-outline">{t('news.sourcesLink')}</Link>} />; }}
       </Async>
     </div>
   );
