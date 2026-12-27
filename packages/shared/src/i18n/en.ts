@@ -194,7 +194,7 @@ export const en: Messages = {
     "support": "Support",
     "tagline": "Safe, public and free of adult content.",
     "nav": "Footer links",
-    "about": "About",
+    "about": "Our mission",
     "safety": "Safety and rules",
     "resources": "Support resources",
     "organizations": "Organisations",
@@ -513,44 +513,9 @@ export const en: Messages = {
     }
   },
   "about": {
-    "title": "About OpenPride",
+    "title": "Our mission",
     "subtitle": "Live, find and organise. No adult content, no selling your data.",
-    "s1": {
-      "title": "Our mission",
-      "p1": "OpenPride is a community and lifestyle platform for LGBTQ+ people and allies, created by Open Group. We want it to be easy to find events, groups, organisations and support near you, in a public, safe space without adult content.",
-      "p2": "We're not a dating app or an adult network. We're a meeting point for the community: culture, sports, activism, volunteering, wellbeing and parties."
-    },
-    "s2": {
-      "title": "Events and local discovery",
-      "p1": "Events are the heart of OpenPride. Organisations and collectives publish their events, and we always show where they come from: when an event comes from another platform, such as OpenParty, we credit the source and send you to the original registration.",
-      "p2": "Filter by city, date, category, price, accessibility, family-friendly or alcohol-free."
-    },
-    "s3": {
-      "title": "Pride Concierge",
-      "p1": "Pride Concierge is our assistant. Ask it for a weekend plan, a running group or legal support, and it only searches what really exists on OpenPride.",
-      "i1": "It never makes up events, news, prices or availability.",
-      "i2": "It asks before acting: nothing is saved, booked or created without your explicit confirmation.",
-      "i3": "After you confirm, it shows you a receipt of what actually happened.",
-      "i4": "When AI isn't available, it works in basic mode and lets you know."
-    },
-    "s4": {
-      "title": "News with sources",
-      "p1": "We aggregate news from sources reviewed by our editorial team. The source is always visible, AI-generated summaries are labelled as such, and each article links to the original. Corrections are recorded publicly."
-    },
-    "s5": {
-      "title": "Our data principles",
-      "i1": "We never sell your data.",
-      "i2": "We never infer your sexual orientation, gender identity or other sensitive data, nor use them for advertising or profiling.",
-      "i3": "We never ask you to reveal your orientation, gender identity or pronouns.",
-      "i4": "Member lists of private groups, private event addresses and attendee lists are never public.",
-      "i5": "You can export or delete your data at any time."
-    },
-    "s6": {
-      "title": "Open Group",
-      "p1": "OpenPride is part of Open Group, a family of independent apps. Each app owns its data and connects with the others only through verified, authorised APIs."
-    },
-    "ctaSafety": "Read the community rules",
-    "ctaPrivacy": "Read the privacy policy"
+    "ctaSafety": "Read the community rules"
   },
   "safety": {
     "title": "Safety and community rules",
@@ -3087,6 +3052,17 @@ export const en: Messages = {
     "sharedPrivacy": "Only this entry was shared. The identity of the person who shared it is not shown."
   },
   "plan": {
+    "nearby": {
+      "open": "Browse nearby verified places",
+      "title": "Verified places near your stops",
+      "noNightlife": "Bars and clubs are left out because this plan has an alcohol-free, family, wellbeing, youth or support stop.",
+      "empty": "No more verified places here yet.",
+      "noCity": "Add an event or a place to this plan first, then nearby places appear here.",
+      "near": "Close to {stop}",
+      "accessUnknown": "Accessibility not confirmed.",
+      "add": "Add",
+      "addNamed": "Add {name} to this plan"
+    },
     "decide": {
       "title": "Decide together",
       "intro": "Shortlist options from this plan and let the group answer privately. Nobody sees who answered what.",
