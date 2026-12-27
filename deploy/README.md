@@ -20,9 +20,13 @@ The check reads GitHub because the runners are isolated from the host that serve
 
 Use the eight OpenPride development demo items and the designated OpenPride iOS App Review test login for the reviewer field. Pass the JSON only through stdin with keys member, organizer, nonprofit, creator, moderator, admin, aiMember, aiOrganizer and reviewer. Keep all passwords out of release files, service configuration, command arguments and logs. Verify each login by HTTP status only.
 
+### Suggested public link review rollout
+
+The only permitted schema change from 11156b69b831 is 0052_source_suggestion_review.sql. It adds a status with a default, a decision time and a host worked out from the link, and keeps only the day of each suggestion. The prior release ignores the new columns. Keep them on application rollback.
+
 ### ILGA programme import rollout
 
-The only permitted schema change from 18ad93969628 is 0051_ilga_import.sql. It allows one more import type. Keep the wider constraint on application rollback: the prior release never writes or refreshes that type.
+The schema change from 18ad93969628 was 0051_ilga_import.sql. It allows one more import type. Keep the wider constraint on application rollback: the prior release never writes or refreshes that type.
 
 ### Saved search scope and plan venue rollout
 
