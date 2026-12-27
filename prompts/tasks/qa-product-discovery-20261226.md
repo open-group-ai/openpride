@@ -3,7 +3,7 @@
 STATUS: pending
 OWNER: none
 UPDATED: 2026-12-27T22:00:55Z
-DONE: The three R3 defects are fixed and live: Discover suggests only cities with real events (#542), the extension reads Markdown and WhatsApp links, and header sign-in returns to the page (#542). O01 is partly built: a place can be added to a plan from its page (#543). Dev db59bff5, production 38b1c11aa307.
+DONE: The three R3 defects are fixed: Discover suggests only cities with real events (#542), the extension reads Markdown and WhatsApp links (on its main branch), and header sign-in returns to the page (#542). O01 is partly built: a place can be added to a plan from its page (#543). Dev db59bff5, production 38b1c11aa307.
 NEXT: Build the second half of O01, an opt-in list of nearby verified places inside a plan that leaves out bars and clubs when a stop is alcohol-free, family, youth or support. Then assess O02.
 BLOCKER: none
 REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521 https://github.com/open-group-ai/openpride/pull/525 https://github.com/open-group-ai/openpride/pull/527 https://github.com/open-group-ai/openpride/pull/529 https://github.com/open-group-ai/openpride/pull/531 https://github.com/open-group-ai/openpride/pull/532
