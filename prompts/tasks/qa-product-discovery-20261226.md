@@ -2,9 +2,9 @@
 
 STATUS: pending
 OWNER: none
-UPDATED: 2026-12-27T15:48:58Z
-DONE: Prior D01-D05 and OP-WEB-01..04 were independently verified fixed on dev.openpride.run (rev f9640faa, migration 0051_ilga_import.sql), alongside PR #527/#529/#531/#532 features across homepage, desktop/mobile web (member, organizer, moderator, admin), and live Chrome extension v1.15.66.
-NEXT: Fix three new defects: Discover real=true empty-city ping-pong loop (QA-OPENPRIDE-20261226R3-D01), Chrome extension v1.15.66 Markdown/WhatsApp link rejection (QA-OPENPRIDE-20261226R3-D02), and header Sign in dropping return URL (QA-OPENPRIDE-20261226R3-D03). Evaluate ranked opportunities O01 and O02.
+UPDATED: 2026-12-27T22:00:55Z
+DONE: The three R3 defects are fixed: Discover suggests only cities with real events (#542), the extension reads Markdown and WhatsApp links (on its main branch), and header sign-in returns to the page (#542). O01 is partly built: a place can be added to a plan from its page (#543). Dev db59bff5, production 38b1c11aa307.
+NEXT: Build the second half of O01, an opt-in list of nearby verified places inside a plan that leaves out bars and clubs when a stop is alcohol-free, family, youth or support. Then assess O02.
 BLOCKER: none
 REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521 https://github.com/open-group-ai/openpride/pull/525 https://github.com/open-group-ai/openpride/pull/527 https://github.com/open-group-ai/openpride/pull/529 https://github.com/open-group-ai/openpride/pull/531 https://github.com/open-group-ai/openpride/pull/532
 
@@ -336,7 +336,7 @@ REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.c
 - **ID:** `QA-OPENPRIDE-20261226R3-D01`
 - **Timestamp:** `2026-12-27T15:42:46Z`
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/discover?real=true&city=Lisboa` and `https://dev.openpride.run/discover?city=Porto&real=true` (`GET /api/v1/cities` called without `?real=true`)
 - **Scenario:** A visitor or signed-in member opens Discover in real-listings mode (`real=true`) for Lisboa where `0` real events exist, sees `"Other cities with events: Porto (2)"`, and clicks `Porto (2)`.
@@ -354,7 +354,7 @@ REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.c
 - **ID:** `QA-OPENPRIDE-20261226R3-D02`
 - **Timestamp:** `2026-12-27T15:45:09Z`
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed
 - **Platform:** chrome-extension
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.15.66` dev unpacked build: `src/apps/openpride/url.js:50-72`, `fromSharedText`) exercised live in Xvfb Chromium (`extId: aceijljhphmeahifbfebepkfblhkdpbm`)
 - **Scenario:** User opens the OpenGroup AI extension popup, selects OpenPride (`Save an event`), and pastes real-world event shares containing one public HTTPS URL wrapped in Markdown (`"Check out [Lisboa Queer Film](https://example.org/queer-film) tonight!"`) or WhatsApp bold asterisks (`"Join us: *https://ilga-portugal.pt/centro-lgbti/* at 19:00"`).
@@ -373,7 +373,7 @@ REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.c
 - **ID:** `QA-OPENPRIDE-20261226R3-D03`
 - **Timestamp:** `2026-12-27T15:42:28Z`
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed
 - **Platform:** web
 - **Location:** Header `"Sign in"` link on public pages (reproduced from `https://dev.openpride.run/places` -> `https://dev.openpride.run/signin`)
 - **Scenario:** A logged-out visitor browsing `/places` clicks `"Sign in"` in the top header to sign in and save venues or continue browsing.
@@ -397,7 +397,7 @@ REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.c
 - **ID:** `QA-OPENPRIDE-20261226R3-O01`
 - **Timestamp:** `2026-12-27T15:46:00Z`
 - **Priority:** P1
-- **Status:** proposed
+- **Status:** partly built (#543)
 - **Platform:** web (with mobile parity)
 - **Location:** `https://dev.openpride.run/places/:slug` and `https://dev.openpride.run/me/plans/:id`
 - **Title:** One-Tap "Add to Plan" on Place Pages & Opt-In Nearby Verified Places Drawer inside Plans
