@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../config.ts';
-import { one, q, tx } from '../db.ts';
+import { one, pool, q, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { trackServer } from '../lib/analytics.ts';
@@ -9,7 +9,7 @@ import { isUuid, rateLimit } from '../lib/security.ts';
 import { hashLinkToken, isLinkToken, newLinkToken } from '../lib/linkTokens.ts';
 import {
   CAPTURE_CONTRACT_VERSION, CAPTURE_TTL_DAYS, CaptureError, RESUME_TTL_MIN, captureView, emptyDraft, matchCanonical, missingFields,
-  isMeetingMaterial, normalizeCaptureUrl, readSource, type Draft, type Fetcher,
+  isMeetingMaterial, normalizeCaptureUrl, readSource, suggestPublicLink, type Draft, type Fetcher,
 } from '../lib/capture.ts';
 import { MEETING_LINK_HINT, findPrivateAccess } from '@openpride/shared';
 
@@ -205,6 +205,23 @@ export function captureRoutes(app: FastifyInstance) {
           revision = revision + 1, updated_at = now() WHERE id = $1 RETURNING *`, [c.id, draft, missingFields(draft), JSON.stringify(evidence)])).rows[0];
       return { capture: captureView(row) };
     });
+  });
+
+  /**
+   * Opt-in: send only the public link of an unlisted event to staff for the city calendar. The capture is not marked and
+   * no audit or analytics row is written, so nothing ties the suggestion to this account.
+   */
+  app.post('/api/v1/captures/:id/suggest', async (req, reply) => {
+    if (!config.features.capture) return off(reply);
+    const u = requireUser(req, reply); if (!u) return;
+    if ((req.body as any)?.consent !== true) return reply.code(400).send({ error: 'invalid' });
+    const c = await owned((req.params as any).id, u.id);
+    if (!c) return reply.code(404).send({ error: 'not_found' });
+    if (new Date(c.expires_at) <= new Date()) return reply.code(410).send({ error: 'expired' });
+    if (c.event_id) return reply.code(409).send({ error: 'already_listed' });
+    if (!(await rateLimit(`capture-suggest:${u.id}`, 20, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    try { await suggestPublicLink(c.url, pool); } catch (e) { if (e instanceof CaptureError) return reply.code(422).send(captureErrorBody(e)); throw e; }
+    return { suggested: true };
   });
 
   /** Discard = delete. The row, its draft and any resume reference are removed immediately. */

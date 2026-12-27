@@ -355,6 +355,7 @@ export const es: Messages = {
     "admin_required": "Esta acción requiere una persona administradora.",
     "no_author": "No se ha podido identificar la autoría.",
     "already_decided": "Esta solicitud ya se ha resuelto.",
+    "already_listed": "Este evento ya está en OpenPride.",
     "exists": "Ya existe.",
     "not_found_or_not_approved": "Fuente no encontrada o no aprobada.",
     "issues": "Revisa estos campos: {fields}",
@@ -2156,6 +2157,7 @@ export const es: Messages = {
         "ai_failures_24h": "Fallos de IA (24 h)",
         "captures_failed": "Enlaces ilegibles",
         "captures_stale": "Enlaces en espera",
+        "suggestions_waiting": "Enlaces sugeridos en espera",
         "overdue_reports": "Denuncias vencidas"
       }
     },
@@ -2347,6 +2349,13 @@ export const es: Messages = {
       "meta": "Detalles"
     },
     "captures": {
+      "suggestion": {
+        "start": "Crear un evento",
+        "listed": "Ya está publicado",
+        "dismiss": "No es adecuado",
+        "block": "Bloquear este sitio",
+        "blockAsk": "¿Bloquear {host}? Ya no se aceptarán enlaces de este sitio."
+      },
       "note": "Enlaces guardados por miembros que necesitan ayuda. Por privacidad, solo mostramos el sitio y una huella del enlace, nunca el miembro, el enlace completo ni lo que escribió.",
       "filter": "Mostrar",
       "failed": "Ilegibles",
@@ -3869,6 +3878,12 @@ export const es: Messages = {
     }
   },
   "capture": {
+    "suggest": {
+      "title": "¿Deberían conocer otras personas este evento?",
+      "body": "Sugiere esta página para el calendario de la ciudad de OpenPride. Una persona la revisa antes de publicarla. Solo enviamos el enlace de arriba, no quién lo envió. No sugieras eventos privados.",
+      "cta": "Sugerir esta página",
+      "sent": "Enviado. Tu cuenta no queda vinculada."
+    },
     "organize": {
       "title": "¿Organizas este evento?",
       "body": "Crea un borrador público a partir de este enlace. Solo se usan los datos del evento y el enlace, nunca tus notas. Revisas cada campo, ves posibles duplicados y publicas solo cuando decidas.",
