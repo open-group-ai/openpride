@@ -313,7 +313,7 @@ const langName = (l: string) => (l.startsWith('pt') ? 'European Portuguese' : l.
 const planTitle = (l: string, city?: string | null) =>
   (l.startsWith('pt') ? 'Plano de fim de semana' : l.startsWith('es') ? 'Plan de fin de semana' : 'Weekend plan') + (city ? ` · ${city}` : '');
 
-function deterministicReply(locale: string, intent: Intent, events: any[], resources: any[], news: any[], missing: string[],
+export function deterministicReply(locale: string, intent: Intent, events: any[], resources: any[], news: any[], missing: string[],
   x: { hints?: AttendHints; viewer?: boolean; relaxation?: ConciergeResult['relaxation']; cities?: string[] } = {}) {
   const L = locale.startsWith('pt') ? 0 : locale.startsWith('es') ? 1 : 2;
   const t = (pt: string, es: string, en: string) => [pt, es, en][L];
@@ -326,16 +326,19 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
       : t(` a começar depois das ${h.startAfter} (hora local do evento)`, ` que empiezan después de las ${h.startAfter} (hora local del evento)`, ` starting after ${h.startAfter} (event local time)`);
     parts.push(L === 2 ? `Looking for${mode} events${when}.` : t(`A procurar eventos${mode}${when}.`, `Buscando eventos${mode}${when}.`, ''));
   }
-  if (intent.city && ['plan', 'discover_events', 'other'].includes(intent.intent)) {
-    parts.push(x.cities && x.cities.length > 1 ? t('Cidades', 'Ciudades', 'Cities') + ' · ' + x.cities.join(', ') + '.' : t('Cidade', 'Ciudad', 'City') + ' · ' + intent.city + '.');
-  }
-  if (intent.date_from && /^\d{4}-\d{2}-\d{2}$/.test(intent.date_from)) {
-    const range = intent.date_to && intent.date_to !== intent.date_from && /^\d{4}-\d{2}-\d{2}$/.test(intent.date_to);
-    parts.push(t('Datas', 'Fechas', 'Dates') + ' · ' + intent.date_from + (range ? ' – ' + intent.date_to : '') + '.');
-  }
-  if (events.length === 1) parts.push(t('Encontrei 1 evento que corresponde.', 'Encontré 1 evento que coincide.', 'I found 1 matching event.'));
-  else if (events.length) parts.push(t(`Encontrei ${events.length} eventos que correspondem.`, `Encontré ${events.length} eventos que coinciden.`, `I found ${events.length} matching events.`));
-  else if (['plan', 'discover_events', 'other'].includes(intent.intent)) parts.push(t('Ainda não há eventos publicados que correspondam a este pedido.', 'Todavía no hay eventos publicados que coincidan con esta solicitud.', 'There are no published events matching this request yet.'));
+  // One plain sentence: how many, where and when, in the reader's own date format.
+  const looking = ['plan', 'discover_events', 'other'].includes(intent.intent);
+  const tag = ['pt-PT', 'es-ES', 'en-GB'][L];
+  const list = (names: string[]) => new Intl.ListFormat(tag, { type: 'conjunction' }).format(names);
+  const day = (iso?: string | null) => iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)
+    ? new Intl.DateTimeFormat(tag, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(iso + 'T12:00:00Z')) : null;
+  const cities = looking && intent.city ? (x.cities && x.cities.length > 1 ? x.cities : [intent.city]) : [];
+  const from = day(intent.date_from), to = day(intent.date_to);
+  const where = cities.length ? t(` em ${list(cities)}`, ` en ${list(cities)}`, ` in ${list(cities)}`) : '';
+  const range = !from ? '' : to && to !== from ? t(`, de ${from} a ${to}`, `, del ${from} al ${to}`, `, ${from} to ${to}`) : t(`, ${from}`, `, ${from}`, ` on ${from}`);
+  if (events.length === 1) parts.push(t(`Encontrei 1 evento${where}${range}.`, `Encontré 1 evento${where}${range}.`, `I found 1 event${where}${range}.`));
+  else if (events.length) parts.push(t(`Encontrei ${events.length} eventos${where}${range}.`, `Encontré ${events.length} eventos${where}${range}.`, `I found ${events.length} events${where}${range}.`));
+  else if (looking) parts.push(t(`Não encontrei eventos que correspondam${where}${range}.`, `No encontré eventos que coincidan${where}${range}.`, `I found no matching events${where}${range}.`));
   if (events.length) {
     const facts = [
       intent.family && events.every(e => e.family_friendly === true) && t('para famílias', 'para familias', 'family-friendly'),
@@ -353,7 +356,7 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
     ? t(`Sem limite de hora: ${x.relaxation.count} resultado(s).`, `Sin límite de hora: ${x.relaxation.count} resultado(s).`, `Without the time limit: ${x.relaxation.count} result(s).`)
     : t(`Incluindo eventos pagos: ${x.relaxation.count} resultado(s).`, `Incluyendo eventos de pago: ${x.relaxation.count} resultado(s).`, `Including paid events: ${x.relaxation.count} result(s).`));
   if (missing.includes('timezone')) parts.push(t('Em que fuso horário estás?', '¿En qué zona horaria estás?', 'Which time zone are you in?'));
-  if (missing.includes('budget')) parts.push(t('Qual é o orçamento por pessoa?', '¿Cuál es el presupuesto por persona?', 'What is the budget per person?'));
+  if (missing.includes('budget') && events.length) parts.push(t('Qual é o orçamento por pessoa?', '¿Cuál es el presupuesto por persona?', 'What is the budget per person?'));
   return parts.join(' ');
 }
 

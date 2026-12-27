@@ -356,7 +356,7 @@ All 9 OpenPride accounts indexed in 1Password were retrieved in-memory via the 1
 - **ID:** `QA-OPENPRIDE-CHROME-EXTENSION-20261224-01`
 - **Timestamp:** `2026-12-24T05:13:55Z`
 - **Priority:** `P2`
-- **Status:** `open`
+- **Status:** `fixed` (2026-12-27): open-group-ai-chrome-extension#419
 - **Platform:** `chrome-extension`
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`v1.15.62`): `src/apps/openpride/url.js` (`fromPaste`, `fromSharedText`)
 - **Scenario:** A user copies a single public event link wrapped in WhatsApp/Telegram/Slack bold formatting (`*https://example.org/events/lisboa-pride*`) or Markdown link syntax (`[Lisboa Pride](https://example.org/events/lisboa-pride)`) from a community chat and pastes it into the OpenPride extension panel.

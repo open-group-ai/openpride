@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { publicFilters, changedFilters, discoveryQuery, localMatches, loadResults, recover } from '../../web/src/lib/discoveryFilters.ts';
+import { publicFilters, privateFilters, rememberedFilters, changedFilters, discoveryQuery, localMatches, loadResults, recover } from '../../web/src/lib/discoveryFilters.ts';
 
 const params = new URLSearchParams('city=Porto&maxCost=7&family=true&alcoholFree=true&accessible=true&q=cafe');
 const row: any = { id: 'a', title: 'Café', status: 'published', family_friendly: true, alcohol_free: true, accessibility: ['seating'] };
@@ -21,6 +21,14 @@ test('shared and sign-in links, search and recovery use only the public allowlis
   assertPrivate('/events' + discoveryQuery(input));
   assert.equal(changedFilters(params, { alsoOnline: 'true' }).toString(), 'city=Porto&alsoOnline=true&maxCost=7&q=cafe&family=true&alcoholFree=true&accessible=true');
   assert.equal(params.has('alsoOnline'), false);
+});
+
+test('a history entry remembers only the filters kept out of the address', () => {
+  const saved = privateFilters(params);
+  assert.equal(saved, 'q=cafe&family=true&alcoholFree=true&accessible=true');
+  assert.equal(rememberedFilters({ filters: saved }), saved);
+  assert.equal(rememberedFilters({ filters: 'q=cafe&city=Porto&notes=x' }), 'q=cafe');
+  for (const state of [null, undefined, 'q=cafe', { filters: 4 }, {}]) assert.equal(rememberedFilters(state), '');
 });
 
 test('local words, family and alcohol choices remain independent of accessibility and price', () => {

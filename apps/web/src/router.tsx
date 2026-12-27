@@ -16,10 +16,12 @@ function RouteError() {
     window.location.reload();
     return null;
   }
+  const missing = isRouteErrorResponse(err) && err.status === 404;
   return (
     <div className="container-op py-20 text-center flex flex-col items-center gap-4">
-      <h1 className="text-[28px] font-extrabold">{isRouteErrorResponse(err) && err.status === 404 ? t('notFound.title') : t('errors.generic')}</h1>
-      <Link to="/" className="btn btn-primary">{t('notFound.home')}</Link>
+      <h1 className="text-[28px] font-extrabold">{missing ? t('notFound.title') : t('errors.generic')}</h1>
+      {!missing && <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>{t('common.retry')}</button>}
+      <Link to="/" className={`btn ${missing ? 'btn-primary' : 'btn-outline'}`}>{t('notFound.home')}</Link>
     </div>
   );
 }

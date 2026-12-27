@@ -180,6 +180,7 @@ main:focus, main:focus-visible { box-shadow: none; }
     }
   }
   .tabbar::-webkit-scrollbar { display: none; }
+  .input:placeholder-shown { text-overflow: ellipsis; }
   .tabbar > * { flex-shrink: 0; white-space: nowrap; }
   nav.tabbar, .tabbar[role="tablist"] { flex-wrap: wrap; overflow: visible; }
   nav.tabbar > *, .tabbar[role="tablist"] > * { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
