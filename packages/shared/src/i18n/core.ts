@@ -48,8 +48,9 @@ export function pageMeta(pathname: string, t: (key: string) => string) {
     '/': ['home.landingTitle', 'home.heroBody'],
     '/news/sources': ['news.sourcesTitle', 'news.sourcesSubtitle'],
     '/concierge': ['nav.concierge', 'concierge.subtitle'],
+    '/organizations': ['orgs.title', 'orgs.subtitle'],
   };
-  for (const key of ['about', 'support', 'safety', 'privacy', 'terms', 'pricing', 'discover']) {
+  for (const key of ['about', 'support', 'safety', 'privacy', 'terms', 'pricing', 'discover', 'cities', 'places', 'resources', 'news', 'community']) {
     pairs['/' + key] = [key + '.title', key + '.subtitle'];
   }
   const keys = pairs[path];

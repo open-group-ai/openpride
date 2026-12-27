@@ -45,7 +45,7 @@ export function AgentAccess() {
           <>
             <p className="text-[13px] text-sub">{t('me.privacy.agents.tools', { tools: d.tools.join(', ') })}</p>
             <div className="flex min-w-0 flex-wrap gap-2 items-center">
-              <code className="min-w-0 max-w-full whitespace-normal break-all select-all" tabIndex={0}>{d.endpoint}</code>
+              <code className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] select-all" tabIndex={0}>{d.endpoint}</code>
               <CopyButton text={d.endpoint} label={t('me.privacy.agents.copyEndpoint')} />
             </div>
             {created && (

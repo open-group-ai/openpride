@@ -87,7 +87,7 @@ export const demoFilter = demo;
 export async function findPublicCity(slugOrName: string) {
   const launch = isProd ? `AND c.launch_status IN ('pilot','live')` : '';
   return one(`SELECT c.id, c.slug, c.name, c.aliases, c.country, c.timezone, c.locale, c.currency, c.lat, c.lng, c.launch_status, c.is_demo
-    FROM cities c WHERE (c.slug = lower($1) OR lower(c.name) = lower($1) OR lower($1) = ANY(SELECT lower(a) FROM unnest(c.aliases) a)) AND ${demo('c')} ${launch} LIMIT 1`, [slugOrName]);
+    FROM cities c WHERE (c.id::text = lower($1) OR c.slug = lower($1) OR lower(c.name) = lower($1) OR lower($1) = ANY(SELECT lower(a) FROM unnest(c.aliases) a)) AND ${demo('c')} ${launch} LIMIT 1`, [slugOrName]);
 }
 
 /** SQL predicate matching an event row (alias e) to a city row by id or by name/alias. */

@@ -87,6 +87,11 @@ test('MCP: initialize, tools/list scoped to public reads, and a real tools/call 
   assert.equal(call.result.content[0].type, 'text');
   const city = JSON.parse((await rpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'city.resolve', arguments: { city: 'lisboa' } } })).body);
   assert.equal(city.result.isError, false);
+  // The id another tool returned works in the event search too, and an unknown one finds nothing.
+  const search = async (args: object) => JSON.parse((await rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'city.search_events', arguments: { from: '2026-01-01', to: '2027-12-31', ...args } } })).body).result;
+  assert.equal((await search({ cityId: city.result.structuredContent.city?.id ?? '00000000-0000-4000-8000-000000000000' })).isError, false);
+  assert.deepEqual((await search({ cityId: '00000000-0000-4000-8000-000000000000' })).structuredContent.events, []);
+  assert.equal((await search({})).isError, false);
 });
 
 test('MCP: errors are JSON-RPC, member tools are refused, GET is 405, wrong content type is 415', { skip }, async () => {
