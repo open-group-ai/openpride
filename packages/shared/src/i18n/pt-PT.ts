@@ -3878,17 +3878,16 @@ export const pt = {
   },
   "capture": {
     "suggest": {
-      "title": "Outras pessoas deviam saber deste evento?",
-      "body": "Sugere esta página para o calendário da cidade no OpenPride. Uma pessoa verifica-a antes de ser publicada. Enviamos só a ligação acima, não quem a enviou. Não sugiras eventos privados.",
+      "title": "Sugerir para o calendário da cidade",
+      "body": "Uma pessoa verifica a página primeiro. Enviamos só a ligação, não quem a enviou. Não sugiras eventos privados.",
       "cta": "Sugerir esta página",
       "sent": "Enviado. A tua conta não fica associada."
     },
     "organize": {
-      "title": "Organiza este evento?",
-      "body": "Cria um rascunho público a partir desta ligação. Só são usados os detalhes do evento e a ligação, nunca as tuas notas. Revê cada campo, vê possíveis duplicados e só publica quando decidires.",
-      "cta": "Criar rascunho de organizador"
+      "title": "Organizas este evento?",
+      "body": "Cria um rascunho público a partir desta ligação. As tuas notas ficam privadas e só publicas quando quiseres.",
+      "cta": "Criar rascunho público"
     },
-    "eyebrow": "Guardar a partir de um link",
     "title": "Guardar um evento que encontraste",
     "lead": "Cola ou partilha o link público de um evento. Verificamos a fonte e podes guardá-lo num plano privado.",
     "urlLabel": "Link do evento",
@@ -3917,7 +3916,7 @@ export const pt = {
     "done": "Adicionado ao plano",
     "doneBody": "Confirmado {date}. Notas, votos e partilha do plano mantêm-se se a fonte mudar.",
     "openPlan": "Abrir plano",
-    "draftTitle": "Rascunho privado",
+    "edit": "Editar detalhes",
     "manual": "Não conseguimos ler os detalhes deste site. Preenche o que sabes; podes confirmar depois na fonte.",
     "fromPage": "Lido dos dados públicos da página: {fields}. Confirma antes de ir.",
     "draftHint": "Revê e completa os detalhes.",
@@ -3941,8 +3940,7 @@ export const pt = {
     "tzHint": "Ex.: Europe/Lisbon",
     "free": "Entrada gratuita segundo a fonte",
     "price": "Preço segundo a fonte: {price}",
-    "checkSource": "confirma na fonte",
-    "unknown": "Ainda desconhecido: {fields}. Não inventamos o que a fonte não diz.",
+    "unknown": "A fonte não indica: {fields}.",
     "saveDraft": "Guardar alterações",
     "saved": "Rascunho guardado",
     "staleReloaded": "Este rascunho mudou noutro dispositivo. Mostramos a versão mais recente; revê e tenta de novo.",
@@ -3951,7 +3949,7 @@ export const pt = {
     "newPlan": "Novo plano privado",
     "newPlanTitle": "Nome do plano",
     "defaultPlan": "O meu plano",
-    "privateNote": "Os planos são privados. Guardar não publica nada nem faz RSVP.",
+    "privateNote": "Os planos são privados. Nada é publicado.",
     "confirm": "Adicionar ao plano",
     "saveFirst": "Guarda as alterações primeiro.",
     "continueTitle": "Continuar noutro dispositivo",

@@ -3880,17 +3880,16 @@ export const es: Messages = {
   },
   "capture": {
     "suggest": {
-      "title": "¿Deberían conocer otras personas este evento?",
-      "body": "Sugiere esta página para el calendario de la ciudad de OpenPride. Una persona la revisa antes de publicarla. Solo enviamos el enlace de arriba, no quién lo envió. No sugieras eventos privados.",
+      "title": "Sugerir para el calendario de la ciudad",
+      "body": "Una persona revisa antes la página. Solo enviamos el enlace, no quién lo envió. No sugieras eventos privados.",
       "cta": "Sugerir esta página",
       "sent": "Enviado. Tu cuenta no queda vinculada."
     },
     "organize": {
       "title": "¿Organizas este evento?",
-      "body": "Crea un borrador público a partir de este enlace. Solo se usan los datos del evento y el enlace, nunca tus notas. Revisas cada campo, ves posibles duplicados y publicas solo cuando decidas.",
-      "cta": "Crear borrador de organizador"
+      "body": "Crea un borrador público a partir de este enlace. Tus notas siguen siendo privadas y publicas solo cuando quieras.",
+      "cta": "Crear borrador público"
     },
-    "eyebrow": "Guardar desde un enlace",
     "title": "Guarda un evento que encontraste",
     "lead": "Pega o comparte el enlace público de un evento. Comprobamos la fuente y puedes guardarlo en un plan privado.",
     "urlLabel": "Enlace del evento",
@@ -3919,7 +3918,7 @@ export const es: Messages = {
     "done": "Añadido a tu plan",
     "doneBody": "Confirmado {date}. Las notas, votos y el uso compartido del plan se mantienen si la fuente cambia.",
     "openPlan": "Abrir plan",
-    "draftTitle": "Borrador privado",
+    "edit": "Editar detalles",
     "manual": "No pudimos leer los detalles de este sitio. Rellena lo que sepas; puedes comprobarlo luego en la fuente.",
     "fromPage": "Leído de los datos públicos de la página: {fields}. Compruébalo antes de ir.",
     "draftHint": "Revisa y completa los detalles.",
@@ -3943,8 +3942,7 @@ export const es: Messages = {
     "tzHint": "p. ej. Europe/Lisbon",
     "free": "Entrada gratuita según la fuente",
     "price": "Precio según la fuente: {price}",
-    "checkSource": "compruébalo en la fuente",
-    "unknown": "Aún desconocido: {fields}. Nunca rellenamos lo que la fuente no dice.",
+    "unknown": "La fuente no indica: {fields}.",
     "saveDraft": "Guardar cambios",
     "saved": "Borrador guardado",
     "staleReloaded": "Este borrador cambió en otro dispositivo. Cargamos la versión más reciente; revísala y vuelve a intentarlo.",
@@ -3953,7 +3951,7 @@ export const es: Messages = {
     "newPlan": "Nuevo plan privado",
     "newPlanTitle": "Nombre del plan",
     "defaultPlan": "Mi plan",
-    "privateNote": "Los planes son privados. Guardar no publica nada ni hace RSVP.",
+    "privateNote": "Los planes son privados. No se publica nada.",
     "confirm": "Añadir al plan",
     "saveFirst": "Guarda los cambios primero.",
     "continueTitle": "Continuar en otro dispositivo",

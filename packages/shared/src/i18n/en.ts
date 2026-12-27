@@ -3880,17 +3880,16 @@ export const en: Messages = {
   },
   "capture": {
     "suggest": {
-      "title": "Should others know about this event?",
-      "body": "Suggest this page for the OpenPride city calendar. A person checks it before it is listed. We send only the link above, not who sent it. Do not suggest private events.",
+      "title": "Suggest it for the city calendar",
+      "body": "A person checks the page first. We send only the link, not who sent it. Please do not suggest private events.",
       "cta": "Suggest this page",
       "sent": "Sent. Your account is not linked to it."
     },
     "organize": {
       "title": "Do you organise this event?",
-      "body": "Start a public draft from this link. Only the event details and the link are used, never your notes. You review every field, see possible duplicates, and publish only when you choose.",
-      "cta": "Start an organiser draft"
+      "body": "Start a public draft from this link. Your notes stay private and nothing is published until you choose.",
+      "cta": "Start a public draft"
     },
-    "eyebrow": "Save from a link",
     "title": "Save an event you found",
     "lead": "Paste or share a public event link. We check the source, then you can save it to a private plan.",
     "urlLabel": "Event link",
@@ -3919,7 +3918,7 @@ export const en: Messages = {
     "done": "Added to your plan",
     "doneBody": "Confirmed {date}. Plan notes, votes and sharing stay if the source changes.",
     "openPlan": "Open plan",
-    "draftTitle": "Private draft",
+    "edit": "Edit details",
     "manual": "We could not read details from this site. Fill in what you know; you can check the source later.",
     "fromPage": "Read from the page’s public event data: {fields}. Check before you go.",
     "draftHint": "Review and complete the details.",
@@ -3943,8 +3942,7 @@ export const en: Messages = {
     "tzHint": "e.g. Europe/Lisbon",
     "free": "Free entry according to the source",
     "price": "Price according to the source: {price}",
-    "checkSource": "check the source",
-    "unknown": "Still unknown: {fields}. We never fill in what the source does not say.",
+    "unknown": "Not stated by the source: {fields}.",
     "saveDraft": "Save changes",
     "saved": "Draft saved",
     "staleReloaded": "This draft changed on another device. We loaded the latest version; review it and try again.",
@@ -3953,7 +3951,7 @@ export const en: Messages = {
     "newPlan": "New private plan",
     "newPlanTitle": "Plan name",
     "defaultPlan": "My plan",
-    "privateNote": "Plans are private. Saving does not publish anything or RSVP.",
+    "privateNote": "Plans are private. Nothing is published.",
     "confirm": "Add to plan",
     "saveFirst": "Save your changes first.",
     "continueTitle": "Continue on another device",
