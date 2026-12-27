@@ -1,0 +1,60 @@
+/* The mission page (/about), in the app's own colours. */
+.mi {
+  --mi-accent: var(--accent);
+  --mi-soft: var(--accent-soft);
+  --mi-ink: var(--ink);
+  --mi-sub: var(--sub);
+  --mi-line: var(--line);
+  --mi-surface: var(--bg);
+  padding-block: clamp(28px, 5vw, 64px) clamp(40px, 6vw, 72px);
+  color: var(--mi-ink);
+  display: grid;
+  gap: clamp(64px, 10vw, 128px);
+}
+.mi * { box-sizing: border-box; }
+.mi :is(h1, h2, p, ol, figure, blockquote) { margin: 0; padding: 0; }
+.mi-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+.mi-hero img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 25%; border-radius: 28px; }
+.mi h1 { max-width: 15ch; font-size: clamp(2.4rem, 5.6vw, 4.2rem); line-height: 1.04; letter-spacing: -0.035em; font-weight: 800; text-wrap: balance; }
+.mi p { font-size: 1.0625rem; line-height: 1.65; }
+.mi .mi-why { max-width: 46ch; margin-top: 22px; font-size: clamp(1.1rem, 1.8vw, 1.3rem); line-height: 1.5; color: var(--mi-sub); }
+.mi-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.mi .mi-steps { list-style: none; margin-top: clamp(36px, 5vw, 64px); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.mi-steps li { position: relative; }
+/* A line joins the three steps, so they read as one story. */
+.mi-steps li:not(:last-child)::before { content: ''; position: absolute; top: 26px; left: 68px; right: -24px; height: 2px; background: var(--mi-line); }
+.mi-steps h2 { margin-top: 18px; font-size: 1.15rem; line-height: 1.3; font-weight: 750; letter-spacing: -0.01em; }
+.mi-steps p { margin-top: 6px; color: var(--mi-sub); }
+.mi-glyph { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px; background: var(--mi-soft); color: var(--mi-accent); }
+.mi-group { padding: clamp(32px, 6vw, 72px); border-radius: 28px; background: var(--mi-soft); }
+.mi-group h2 { font-size: 1.1rem; line-height: 1.3; font-weight: 750; color: var(--mi-accent); }
+.mi-group blockquote { margin-top: 18px; border: 0; background: none; font-size: clamp(1.35rem, 2.9vw, 2.05rem); line-height: 1.36; letter-spacing: -0.02em; font-weight: 650; font-style: normal; color: var(--mi-ink); text-wrap: pretty; }
+.mi-corp { display: grid; gap: clamp(36px, 5vw, 64px); }
+.mi-corp > h2 { max-width: 20ch; font-size: clamp(1.9rem, 4.4vw, 3.2rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 800; text-wrap: balance; }
+.mi-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+.mi-cols > div { display: grid; gap: 16px; }
+.mi-cols img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 24px; }
+.mi .mi-tag { justify-self: start; padding: 5px 12px; border-radius: 999px; background: var(--mi-soft); color: var(--mi-accent); font-size: 0.875rem; line-height: 1.4; font-weight: 700; }
+.mi .mi-note { font-size: 0.875rem; line-height: 1.5; color: var(--mi-sub); }
+.mi-facts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 32px; align-items: center; padding: clamp(24px, 4vw, 40px); border: 1px solid var(--mi-line); border-radius: 24px; background: var(--mi-surface); }
+.mi-half { display: flex; align-items: center; gap: 22px; }
+.mi-half svg { flex: none; width: 132px; height: 132px; }
+.mi-half figcaption { font-size: 1.05rem; line-height: 1.4; font-weight: 650; }
+.mi-ring { fill: none; stroke: var(--mi-soft); stroke-width: 15; }
+.mi-ring-on { stroke: var(--mi-accent); }
+.mi-half text { fill: var(--mi-ink); font: inherit; font-size: 26px; font-weight: 800; letter-spacing: -0.03em; }
+.mi-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.mi-flow > div { position: relative; display: grid; justify-items: center; align-content: start; gap: 12px; text-align: center; font-size: 1rem; line-height: 1.3; font-weight: 650; }
+.mi-flow > div:not(:last-child)::after { content: ''; position: absolute; top: 25px; left: calc(50% + 36px); width: calc(100% - 56px); height: 2px; background: var(--mi-line); }
+@media (max-width: 760px) {
+  .mi .mi-steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .mi-steps li { padding: 0 0 32px 72px; }
+  .mi-steps li:last-child { padding-bottom: 0; }
+  .mi-steps .mi-glyph { position: absolute; left: 0; top: 0; }
+  .mi-steps h2 { margin-top: 0; }
+  .mi-steps li:not(:last-child)::before { top: 60px; bottom: 8px; left: 25px; right: auto; width: 2px; height: auto; }
+  .mi-hero, .mi-cols, .mi-facts { grid-template-columns: minmax(0, 1fr); }
+  .mi-hero img { aspect-ratio: 4 / 3; }
+  .mi-half svg { width: 108px; height: 108px; }
+  .mi-flow > div { font-size: 0.9rem; }
+}
