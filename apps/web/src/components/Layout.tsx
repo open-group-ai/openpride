@@ -129,15 +129,16 @@ function Header() {
               {unread > 0 && <span className="absolute top-1.5 right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-danger text-bg text-[11px] font-bold flex items-center justify-center" aria-hidden>{unread > 99 ? '99+' : unread}</span>}
             </Link>
           )}
-          {ready && !user && (
-            <>
+          {!user && (
+            // Hidden but in place until the session is known, so the header does not jump.
+            <div className={ready ? 'contents' : 'contents invisible'}>
               <Link to="/signin" className="btn btn-ghost btn-sm !min-h-[44px] max-[459px]:!px-2.5 min-[900px]:max-[1199px]:!px-2.5">
                 <LogIn size={18} aria-hidden className="hidden max-[459px]:inline" /><span className="max-[459px]:sr-only">{t('nav.signIn')}</span>
               </Link>
               <Link to="/signup" className="btn btn-dark btn-sm !min-h-[44px] max-sm:!px-2 whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
                 <UserPlus size={18} aria-hidden className="sm:hidden" /><span className="max-sm:sr-only">{t('nav.signUp')}</span>
               </Link>
-            </>
+            </div>
           )}
           <AccountMenu />
         </div>

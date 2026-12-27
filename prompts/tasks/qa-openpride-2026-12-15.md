@@ -103,7 +103,7 @@ All 9 OpenPride accounts indexed in 1Password were tested against `https://dev.o
 - **ID:** QA-OPENPRIDE-CHROME-EXTENSION-20261215-01
 - **Timestamp:** 2026-12-15T18:38:04Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** chrome-extension
 - **Location:** `open-group-ai/open-group-ai-chrome-extension` (`1659027`, v1.12.3): `src/apps/openpride/url.js:45-47` (`fromSharedText`)
 - **Description:** When a user pastes shared event text into the OpenPride Chrome extension popup (`#pride-text`), `fromSharedText()` detects links using `tokens.filter(word => word.includes("://") || /[\p{L}\d]\.[\p{L}\d]/u.test(word))`. Because `/[\p{L}\d]\.[\p{L}\d]/u` matches ANY dot between two letters or digits, normal real-world event text containing a single valid HTTPS URL alongside a European time (`19.30`), decimal price (`€5.50`), abbreviation (`e.g.`), or version number (`v2.0`) is counted as having `>= 2` links and falsely rejected with `"Include one link starting with https://"`.
@@ -119,7 +119,7 @@ All 9 OpenPride accounts indexed in 1Password were tested against `https://dev.o
 - **ID:** QA-OPENPRIDE-WEB-20261215-03
 - **Timestamp:** 2026-12-15T18:38:05Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/concierge` & `POST /api/v1/concierge`
 - **Description:** When a signed-in member asks Pride Concierge for `"free events in Lisboa"`, Concierge recommends the cancelled event `Fixture: Cancelled gathering` (`status: cancelled`) alongside active events AND surfaces an interactive confirmation checklist offering `"Save 'Fixture: Cancelled gathering'"` (while also rendering literal `"categories.social"` on the embedded card).
@@ -135,7 +135,7 @@ All 9 OpenPride accounts indexed in 1Password were tested against `https://dev.o
 - **ID:** QA-OPENPRIDE-WEB-20261215-04
 - **Timestamp:** 2026-12-15T18:32:09Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/discover` — Desktop filter sidebar `Dates` (`#f-from`, `#f-to`) and `Start time` (`#f-after`, `#f-before`)
 - **Description:** In the desktop `/discover` filter sidebar at `1440x900`, the paired `From` / `To` date inputs (`width: 119px`, `clientWidth: 117px`) are too narrow to display the localized native date mask (`dd/mm/yyyy`) plus calendar picker icon, causing the year segment to clip to `dd/mm/yy` with the calendar icon colliding directly over the text.
@@ -150,7 +150,7 @@ All 9 OpenPride accounts indexed in 1Password were tested against `https://dev.o
 - **ID:** QA-OPENPRIDE-ANDROID-20261215-01
 - **Timestamp:** 2026-12-15T18:43:43Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** android
 - **Location:** `open-group-ai/openpride-android` (`1694692`): `app/src/main/java/run/openpride/app/ui/OpenPrideApp.kt` (`NavigationBar` / `NavigationBarItem`)
 - **Description:** At Android accessibility `font_scale=2.0`, the bottom `NavigationBar` renders the three destination icons (`Discover`, `Save a link`, `Account`) while their text labels clip completely off the bottom edge of the navigation bar, leaving bare unlabeled icons visually on screen.

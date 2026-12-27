@@ -103,7 +103,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-WEB-20261218-04
 - **Timestamp:** 2026-12-18T15:40:20Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/*` (Client-side router transitions)
 - **Description:** Navigating between SPA routes after scrolling down preserves the previous page's vertical `scrollY` offset instead of resetting to the top of the new route.
@@ -134,7 +134,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-HP-20261218-02
 - **Timestamp:** 2026-12-18T15:35:30Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** homepage
 - **Location:** `https://dev.openpride.run/` — Top navigation bar (`Sign in` / `Create account`)
 - **Description:** While `GET /api/v1/me` is in flight (or aborted during rapid navigation), the unauthenticated header omits `Sign in` and `Create account` buttons entirely and inserts them only after `/api/v1/me` resolves, causing visible header layout shift.
@@ -194,7 +194,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-WEB-20261218-07
 - **Timestamp:** 2026-12-18T15:36:52Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/*` footer (`Other Open Group apps`) & `POST https://dev.openpride.run/mcp`
 - **Description:** Two minor cross-environment / API ergonomics mismatches:

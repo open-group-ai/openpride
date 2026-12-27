@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 process.env.AI_GATEWAY_URL = '';
-const { parseIntentFallback, mentionsFreePrice, mentionsAlcoholFree, mentionsFamily } = await import('../src/ai/agents.ts');
+const { citiesNamed, parseIntentFallback, mentionsFreePrice, mentionsAlcoholFree, mentionsFamily } = await import('../src/ai/agents.ts');
 
 // OP-EVO-2026-12-10-01 §2 / QA-20261209-OP-WEB-002: "Alcohol-free, family-friendly events in Porto" set free_only and returned 0.
 const CASES: [string, { free: boolean; alcohol: boolean; family: boolean; city: string | null }][] = [
@@ -105,4 +105,17 @@ test('quick plan choices survive unavailable or inconsistent inference', async (
     assert.deepEqual(parsed.categories, [category]);
     assert.deepEqual(constrainIntent(message, parseIntentFallback('news')), parsed);
   }
+});
+
+test('cities are found wherever they stand, and several only when they are listed', () => {
+  assert.equal(parseIntentFallback('sober events lisbon').city, 'Lisboa');
+  assert.equal(parseIntentFallback('Wheelchair access, drag shows, Porto').city, 'Porto');
+  assert.equal(parseIntentFallback('Wheelchair friendly drag shows').accessible, true);
+  assert.equal(parseIntentFallback('events in Berlin, I live in Lisboa', 'Porto').city, 'Berlin');
+  assert.equal(parseIntentFallback('something nice', 'Porto').city, 'Porto');
+  assert.deepEqual(citiesNamed('events in Lisboa or Porto?').joined, ['Lisboa', 'Porto']);
+  assert.deepEqual(citiesNamed('eventos em Lisboa, no Porto e em Faro', ['Faro']).joined, ['Lisboa', 'Porto', 'Faro']);
+  assert.deepEqual(citiesNamed('travel from Porto to Lisbon').joined, ['Porto']);
+  assert.deepEqual(citiesNamed('a nice evening', ['Nice']), { first: null, joined: [] });
+  assert.deepEqual(citiesNamed('Lisbon, Lisboa').joined, ['Lisboa']);
 });

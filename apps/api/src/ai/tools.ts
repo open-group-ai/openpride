@@ -79,17 +79,19 @@ const resolveCity = defineTool({
 });
 
 const searchCityEvents = defineTool({
-  name: 'city.search_events', description: 'Search published public events in a city and date window.', provider: 'openpride', scope: 'public:read', capability: null,
+  name: 'city.search_events', description: 'Search published public events in a date window. Give city (a name) or cityId (from city.resolve), or neither to search everywhere.', provider: 'openpride', scope: 'public:read', capability: null,
   write: false, requiresConfirmation: false, timeoutMs: 5000, maxAttempts: 2,
   input: z.object({
-    city: z.string().max(80), from: iso, to: iso, freeOnly: z.boolean().optional(), accessibleOnly: z.boolean().optional(),
+    city: z.string().max(80).optional(), cityId: uuid.optional(), from: iso, to: iso, freeOnly: z.boolean().optional(), accessibleOnly: z.boolean().optional(),
     budgetMax: z.number().nullable().optional(), categories: z.array(z.enum(EVENT_CATEGORIES)).max(6).optional(), limit: z.number().int().min(1).max(30).default(12),
     startAfter: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(), startBefore: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
     exclude: z.array(z.string().uuid()).max(30).optional(),
   }),
   output: z.object({ events: z.array(eventOut) }),
   run: async (_ctx, i) => {
-    const base = { city: i.city, from: i.from, to: i.to, free: i.freeOnly, accessible: i.accessibleOnly, maxCost: i.budgetMax ?? undefined, limit: i.limit + (i.exclude?.length ?? 0),
+    const known = i.cityId ? await findPublicCity(i.cityId) : null;
+    if (i.cityId && !known) return { events: [] };
+    const base = { city: known?.name ?? i.city, from: i.from, to: i.to, free: i.freeOnly, accessible: i.accessibleOnly, maxCost: i.budgetMax ?? undefined, limit: i.limit + (i.exclude?.length ?? 0),
       startAfter: i.startAfter, startBefore: i.startBefore };
     let rows = i.categories?.length ? (await Promise.all(i.categories.map((category) => searchEvents({ ...base, category })))).flat() : await searchEvents(base);
     const seen = new Set<string>(i.exclude ?? []); rows = rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));

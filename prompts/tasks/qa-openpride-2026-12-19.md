@@ -83,7 +83,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-ANDROID-20261219-01`
 - **Timestamp:** `2026-12-19T11:21:34Z`
 - **Priority:** P1
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `android`
 - **Location:** `open-group-ai/openpride-android@develop` (`aa3e101`): `app/src/main/java/run/openpride/app/ui/OpenPrideApp.kt:817,968-1022` & `data/Api.kt:203`
 - **Scenario:** Member creates an account in the Android app and later attempts to delete their account in-app.
@@ -171,7 +171,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** `QA-OPENPRIDE-WEB-20261219-04`
 - **Timestamp:** `2026-12-19T11:21:15Z`
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** `web` / `api`
 - **Location:** `https://dev.openpride.run/concierge` (`POST /api/v1/concierge` Basic keyword fallback)
 - **Scenario:** Member asks Pride Concierge a realistic multi-criteria accessibility & city query while AI inference is unavailable (`Basic mode`).

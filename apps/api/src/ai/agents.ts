@@ -84,6 +84,31 @@ export function mentionsAlcoholFree(msg: string): boolean {
 export function mentionsFamily(msg: string): boolean {
   return /\b(?:family|families|kid|kids|child|children|famíli\w*|famili\w*|crianças|niños|niñas|infantil)\b/u.test(msg.toLowerCase());
 }
+/** Cities named anywhere in a message, first mention first: "sober events Lisbon", "Lisboa or Porto". Other names need their capital letter, so "nice" is not a city. */
+export function citiesNamed(msg: string, known: string[] = []): { first: string | null; joined: string[] } {
+  const found: { city: string; at: number; end: number }[] = [];
+  const add = (name: string, flags: string) => {
+    const at = msg.search(new RegExp(`(?<![\\p{L}\\d])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\d])`, flags));
+    if (at >= 0) found.push({ city: discoveryCity(name), at, end: at + name.length });
+  };
+  for (const name of ['Lisboa', 'Lisbon', 'Oporto']) add(name, 'iu');
+  for (const name of new Set(['Porto', ...known])) if (name.length > 2) add(name, 'u');
+  found.sort((a, b) => a.at - b.at || b.end - a.end);
+  // Several cities count only when the member lists them ("A or B", "A, B"), never for "from A to B".
+  const joined: string[] = []; let end = -1;
+  for (const f of found) {
+    if (f.at < end) continue;
+    if (joined.length && !/^\s*(?:,|\/|&|(?:,\s*)?\b(?:or|and|ou|e|o|y|u)\b)\s*(?:(?:in|em|en|no)\s+)?$/iu.test(msg.slice(end, f.at))) break;
+    if (!joined.includes(f.city)) joined.push(f.city);
+    end = f.end;
+  }
+  return { first: found[0]?.city ?? null, joined: joined.slice(0, 3) };
+}
+async function knownCities(): Promise<string[]> {
+  const rows = await q<{ name: string }>(`SELECT name FROM cities UNION SELECT unnest(aliases) FROM cities
+    UNION (SELECT DISTINCT city FROM events WHERE status = 'published' AND city IS NOT NULL AND starts_at > now() LIMIT 200)`);
+  return rows.map((r) => r.name);
+}
 export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
   const m = msg.toLowerCase();
   const intent: Intent['intent'] =
@@ -100,13 +125,13 @@ export function parseIntentFallback(msg: string, defaultCity?: string): Intent {
   const priceText = m.replace(/\s+/g, ' ');
   const budget = priceText.match(/(?:€ ?|\beur ?|\b(?:under|up to|até|hasta) (?:€ ?)?)(\d{1,4}(?:[.,]\d{1,2})?)(?!\d)/)
     ?? priceText.match(/\b(\d{1,4}(?:[.,]\d{1,2})?) ?(?:€|eur\b)/);
-  const statedCity = cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1]
+  const stated = cityM?.[1] ?? msg.match(/\b(?:in|em|en|no|na|near|perto de|cerca de)\s+(porto|lisboa|lisbon|oporto)\b/i)?.[1]
     ?? msg.match(/^(porto|oporto|lisboa|lisbon)\b/i)?.[1];
-  const city = statedCity ?? defaultCity;
+  const city = stated ?? citiesNamed(msg).first ?? defaultCity;
   return {
     intent, city: city ? discoveryCity(city) : null, categories: cats, budget_max: budget ? Number(budget[1].replace(',', '.')) : null,
     free_only: mentionsFreePrice(msg), family: mentionsFamily(msg), alcohol_free: mentionsAlcoholFree(msg),
-    accessible: /\b(?:accessible|accessibility|acessível|acessibilidade|accesible|accesibilidad)\b/i.test(m),
+    accessible: /\b(?:accessible|accessibility|acessível|acessibilidade|accesible|accesibilidad|wheelchair|step-free|cadeira de rodas|silla de ruedas)\b/i.test(normalizeCompounds(m)),
     date_from: dates?.[0] ?? null, date_to: dates?.[1] ?? dates?.[0] ?? null, keywords: null, group_size: null, resource_category: null,
   };
 }
@@ -134,7 +159,7 @@ export type ConciergeResult = {
   /** What was applied, shown back to the member (never the zone itself). */
   resolved?: { attend: AttendHints['attend']; start_after: string | null; time_basis: 'viewer' | 'event_local' };
   /** One named relaxation for an empty result, with its previewed effect. */
-  relaxation?: { kind: 'any_time' | 'any_price'; count: number } | null;
+  relaxation?: { kind: 'any_time' | 'any_price' | 'any_access' | 'any_alcohol'; count: number } | null;
 };
 
 // A stated city outranks both a profile default and an inferred location.
@@ -169,6 +194,10 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   }
 
   ctx.signal?.throwIfAborted();
+  // Cities the member wrote win over a saved or guessed one, wherever they stand in the sentence.
+  const named = citiesNamed(message, await knownCities());
+  if (named.first && !parseIntentFallback(message).city) intent.city = named.first;
+  const cities = named.joined.length > 1 && named.joined.includes(intent.city ?? '') ? named.joined : intent.city ? [intent.city] : [];
   // Use the same local Saturday/Sunday as Discover for a plain weekend request.
   // A gateway can omit the range or interpret midnight on Sunday as its endpoint.
   if (/^(?:Lisboa|Porto)$/i.test(intent.city ?? '') && /\b(?:(?:my|this) weekend|(?:meu|este) fim de semana|(?:mi|este) fin de semana)\b/i.test(message)
@@ -203,13 +232,22 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
       from: calendar ? undefined : from, to: calendar ? undefined : to, calendar, free: intent.free_only, maxCost: intent.budget_max ?? undefined,
       family: intent.family, alcoholFree: intent.alcohol_free, limit: planning ? 30 : 6, geoOptional: true, attend: hints.attend ?? undefined,
       startAfter: hints.startAfter ?? (planning && /\b(?:tonight|esta noite|esta noche)\b/i.test(message) ? '18:00' : undefined), viewerTz: viewer ? tz : undefined };
-    const run = (b: typeof base) => (cats.length ? Promise.all(cats.slice(0, 3).map((category) => searchEvents({ ...b, category }))).then((r) => r.flat()) : searchEvents(b));
+    // An itinerary stays in one city; a plain search covers every city the member listed.
+    const places = planning || cities.length < 2 ? [base.city] : cities;
+    const run = async (b: typeof base) => (await Promise.all(places.flatMap((city) => (cats.length ? cats.slice(0, 3) : [undefined])
+      .map((category) => searchEvents({ ...b, city, category }))))).flat();
     ctx.signal?.throwIfAborted();
     events = await run(base);
     if (!events.length && hints.attend) {
       // Preview exactly one relaxation; the requested mode stays a hard limit.
       if (base.startAfter) relaxation = { kind: 'any_time', count: (await run({ ...base, startAfter: undefined })).length };
       else if (base.free) relaxation = { kind: 'any_price', count: (await run({ ...base, free: undefined })).length };
+    } else if (!events.length) {
+      // Say which single wish leaves nothing, only when dropping it would show something.
+      for (const [kind, on, without] of [['any_access', base.accessible, { accessible: undefined }], ['any_alcohol', base.alcoholFree, { alcoholFree: undefined }], ['any_price', base.free, { free: undefined }]] as const) {
+        const count = on ? dedupeById(await run({ ...base, ...without })).length : 0;
+        if (count) { relaxation = { kind, count }; break; }
+      }
     }
     events = planning
       ? (intent.city || hints.attend === 'online' ? itinerary(events, intent.budget_max) : [])
@@ -248,7 +286,7 @@ Fields: intent (plan|discover_events|find_resources|news|create_event|other), ci
   }
 
   // Explanation: AI may only reference items we retrieved; deterministic fallback otherwise.
-  let reply = deterministicReply(ctx.locale, intent, events, resources, news, missing, { hints, viewer, relaxation });
+  let reply = deterministicReply(ctx.locale, intent, events, resources, news, missing, { hints, viewer, relaxation, cities: intent.intent === 'plan' ? undefined : cities });
   // Event claims come from structured evidence. Do not let free-form prose contradict badges or relax filters.
   ctx.signal?.throwIfAborted();
   if (ai && !events.length && (resources.length || news.length)) {
@@ -276,7 +314,7 @@ const planTitle = (l: string, city?: string | null) =>
   (l.startsWith('pt') ? 'Plano de fim de semana' : l.startsWith('es') ? 'Plan de fin de semana' : 'Weekend plan') + (city ? ` · ${city}` : '');
 
 function deterministicReply(locale: string, intent: Intent, events: any[], resources: any[], news: any[], missing: string[],
-  x: { hints?: AttendHints; viewer?: boolean; relaxation?: ConciergeResult['relaxation'] } = {}) {
+  x: { hints?: AttendHints; viewer?: boolean; relaxation?: ConciergeResult['relaxation']; cities?: string[] } = {}) {
   const L = locale.startsWith('pt') ? 0 : locale.startsWith('es') ? 1 : 2;
   const t = (pt: string, es: string, en: string) => [pt, es, en][L];
   const parts: string[] = [];
@@ -289,7 +327,7 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
     parts.push(L === 2 ? `Looking for${mode} events${when}.` : t(`A procurar eventos${mode}${when}.`, `Buscando eventos${mode}${when}.`, ''));
   }
   if (intent.city && ['plan', 'discover_events', 'other'].includes(intent.intent)) {
-    parts.push(t('Cidade', 'Ciudad', 'City') + ' · ' + intent.city + '.');
+    parts.push(x.cities && x.cities.length > 1 ? t('Cidades', 'Ciudades', 'Cities') + ' · ' + x.cities.join(', ') + '.' : t('Cidade', 'Ciudad', 'City') + ' · ' + intent.city + '.');
   }
   if (intent.date_from && /^\d{4}-\d{2}-\d{2}$/.test(intent.date_from)) {
     const range = intent.date_to && intent.date_to !== intent.date_from && /^\d{4}-\d{2}-\d{2}$/.test(intent.date_to);
@@ -309,7 +347,9 @@ function deterministicReply(locale: string, intent: Intent, events: any[], resou
   if (resources.length) parts.push(t(`Encontrei ${resources.length} recursos verificados.`, `Encontré ${resources.length} recursos verificados.`, `I found ${resources.length} verified resources.`));
   if (news.length) parts.push(t(`Aqui estão ${news.length} notícias recentes com fonte.`, `Aquí tienes ${news.length} noticias recientes con fuente.`, `Here are ${news.length} recent sourced stories.`));
   if (missing.includes('city')) parts.push(t('Em que cidade?', '¿En qué ciudad?', 'Which city?'));
-  if (x.relaxation) parts.push(x.relaxation.kind === 'any_time'
+  if (x.relaxation?.kind === 'any_access') parts.push(t(`Sem acessibilidade confirmada: ${x.relaxation.count}.`, `Sin accesibilidad confirmada: ${x.relaxation.count}.`, `Without confirmed accessibility: ${x.relaxation.count}.`));
+  else if (x.relaxation?.kind === 'any_alcohol') parts.push(t(`Sem confirmação de que não há álcool: ${x.relaxation.count}.`, `Sin confirmar que no hay alcohol: ${x.relaxation.count}.`, `Not confirmed as alcohol-free: ${x.relaxation.count}.`));
+  else if (x.relaxation) parts.push(x.relaxation.kind === 'any_time'
     ? t(`Sem limite de hora: ${x.relaxation.count} resultado(s).`, `Sin límite de hora: ${x.relaxation.count} resultado(s).`, `Without the time limit: ${x.relaxation.count} result(s).`)
     : t(`Incluindo eventos pagos: ${x.relaxation.count} resultado(s).`, `Incluyendo eventos de pago: ${x.relaxation.count} resultado(s).`, `Including paid events: ${x.relaxation.count} result(s).`));
   if (missing.includes('timezone')) parts.push(t('Em que fuso horário estás?', '¿En qué zona horaria estás?', 'Which time zone are you in?'));
