@@ -64,6 +64,17 @@ export function normalizeCaptureUrl(input: unknown): NormalizedUrl {
   return { url, host, removed };
 }
 
+/**
+ * Send one public link to staff for the city calendar. Nothing about the member is stored: only the link and the day.
+ * A link with a query is refused, since it may open something private. Links from a blocked site are quietly left out.
+ */
+export async function suggestPublicLink(link: string | null, c: Q) {
+  const { url } = normalizeCaptureUrl(link);
+  if (new URL(url).search) throw new CaptureError('private_url');
+  await c.query(`INSERT INTO source_suggestions(public_url) SELECT $1::text WHERE NOT EXISTS
+    (SELECT 1 FROM source_suggestions WHERE status='blocked' AND host=$2) ON CONFLICT DO NOTHING`, [url, new URL(url).host]);
+}
+
 /* ------------------------------------------------------------------ */
 /* Canonical match                                                     */
 /* ------------------------------------------------------------------ */

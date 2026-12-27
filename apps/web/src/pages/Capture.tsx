@@ -216,6 +216,7 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
   const [planTitle, setPlanTitle] = useState('');
   const key = useRef(newKey());
   const [handoff, setHandoff] = useState<{ url: string; expires_at: string } | null>(null);
+  const [suggested, setSuggested] = useState(false);
 
   const save = async () => {
     setBusy(true); setErr(null);
@@ -240,6 +241,12 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
       else if (e instanceof ApiError && e.code === 'stale' && e.body.capture) { onChange(e.body.capture as Capture); setErr(t('capture.staleReloaded')); }
       else setErr(errorText(e)); // network errors keep the same key, so retrying cannot save twice
     } finally { setBusy(false); }
+  };
+
+  const suggest = async () => {
+    setBusy(true); setErr(null);
+    try { await post(`/captures/${cap.id}/suggest`, { consent: true }); setSuggested(true); }
+    catch (e) { setErr(errorText(e)); } finally { setBusy(false); }
   };
 
   const choose = async (url: string) => {
@@ -315,6 +322,15 @@ export function CaptureView({ cap, onChange, onDiscard }: { cap: Capture; onChan
               <p className="hint">{t('capture.organize.body')}</p>
               <button type="button" className="btn btn-outline self-start" disabled={dirty}
                 onClick={() => nav('/organize/events/new', { state: organizerHandoff(cap) })}>{t('capture.organize.cta')}</button>
+            </div>
+          )}
+          {editable && !cap.draft.cancelled && !new URL(cap.url).search && (
+            <div className="card p-5 flex flex-col gap-2" data-testid="capture-suggest">
+              <h2 className="text-[17px] font-bold">{t('capture.suggest.title')}</h2>
+              {suggested ? <p role="status">{t('capture.suggest.sent')}</p> : <>
+                <p className="hint">{t('capture.suggest.body')}</p>
+                <button type="button" className="btn btn-outline self-start" disabled={busy} onClick={suggest}>{t('capture.suggest.cta')}</button>
+              </>}
             </div>
           )}
         </>

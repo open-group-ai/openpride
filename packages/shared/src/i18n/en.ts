@@ -355,6 +355,7 @@ export const en: Messages = {
     "admin_required": "This action requires an admin.",
     "no_author": "We couldn't identify the author.",
     "already_decided": "This request has already been decided.",
+    "already_listed": "This event is already on OpenPride.",
     "exists": "Already exists.",
     "not_found_or_not_approved": "Source not found or not approved.",
     "issues": "Please review these fields: {fields}",
@@ -2156,6 +2157,7 @@ export const en: Messages = {
         "ai_failures_24h": "AI failures (24 h)",
         "captures_failed": "Unreadable link saves",
         "captures_stale": "Link saves waiting",
+        "suggestions_waiting": "Suggested links waiting",
         "overdue_reports": "Overdue reports"
       }
     },
@@ -2347,6 +2349,13 @@ export const en: Messages = {
       "meta": "Details"
     },
     "captures": {
+      "suggestion": {
+        "start": "Start an event",
+        "listed": "It is listed",
+        "dismiss": "Not suitable",
+        "block": "Block this site",
+        "blockAsk": "Block {host}? Links from this site will no longer be taken."
+      },
       "note": "Member link saves that need help. For privacy we show only the site and a link fingerprint, never the member, the full link or what they typed.",
       "filter": "Show",
       "failed": "Unreadable",
@@ -3869,6 +3878,12 @@ export const en: Messages = {
     }
   },
   "capture": {
+    "suggest": {
+      "title": "Should others know about this event?",
+      "body": "Suggest this page for the OpenPride city calendar. A person checks it before it is listed. We send only the link above, not who sent it. Do not suggest private events.",
+      "cta": "Suggest this page",
+      "sent": "Sent. Your account is not linked to it."
+    },
     "organize": {
       "title": "Do you organise this event?",
       "body": "Start a public draft from this link. Only the event details and the link are used, never your notes. You review every field, see possible duplicates, and publish only when you choose.",

@@ -63,7 +63,8 @@ export function adminRoutes(app: FastifyInstance) {
       (SELECT count(*)::int FROM ai_usage WHERE created_at > now() - interval '24 hours') AS ai_calls_24h,
       (SELECT count(*)::int FROM ai_usage WHERE created_at > now() - interval '24 hours' AND NOT ok) AS ai_failures_24h,
       (SELECT count(*)::int FROM captures WHERE ${CAPTURE_FAILED}) AS captures_failed,
-      (SELECT count(*)::int FROM captures WHERE ${CAPTURE_STALE}) AS captures_stale`);
+      (SELECT count(*)::int FROM captures WHERE ${CAPTURE_STALE}) AS captures_stale,
+      (SELECT count(*)::int FROM source_suggestions WHERE status = 'waiting') AS suggestions_waiting`);
     return { counts: c, integrations: await listIntegrations() };
   });
 
@@ -396,7 +397,24 @@ export function adminRoutes(app: FastifyInstance) {
   /* Captures: failed or stale intakes, redacted, with a scoped retry and the audit trail. */
   app.get('/api/v1/admin/source-suggestions', async (req,reply) => {
     if (!requireRole(req,reply,'moderator')) return;
-    return {seasonDrafts, items: await q('SELECT id,public_url,provenance,submitted_at FROM source_suggestions ORDER BY submitted_at DESC LIMIT 100')};
+    return {seasonDrafts, items: await q("SELECT id,public_url,host,provenance,submitted_at FROM source_suggestions WHERE status='waiting' ORDER BY submitted_at, id LIMIT 100")};
+  });
+  /** Close a suggested link: it was listed, it is not suitable, or the whole site is blocked (all its waiting links close too). */
+  app.post('/api/v1/admin/source-suggestions/:id', async (req, reply) => {
+    const a = requireRole(req, reply, 'moderator'); if (!a) return;
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = z.object({ status: z.enum(['listed', 'dismissed', 'blocked']) }).strict().safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid' });
+    return tx(async (cx) => {
+      const s = (await cx.query(`UPDATE source_suggestions SET status = $2, decided_at = now() WHERE id = $1 AND status = 'waiting' RETURNING id, host`, [id, p.data.status])).rows[0];
+      if (!s) {
+        const known = (await cx.query('SELECT 1 FROM source_suggestions WHERE id = $1', [id])).rows[0];
+        return reply.code(known ? 409 : 404).send({ error: known ? 'already_decided' : 'not_found' });
+      }
+      if (p.data.status === 'blocked') await cx.query(`UPDATE source_suggestions SET status = 'dismissed', decided_at = now() WHERE host = $1 AND status = 'waiting'`, [s.host]);
+      await audit(a.id, 'admin.source_suggestion', { kind: 'source_suggestion', id }, { host: s.host, result: p.data.status }, 'admin', cx);
+      return { id, status: p.data.status };
+    });
   });
 
   app.get('/api/v1/admin/captures', async (req, reply) => {

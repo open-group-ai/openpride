@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { patch, post, put, qs } from '../../lib/api';
 import { useApp } from '../../lib/app';
 import { useAction, useDebounced, useQuery } from '../../lib/hooks';
-import { fmtDateTime, fmtRelative, rangeWord } from '../../lib/format';
+import { fmtDate, fmtDateTime, fmtRelative, rangeWord } from '../../lib/format';
 import type { Integration } from '../../lib/types';
 import { Async, Dialog, Empty, Field, Section } from '../../components/ui';
 
@@ -77,7 +77,7 @@ function IntegrationsList({ items }: { items: Integration[] }) {
 export function OverviewPanel() {
   const { t } = useApp();
   const q = useQuery<{ counts: Record<string, number>; integrations: Integration[] }>('/admin/overview');
-  const keys = ['users', 'users_7d', 'upcoming_events', 'orgs', 'open_reports', 'overdue_reports', 'open_appeals', 'open_claims', 'news_review', 'news_24h', 'outbox_pending', 'outbox_dead', 'ai_calls_24h', 'ai_failures_24h', 'captures_failed', 'captures_stale'];
+  const keys = ['users', 'users_7d', 'upcoming_events', 'orgs', 'open_reports', 'overdue_reports', 'open_appeals', 'open_claims', 'news_review', 'news_24h', 'outbox_pending', 'outbox_dead', 'ai_calls_24h', 'ai_failures_24h', 'captures_failed', 'captures_stale', 'suggestions_waiting'];
   return (
     <Async q={q}>
       {(d) => (
@@ -692,13 +692,16 @@ type CaptureHistory = { id: number; actor_kind: string; action: string; meta: Re
 
 /** Failed or stale member captures, redacted (host and a path fingerprint only), with a scoped source retry and the audit trail. */
 export function CapturesPanel() {
-  const links = useQuery<{seasonDrafts?:{source:string;title:string;first:string;last:string;zone:string;checked:string}[];items:{id:string;public_url:string;submitted_at:string}[]}>('/admin/source-suggestions');
+  const links = useQuery<{seasonDrafts?:{source:string;title:string;first:string;last:string;zone:string;checked:string}[];items:{id:string;public_url:string;host:string;submitted_at:string}[]}>('/admin/source-suggestions');
   const { t, locale, toast } = useApp();
   const [filter, setFilter] = useState<'failed' | 'stale'>('failed');
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery<{ captures: StaffCapture[]; counts: { failed: number; stale: number } }>(`/admin/captures${qs({ filter })}`);
   const hist = useQuery<{ events: CaptureHistory[] }>(open ? `/admin/captures/${open}/history` : null);
   const { pending, run } = useAction();
+  const decide = async (id: string, status: 'listed' | 'dismissed' | 'blocked') => {
+    if (await run(id, () => post(`/admin/source-suggestions/${id}`, { status }))) links.reload();
+  };
   const retry = async (c: StaffCapture) => {
     const r = await run(c.id, () => post<{ result: 'filled' | 'no_change' | 'unreadable'; fields: string[] }>(`/admin/captures/${c.id}/retry`, {}));
     if (!r) return;
@@ -715,9 +718,16 @@ export function CapturesPanel() {
       </section>)}
       <Async q={links}>{({items}) => items.length ? <section className="card p-4">
         <h3 className="font-bold">{t('inbox.queue')}</h3>
-        {items.map(item => <p key={item.id} className="break-all">
-          {fmtDateTime(item.submitted_at,locale)} · <a className="underline" href={item.public_url} target="_blank" rel="noreferrer">{item.public_url}</a>
-        </p>)}
+        <ul className="flex flex-col gap-4 mt-3">{items.map(item => <li key={item.id} className="flex flex-col gap-2">
+          <p className="break-all"><a className="underline" href={item.public_url} target="_blank" rel="noopener noreferrer nofollow">{item.public_url}</a> · {fmtDate(item.submitted_at,locale)}</p>
+          <div className="flex flex-wrap gap-2">
+            <Link className="btn btn-outline btn-sm" to={`/capture?url=${encodeURIComponent(item.public_url)}`}>{t('admin.captures.suggestion.start')}</Link>
+            <button type="button" className="btn btn-outline btn-sm" disabled={pending === item.id} onClick={() => decide(item.id,'listed')}>{t('admin.captures.suggestion.listed')}</button>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={pending === item.id} onClick={() => decide(item.id,'dismissed')}>{t('admin.captures.suggestion.dismiss')}</button>
+            <button type="button" className="btn btn-ghost btn-sm text-danger" disabled={pending === item.id}
+              onClick={() => { if (window.confirm(t('admin.captures.suggestion.blockAsk', { host: item.host }))) void decide(item.id,'blocked'); }}>{t('admin.captures.suggestion.block')}</button>
+          </div>
+        </li>)}</ul>
       </section> : null}</Async>
 
       <p className="hint mb-3">{t('admin.captures.note')}</p>

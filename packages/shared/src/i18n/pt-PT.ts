@@ -353,6 +353,7 @@ export const pt = {
     "admin_required": "Esta ação exige um administrador.",
     "no_author": "Não foi possível identificar a autoria.",
     "already_decided": "Este pedido já foi decidido.",
+    "already_listed": "Este evento já está no OpenPride.",
     "exists": "Já existe.",
     "not_found_or_not_approved": "Fonte não encontrada ou não aprovada.",
     "issues": "Revê estes campos: {fields}",
@@ -2154,6 +2155,7 @@ export const pt = {
         "ai_failures_24h": "Falhas de IA (24 h)",
         "captures_failed": "Links ilegíveis",
         "captures_stale": "Links em espera",
+        "suggestions_waiting": "Ligações sugeridas em espera",
         "overdue_reports": "Denúncias em atraso"
       }
     },
@@ -2345,6 +2347,13 @@ export const pt = {
       "meta": "Detalhes"
     },
     "captures": {
+      "suggestion": {
+        "start": "Criar um evento",
+        "listed": "Já está publicado",
+        "dismiss": "Não é adequado",
+        "block": "Bloquear este site",
+        "blockAsk": "Bloquear {host}? Deixam de ser aceites ligações deste site."
+      },
       "note": "Links guardados por membros que precisam de ajuda. Por privacidade, mostramos só o site e uma impressão digital do link, nunca o membro, o link completo nem o que escreveu.",
       "filter": "Mostrar",
       "failed": "Ilegíveis",
@@ -3867,6 +3876,12 @@ export const pt = {
     }
   },
   "capture": {
+    "suggest": {
+      "title": "Outras pessoas deviam saber deste evento?",
+      "body": "Sugere esta página para o calendário da cidade no OpenPride. Uma pessoa verifica-a antes de ser publicada. Enviamos só a ligação acima, não quem a enviou. Não sugiras eventos privados.",
+      "cta": "Sugerir esta página",
+      "sent": "Enviado. A tua conta não fica associada."
+    },
     "organize": {
       "title": "Organiza este evento?",
       "body": "Cria um rascunho público a partir desta ligação. Só são usados os detalhes do evento e a ligação, nunca as tuas notas. Revê cada campo, vê possíveis duplicados e só publica quando decidires.",
