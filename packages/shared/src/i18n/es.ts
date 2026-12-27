@@ -1892,7 +1892,7 @@ export const es: Messages = {
     },
     "extract": {
       "title": "Crear a partir de texto, cartel o enlace",
-      "intro": "Pega o dicta el texto, sube un cartel (imagen o PDF) o indica un enlace público. La IA rellena un borrador. Revisas todo y nada se publica automáticamente.",
+      "intro": "La IA rellena un borrador. Tú lo revisas todo antes de publicarlo.",
       "fromText": "Texto",
       "fromLink": "Enlace",
       "textLabel": "Texto del evento",
@@ -1907,7 +1907,8 @@ export const es: Messages = {
       "reviewBody": "La IA no está segura de {n} {n|campo|campos}, marcados en amarillo. Confírmalos antes de guardar. No se ha publicado nada.",
       "fromFile": "Cartel o PDF",
       "fileLabel": "Imagen o PDF del evento",
-      "fileHint": "JPEG, PNG, WebP o un PDF con texto (hasta 1,4 MB). Las imágenes se reducen en tu dispositivo y se eliminan los metadatos (como la ubicación GPS). El archivo no se guarda.",
+      "fileChoose": "Elegir archivo",
+      "fileHint": "JPEG, PNG, WebP o un PDF con texto, hasta 1,4 MB. Se elimina la ubicación de las imágenes. El archivo no se guarda.",
       "dictate": "Dictar",
       "dictateStop": "Dejar de dictar",
       "listening": "Escuchando…",

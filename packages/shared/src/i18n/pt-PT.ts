@@ -1890,7 +1890,7 @@ export const pt = {
     },
     "extract": {
       "title": "Criar a partir de texto, cartaz ou link",
-      "intro": "Cola o texto, dita-o, carrega um cartaz (imagem ou PDF) ou indica um link público. A IA preenche um rascunho. Revê tudo e nada é publicado automaticamente.",
+      "intro": "A IA preenche um rascunho. Revês tudo antes de publicar.",
       "fromText": "Texto",
       "fromLink": "Ligação",
       "textLabel": "Texto do evento",
@@ -1905,7 +1905,8 @@ export const pt = {
       "reviewBody": "A IA não tem a certeza de {n} {n|campo|campos}, assinalados a amarelo. Confirma-os antes de guardar. Nada foi publicado.",
       "fromFile": "Cartaz ou PDF",
       "fileLabel": "Imagem ou PDF do evento",
-      "fileHint": "JPEG, PNG, WebP ou PDF com texto (até 1,4 MB). As imagens são reduzidas no teu dispositivo e os metadados (como a localização GPS) são removidos. O ficheiro não é guardado.",
+      "fileChoose": "Escolher ficheiro",
+      "fileHint": "JPEG, PNG, WebP ou um PDF com texto, até 1,4 MB. A localização é removida das imagens. O ficheiro não é guardado.",
       "dictate": "Ditar",
       "dictateStop": "Parar de ditar",
       "listening": "A ouvir…",

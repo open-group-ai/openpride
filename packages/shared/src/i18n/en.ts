@@ -1892,7 +1892,7 @@ export const en: Messages = {
     },
     "extract": {
       "title": "Create from text, poster or link",
-      "intro": "Paste or dictate the text, upload a poster (image or PDF), or enter a public link. The AI fills in a draft. You review everything and nothing is published automatically.",
+      "intro": "The AI fills in a draft. You check everything before it is published.",
       "fromText": "Text",
       "fromLink": "Link",
       "textLabel": "Event text",
@@ -1907,7 +1907,8 @@ export const en: Messages = {
       "reviewBody": "The AI isn't sure about {n} {n|field|fields}, highlighted in yellow. Confirm them before saving. Nothing has been published.",
       "fromFile": "Poster or PDF",
       "fileLabel": "Event image or PDF",
-      "fileHint": "JPEG, PNG, WebP or a PDF with text (up to 1.4 MB). Images are resized on your device and metadata (such as GPS location) is removed. The file is not stored.",
+      "fileChoose": "Choose file",
+      "fileHint": "JPEG, PNG, WebP or a PDF with text, up to 1.4 MB. Location data is removed from images. The file is not stored.",
       "dictate": "Dictate",
       "dictateStop": "Stop dictating",
       "listening": "Listening…",
