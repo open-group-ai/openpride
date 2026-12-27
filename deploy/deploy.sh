@@ -17,10 +17,10 @@ old=$(git rev-parse "$base^{tree}")
 tree=$(git rev-parse "$head^{tree}")
 before=$(git ls-tree --name-only "$base:apps/api/migrations" | grep -c '\.sql$')
 if ! git diff --quiet "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts; then
-  test "$base" = 346c322946787b69752b3d3989e15908ba49c42e
-  test "$(git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts)" = $'apps/api/migrations/0050_search_scope_and_stop_venue.sql'
+  test "$base" = 18ad93969628bf7d0b652d2c1a5ff031436c5247
+  test "$(git diff --name-only "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts)" = $'apps/api/migrations/0051_ilga_import.sql'
   sha256sum -c <<'DIGESTS'
-9feb533821b0984ea029ba270d9bc61017fe31827a14e7516b5a9f3b638c9c92  apps/api/migrations/0050_search_scope_and_stop_venue.sql
+722b1a0565629cf562d51bd9e71e3020c10899eb2d789d512953107d41b96b09  apps/api/migrations/0051_ilga_import.sql
 DIGESTS
 
 fi

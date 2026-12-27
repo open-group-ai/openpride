@@ -19,6 +19,7 @@ import { config } from '../config.ts';
 import { EventbriteError, fetchEventbriteOrg, parseEventbrite } from '../lib/eventbrite.ts';
 import { GoogleCalendarError, calendarIdFrom, fetchGoogleCalendar, gcalRouteFetcher, gcalTestTokenSource, googleAccessToken, parseGoogleCalendar } from '../lib/googleCalendar.ts';
 import { tx } from '../db.ts';
+import { ILGA_PROGRAMME_URL, fetchIlgaProgramme, parseIlgaProgramme } from '../lib/ilgaProgramme.ts';
 import { EVENT_CATEGORIES } from '@openpride/shared';
 
 /**
@@ -305,7 +306,7 @@ export function adminGraphRoutes(app: FastifyInstance) {
 
   /* Source imports: preview → human commit → rollback */
   const importSchema = z.object({
-    inputKind: z.enum(['ticketmaster', 'jsonld', 'ics', 'csv', 'agendalx', 'eventbrite', 'google_calendar']),
+    inputKind: z.enum(['ticketmaster', 'jsonld', 'ics', 'csv', 'agendalx', 'ilga', 'eventbrite', 'google_calendar']),
     /** google_calendar: ignore the stored cursor and read the whole window again. */
     fullResync: z.boolean().optional(),
     text: z.string().max(900_000).optional(),
@@ -389,6 +390,15 @@ export function adminGraphRoutes(app: FastifyInstance) {
         if (e.kind === 'rate_limited') return reply.code(429).header('retry-after', String(e.retryAfterSec ?? 60)).send({ error: 'provider_rate_limited' });
         return reply.code(e.kind === 'auth' ? 409 : 502).send({ error: e.kind === 'auth' ? 'provider_auth' : 'fetch_failed' });
       }
+    } else if (p.data.inputKind === 'ilga') {
+      // Always read from the site itself, so the dates under review are the ones it publishes now.
+      const r = src.canonical_url === ILGA_PROGRAMME_URL && !p.data.text ? await fetchIlgaProgramme() : null;
+      if (!r) return reply.code(422).send({ error: 'invalid_feed' });
+      if (!r.ok) {
+        await pool.query(`UPDATE graph_sources SET health = 'failing', last_error = $2, updated_at = now() WHERE id = $1`, [id, r.error]);
+        return reply.code(502).send({ error: r.pages ? 'agenda_incomplete' : 'fetch_failed', status: null });
+      }
+      providerRows = { rows: parseIlgaProgramme(r.items, src.city_tz, p.data.defaultCategory) };
     } else if (p.data.inputKind === 'agendalx') {
       if (p.data.fetch) {
         const r = await fetchAgendaLx(src.canonical_url);
