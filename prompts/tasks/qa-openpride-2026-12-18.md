@@ -43,7 +43,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-HP-20261218-01
 - **Timestamp:** 2026-12-18T15:35:00Z
 - **Priority:** P1
-- **Status:** open
+- **Status:** fixed (2026-12-27): the language file is tried twice, then a reload button appears; the page shell offers a reload link after 8 seconds without scripts
 - **Platform:** homepage
 - **Location:** `https://dev.openpride.run/` — initial dynamic locale chunk load (`/assets/en-*.js`)
 - **Description:** When the initial dynamic locale bundle (`GET /assets/en-DT8_3fyc.js`) fails to load (`status: 0`), the SPA renders an unusable blank dark screen showing only an unstyled `Agents` fallback link, with no error boundary, loading message, or retry action.
@@ -73,7 +73,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-WEB-20261218-02
 - **Timestamp:** 2026-12-18T15:39:30Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27)
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/concierge` (Desktop top nav & `375x812` mobile bottom nav)
 - **Description:** Navigating to `/concierge` marks the `Plan` (`Plano`) nav item (which links to `/me/plans`) as active in both the desktop top navigation bar and the mobile bottom navigation bar, even though Pride Concierge has its own dedicated header trigger.
@@ -88,7 +88,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-WEB-20261218-03
 - **Timestamp:** 2026-12-18T15:40:00Z
 - **Priority:** P2
-- **Status:** open
+- **Status:** fixed (2026-12-27): reload and Back restore the search from the browser's own history entry; search words stay out of the address on purpose, for privacy
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/discover` (Search input)
 - **Description:** While city (`?city=Lisboa`) and `free=true` filter pills synchronize to URL query parameters and survive page reloads, text typed into the `/discover` search box does not update URL parameters and is cleared on reload.
@@ -179,7 +179,7 @@ Additions kept apart from [the running report](qa-openpride-2026-12-17.md).
 - **ID:** QA-OPENPRIDE-WEB-20261218-06
 - **Timestamp:** 2026-12-18T15:40:45Z
 - **Priority:** P3
-- **Status:** open
+- **Status:** fixed (2026-12-27): long placeholders end in an ellipsis; the chip row fade and the translated region name were already in place
 - **Platform:** web
 - **Location:** `https://dev.openpride.run/` & `/discover` (`320x568` EN, `375x812` `pt-PT`) and `/resources` (`pt-PT`)
 - **Description:** On narrow mobile viewports, search input placeholders clip mid-word (`320x568` EN hero `Try “free events this v`, `/discover` `Search by name, cit`; `375x812` `pt-PT` `/discover` `Pesquisar por nome, cidade`), the horizontal `/discover` filter chip strip cuts off the rightmost visible chip without a scroll hint/fade, and `/resources` in `pt-PT` renders the region badge `"EUROPE"` untranslated.

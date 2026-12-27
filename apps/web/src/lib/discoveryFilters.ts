@@ -16,6 +16,19 @@ export function publicFilters(sp: URLSearchParams) {
   return result;
 }
 
+/** The filters that never go in the address, for this page's own history entry on the device. */
+export function privateFilters(sp: URLSearchParams) {
+  const result = new URLSearchParams();
+  for (const k of PRIVATE_KEYS) { const value = sp.get(k); if (value) result.set(k, value); }
+  return result.toString();
+}
+
+/** What the history entry remembers; anything else in its state is ignored. */
+export function rememberedFilters(state: unknown) {
+  const saved = (state as { filters?: unknown } | null)?.filters;
+  return privateFilters(new URLSearchParams(typeof saved === 'string' ? saved : ''));
+}
+
 const hasPrivate = (sp: URLSearchParams) => PRIVATE_KEYS.some(k => !!sp.get(k));
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const attendance = (sp: URLSearchParams) => ATTEND.find(a => a === sp.get('attend'));

@@ -119,7 +119,7 @@ function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1 max-[379px]:gap-0 min-w-0">
-          <Link to="/concierge" className="btn btn-primary btn-sm !min-h-[44px] max-[539px]:!px-3">
+          <Link to="/concierge" aria-current={primarySection(pathname) === 'concierge' ? 'page' : undefined} className="btn btn-primary btn-sm !min-h-[44px] max-[539px]:!px-3 aria-[current=page]:ring-2 aria-[current=page]:ring-accent aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-bg">
             <Sparkles size={16} aria-hidden /><span className="max-[539px]:sr-only min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span>
           </Link>
           <div className="shrink-0"><ThemeToggle /></div>
