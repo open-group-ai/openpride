@@ -194,7 +194,7 @@ test('decision round: invites, privacy threshold, corrections, simultaneous answ
   assert.equal(byId(oC).changed, true);
   assert.equal(byId(oB).available, false); assert.equal(byId(oB).unavailable_reason, 'cancelled');
 
-  // Revoking a link removes the access it granted, including round data, even while that person is answering.
+  // Revoking with removeMembers also removes the access the link granted, including round data, even while that person is answering.
   const inv2 = await invite(owner, plan);
   assert.equal((await call('POST', `/api/v1/plan-invites/${inv2.token}/join`, m3)).statusCode, 200);
   await answer(plan, round, m3, { ...choices([oA], ['no']), constraints: { needsStepFree: true } });
@@ -202,7 +202,7 @@ test('decision round: invites, privacy threshold, corrections, simultaneous answ
   assert.equal((await view(plan, m1)).participation.aggregates_visible, true);
   const [, revoked] = await Promise.all([
     answer(plan, round, m3, { ...choices([oA, oC], ['yes', 'yes']), constraints: { maxBudget: 1 } }),
-    call('DELETE', `/api/v1/plans/${plan}/invites/${inv2.id}`, owner),
+    call('DELETE', `/api/v1/plans/${plan}/invites/${inv2.id}?removeMembers=true`, owner),
   ]);
   assert.equal(revoked.json().removed, 1);
   assert.equal((await call('GET', `/api/v1/plans/${plan}/decision`, m3)).statusCode, 404);

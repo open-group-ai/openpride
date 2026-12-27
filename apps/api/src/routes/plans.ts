@@ -111,6 +111,10 @@ export async function planItemsWithContinuity(planId: string, viewerId: string, 
   }));
 }
 
+/** `joined` counts the people still in the plan who came in through the link. */
+const INVITE_COLUMNS = `i.id, i.expires_at, i.revoked_at, i.max_uses, i.uses, i.created_at,
+  (SELECT count(*)::int FROM plan_members m WHERE m.plan_id = i.plan_id AND m.invite_id = i.id) AS joined`;
+
 export function planRoutes(app: FastifyInstance) {
   app.get('/api/v1/plans/:id', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
@@ -119,7 +123,7 @@ export function planRoutes(app: FastifyInstance) {
     const { plan, role } = acc;
     if (role === 'invited') return { plan: { id: plan.id, title: plan.title, starts_on: plan.starts_on }, role, items: [], members: [], invites: [] };
     const me = role === 'owner' ? null : await one('SELECT show_profile, show_attendance, status FROM plan_members WHERE plan_id = $1 AND user_id = $2', [plan.id, u.id]);
-    const invites = role === 'owner' ? await q(`SELECT id, expires_at, revoked_at, max_uses, uses, created_at FROM plan_invites WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 20`, [plan.id]) : [];
+    const invites = role === 'owner' ? await q(`SELECT ${INVITE_COLUMNS} FROM plan_invites i WHERE plan_id = $1 ORDER BY created_at DESC LIMIT 20`, [plan.id]) : [];
     const { owner_id, member_status, ...pub } = plan;
     const alerts = !!(await one('SELECT 1 FROM plan_alert_subs WHERE plan_id = $1 AND user_id = $2', [plan.id, u.id]));
     const tz = await one<{ timezone: string }>(`SELECT coalesce((SELECT timezone FROM cities WHERE id = $1), (SELECT e.timezone FROM plan_items i JOIN events e ON e.id = i.ref_id WHERE i.plan_id = $2 AND i.kind = 'event' ORDER BY e.starts_at LIMIT 1),
@@ -213,7 +217,7 @@ export function planRoutes(app: FastifyInstance) {
     const u = requireUser(req, reply); if (!u) return;
     const acc = await planAccess((req.params as any).id, u.id);
     if (!acc || acc.role !== 'owner') return reply.code(404).send({ error: 'not_found' });
-    const invites = await q(`SELECT id, expires_at, revoked_at, max_uses, uses, created_at FROM plan_invites WHERE plan_id = $1 ORDER BY created_at DESC`, [acc.plan.id]);
+    const invites = await q(`SELECT ${INVITE_COLUMNS} FROM plan_invites i WHERE plan_id = $1 ORDER BY created_at DESC`, [acc.plan.id]);
     return { invites: invites.map((i) => ({ ...i, state: inviteState(i) })) };
   });
   app.delete('/api/v1/plans/:id/invites/:inviteId', async (req, reply) => {
@@ -221,16 +225,18 @@ export function planRoutes(app: FastifyInstance) {
     const { id, inviteId } = req.params as any;
     const acc = await planAccess(id, u.id);
     if (!acc || acc.role !== 'owner' || !isUuid(inviteId)) return reply.code(404).send({ error: 'not_found' });
-    // Revoking a link also removes the access it granted: people who joined through it leave the plan, and the
-    // membership trigger deletes their decision answers, requirements and alert subscription.
-    // Limitation: members who joined before migration 0021 have no invite_id (it cannot be backfilled), so revoking
-    // an older link does not remove them; the owner can remove them from the plan directly. `removed` counts only
+    // Revoking stops the link. Only when the owner asks (removeMembers) do the people who joined through it leave the
+    // plan too; the membership trigger then deletes their decision answers, requirements and alert subscription.
+    const removeMembers = (req.query as any)?.removeMembers === 'true';
+    // Limitation: members who joined before migration 0021 have no invite_id (it cannot be backfilled), so this
+    // does not remove them; the owner can remove them from the plan directly. `removed` counts only
     // the people this revoke took out.
     const removed = await tx(async (c) => {
       // Lock order shared with decision confirm: plans first, then members (whose trigger touches rounds).
       await c.query('SELECT id FROM plans WHERE id = $1 FOR UPDATE', [acc.plan.id]);
       const r = await c.query('UPDATE plan_invites SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1 AND plan_id = $2', [inviteId, acc.plan.id]);
       if (!r.rowCount) return null;
+      if (!removeMembers) return 0;
       const m = await c.query('DELETE FROM plan_members WHERE plan_id = $1 AND invite_id = $2', [acc.plan.id, inviteId]);
       await c.query(`DELETE FROM plan_votes WHERE plan_item_id IN (SELECT id FROM plan_items WHERE plan_id = $1) AND user_id <> $2
         AND user_id NOT IN (SELECT user_id FROM plan_members WHERE plan_id = $1)`, [acc.plan.id, acc.plan.owner_id]);

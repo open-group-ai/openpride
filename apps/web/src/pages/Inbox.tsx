@@ -80,7 +80,7 @@ function Cards() {
       q.reload();
     }
   }
-  return <main className="mx-auto max-w-3xl px-4 py-8 space-y-5">
+  return <div className="mx-auto max-w-3xl px-4 py-8 space-y-5">
     {result && ['saved','duplicate','failed'].includes(result) && <p role="status">{label('google'+result)}</p>}
     <h1 className="text-3xl font-bold">{label('title')}</h1>
     {transfer==='failed' && <p role="alert">{t('errors.generic')}</p>}
@@ -172,5 +172,5 @@ function Cards() {
         </div>
       </article>;
     }) : <div className="card p-6 space-y-3"><Inbox/><p>{label('empty')}</p></div>}</Async>
-  </main>;
+  </div>;
 }

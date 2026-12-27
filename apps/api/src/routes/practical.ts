@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { discoveryCity, PRACTICAL_COMPARE_MAX, PRACTICAL_SHORTLIST_MAX, practicalFactsInputSchema, practicalReviewSchema, rankByNeeds, shortlistInputSchema } from '@openpride/shared';
-import { one, q, tx } from '../db.ts';
+import { one, q, tx, type Q } from '../db.ts';
 import { requireRole, requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { searchEvents } from '../lib/discovery.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
 import { practicalEnabled, practicalFor, practicalHealth } from '../lib/practical.ts';
-import { canEditEvent } from './organize.ts';
+import { canEditEvent, notifyDetailsChanged } from './organize.ts';
 import { geoOptional } from '../lib/attendance.ts';
 
 /* OP-EVO-2026-12-09-01 §3: compare up to three published options, rules-based shortlist, organizer attestations, admin health. */
@@ -79,14 +79,19 @@ export function practicalRoutes(app: FastifyInstance) {
     if (!(await rateLimit(`practical-edit:${u.id}`, 60, 3600))) return reply.code(429).send({ error: 'rate_limited' });
     const p = practicalFactsInputSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
-    const ev = await one<{ ends_at: Date | null; starts_at: Date; org_name: string | null }>(`SELECT e.starts_at, e.ends_at, o.name AS org_name
+    const ev = await one<{ title: string; status: string; ends_at: Date | null; starts_at: Date; org_name: string | null }>(`SELECT e.title, e.status, e.starts_at, e.ends_at, o.name AS org_name
       FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = $1`, [id]);
     if (!ev) return reply.code(404).send({ error: 'not_found' });
     // Event-specific facts lapse a day after the event; a later edition needs a fresh statement.
     const expires = new Date(new Date(ev.ends_at ?? ev.starts_at).getTime() + DAY);
     const label = ev.org_name ?? 'Organizer';
     const changed: string[] = []; const pendingReview: string[] = [];
+    // What attendees could see before and after; confirming the same answer again is not a change.
+    const visible = async (c: Q) => (await c.query<{ field: string; value: string }>(`SELECT field, value FROM event_practical_facts
+      WHERE event_id = $1 AND provider = 'organizer' AND review_state = 'approved' ORDER BY field`, [id])).rows;
+    let attendeesSee = false;
     await tx(async (c) => {
+      const before = await visible(c);
       for (const f of p.data.facts) {
         if (f.value === null) {
           const r = await c.query(`UPDATE event_practical_facts SET review_state = 'withdrawn', revision = revision + 1, updated_by = $3, updated_at = now()
@@ -110,8 +115,10 @@ export function practicalRoutes(app: FastifyInstance) {
           : `UPDATE events SET accessibility = array_remove(accessibility, $2), updated_at = now() WHERE id = $1`, [id, f.field]);
         changed.push(f.field);
       }
+      attendeesSee = JSON.stringify(before) !== JSON.stringify(await visible(c));
       await audit(u.id, 'event.practical_updated', { kind: 'event', id }, { fields: changed }, 'user', c);
     });
+    if (attendeesSee && ev.status === 'published' && new Date(ev.starts_at) > new Date()) await notifyDetailsChanged(id, ev.title, ['accessibility']);
     const summary = (await practicalFor([{ ...(await one(`SELECT e.id, e.accessibility, e.last_verified_at, e.source_url, e.ticket_url, o.slug AS org_slug, o.name AS org_name
       FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = $1`, [id]))! }])).get(id);
     return { ok: true, changed, pendingReview, practical: summary };

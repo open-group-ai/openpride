@@ -236,6 +236,8 @@ function Invites({ planId, invites, reload }: { planId: string; invites: PlanInv
   const [hours, setHours] = useState(72);
   const [uses, setUses] = useState(10);
   const [fresh, setFresh] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState<PlanInvite | null>(null);
+  const [removeToo, setRemoveToo] = useState(false);
   return (
     <section className="card p-5 flex flex-col gap-3" aria-labelledby="inv-h">
       <h2 id="inv-h" className="font-bold text-[17px] flex items-center gap-2"><Link2 size={18} className="text-accent" aria-hidden />{t('plan.invites')}</h2>
@@ -256,11 +258,27 @@ function Invites({ planId, invites, reload }: { planId: string; invites: PlanInv
             <li key={i.id} className="py-2 flex flex-wrap items-center gap-2">
               <span className={`badge ${i.state === 'ok' ? 'badge-ok' : ''}`}>{t(`plan.inviteState.${i.state}`)}</span>{' '}
               <span className="text-sub flex-1 min-w-[10rem]">{t('plan.inviteMeta', { uses: i.uses, max: i.max_uses, date: fmtDateTime(i.expires_at, locale) })}</span>
-              {i.state === 'ok' && <button type="button" className="btn btn-sm btn-ghost text-danger" disabled={pending === `rv:${i.id}`} onClick={async () => { if (await run(`rv:${i.id}`, () => del(`/plans/${planId}/invites/${i.id}`), t('plan.inviteRevoked'))) reload(); }}>{t('plan.revoke')}</button>}
+              {i.state === 'ok' && <button type="button" className="btn btn-sm btn-ghost text-danger" onClick={() => { setRemoveToo(false); setRevoking(i); }}>{t('plan.revoke')}</button>}
             </li>
           ))}
         </ul>
       )}
+      <Dialog open={!!revoking} onClose={() => setRevoking(null)} title={t('plan.revokeTitle')} footer={<>
+        <button type="button" className="btn btn-ghost" onClick={() => setRevoking(null)}>{t('common.cancel')}</button>
+        <button type="button" className="btn btn-danger" disabled={pending === 'rv'} onClick={async () => {
+          if (!revoking) return;
+          const done = await run('rv', () => del(`/plans/${planId}/invites/${revoking.id}${removeToo ? '?removeMembers=true' : ''}`), t('plan.inviteRevoked'));
+          if (done) { setRevoking(null); reload(); }
+        }}>{t('plan.revoke')}</button>
+      </>}>
+        <div className="flex flex-col gap-3">
+          <p>{t('plan.revokeBody')}</p>
+          {!!revoking?.joined && <label className="flex items-start gap-2 min-h-[44px]">
+            <input type="checkbox" className="mt-1" checked={removeToo} onChange={(e) => setRemoveToo(e.target.checked)} />
+            <span>{t('plan.revokeRemove', { n: revoking.joined })}</span>
+          </label>}
+        </div>
+      </Dialog>
       <Dialog open={!!fresh} onClose={() => setFresh(null)} title={t('plan.inviteCreated')} footer={<button type="button" className="btn btn-primary" onClick={() => setFresh(null)}>{t('common.close')}</button>}>
         <div className="flex flex-col gap-3">
           <input className="input font-mono text-[13px]" readOnly value={fresh ?? ''} onFocus={(x) => x.currentTarget.select()} aria-label={t('plan.inviteCreated')} />
@@ -303,6 +321,7 @@ function PlanDetailInner({ saved, save, previous }: {
   }, [q.data, q.error]);
   const { pending, run } = useAction();
   const [leaving, setLeaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   useDocumentTitle(q.data?.plan.title ?? t('me.tabs.plans'));
   const setItem = (itemId: string, p: Partial<PlanItem>) => q.setData((d) => d && { ...d, items: d.items.map((x) => (x.id === itemId ? { ...x, ...p } : x)) });
   return (
@@ -401,9 +420,17 @@ function PlanDetailInner({ saved, save, previous }: {
                   <PlanDecision planId={p.id} items={d.items} onPlanChanged={q.reload} />
                   <PlanAlerts planId={p.id} enabled={!!d.alerts} onSet={(v) => q.setData((x) => x && { ...x, alerts: v })} />
                   {d.role === 'owner' && <Invites planId={p.id} invites={d.invites} reload={q.reload} />}
+                  {d.role === 'owner' && <button type="button" className="btn btn-danger-outline self-start" onClick={() => setDeleting(true)}>{t('plan.delete')}</button>}
                 </aside>
               </div>
               </fieldset>
+              <Dialog open={deleting} onClose={() => setDeleting(false)} title={t('plan.deleteTitle')}
+                footer={<>
+                  <button type="button" className="btn btn-ghost" onClick={() => setDeleting(false)}>{t('common.cancel')}</button>
+                  <button type="button" className="btn btn-danger" disabled={pending === 'delete'} onClick={async () => { if (await run('delete', () => del(`/me/plans/${p.id}`), t('plan.deleted'))) { save(null); nav('/me/plans'); } }}>{t('plan.delete')}</button>
+                </>}>
+                <p>{t('plan.deleteBody', { title: p.title })}</p>
+              </Dialog>
               <Dialog open={leaving} onClose={() => setLeaving(false)} title={t('plan.leaveTitle')}
                 footer={<>
                   <button type="button" className="btn btn-ghost" onClick={() => setLeaving(false)}>{t('common.cancel')}</button>

@@ -2,7 +2,7 @@ import { TravelInfo } from '../components/TravelInfo';
 import { eventLinks } from '../lib/eventLinks';
 import { SeriesPlanner } from '../components/SeriesPlanner';
 import { useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { ChevronDown, Accessibility, ArrowLeft, Bell, BellRing, Bookmark, BookmarkCheck, CalendarPlus, Clock, ExternalLink, Globe2, MapPin, Share2, ShieldCheck, Ticket, Users } from 'lucide-react';
 import { del, get, post, put, uuid } from '../lib/api';
 import { useApp } from '../lib/app';
@@ -73,9 +73,10 @@ function RsvpBox({ d, onChange }: { d: Detail; onChange: (result: RsvpResult) =>
   );
 }
 
-function VolunteerRoles({ roles, cap, onChange }: { roles: VolunteerRole[]; cap?: number | null; onChange: () => void }) {
+function VolunteerRoles({ roles, cap, closed, onChange }: { roles: VolunteerRole[]; cap?: number | null; closed: boolean; onChange: () => void }) {
   const { t, user, locale } = useApp();
   const { run, pending } = useAction();
+  const loc = useLocation();
   if (!roles.length) return null;
   return (
     <section className="mt-10">
@@ -90,8 +91,8 @@ function VolunteerRoles({ roles, cap, onChange }: { roles: VolunteerRole[]; cap?
             <p className="text-[13px]">{t('event.slots', { filled: r.filled, slots: r.slots })}</p>
             {user ? (
               r.mine ? <button type="button" className="btn btn-sm btn-outline self-start" disabled={!!pending} onClick={async () => { if (await run(r.id, () => post(`/volunteer-roles/${r.id}/signup`, { leave: true }), t('event.volunteerLeft'))) onChange(); }}>{t('event.volunteerLeave')}</button>
-                : <button type="button" className="btn btn-sm btn-dark self-start" disabled={!!pending || r.filled >= r.slots} onClick={async () => { if (await run(r.id, () => post(`/volunteer-roles/${r.id}/signup`, {}), t('event.volunteerJoined'))) onChange(); }}>{r.filled >= r.slots ? t('event.volunteerFull') : t('event.volunteerJoin')}</button>
-            ) : <Link to="/signin" className="link text-[14px]">{t('event.signInToVolunteer')}</Link>}
+                : !closed && <button type="button" className="btn btn-sm btn-dark self-start" disabled={!!pending || r.filled >= r.slots} onClick={async () => { if (await run(r.id, () => post(`/volunteer-roles/${r.id}/signup`, {}), t('event.volunteerJoined'))) onChange(); }}>{r.filled >= r.slots ? t('event.volunteerFull') : t('event.volunteerJoin')}</button>
+            ) : !closed && <Link to={`/signin?next=${encodeURIComponent(loc.pathname)}`} className="link text-[14px]">{t('event.signInToVolunteer')}</Link>}
           </li>
         ))}
       </ul>
@@ -294,7 +295,7 @@ export default function EventDetail() {
           {(e.forecast || e.metro) && <div className="mt-6 grid gap-4"><TravelInfo e={e} /></div>}
           {e.practical && <BeforeYouGo p={e.practical} />}
 
-          <VolunteerRoles roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
+          <VolunteerRoles closed={e.status !== 'published' || new Date(e.ends_at ?? e.starts_at) < new Date()} roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
           {e.visibility !== 'private' && <Discussion eventId={e.id} published={e.status === 'published'} />}
         </article>
 

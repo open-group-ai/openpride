@@ -1,4 +1,4 @@
-import { formatMessage, pageMeta } from '@openpride/shared/src/i18n/core.ts';
+import { formatMessage, isWebPage, pageMeta } from '@openpride/shared/src/i18n/core.ts';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { aasaDocument } from './lib/aasa.ts';
 import { assetLinksDocument } from './lib/assetlinks.ts';
@@ -235,7 +235,8 @@ export async function buildServer(): Promise<FastifyInstance> {
           html = html.replace(descriptionTag, '').replace(/<title>[^<]*<\/title>/, '').replace('</head>', () => `${tags}</head>`);
         }
       } catch { /* fall back to the plain shell */ }
-      reply.header('Cache-Control', 'no-cache').type('text/html').send(html);
+      // The app still shows its own "page not found"; the status tells search engines and link checkers.
+      reply.code(isWebPage(path) ? 200 : 404).header('Cache-Control', 'no-cache').type('text/html').send(html);
     });
   } else {
     app.setNotFoundHandler(async (_req, reply) => reply.code(404).send({ error: 'not_found' }));

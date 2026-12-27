@@ -162,7 +162,7 @@ export type PlanMember = {
   self: boolean; participant: number; display_name: string | null; account_type: string | null; status: string | null;
   show_profile?: boolean; show_attendance?: boolean; is_owner: boolean;
 };
-export type PlanInvite = { id: string; expires_at: string; revoked_at: string | null; max_uses: number; uses: number; created_at: string; state: 'ok' | 'expired' | 'revoked' | 'exhausted' };
+export type PlanInvite = { id: string; expires_at: string; revoked_at: string | null; max_uses: number; uses: number; joined?: number; created_at: string; state: 'ok' | 'expired' | 'revoked' | 'exhausted' };
 export type PlanDetail = {
   plan: { id: string; title: string; notes?: string; starts_on: string | null; ends_on?: string | null; city_id?: string | null; event_ids?: string[]; created_at?: string; updated_at?: string; by_assistant?: boolean; travel_buffer_min?: number; revision?: number; timezone?: string };
   role: 'owner' | 'member' | 'invited';

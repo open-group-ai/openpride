@@ -1606,6 +1606,7 @@ export const en: Messages = {
       "moderation_action": "Moderation has made a decision about your content. You can appeal.",
       "appeal_decided": "Your appeal has been decided: {decision}.",
       "event_cancelled": "“{title}” has been cancelled. Reason: {reason}",
+      "event_details_changed": "“{title}” changed: {changes}.",
       "event_rescheduled": "“{title}” has a new date: {startsAt}.",
       "event_announcement": "Announcement for “{title}”: {body}",
       "generic": "You have a new notification.",
@@ -1619,6 +1620,11 @@ export const en: Messages = {
       "moderation_overdue": "{n} {n|report is|reports are} past the review deadline. Open Admin › Moderation.",
       "plan_decision_confirmed": "Your group plan was confirmed. Open the plan to see it.",
       "plan_event_changed": "“{title}” in one of your plans changed. Open the plan to see what changed."
+    },
+    "changeField": {
+      "venue": "place",
+      "accessibility": "accessibility",
+      "alcohol_free": "alcohol policy"
     },
     "orgRoles": {
       "owner": "owner",
@@ -3217,7 +3223,11 @@ export const en: Messages = {
     "added": "Suggestion added.",
     "noResults": "No results.",
     "invites": "Invite links",
-    "invitesBody": "Share an expiring link without collecting anyone’s email. You can revoke it at any time. Revoking also removes people who joined with that link.",
+    "delete": "Delete plan",
+    "deleteTitle": "Delete this plan?",
+    "deleteBody": "“{title}” is removed for everyone in it, with its suggestions, votes and invites. This cannot be undone.",
+    "deleted": "Plan deleted.",
+    "invitesBody": "Share an expiring link without collecting anyone’s email. You can revoke it at any time.",
     "expiresIn": "Expires in",
     "hours": "{n} hours",
     "maxUses": "Maximum uses",
@@ -3230,6 +3240,9 @@ export const en: Messages = {
     },
     "inviteMeta": "{uses}/{max} uses · expires {date}",
     "revoke": "Revoke",
+    "revokeTitle": "Revoke this link?",
+    "revokeBody": "Nobody else can join with it.",
+    "revokeRemove": "Also remove the {n} {n|person|people} who joined with it",
     "inviteRevoked": "Invite revoked.",
     "inviteCreated": "Invite link created",
     "inviteOnce": "Copy it now: for security we show it only once.",

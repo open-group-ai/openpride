@@ -29,6 +29,8 @@ test('HEAD answers like GET for app pages, and stays 404 for API and asset misse
     assert.match(String(h.headers['content-type']), /text\/html/);
     assert.equal(h.body, '');
   }
+  const missing = await app.inject({ method: 'GET', url: '/no-such-page?x=1' });
+  assert.equal(missing.statusCode, 404); assert.match(String(missing.headers['content-type']), /text\/html/);
   for (const url of ['/api/v1/nope', '/assets/missing.js']) {
     assert.equal((await app.inject({ method: 'HEAD', url })).statusCode, 404, url);
   }
