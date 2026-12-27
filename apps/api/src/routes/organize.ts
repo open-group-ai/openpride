@@ -40,12 +40,29 @@ const EVENT_COLS = ['title', 'summary', 'description', 'category', 'starts_at', 
   'visibility', 'accessibility', 'age_suitability', 'is_free', 'cost_min', 'cost_max', 'currency', 'alcohol_free', 'family_friendly', 'languages', 'capacity',
   'ticket_url', 'source_url', 'image_url', 'image_alt', 'outdoor'];
 
+const ATTENDEES = `SELECT user_id FROM rsvps WHERE event_id = $1 AND status IN ('going','waitlist')
+    UNION SELECT s.user_id FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id WHERE r.event_id = $1`;
 /** Notify everyone with an active RSVP (going/waitlist) and every signed-up volunteer, once each. Used for cancellations, reschedules and announcements. */
 export async function notifyAttendees(eventId: string, kind: string, payload: Record<string, unknown>) {
-  const rows = await q<{ user_id: string }>(`SELECT user_id FROM rsvps WHERE event_id = $1 AND status IN ('going','waitlist')
-    UNION SELECT s.user_id FROM volunteer_signups s JOIN volunteer_roles r ON r.id = s.role_id WHERE r.event_id = $1`, [eventId]);
+  const rows = await q<{ user_id: string }>(ATTENDEES, [eventId]);
   for (const r of rows) await notify(r.user_id, kind, { eventId, ...payload });
   return rows.length;
+}
+
+export type EventDetailField = 'venue' | 'accessibility' | 'alcohol_free';
+/**
+ * Tell attendees what changed about where the event is, how accessible it is or its alcohol policy. Edits made before
+ * someone has read the last notice are merged into it, so a series of small edits stays one notification.
+ */
+export async function notifyDetailsChanged(eventId: string, title: string, fields: EventDetailField[]) {
+  if (!fields.length) return;
+  const rows = await q<{ user_id: string }>(ATTENDEES, [eventId]);
+  for (const r of rows) {
+    const merged = await one(`UPDATE notifications SET created_at = now(), payload = jsonb_set(jsonb_set(payload, '{title}', to_jsonb($3::text)), '{fields}',
+        (SELECT jsonb_agg(DISTINCT f) FROM jsonb_array_elements(coalesce(payload->'fields', '[]') || to_jsonb($4::text[])) f))
+      WHERE user_id = $1 AND kind = 'event.details_changed' AND read_at IS NULL AND payload->>'eventId' = $2 RETURNING 1`, [r.user_id, eventId, title, fields]);
+    if (!merged) await notify(r.user_id, 'event.details_changed', { eventId, title, fields });
+  }
 }
 
 /** Link-policy refusals get their own explained error (with the field) instead of a generic 400. */
@@ -409,7 +426,8 @@ export function organizeRoutes(app: FastifyInstance) {
     const p = eventInputSchema.safeParse(req.body); if (!p.success) return invalidReply(reply, p.error.issues);
     const d = p.data;
     if (d.endsAt && new Date(d.endsAt) <= new Date(d.startsAt)) return reply.code(400).send({ error: 'ends_before_start' });
-    const before = await one<{ starts_at: Date; status: string; capacity: number | null }>('SELECT starts_at, status, capacity FROM events WHERE id = $1', [id]);
+    const before = await one<{ starts_at: Date; status: string; venue_name: string | null; city: string | null; address_private: string | null; accessibility: string[]; alcohol_free: boolean }>(
+      'SELECT starts_at, status, venue_name, city, address_private, accessibility, alcohol_free FROM events WHERE id = $1', [id]);
     const vals = eventValues(d);
     const sets = EVENT_COLS.map((c, i) => `${c} = $${i + 2}`).join(', ');
     // Becoming online-only drops the physical links in the same statement (events_online_no_place).
@@ -419,6 +437,15 @@ export function organizeRoutes(app: FastifyInstance) {
     if (moved) {
       await pool.query('UPDATE events SET rescheduled_from = $2 WHERE id = $1', [id, before!.starts_at]);
       await notifyAttendees(id, 'event.rescheduled', { title: d.title, startsAt: d.startsAt });
+    }
+    if (before?.status === 'published' && new Date(d.startsAt) > new Date()) {
+      const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? '').trim() === (b ?? '').trim();
+      const tags = (a: string[]) => [...new Set(a)].sort().join();
+      const fields: EventDetailField[] = [];
+      if (!same(before.venue_name, d.venueName) || !same(before.city, d.city) || !same(before.address_private, d.addressPrivate)) fields.push('venue');
+      if (tags(before.accessibility) !== tags(d.accessibility)) fields.push('accessibility');
+      if (before.alcohol_free !== d.alcoholFree) fields.push('alcohol_free');
+      await notifyDetailsChanged(id, d.title, fields);
     }
     await audit(u.id, moved ? 'event.rescheduled' : 'event.updated', { kind: 'event', id });
     return { ok: true, rescheduled: !!moved };

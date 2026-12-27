@@ -1604,6 +1604,7 @@ export const pt = {
       "moderation_action": "A moderação tomou uma decisão sobre conteúdo teu. Podes recorrer.",
       "appeal_decided": "O teu recurso foi decidido: {decision}.",
       "event_cancelled": "«{title}» foi cancelado. Motivo: {reason}",
+      "event_details_changed": "«{title}» mudou: {changes}.",
       "event_rescheduled": "«{title}» mudou de data: {startsAt}.",
       "event_announcement": "Anúncio de «{title}»: {body}",
       "generic": "Tens uma nova notificação.",
@@ -1617,6 +1618,11 @@ export const pt = {
       "moderation_overdue": "{n} {n|denúncia passou|denúncias passaram} o prazo de revisão. Abre Admin › Moderação.",
       "plan_decision_confirmed": "O plano do teu grupo foi confirmado. Abre o plano para o veres.",
       "plan_event_changed": "“{title}”, num dos teus planos, mudou. Abre o plano para ver o que mudou."
+    },
+    "changeField": {
+      "venue": "local",
+      "accessibility": "acessibilidade",
+      "alcohol_free": "política de álcool"
     },
     "orgRoles": {
       "owner": "proprietário",
@@ -3215,7 +3221,11 @@ export const pt = {
     "added": "Sugestão adicionada.",
     "noResults": "Sem resultados.",
     "invites": "Links de convite",
-    "invitesBody": "Partilha um link que expira, sem precisares dos emails de ninguém. Podes revogá-lo a qualquer momento. Revogar também remove quem entrou com esse link.",
+    "delete": "Eliminar plano",
+    "deleteTitle": "Eliminar este plano?",
+    "deleteBody": "«{title}» é eliminado para todas as pessoas que participam, com as sugestões, os votos e os convites. Não é possível anular.",
+    "deleted": "Plano eliminado.",
+    "invitesBody": "Partilha um link que expira, sem precisares dos emails de ninguém. Podes revogá-lo a qualquer momento.",
     "expiresIn": "Expira em",
     "hours": "{n} horas",
     "maxUses": "Máximo de utilizações",
@@ -3228,6 +3238,9 @@ export const pt = {
     },
     "inviteMeta": "{uses}/{max} utilizações · expira {date}",
     "revoke": "Revogar",
+    "revokeTitle": "Revogar este link?",
+    "revokeBody": "Mais ninguém pode entrar com ele.",
+    "revokeRemove": "Remover também {n} {n|pessoa que entrou|pessoas que entraram} com ele",
     "inviteRevoked": "Convite revogado.",
     "inviteCreated": "Link de convite criado",
     "inviteOnce": "Copia-o agora: por segurança, só o mostramos uma vez.",

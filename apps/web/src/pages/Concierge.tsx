@@ -402,7 +402,7 @@ export default function Concierge() {
   }
 
   const wfParam = sp.get('workflow');
-  const tab: 'chat' | 'workflows' | 'shortlist' = sp.get('tab') === 'workflows' || sp.get('tab') === 'guided' || isWorkflow(wfParam) ? 'workflows' : sp.get('tab') === 'shortlist' ? 'shortlist' : 'chat';
+  const tab: 'chat' | 'workflows' | 'shortlist' = sp.get('tab') === 'workflows' || sp.get('tab') === 'guided' || isWorkflow(wfParam) ? 'workflows' : sp.get('tab') === 'shortlist' || sp.get('tab') === 'needs' ? 'shortlist' : 'chat';
   // The link to save stays in memory, never in the page URL (it can carry private browsing context).
   const [linkPrefill, setLinkPrefill] = useState<{ url?: string; when?: string }>({});
   function openWorkflow(w: WorkflowName | null, city?: string, extra?: { url?: string; when?: string }) {

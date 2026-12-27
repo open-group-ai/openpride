@@ -82,7 +82,7 @@ export async function pushAllowed(userId: string, kind: string, now = new Date()
   const u = await one<{ prefs: unknown; tz: string }>(`SELECT u.notification_prefs AS prefs, ${USER_TZ} AS tz FROM users u WHERE u.id = $1`, [userId]);
   if (!u) return false;
   const p = prefsOf(u.prefs);
-  if (['event.cancelled', 'event.rescheduled', 'event.announcement'].includes(kind) && !p.eventChanges) return false;
+  if (['event.cancelled', 'event.rescheduled', 'event.details_changed', 'event.announcement'].includes(kind) && !p.eventChanges) return false;
   return !inQuietHours(p, now, u.tz);
 }
 

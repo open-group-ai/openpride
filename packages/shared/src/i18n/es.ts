@@ -1606,6 +1606,7 @@ export const es: Messages = {
       "moderation_action": "Moderación ha tomado una decisión sobre contenido tuyo. Puedes recurrir.",
       "appeal_decided": "Tu recurso ha sido resuelto: {decision}.",
       "event_cancelled": "«{title}» se ha cancelado. Motivo: {reason}",
+      "event_details_changed": "«{title}» ha cambiado: {changes}.",
       "event_rescheduled": "«{title}» ha cambiado de fecha: {startsAt}.",
       "event_announcement": "Anuncio de «{title}»: {body}",
       "generic": "Tienes una nueva notificación.",
@@ -1619,6 +1620,11 @@ export const es: Messages = {
       "moderation_overdue": "{n} {n|denuncia ha superado|denuncias han superado} el plazo de revisión. Abre Admin › Moderación.",
       "plan_decision_confirmed": "El plan de tu grupo se confirmó. Abre el plan para verlo.",
       "plan_event_changed": "“{title}”, en uno de tus planes, ha cambiado. Abre el plan para ver qué cambió."
+    },
+    "changeField": {
+      "venue": "lugar",
+      "accessibility": "accesibilidad",
+      "alcohol_free": "política de alcohol"
     },
     "orgRoles": {
       "owner": "propietario",
@@ -3217,7 +3223,11 @@ export const es: Messages = {
     "added": "Sugerencia añadida.",
     "noResults": "Sin resultados.",
     "invites": "Enlaces de invitación",
-    "invitesBody": "Comparte un enlace que caduca, sin pedir el email de nadie. Puedes revocarlo cuando quieras. Revocar también elimina a quien entró con ese enlace.",
+    "delete": "Eliminar plan",
+    "deleteTitle": "¿Eliminar este plan?",
+    "deleteBody": "«{title}» se elimina para todas las personas que participan, con sus sugerencias, votos e invitaciones. No se puede deshacer.",
+    "deleted": "Plan eliminado.",
+    "invitesBody": "Comparte un enlace que caduca, sin pedir el email de nadie. Puedes revocarlo cuando quieras.",
     "expiresIn": "Caduca en",
     "hours": "{n} horas",
     "maxUses": "Usos máximos",
@@ -3230,6 +3240,9 @@ export const es: Messages = {
     },
     "inviteMeta": "{uses}/{max} usos · caduca {date}",
     "revoke": "Revocar",
+    "revokeTitle": "¿Revocar este enlace?",
+    "revokeBody": "Nadie más podrá entrar con él.",
+    "revokeRemove": "Quitar también a {n} {n|persona que entró|personas que entraron} con él",
     "inviteRevoked": "Invitación revocada.",
     "inviteCreated": "Enlace de invitación creado",
     "inviteOnce": "Cópialo ahora: por seguridad solo lo mostramos una vez.",

@@ -55,3 +55,13 @@ export function pageMeta(pathname: string, t: (key: string) => string) {
   const keys = pairs[path];
   return keys ? { title: t(keys[0]) + ' · OpenPride', description: t(keys[1]) } : null;
 }
+
+/** Every page the web app has (kept in step with apps/web/src/router.tsx by a test). Anything else is answered as 404. */
+export const WEB_ROUTES = ['', 'discover', 'events/:slug', 'compare', 'cities', 'cities/:slug', 'places', 'places/:slug', 'passport/shared/:token',
+  'plan-invites/:token', 'plans', 'passport', 'plans/join/:token', 'organizations', 'organizations/:slug', 'resources', 'community', 'groups/:slug',
+  'news', 'news/sources', 'news/:id', 'concierge', 'capture', 'capture/r/:token', 'me', 'me/plans/:id', 'me/inbox', 'me/saved-searches', 'me/:tab',
+  'organize', 'organize/events/new', 'organize/events/:id', 'organize/orgs/new', 'organize/orgs/:id', 'organize/orgs/:id/overview',
+  'organize/orgs/:id/review', 'admin', 'admin/:tab', 'welcome', 'unsubscribe', 'signin', 'signup', 'auth/forgot', 'auth/magic-link', 'auth/magic',
+  'auth/verify', 'auth/reset', 'about', 'support', 'safety', 'privacy', 'terms', 'pricing', 'account-deleted', 'oauth/consent'];
+const webRoute = new RegExp(`^/(?:${WEB_ROUTES.map((r) => r.replace(/:\w+/g, '[^/]+')).join('|')})/?$`, 'i');
+export const isWebPage = (pathname: string) => webRoute.test(pathname);
