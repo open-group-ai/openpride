@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
+import type { Locale } from '@openpride/shared/src/core.ts';
 import { isLoaded, loadMessages, t as translate } from './i18n';
+import { initialLocale, normaliseLocale, store } from './locale';
 import { ApiError, get, onAuthLost, patch, post, setCsrf } from './api';
 import type { Me } from './types';
 
@@ -28,30 +29,9 @@ type AppCtx = {
 
 const Ctx = createContext<AppCtx | null>(null);
 
-const store = {
-  get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
-  del(k: string) { try { localStorage.removeItem(k); } catch { /* private mode */ } },
-};
-
 /** A non-sensitive on-device hint that this browser was last signed in. Guests get the landing page without
  * waiting for /me (it is the LCP element); members keep the loading state until their session is confirmed. */
 export const likelyMember = () => store.get('op.member') === '1';
-
-function normaliseLocale(l: string | null | undefined): Locale | null {
-  if (!l) return null;
-  if ((LOCALES as readonly string[]).includes(l)) return l as Locale;
-  if (l.startsWith('pt')) return 'pt-PT';
-  if (l.startsWith('es')) return 'es';
-  if (l.startsWith('en')) return 'en';
-  return null;
-}
-
-export function initialLocale(): Locale {
-  // A persisted manual choice wins; otherwise the first supported browser language; Portugal-first default.
-  const browser = typeof navigator !== 'undefined' ? [...(navigator.languages ?? []), navigator.language] : [];
-  return normaliseLocale(store.get('op.locale')) ?? browser.map(normaliseLocale).find((l): l is Locale => !!l) ?? 'pt-PT';
-}
 
 export function applyTheme(pref: ThemePref) {
   const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
