@@ -560,6 +560,38 @@ test('private inbox checks source changes once per revision and never shares acr
   assert.ok(calendar.json().id,calendar.body);
 });
 
+test('an unlisted public link can be suggested without the member, and staff close it or block the site', { skip }, async () => {
+  const a = await mkUser(); const b = await mkUser();
+  const site = `suggest-${randomBytes(4).toString('hex')}.example.org`;
+  const save = async (path: string) => (await call('POST', '/api/v1/captures', a, { url: `https://${site}/${path}?utm_source=ig` })).json().capture;
+  const suggest = (id: string, u: any = a, body: unknown = { consent: true }) => call('POST', `/api/v1/captures/${id}/suggest`, u, body);
+  const film = await save('film-night');
+  assert.equal((await suggest(film.id, a, {})).statusCode, 400, 'nothing is sent without a clear yes');
+  assert.equal((await suggest(film.id, b)).statusCode, 404);
+  assert.deepEqual((await suggest(film.id)).json(), { suggested: true });
+  assert.equal((await suggest(film.id)).statusCode, 200, 'twice is harmless');
+  const rows = async () => (await pool.query('SELECT * FROM source_suggestions WHERE host = $1 ORDER BY public_url', [site])).rows;
+  const [row] = await rows();
+  assert.equal(row.public_url, `https://${site}/film-night`);
+  assert.equal(new Date(row.submitted_at).getTime() % 60000, 0, 'only the day is kept');
+  assert.ok(!JSON.stringify(row).includes(a.id));
+  const trail = await pool.query(`SELECT 1 FROM audit_events WHERE actor_id = $1 AND action LIKE '%suggest%'`, [a.id]);
+  assert.equal(trail.rowCount, 0);
+  const query = (await call('POST', '/api/v1/captures', a, { url: `https://${site}/party?guest=42` })).json().capture;
+  assert.equal((await suggest(query.id)).statusCode, 422, 'a link with a query may be private');
+
+  await suggest((await save('market')).id);
+  const staff = await mkUser('{member,moderator}');
+  const list = '/api/v1/admin/source-suggestions';
+  assert.equal((await call('POST', `${list}/${row.id}`, a, { status: 'blocked' })).statusCode, 403);
+  assert.equal((await call('GET', list, staff)).json().items.filter((x: any) => x.host === site).length, 2);
+  assert.equal((await call('POST', `${list}/${row.id}`, staff, { status: 'blocked' })).statusCode, 200);
+  assert.equal((await call('POST', `${list}/${row.id}`, staff, { status: 'listed' })).statusCode, 409);
+  assert.deepEqual((await rows()).map((x: any) => x.status), ['blocked', 'dismissed']);
+  assert.equal((await suggest((await save('another')).id)).statusCode, 200);
+  assert.equal((await rows()).length, 2, 'a blocked site adds nothing');
+});
+
 test('untrusted source times cannot crash a private plan',async()=>{
   const {toInstant}=await import('../src/routes/captures.ts');
   assert.equal(toInstant('invalidZ',null),null);

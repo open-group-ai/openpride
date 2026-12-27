@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { config } from '../config.ts';
 import { one, q, tx } from '../db.ts';
 import { captureFetcher } from '../routes/captures.ts';
-import { CaptureError, emptyDraft, normalizeCaptureUrl, readSource, type Draft } from './capture.ts';
+import { CaptureError, emptyDraft, normalizeCaptureUrl, readSource, suggestPublicLink, type Draft } from './capture.ts';
 import { parseIcs } from './sourceImport.ts';
 import { rateLimit, sha256 } from './security.ts';
 
@@ -117,9 +117,7 @@ export async function actOnPrivate(user: string,id: string,action: 'plan'|'sugge
       'SELECT facts,source_url,plan_id FROM private_inbox WHERE id=$1 AND user_id=$2 FOR UPDATE',[id,user],c);
     if (!item) return null;
     if (action === 'suggest') {
-      const url = normalizeCaptureUrl(item.source_url).url;
-      if (new URL(url).search) throw new CaptureError('private_url');
-      await c.query('INSERT INTO source_suggestions(public_url) VALUES($1) ON CONFLICT DO NOTHING',[url]);
+      await suggestPublicLink(item.source_url,c);
       return { suggested:true };
     }
     if (item.plan_id) return { planId:item.plan_id };
