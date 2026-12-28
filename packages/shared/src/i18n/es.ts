@@ -3747,11 +3747,31 @@ export const es: Messages = {
   },
   "digest": {
     "weekend": "Tu fin de semana",
-    "weekendIntro": "Eventos según tu ciudad, lo que sigues y tus búsquedas activas.",
-    "subject": "OpenPride: {n} {n|evento|eventos} de lo que sigues",
-    "intro": "Próximos eventos de las ciudades, temas y organizaciones que sigues:",
-    "why": "Recibes esto porque activaste el resumen. Cambia lo que sigues o la frecuencia:",
-    "unsubscribe": "Cancelar el resumen:"
+    "subject": "{n} {n|evento|eventos} de lo que sigues",
+    "more": "Ver más eventos",
+    "settings": "Elegir lo que recibes",
+    "unsubscribe": "Dejar de recibir"
+  },
+  "mail": {
+    "once": "Funciona una vez, durante {n} minutos.",
+    "notYou": "¿No has sido tú? Ignora este correo.",
+    "notYouReset": "¿No has sido tú? Ignora este correo. Tu contraseña no cambia.",
+    "join": {
+      "subject": "Crea tu cuenta de OpenPride",
+      "title": "Tu cuenta está casi lista",
+      "line": "Solo falta que elijas un nombre.",
+      "button": "Crear cuenta"
+    },
+    "magic": {
+      "subject": "Tu enlace para entrar",
+      "title": "Entra en OpenPride",
+      "button": "Entrar"
+    },
+    "reset": {
+      "subject": "Define una nueva contraseña",
+      "title": "Define una nueva contraseña",
+      "button": "Definir contraseña"
+    }
   },
   "unsubscribe": {
     "title": "Cancelar alertas",

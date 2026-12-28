@@ -128,7 +128,7 @@ export async function weekendMatches(userId: string, now: Date, tz: string) {
     AND paused_at IS NULL AND alerts='in_app' AND expires_at>$2 ORDER BY id LIMIT 10`, [userId, now]);
   const params: unknown[] = [userId, now, tz];
   const matches = searches.map(s => '(' + eventWhere(filtersFor(s, now), params) + ')');
-  return q<any>(`SELECT e.id, e.title, e.starts_at, e.city, e.slug, e.venue_name
+  return q<any>(`SELECT e.id, e.title, e.starts_at, e.timezone, e.all_day, e.city, e.slug, e.venue_name
     FROM events e JOIN users u ON u.id=$1 LEFT JOIN organizations o ON o.id=e.org_id
     LEFT JOIN cities c ON c.id=e.city_id
     WHERE e.status='published' AND e.visibility='public' AND NOT e.is_demo AND e.stale_hidden_at IS NULL

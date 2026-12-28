@@ -115,7 +115,7 @@ export function authRoutes(app: FastifyInstance) {
     await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at)
       VALUES ($1,$2,'verify', now() + interval '20 minutes')`, [sha256(raw), email]);
     const m = template('join', pickLocale(req.headers['accept-language']) ?? 'pt-PT', `${config.publicUrl}/signup#join=${raw}`);
-    await queueMail(email, m.subject, m.text);
+    await queueMail(email, m);
     return { ok: true };
   });
 
@@ -130,7 +130,7 @@ export function authRoutes(app: FastifyInstance) {
       const raw = token(24);
       await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at) VALUES ($1,$2,'magic', now() + interval '20 minutes')`, [sha256(raw), p.data.email]);
       const m = template('magic', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/magic#token=${raw}`);
-      await queueMail(p.data.email, m.subject, m.text);
+      await queueMail(p.data.email, m);
     }
     return { ok: true };
   });
@@ -157,7 +157,7 @@ export function authRoutes(app: FastifyInstance) {
       const raw = token(24);
       await pool.query(`INSERT INTO login_tokens(token_hash, email, purpose, expires_at) VALUES ($1,$2,'reset', now() + interval '30 minutes')`, [sha256(raw), p.data.email]);
       const m = template('reset', u.locale ?? 'pt-PT', `${config.publicUrl}/auth/reset#token=${raw}`);
-      await queueMail(p.data.email, m.subject, m.text);
+      await queueMail(p.data.email, m);
     }
     return { ok: true };
   });

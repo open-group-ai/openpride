@@ -4,7 +4,8 @@ import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react
 import { authHref, primarySection } from '../lib/navigation';
 import { Bell, Building2, ChevronDown, Compass, Inbox, LogOut, Moon, Settings, Shield, Sparkles, Sun, User, CalendarHeart } from 'lucide-react';
 import { LOCALES, type Locale } from '@openpride/shared/src/core.ts';
-import { useApp, type ThemePref } from '../lib/app';
+import { useApp } from '../lib/app';
+import type { ThemePref } from '../lib/firstView';
 import { useOnClickOutside } from '../lib/hooks';
 import { Spinner } from './ui';
 import { routeGroup, track } from '../lib/analytics';
