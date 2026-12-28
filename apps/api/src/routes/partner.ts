@@ -6,6 +6,7 @@ import { one, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { isUuid, rateLimit, uniqueSlug } from '../lib/security.ts';
+import { checkWebsite, proofTag, websiteProof } from '../lib/websiteProof.ts';
 import { orgAudit, orgOverview, REPEAT_INTERVALS } from '../lib/partner.ts';
 import { canEditEvent, notifyAttendees, ORG_EDIT, orgRole } from './organize.ts';
 import { applyCorrection, confirmListings, disputeCorrection, MAX_BATCH, reviewQueue, undoBatch } from '../lib/partnerReview.ts';
@@ -27,6 +28,29 @@ export function partnerRoutes(app: FastifyInstance) {
     const role = await orgRole(id, u.id);
     if (!['owner', 'admin'].includes(role ?? '') && !u.roles.includes('admin')) return reply.code(403).send({ error: 'forbidden' });
     return { entries: await orgAudit(id) };
+  });
+
+  /* Website proof (O01): owners and admins show they run the organisation's website. A person still decides verification. */
+  const proofPath = '/api/v1/orgs/:id/website-proof';
+  const lead = async (req: any, reply: any) => {
+    const u = requireUser(req, reply); if (!u) return null;
+    const { id } = req.params as { id: string };
+    const org = isUuid(id) && ['owner', 'admin'].includes(await orgRole(id, u.id) ?? '') ? await websiteProof(id) : null;
+    if (!org) { reply.code(404).send({ error: 'not_found' }); return null; }
+    return { u, id, org };
+  };
+  app.get(proofPath, async (req, reply) => {
+    const l = await lead(req, reply); if (!l) return;
+    return { website: l.org.website, tag: proofTag(l.id), provedAt: l.org.proved_at };
+  });
+  app.post(proofPath, async (req, reply) => {
+    const l = await lead(req, reply); if (!l) return;
+    if (!l.org.website || l.org.is_demo) return reply.code(409).send({ error: 'website_missing' });
+    if (!(await rateLimit(`website-proof:${l.u.id}`, 20, 3600))) return reply.code(429).send({ error: 'rate_limited' });
+    const result = await checkWebsite(l.org.website, l.id);
+    if (result !== 'ok') return reply.code(422).send({ error: result });
+    await audit(l.u.id, 'org.website_proved', { kind: 'organization', id: l.id }, { website: l.org.website });
+    return { ok: true };
   });
 
   /* Review queue (OP-EVO-2026-12-06-02 B2): listings to confirm, member corrections, reversible batches. Editors only. */

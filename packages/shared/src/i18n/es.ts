@@ -4,7 +4,7 @@ import type { Messages } from './core.ts';
 
 export const es: Messages = {
   "proposal": {
-    "verifyHow": "El equipo revisa cada organización a mano. Escribe a soporte con su nombre y una página pública que muestre que la gestionas.",
+    "verifyHow": "El equipo revisa cada organización a mano. Demuestra abajo que gestionas su web y escribe a soporte con su nombre.",
     "verifyCta": "Contactar con soporte",
     "title": "Enviar un calendario",
     "intro": "Los propietarios y administradores de equipos verificados pueden proponer un calendario público para revisión diaria. Usa enlaces HTTPS públicos sin claves ni parámetros. El personal revisa los derechos y las fechas antes de publicar.",
@@ -305,6 +305,9 @@ export const es: Messages = {
     "expansion_paused": "La importación de calendarios y la repetición de eventos están en pausa. Inténtalo más tarde.",
     "imports_paused": "La importación de fuentes está en pausa. Inténtalo más tarde.",
     "rate_limited": "Demasiadas solicitudes. Espera un poco e inténtalo de nuevo.",
+    "website_unreachable": "No pudimos abrir tu web. Debe ser pública y empezar por https.",
+    "website_tag_missing": "La línea aún no está en tu web. Publícala y vuelve a comprobarlo.",
+    "website_missing": "Añade primero tu web.",
     "rate_limited_seconds": "Demasiadas solicitudes. Inténtalo de nuevo en {n} segundos.",
     "rate_limited_minutes": "Demasiadas solicitudes. Inténtalo de nuevo en unos {n} minutos.",
     "service_busy": "OpenPride está ocupado ahora mismo. Inténtalo de nuevo en unos segundos; no se ha perdido nada.",
@@ -1137,6 +1140,9 @@ export const es: Messages = {
     "followers": "{n} {n|seguidor|seguidores}",
     "empty": "No se ha encontrado ninguna organización",
     "emptyBody": "Si tu organización aún no está aquí, regístrala gratis.",
+    "support": "Organizaciones de apoyo",
+    "invite": "¿Llevas un grupo, colectivo o local?",
+    "inviteBody": "Publícalo aquí gratis.",
     "verified": "Verificada",
     "website": "Web",
     "follow": "Seguir",
@@ -2193,6 +2199,7 @@ export const es: Messages = {
       "kind": "Tipo",
       "events": "Eventos",
       "verification": "Verificación",
+      "websiteProved": "Gestiona esta web, comprobado el {date}",
       "changeVerification": "Cambiar la verificación de {name} a «{v}»",
       "v": {
         "unverified": "Sin verificar",
@@ -3421,15 +3428,15 @@ export const es: Messages = {
       "creator_campaign": "Campaña de creador"
     },
     "desc": {
-      "series_date": "Elige una fecha de la serie y confirma para guardarla en tu plan.",
-      "decide_plan": "Resume la decisión en grupo de un plan solo con totales y permite a quien organiza confirmar una opción después de revisarla. Funciona sin IA.",
-      "save_link": "Comparte o pega el enlace de un evento. Se limpia, se asocia a un evento verificado o se lee en un borrador y solo se guarda en un plan cuando confirmas. Las fechas nunca se cambian.",
-      "plan_weekend": "Itinerario con eventos publicados y lugares, sin solapamientos y con coste mínimo conocido. Confirmas para guardarlo en un plan privado.",
-      "plan_with_friends": "Prepara un plan compartido y una invitación que caduca. Confirmas antes de crear el plan y el enlace.",
-      "explore_city": "Resumen del hub de la ciudad: esta semana, lugares y calidad de datos. Solo lectura.",
-      "organize_event": "Extrae un borrador de un texto o enlace, valida fechas y busca duplicados. Nunca publica.",
-      "find_resource": "Recursos de apoyo con fuente y fecha de la última verificación. Solo lectura.",
-      "creator_campaign": "Prepara un borrador de campaña. Enviar o publicar requiere la integración con OpenMedia."
+      "series_date": "Elige una fecha. Confirmas antes de guardarla.",
+      "decide_plan": "Mira los votos del grupo y confirma una opción.",
+      "save_link": "Pega el enlace de un evento. Confirmas antes de guardarlo y las fechas nunca cambian.",
+      "plan_weekend": "Eventos y lugares que no se solapan, con el menor coste conocido. Confirmas antes de guardarlo.",
+      "plan_with_friends": "Un plan compartido y una invitación que caduca. Tú confirmas primero.",
+      "explore_city": "Qué hay esta semana y adónde ir.",
+      "organize_event": "Pega un texto o un enlace y recibe un borrador. No se publica nada.",
+      "find_resource": "Apoyo cerca de ti, con su fuente y la fecha de la última revisión.",
+      "creator_campaign": "Recibe un borrador de campaña. Para enviarlo hace falta OpenMedia."
     },
     "blurb": {
       "save_link": "Convierte un enlace en un plan",
@@ -3744,6 +3751,15 @@ export const es: Messages = {
     "invalid": "Este enlace ya no es válido. Puedes gestionar las alertas en tu perfil."
   },
   "partner": {
+    "proof": {
+      "title": "Demuestra que gestionas tu web",
+      "how": "Pega esta línea en el <head> de {site} y compruébalo. Después puedes quitarla.",
+      "check": "Comprobar mi web",
+      "checking": "Comprobando…",
+      "done": "Encontramos la línea en tu web el {date}. El equipo lo ve al revisar tu organización.",
+      "noWebsite": "Añade primero tu web.",
+      "addWebsite": "Añadir web"
+    },
     "open": "Resumen",
     "title": "Panel de socio",
     "next": "Próximos pasos",
@@ -3797,6 +3813,7 @@ export const es: Messages = {
       "org_member_set": "cambió un rol del equipo",
       "org_member_removed": "eliminó a un miembro del equipo",
       "org_claim_submitted": "solicitó la gestión de la organización",
+      "org_website_proved": "demostró que gestiona la web",
       "event_created": "creó el evento",
       "event_updated": "actualizó el evento",
       "event_published": "publicó el evento",

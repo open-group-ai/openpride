@@ -4,7 +4,7 @@ import type { Messages } from './core.ts';
 
 export const en: Messages = {
   "proposal": {
-    "verifyHow": "The team checks each organisation by hand. Write to support with its name and a public page that shows you run it.",
+    "verifyHow": "The team checks each organisation by hand. Show below that you run its website, then write to support with its name.",
     "verifyCta": "Contact support",
     "title": "Submit a calendar",
     "intro": "Verified team owners and admins can propose a public calendar for daily review. Use public HTTPS links with no tokens or query strings. Staff check rights and preview dates before publishing.",
@@ -305,6 +305,9 @@ export const en: Messages = {
     "expansion_paused": "Calendar imports and repeat scheduling are paused. Try again later.",
     "imports_paused": "Source imports are paused. Try again later.",
     "rate_limited": "Too many requests. Wait a moment and try again.",
+    "website_unreachable": "We could not open your website. It must be public and start with https.",
+    "website_tag_missing": "The line is not on your website yet. Publish it, then check again.",
+    "website_missing": "Add your website first.",
     "rate_limited_seconds": "Too many requests. Try again in {n} seconds.",
     "rate_limited_minutes": "Too many requests. Try again in about {n} minutes.",
     "service_busy": "OpenPride is busy right now. Try again in a few seconds. Nothing was lost.",
@@ -1137,6 +1140,9 @@ export const en: Messages = {
     "followers": "{n} {n|follower|followers}",
     "empty": "No organisations found",
     "emptyBody": "If your organisation isn't here yet, register it for free.",
+    "support": "Support organisations",
+    "invite": "Run a group, collective or venue?",
+    "inviteBody": "List it here for free.",
     "verified": "Verified",
     "website": "Website",
     "follow": "Follow",
@@ -2193,6 +2199,7 @@ export const en: Messages = {
       "kind": "Type",
       "events": "Events",
       "verification": "Verification",
+      "websiteProved": "Runs this website, checked {date}",
       "changeVerification": "Change verification of {name} to “{v}”",
       "v": {
         "unverified": "Unverified",
@@ -3421,15 +3428,15 @@ export const en: Messages = {
       "creator_campaign": "Creator campaign"
     },
     "desc": {
-      "series_date": "Choose a date from a series and save it to your plan after confirmation.",
-      "decide_plan": "Summarizes a plan’s group decision from totals only and lets the organiser confirm one option after reviewing it. Works without AI.",
-      "save_link": "Share or paste an event link. It is cleaned, matched to a verified event or read into a draft, and saved to a plan only after you confirm. Dates are never changed.",
-      "plan_weekend": "An itinerary of published events and places with no overlaps and a known minimum cost. You confirm to save it as a private plan.",
-      "plan_with_friends": "Prepares a shared plan and an expiring invite link. You confirm before the plan and link are created.",
-      "explore_city": "A city hub summary: this week, places and data quality. Read-only.",
-      "organize_event": "Extracts a draft from text or a link, checks dates and looks for duplicates. Never publishes.",
-      "find_resource": "Support resources with their source and last verification date. Read-only.",
-      "creator_campaign": "Prepares a campaign draft. Sending or publishing requires the OpenMedia integration."
+      "series_date": "Pick a date. You confirm before it is saved.",
+      "decide_plan": "See the group’s votes and confirm one option.",
+      "save_link": "Paste an event link. You confirm before it is saved, and dates never change.",
+      "plan_weekend": "Events and places that don’t overlap, with the lowest known cost. You confirm before it is saved.",
+      "plan_with_friends": "One shared plan and an invite link that expires. You confirm first.",
+      "explore_city": "What’s on this week and where to go.",
+      "organize_event": "Paste text or a link to get a draft. Nothing is published.",
+      "find_resource": "Support near you, with its source and the date it was last checked.",
+      "creator_campaign": "Get a campaign draft. Sending it needs OpenMedia."
     },
     "blurb": {
       "save_link": "Turn any event link into a plan",
@@ -3744,6 +3751,15 @@ export const en: Messages = {
     "invalid": "This link is no longer valid. You can manage alerts in your profile."
   },
   "partner": {
+    "proof": {
+      "title": "Show that you run your website",
+      "how": "Paste this line into the <head> of {site}, then check it. You can remove it afterwards.",
+      "check": "Check my website",
+      "checking": "Checking…",
+      "done": "We found the line on your website on {date}. The team sees this when it reviews your organisation.",
+      "noWebsite": "Add your website first.",
+      "addWebsite": "Add website"
+    },
     "open": "Overview",
     "title": "Partner overview",
     "next": "Next steps",
@@ -3797,6 +3813,7 @@ export const en: Messages = {
       "org_member_set": "changed a team role",
       "org_member_removed": "removed a team member",
       "org_claim_submitted": "submitted a claim",
+      "org_website_proved": "showed they run the website",
       "event_created": "created the event",
       "event_updated": "updated the event",
       "event_published": "published the event",
