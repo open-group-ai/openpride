@@ -2,7 +2,7 @@
 // pt-PT UI catalogue. Source of truth for keys (en/es must match exactly).
 export const pt = {
   "proposal": {
-    "verifyHow": "A equipa verifica cada organização à mão. Escreve ao suporte com o nome dela e uma página pública que mostre que a geres.",
+    "verifyHow": "A equipa verifica cada organização à mão. Mostra abaixo que geres o site dela e escreve ao suporte com o nome.",
     "verifyCta": "Contactar o suporte",
     "title": "Enviar um calendário",
     "intro": "Os proprietários e administradores de equipas verificadas podem propor um calendário público para revisão diária. Usa ligações HTTPS públicas sem chaves nem parâmetros. A equipa analisa os direitos e as datas antes de publicar.",
@@ -303,6 +303,9 @@ export const pt = {
     "expansion_paused": "A importação de calendários e a repetição de eventos estão em pausa. Tenta mais tarde.",
     "imports_paused": "A importação de fontes está em pausa. Tenta mais tarde.",
     "rate_limited": "Demasiados pedidos. Aguarda um pouco e tenta novamente.",
+    "website_unreachable": "Não conseguimos abrir o teu site. Tem de ser público e começar por https.",
+    "website_tag_missing": "A linha ainda não está no teu site. Publica-a e verifica de novo.",
+    "website_missing": "Adiciona primeiro o teu site.",
     "rate_limited_seconds": "Demasiados pedidos. Tenta novamente daqui a {n} segundos.",
     "rate_limited_minutes": "Demasiados pedidos. Tenta novamente daqui a cerca de {n} minutos.",
     "service_busy": "O OpenPride está ocupado neste momento. Tenta novamente daqui a alguns segundos. Nada se perdeu.",
@@ -2194,6 +2197,7 @@ export const pt = {
       "kind": "Tipo",
       "events": "Eventos",
       "verification": "Verificação",
+      "websiteProved": "Gere este site, verificado em {date}",
       "changeVerification": "Alterar verificação de {name} para «{v}»",
       "v": {
         "unverified": "Não verificada",
@@ -3745,6 +3749,15 @@ export const pt = {
     "invalid": "Este link já não é válido. Podes gerir alertas no teu perfil."
   },
   "partner": {
+    "proof": {
+      "title": "Mostra que geres o teu site",
+      "how": "Cola esta linha no <head> de {site} e verifica. Depois podes retirá-la.",
+      "check": "Verificar o meu site",
+      "checking": "A verificar…",
+      "done": "Encontrámos a linha no teu site em {date}. A equipa vê isto quando analisa a tua organização.",
+      "noWebsite": "Adiciona primeiro o teu site.",
+      "addWebsite": "Adicionar site"
+    },
     "open": "Visão geral",
     "title": "Painel de parceiro",
     "next": "Próximos passos",
@@ -3798,6 +3811,7 @@ export const pt = {
       "org_member_set": "alterou uma função na equipa",
       "org_member_removed": "removeu um membro da equipa",
       "org_claim_submitted": "pediu a gestão da organização",
+      "org_website_proved": "mostrou que gere o site",
       "event_created": "criou o evento",
       "event_updated": "atualizou o evento",
       "event_published": "publicou o evento",

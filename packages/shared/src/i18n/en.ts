@@ -4,7 +4,7 @@ import type { Messages } from './core.ts';
 
 export const en: Messages = {
   "proposal": {
-    "verifyHow": "The team checks each organisation by hand. Write to support with its name and a public page that shows you run it.",
+    "verifyHow": "The team checks each organisation by hand. Show below that you run its website, then write to support with its name.",
     "verifyCta": "Contact support",
     "title": "Submit a calendar",
     "intro": "Verified team owners and admins can propose a public calendar for daily review. Use public HTTPS links with no tokens or query strings. Staff check rights and preview dates before publishing.",
@@ -305,6 +305,9 @@ export const en: Messages = {
     "expansion_paused": "Calendar imports and repeat scheduling are paused. Try again later.",
     "imports_paused": "Source imports are paused. Try again later.",
     "rate_limited": "Too many requests. Wait a moment and try again.",
+    "website_unreachable": "We could not open your website. It must be public and start with https.",
+    "website_tag_missing": "The line is not on your website yet. Publish it, then check again.",
+    "website_missing": "Add your website first.",
     "rate_limited_seconds": "Too many requests. Try again in {n} seconds.",
     "rate_limited_minutes": "Too many requests. Try again in about {n} minutes.",
     "service_busy": "OpenPride is busy right now. Try again in a few seconds. Nothing was lost.",
@@ -2196,6 +2199,7 @@ export const en: Messages = {
       "kind": "Type",
       "events": "Events",
       "verification": "Verification",
+      "websiteProved": "Runs this website, checked {date}",
       "changeVerification": "Change verification of {name} to “{v}”",
       "v": {
         "unverified": "Unverified",
@@ -3747,6 +3751,15 @@ export const en: Messages = {
     "invalid": "This link is no longer valid. You can manage alerts in your profile."
   },
   "partner": {
+    "proof": {
+      "title": "Show that you run your website",
+      "how": "Paste this line into the <head> of {site}, then check it. You can remove it afterwards.",
+      "check": "Check my website",
+      "checking": "Checking…",
+      "done": "We found the line on your website on {date}. The team sees this when it reviews your organisation.",
+      "noWebsite": "Add your website first.",
+      "addWebsite": "Add website"
+    },
     "open": "Overview",
     "title": "Partner overview",
     "next": "Next steps",
@@ -3800,6 +3813,7 @@ export const en: Messages = {
       "org_member_set": "changed a team role",
       "org_member_removed": "removed a team member",
       "org_claim_submitted": "submitted a claim",
+      "org_website_proved": "showed they run the website",
       "event_created": "created the event",
       "event_updated": "updated the event",
       "event_published": "published the event",

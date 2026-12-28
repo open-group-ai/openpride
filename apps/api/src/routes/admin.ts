@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { one, pool, q, tx } from '../db.ts';
 import { requireRole } from '../auth.ts';
 import { audit, notify } from '../lib/audit.ts';
+import { provedAtSql } from '../lib/websiteProof.ts';
 import { isUuid } from '../lib/security.ts';
 import { checkIntegrations, listIntegrations, syncOpenPartyEvents } from '../lib/integrations.ts';
 import { ingestSource, recordDecision } from '../lib/news.ts';
@@ -94,7 +95,7 @@ export function adminRoutes(app: FastifyInstance) {
   app.get('/api/v1/admin/orgs', async (req, reply) => {
     if (!requireRole(req, reply, 'admin')) return;
     const orgs = await q(`SELECT o.id, o.slug, o.name, o.kind, o.verification, o.city, o.website, o.is_demo, o.created_at,
-      (SELECT count(*)::int FROM events e WHERE e.org_id = o.id) AS events FROM organizations o ORDER BY o.verification <> 'verified', o.created_at DESC LIMIT 200`);
+      (SELECT count(*)::int FROM events e WHERE e.org_id = o.id) AS events, ${provedAtSql} AS website_proved_at FROM organizations o ORDER BY o.verification <> 'verified', o.created_at DESC LIMIT 200`);
     const claims = await q(`SELECT c.id, c.org_id, o.name AS org_name, c.user_id, u.display_name, u.email, c.evidence, c.status, c.created_at
       FROM org_claims c JOIN organizations o ON o.id = c.org_id JOIN users u ON u.id = c.user_id WHERE c.status = 'open' ORDER BY c.created_at`);
     return { orgs, claims };

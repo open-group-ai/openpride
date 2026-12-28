@@ -159,7 +159,7 @@ export function UsersPanel() {
 
 /* ------------------------------ Orgs & claims ------------------------------ */
 const VERIFICATIONS = ['unverified', 'owner_claimed', 'community_submitted', 'verified'] as const;
-type AdminOrg = { id: string; slug: string; name: string; kind: string; verification: string; city: string | null; website: string | null; is_demo: boolean; created_at: string; events: number };
+type AdminOrg = { id: string; slug: string; name: string; kind: string; verification: string; city: string | null; website: string | null; is_demo: boolean; created_at: string; events: number; website_proved_at: string | null };
 type Claim = { id: string; org_id: string; org_name: string; display_name: string; email: string; evidence: string; created_at: string };
 
 export function OrgsPanel() {
@@ -196,7 +196,8 @@ export function OrgsPanel() {
               <tr key={o.id}>
                 <td><Link to={`/organizations/${o.slug}`} className="link">{o.name}</Link>{o.is_demo && <span className="badge badge-warn ml-2">{t('common.demo')}</span>}</td>
                 <td>{o.kind}</td><td>{o.city ?? '—'}</td><td>{o.events}</td>
-                <td><span className={`badge ${o.verification === 'verified' ? 'badge-ok' : ''}`}>{t(`admin.orgs.v.${o.verification}`)}</span></td>
+                <td><span className={`badge ${o.verification === 'verified' ? 'badge-ok' : ''}`}>{t(`admin.orgs.v.${o.verification}`)}</span>
+                  {o.website_proved_at && o.website && <p className="mt-1 text-[13px] text-sub break-all"><a href={o.website} target="_blank" rel="noopener noreferrer" className="link">{o.website}</a><br />{t('admin.orgs.websiteProved', { date: fmtDateTime(o.website_proved_at, locale) })}</p>}</td>
                 <td>
                   <label className="sr-only" htmlFor={`v-${o.id}`}>{t('admin.orgs.verification')}</label>
                   <select id={`v-${o.id}`} className="input !min-h-[36px] !py-1 !w-auto" value={o.verification} onChange={(e) => setVer({ o, v: e.target.value })}>
