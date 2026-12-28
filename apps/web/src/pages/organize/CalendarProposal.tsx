@@ -5,6 +5,7 @@ import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { post } from '../../lib/api';
 import { rangeWord } from '../../lib/format';
 import { Async, PageHeader } from '../../components/ui';
+import { CalendarPreview } from './CalendarPreview';
 import { WebsiteProof } from './WebsiteProof';
 
 type Team = { id: string; name: string; role: string; verification: string };
@@ -44,7 +45,7 @@ function Schedule({ team }: { team: Team }) {
   const { t, locale } = useApp();
   const root = '/orgs/' + team.id + '/calendars';
   const list = useQuery<{ calendars: Calendar[] }>(root);
-  const cities = useQuery<{ hubs: { slug: string; name: string; country: string; is_demo: boolean }[] }>('/cities');
+  const cities = useQuery<{ hubs: Hub[] }>('/cities');
   const { run, pending } = useAction();
   const [receipt, setReceipt] = useState('');
   return <>
@@ -85,7 +86,13 @@ function Schedule({ team }: { team: Team }) {
       </li>;
     })}</ul>}</Async>
     <p role="status" className="my-3 font-semibold">{receipt}</p>
-    {team.verification !== 'verified' ? <div className="grid gap-4"><div className="notice flex flex-col gap-2 items-start"><p>{t('proposal.unverified')}</p><p>{t('proposal.verifyHow')}</p><Link className="btn btn-outline btn-sm" to="/support">{t('proposal.verifyCta')}</Link></div><WebsiteProof orgId={team.id} /></div> :
+    {team.verification !== 'verified' ? <div className="grid gap-4"><div className="notice flex flex-col gap-2 items-start"><p>{t('proposal.unverified')}</p><p>{t('proposal.verifyHow')}</p><Link className="btn btn-outline btn-sm" to="/support">{t('proposal.verifyCta')}</Link></div><WebsiteProof orgId={team.id} />
+      <Async q={cities}>{({ hubs }) => <form className="card p-5 grid gap-4" onSubmit={e => e.preventDefault()}>
+        <h2 className="font-bold text-[18px]">{t('proposal.preview.title')}</h2>
+        <CityAndFormat hubs={hubs} />
+        <label>{t('proposal.feed')}<input className="input" name="feed" required maxLength={500} type="url" /></label>
+        <CalendarPreview root={root} />
+      </form>}</Async></div> :
       <Async q={cities}>{({ hubs }) => <form className="card p-5 grid gap-4" onSubmit={async e => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -96,20 +103,29 @@ function Schedule({ team }: { team: Team }) {
         }));
         if (result) { setReceipt(t('proposal.sent') + ' ' + result.id); form.reset(); list.reload(); }
       }}>
-        <label>{t('proposal.city')}<select className="input" required name="citySlug" defaultValue="">
-          <option value="" disabled>…</option>
-          {hubs.filter(c => !c.is_demo).map(c => <option key={c.slug} value={c.slug}>{c.name}, {c.country}</option>)}
-        </select></label>
-        <label>{t('proposal.format')}<select className="input" name="format">
-          <option value="ics">iCalendar (.ics)</option>
-          <option value="jsonld">{t('proposal.website')}</option>
-        </select></label>
+        <CityAndFormat hubs={hubs} />
         {['name','feed','license','evidence','attribution','until','withdrawal'].map(key =>
           <label key={key}>{t('proposal.' + key)}<input className="input" name={key} required
             maxLength={key === 'name' ? 120 : key === 'attribution' ? 240 : 500}
             type={key === 'until' ? 'date' : ['feed','evidence','withdrawal'].includes(key) ? 'url' : 'text'} /></label>)}
+        <CalendarPreview root={root} />
         <label className="check"><input type="checkbox" required />{t('proposal.permission')}</label>
         <button type="submit" className="btn btn-primary" disabled={!!pending}>{t('proposal.title')}</button>
       </form>}</Async>}
+  </>;
+}
+
+type Hub = { slug: string; name: string; country: string; is_demo: boolean };
+function CityAndFormat({ hubs }: { hubs: Hub[] }) {
+  const { t } = useApp();
+  return <>
+    <label>{t('proposal.city')}<select className="input" required name="citySlug" defaultValue="">
+      <option value="" disabled>…</option>
+      {hubs.filter(c => !c.is_demo).map(c => <option key={c.slug} value={c.slug}>{c.name}, {c.country}</option>)}
+    </select></label>
+    <label>{t('proposal.format')}<select className="input" name="format">
+      <option value="ics">iCalendar (.ics)</option>
+      <option value="jsonld">{t('proposal.website')}</option>
+    </select></label>
   </>;
 }
