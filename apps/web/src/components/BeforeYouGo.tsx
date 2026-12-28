@@ -53,7 +53,7 @@ function Row({ f }: { f: PracticalFieldSummary }) {
 const ANSWERED: PracticalStatus[] = ['confirmed', 'partial', 'not_available'];
 
 /** One tap asks the organiser to confirm a detail. They see the question and not who asked. */
-function AskAccess({ p, eventId, access, onAsked }: { p: PracticalSummary; eventId: string; access: AccessQuestions; onAsked: (access: AccessQuestions) => void }) {
+export function AskAccess({ p, eventId, access, onAsked }: { p: PracticalSummary; eventId: string; access: AccessQuestions; onAsked: (access: AccessQuestions) => void }) {
   const { t, user } = useApp();
   const { run, pending } = useAction();
   const loc = useLocation();
@@ -64,11 +64,12 @@ function AskAccess({ p, eventId, access, onAsked }: { p: PracticalSummary; event
     const r = await run(`ask-${field}`, () => post<AccessQuestions>(`/events/${eventId}/access-questions`, { field }), t('practical.askSent'));
     if (r) onAsked({ canAsk: r.canAsk, asked: r.asked });
   }
+  if (!missing.length) return null;
   return (
     <div className="mt-4 border-t border-line pt-4" data-testid="ask-access">
       {asked.length > 0 && <p className="text-[14px] mb-2" role="status"><span className="font-semibold">{t('practical.askWaiting')}</span> {asked.map((f) => t(`practical.field.${f}`)).join(' · ')}</p>}
       {left.length > 0 && (!user
-        ? <Link to={`/signin?next=${encodeURIComponent(loc.pathname)}`} className="link text-[14px]">{t('practical.askSignIn')}</Link>
+        ? <Link to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search)}`} className="link text-[14px]">{t('practical.askSignIn')}</Link>
         : !open
           ? <button type="button" className="btn btn-sm btn-outline" onClick={() => setOpen(true)}>{t('practical.askOpen')}</button>
           : <fieldset>
