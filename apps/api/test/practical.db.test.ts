@@ -152,6 +152,12 @@ test('a member asks the organiser about one detail without being named, and hear
   assert.equal((await ask(bo, 'captions')).statusCode, 200);
   assert.deepEqual(await access(ann), { canAsk: true, asked: ['step_free'] });
 
+  // My needs offers the same question, and never on somebody's own event.
+  const card = async (u: any) => (await call('POST', '/api/v1/discover/shortlist', u, { needs: ['quiet_space'], city: CITY })).json().matches.find((m: any) => m.event.id === id)?.access;
+  assert.deepEqual(await card(bo), { canAsk: true, asked: ['captions', 'step_free'] });
+  assert.deepEqual(await card(null), { canAsk: true, asked: [] });
+  assert.deepEqual(await card(org), { canAsk: false, asked: [] });
+
   // One unread notice for the organiser, with the event only: no detail, count or name.
   const told = await notes(org, 'event.access_asked');
   assert.equal(told.length, 1);
