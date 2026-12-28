@@ -4,6 +4,17 @@ import type { Messages } from './core.ts';
 
 export const es: Messages = {
   "proposal": {
+    "preview": {
+      "title": "Prueba tu calendario",
+      "button": "Ver qué se puede leer",
+      "reading": "Leyendo…",
+      "found": "Podemos leer {n} {n|evento próximo|eventos próximos}. Los primeros:",
+      "none": "No encontramos próximos eventos aquí.",
+      "past": "Omitimos {n} {n|evento pasado|eventos pasados}.",
+      "unclear": "{n} {n|evento necesita|eventos necesitan} un título, una fecha o un enlace claros.",
+      "held": "Omitimos {n} {n|evento|eventos} por un posible enlace o código privado.",
+      "note": "No se ha enviado nada."
+    },
     "verifyHow": "El equipo revisa cada organización a mano. Demuestra abajo que gestionas su web y escribe a soporte con su nombre.",
     "verifyCta": "Contactar con soporte",
     "title": "Enviar un calendario",
@@ -308,6 +319,7 @@ export const es: Messages = {
     "website_unreachable": "No pudimos abrir tu web. Debe ser pública y empezar por https.",
     "website_tag_missing": "La línea aún no está en tu web. Publícala y vuelve a comprobarlo.",
     "website_missing": "Añade primero tu web.",
+    "calendar_unreadable": "No pudimos leer un calendario en esta dirección. Comprueba que sea pública y que el formato sea correcto.",
     "rate_limited_seconds": "Demasiadas solicitudes. Inténtalo de nuevo en {n} segundos.",
     "rate_limited_minutes": "Demasiadas solicitudes. Inténtalo de nuevo en unos {n} minutos.",
     "service_busy": "OpenPride está ocupado ahora mismo. Inténtalo de nuevo en unos segundos; no se ha perdido nada.",
