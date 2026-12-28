@@ -14,6 +14,7 @@ const VALUES = ['', 'yes', 'partial', 'no'] as const;
 export function PracticalEditor({ eventId, legacyTags, onSaved }: { eventId: string; legacyTags: string[]; onSaved?: () => void }) {
   const { t, locale } = useApp();
   const { run, pending } = useAction();
+  const [asked, setAsked] = useState<PracticalField[]>([]);
   const [facts, setFacts] = useState<Fact[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [base, setBase] = useState<Draft | null>(null);
@@ -21,9 +22,9 @@ export function PracticalEditor({ eventId, legacyTags, onSaved }: { eventId: str
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
-    get<{ facts: Fact[] }>(`/organize/events/${eventId}/practical`).then((r) => {
+    get<{ facts: Fact[]; asked?: PracticalField[] }>(`/organize/events/${eventId}/practical`).then((r) => {
       if (!alive) return;
-      setFacts(r.facts);
+      setFacts(r.facts); setAsked(r.asked ?? []);
       const mine = (f: PracticalField) => r.facts.find((x) => x.field === f && x.provider === 'organizer' && x.review_state !== 'withdrawn');
       const d = Object.fromEntries(PRACTICAL_FIELDS.map((f) => {
         const m = mine(f);
@@ -49,12 +50,14 @@ export function PracticalEditor({ eventId, legacyTags, onSaved }: { eventId: str
     <section className="mt-10" aria-labelledby="pe-h" data-testid="practical-editor">
       <h2 id="pe-h" className="text-[22px] font-bold">{t('practical.editorTitle')}</h2>
       <p className="hint mb-4">{t('practical.editorIntro')}</p>
+      {asked.length > 0 && <p className="notice notice-accent mb-4" role="status" data-testid="access-asked">{t('practical.askedIntro', { fields: asked.map((f) => t(`practical.field.${f}`)).join(' · ') })}</p>}
       <form className="card p-5 flex flex-col gap-5" onSubmit={save}>
         {PRACTICAL_FIELDS.map((f) => {
           const stored = facts.find((x) => x.field === f && x.provider === 'organizer');
           return (
             <fieldset key={f} className="flex flex-col gap-2 border-t border-line pt-4 first:border-t-0 first:pt-0">
               <legend className="font-semibold">{t(`practical.field.${f}`)}</legend>
+              {asked.includes(f) && <p className="text-[14px] font-semibold">{t('practical.askedField')}</p>}
               {stored && stored.review_state !== 'withdrawn' && <p className="hint">{fmtDate(stored.observed_at, locale)}{stored.review_state === 'disputed' ? ` · ${t('practical.status.conflicting')}` : ''}</p>}
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t(`practical.field.${f}`)}>
                 {VALUES.map((v) => (

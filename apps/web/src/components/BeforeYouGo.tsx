@@ -1,9 +1,12 @@
-import { Link } from 'react-router';
+import { useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { AlertTriangle, CheckCircle2, CircleHelp, ExternalLink, MinusCircle, XCircle } from 'lucide-react';
+import { post } from '../lib/api';
 import { useApp } from '../lib/app';
+import { useAction } from '../lib/hooks';
 import { fmtDate } from '../lib/format';
 import { track } from '../lib/analytics';
-import type { PracticalFieldSummary, PracticalStatus, PracticalSummary } from '../lib/types';
+import type { AccessQuestions, PracticalField, PracticalFieldSummary, PracticalStatus, PracticalSummary } from '../lib/types';
 
 /** Icon + colour per status; text always carries the meaning (icons are decorative). */
 export function StatusIcon({ s, size = 18 }: { s: PracticalStatus; size?: number }) {
@@ -47,8 +50,40 @@ function Row({ f }: { f: PracticalFieldSummary }) {
   );
 }
 
+const ANSWERED: PracticalStatus[] = ['confirmed', 'partial', 'not_available'];
+
+/** One tap asks the organiser to confirm a detail. They see the question and not who asked. */
+function AskAccess({ p, eventId, access, onAsked }: { p: PracticalSummary; eventId: string; access: AccessQuestions; onAsked: (access: AccessQuestions) => void }) {
+  const { t, user } = useApp();
+  const { run, pending } = useAction();
+  const loc = useLocation();
+  const [open, setOpen] = useState(false);
+  const missing = p.fields.filter((f) => !ANSWERED.includes(f.status)).map((f) => f.field);
+  const asked = access.asked.filter((f) => missing.includes(f)); const left = missing.filter((f) => !asked.includes(f));
+  async function send(field: PracticalField) {
+    const r = await run(`ask-${field}`, () => post<AccessQuestions>(`/events/${eventId}/access-questions`, { field }), t('practical.askSent'));
+    if (r) onAsked({ canAsk: r.canAsk, asked: r.asked });
+  }
+  return (
+    <div className="mt-4 border-t border-line pt-4" data-testid="ask-access">
+      {asked.length > 0 && <p className="text-[14px] mb-2" role="status"><span className="font-semibold">{t('practical.askWaiting')}</span> {asked.map((f) => t(`practical.field.${f}`)).join(' · ')}</p>}
+      {left.length > 0 && (!user
+        ? <Link to={`/signin?next=${encodeURIComponent(loc.pathname)}`} className="link text-[14px]">{t('practical.askSignIn')}</Link>
+        : !open
+          ? <button type="button" className="btn btn-sm btn-outline" onClick={() => setOpen(true)}>{t('practical.askOpen')}</button>
+          : <fieldset>
+              <legend className="font-semibold text-[15px]">{t('practical.askTitle')}</legend>
+              <p className="hint mb-2">{t('practical.askPrivate')}</p>
+              <div className="flex flex-wrap gap-2">
+                {left.map((f) => <button key={f} type="button" className="btn btn-sm btn-outline" disabled={!!pending} onClick={() => send(f)}>{t(`practical.field.${f}`)}</button>)}
+              </div>
+            </fieldset>)}
+    </div>
+  );
+}
+
 /** "Before you go": event-specific evidence first, venue claims shown separately, uncertainty in plain language. */
-export function BeforeYouGo({ p }: { p: PracticalSummary }) {
+export function BeforeYouGo({ p, ask }: { p: PracticalSummary; ask?: { eventId: string; access: AccessQuestions; onAsked: (access: AccessQuestions) => void } }) {
   const { t } = useApp();
   const uncertain = p.fields.length - p.counts.confirmed - p.counts.not_available - p.counts.partial;
   // Plain unknowns collapse into one line; anything with a status, note or venue claim keeps its own row.
@@ -68,6 +103,7 @@ export function BeforeYouGo({ p }: { p: PracticalSummary }) {
       <p className="text-[14px] mt-3">
         {uncertain > 0 ? <>{t('practical.missingHint')} <NextAction p={p} /></> : t('practical.allConfirmed')}
       </p>
+      {ask?.access.canAsk && uncertain > 0 && <AskAccess p={p} {...ask} />}
     </section>
   );
 }

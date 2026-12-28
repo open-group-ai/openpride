@@ -55,7 +55,7 @@ export type EventDetailField = 'venue' | 'accessibility' | 'alcohol_free';
  * someone has read the last notice are merged into it, so a series of small edits stays one notification.
  */
 export async function notifyDetailsChanged(eventId: string, title: string, fields: EventDetailField[]) {
-  if (!fields.length) return;
+  if (!fields.length) return [];
   const rows = await q<{ user_id: string }>(ATTENDEES, [eventId]);
   for (const r of rows) {
     const merged = await one(`UPDATE notifications SET created_at = now(), payload = jsonb_set(jsonb_set(payload, '{title}', to_jsonb($3::text)), '{fields}',
@@ -63,6 +63,7 @@ export async function notifyDetailsChanged(eventId: string, title: string, field
       WHERE user_id = $1 AND kind = 'event.details_changed' AND read_at IS NULL AND payload->>'eventId' = $2 RETURNING 1`, [r.user_id, eventId, title, fields]);
     if (!merged) await notify(r.user_id, 'event.details_changed', { eventId, title, fields });
   }
+  return rows.map((r) => r.user_id);
 }
 
 /** Link-policy refusals get their own explained error (with the field) instead of a generic 400. */
