@@ -1,8 +1,8 @@
 # openpride.run | QA Verification & Core Product Discovery (2026-12-26)
 
-STATUS: active
-OWNER: 2.wellbeing.0126 feature-task
-UPDATED: 2026-12-28T01:08:48Z
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-28T01:31:59Z
 DONE: All defects from both passes are fixed. O01 is live: a group shows it runs its website (#564) and can try its calendar before submitting it (#568). O02 is live, also from My needs: people ask the organiser to confirm a missing access detail (#558, #561). Empty Organisations and Places pages show real support organisations (#562). Notes for when AI is off are in plain words (#569). Live: dev fc3907353f63a9ec505f374806d2482c345a5189, production 97df3991011c4fc184f8b517ff1b35418a70b685.
 NEXT: Bring access questions, website proof and the calendar preview to the iPhone app.
 BLOCKER: none
@@ -465,3 +465,17 @@ REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.c
   - *Validation experiment:* Enable the opt-in anonymous nomination toggle on `/capture` for 30 days in Lisboa and Porto, measuring opt-in rate, editorial approval rate, and moderator review minutes per published event.
   - *Outcome measure:* Net new verified public events published per week from anonymous nominations and moderator minutes per published event.
   - *Explicit reason to reject:* Reject if `< 5%` of public-URL captures opt in, if `> 30%` of nominations are spam/private/unusable links creating moderator fatigue, or if automated org feed imports already cover `> 90%` of nominated events.
+
+
+---
+
+## Delivery record (2026-12-28T01:31:59Z)
+
+| Repository | Pull requests | Dev (`develop`) | Production (`main`) |
+| --- | --- | --- | --- |
+| openpride | #568, #569, releases #570 and #571 | `fc3907353f63a9ec505f374806d2482c345a5189` | `97df3991011c4fc184f8b517ff1b35418a70b685` |
+| docs-openpride (no website, branch commits) | #27, #28, release #29 | `5f9dcddb4648d60e635f8c87f99c1c1be7f7ba8d` | `09913a6cbeeedd1073f63a9a937b8b8acaec8de7` |
+
+- Both openpride revisions were read back from the live sites.
+- The OpenPride panel that fits the popup in the shared browser extension is merged to `develop` (open-group-ai-chrome-extension #474, `13c0c9bd5fa63056dbe2e5060612e23b82ca267e`). It reaches people with the next shared store release.
+- No other open pull request or unpublished work remains.
