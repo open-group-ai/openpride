@@ -23,7 +23,7 @@ function change(page, changes, today = {}) {
 const root = document.getElementById('root');
 const state = pick();
 // The app draws the page: until then #root shows the same as on every other page.
-if (!state) root.innerHTML = document.getElementById('waiting').textContent;
+if (!state) root.append(document.getElementById('waiting').content);
 else {
   prepare(state);
   const page = document.getElementById('home').content;

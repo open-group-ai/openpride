@@ -187,7 +187,7 @@ try {
   const file = `assets/home-${createHash('sha256').update(code).digest('base64url').slice(0, 8)}.js`;
   await writeFile(join(web, 'dist', file), code);
   const html = index.replace('</head>', () => `${photos.map((p) => `  ${p}\n  `).join('')}</head>`)
-    .replace(ROOT, (_, waiting) => `<div id="root"></div>\n    <noscript id="waiting">${waiting}</noscript>\n    <template id="home">${page}</template>\n    <script src="/${file}"></script>`);
+    .replace(ROOT, (_, waiting) => `<div id="root"></div>\n    <noscript>${waiting}</noscript>\n    <template id="waiting">${waiting}</template>\n    <template id="home">${page}</template>\n    <script src="/${file}"></script>`);
   await writeFile(join(web, 'dist/home.html'), html);
   console.log(`home page: ${Object.keys(changes).join(', ')}, ${Math.round(html.length / 1024)} KB + ${Math.round(code.length / 1024)} KB script`);
 } finally {
