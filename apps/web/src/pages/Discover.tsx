@@ -11,8 +11,7 @@ import { EventGrid } from '../components/EventCard';
 import { Empty, ErrorState, Loading } from '../components/ui';
 import { ExploreNav } from '../components/ExploreNav';
 import { CityTile } from '../components/CityTile';
-import { ResourceTile, nearestResources } from '../components/ResourceTile';
-import type { Resource } from '../lib/types';
+import { SupportNearby } from '../components/SupportNearby';
 import { track } from '../lib/analytics';
 import { WatchSearch } from '../components/SavedSearch';
 import { SearchSuggest } from '../components/SearchSuggest';
@@ -387,9 +386,7 @@ export default function Discover() {
 
 /** Nothing is listed anywhere yet: offer an alert and what already works, instead of an empty box. */
 function NothingListed() {
-  const { t, user, locale } = useApp();
-  const resources = useQuery<{ resources: Resource[] }>('/resources');
-  const near = nearestResources(resources.data?.resources ?? [], locale, 3);
+  const { t, user } = useApp();
   return (
     <div className="flex flex-col gap-8" data-testid="nothing-listed">
       <section className="card bg-accent-soft border-accent-line p-6 sm:p-8 flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -400,10 +397,7 @@ function NothingListed() {
           <Link className="btn btn-outline" to="/me/inbox"><Link2 size={18} aria-hidden />{t('landing.dropChip')}</Link>
         </div>
       </section>
-      {near.length > 0 && <section>
-        <h2 className="text-[20px] font-bold mb-3">{t('landing.support')}</h2>
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{near.map((r) => <li key={r.id}><ResourceTile r={r} /></li>)}</ul>
-      </section>}
+      <SupportNearby title={t('landing.support')} />
       <section>
         <h2 className="text-[20px] font-bold mb-3">{t('landing.cities')}</h2>
         <ul className="grid gap-4 sm:grid-cols-2">{(['lisboa', 'porto'] as const).map((c) => <li key={c}><CityTile city={c} to={`/cities/${c}`} note={t('cities.guideSoon')} /></li>)}</ul>
