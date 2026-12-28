@@ -3,6 +3,10 @@ import { PRACTICAL_FIELDS } from "./practical.ts";
 import { z } from 'zod';
 import { LOCALES } from './core.ts';
 import { classifyLink } from './linkPolicy.ts';
+import {
+  ACCESSIBILITY_NEEDS, CITY_LAUNCH_STATUSES, EVENT_CATEGORIES, GRAPH_SOURCE_KINDS, ONBOARDING_ROLES, ORG_KINDS, PASSPORT_KINDS, PLACE_KINDS,
+  PROFILE_FIELDS, RESOURCE_CATEGORIES, SOURCE_REFRESH_POLICIES, VISIBILITY,
+} from './lists.ts';
 
 /** A stored or handed-off link: public HTTPS listing/registration only (shared link policy v2). Meeting rooms, credentials and
  * invitations fail as `meeting_link`; local/private/reserved/staging hosts, plain http and shorteners fail as `url_not_public`. */
@@ -15,21 +19,12 @@ export const publicUrl = (max = 500) => z.string().trim().url().max(max).superRe
 export * from './i18n/index.ts';
 export * from './dayPlan.ts';
 export * from './practical.ts';
+export * from './practicalInput.ts';
 export * from './core.ts';
 export * from './linkPolicy.ts';
+export * from './lists.ts';
 
-export const EVENT_CATEGORIES = [
-  'pride', 'party', 'culture', 'arts', 'sports', 'community', 'workshop',
-  'volunteering', 'family', 'wellbeing', 'education', 'activism',
-] as const;
-export type EventCategory = (typeof EVENT_CATEGORIES)[number];
-
-export const ORG_KINDS = ['nonprofit', 'community', 'business', 'venue', 'creator'] as const;
-export const RESOURCE_CATEGORIES = ['support', 'rights', 'legal', 'housing', 'education', 'wellbeing', 'youth', 'crisis'] as const;
-export const NEWS_TOPICS = ['rights', 'culture', 'sports', 'community', 'health', 'politics', 'world'] as const;
 export const NEWS_KINDS = ['reporting', 'opinion', 'official', 'community'] as const;
-export const VISIBILITY = ['public', 'members', 'private'] as const;
-export const PROFILE_FIELDS = ['chosen_name', 'pronouns', 'bio', 'interests', 'languages', 'city'] as const;
 
 export const signupSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
@@ -60,10 +55,6 @@ export const profileSchema = z.object({
 });
 
 /* ---- Member activation (OP-EVO-2026-12-06-01 §2.2): optional onboarding, follows and opt-in alerts ---- */
-/** Self-described role. Purely a preference for what to show first; it never grants permissions. */
-export const ONBOARDING_ROLES = ['member', 'organizer', 'organization', 'creator', 'visitor'] as const;
-/** Same vocabulary organizers use for event accessibility, so a preference can be matched to listings. */
-export const ACCESSIBILITY_NEEDS = ['step_free', 'accessible_toilet', 'sign_language', 'quiet_space', 'seating', 'captions'] as const;
 export const onboardingInputSchema = z.object({
   skipped: z.boolean().default(false),
   citySlug: z.string().trim().max(80).nullable().optional(),
@@ -194,12 +185,10 @@ export const PLANS = [
 /* ------------------------------------------------------------------ */
 /* Pride City Graph, provenance and corrections (OP-EVO-2026-12-05-01) */
 /* ------------------------------------------------------------------ */
-export const CITY_LAUNCH_STATUSES = ['development', 'pilot', 'live'] as const;
 export const TRUST_STATUSES = ['source_verified', 'org_claimed', 'community_reported', 'unverified'] as const;
 export type TrustStatus = (typeof TRUST_STATUSES)[number];
 export const FRESHNESS = ['fresh', 'aging', 'stale', 'unknown'] as const;
 export type Freshness = (typeof FRESHNESS)[number];
-export const PLACE_KINDS = ['venue', 'bar', 'cafe', 'restaurant', 'club', 'cultural', 'bookshop', 'shop', 'community_center', 'health', 'park', 'other'] as const;
 export const GRAPH_ENTITY_KINDS = ['city', 'neighborhood', 'place', 'event', 'organization', 'resource', 'news'] as const;
 export const GRAPH_RELS = ['located_in', 'hosted_by', 'organized_by', 'part_of', 'curated_by', 'relevant_to', 'supports', 'partner_of', 'public_nearby'] as const;
 export const CAPABILITY_STATUSES = ['available', 'partial', 'unavailable', 'not_configured', 'degraded'] as const;
@@ -262,8 +251,6 @@ export const graphEdgeInputSchema = z.object({
 export const cityLaunchSchema = z.object({ launchStatus: z.enum(CITY_LAUNCH_STATUSES), evidence: z.string().trim().min(10).max(1000) });
 
 /* City Launch Studio — source registry and accountable stewards (OP-EVO-2026-12-06-01 §2.1) */
-export const GRAPH_SOURCE_KINDS = ['official_api', 'partner_feed', 'rss', 'ics', 'csv', 'manual', 'osm', 'municipal_dataset'] as const;
-export const SOURCE_REFRESH_POLICIES = ['manual', 'daily', 'weekly', 'monthly'] as const;
 const httpUrl = z.string().trim().url().max(500).refine((u) => /^https?:\/\//i.test(u), 'http(s) only');
 const graphSourceFields = {
   citySlug: z.string().trim().max(80).nullable(),
@@ -308,7 +295,6 @@ export const stewardInputSchema = z.object({
 /* ------------------------------------------------------------------ */
 /* Pride Passport — private by default                                 */
 /* ------------------------------------------------------------------ */
-export const PASSPORT_KINDS = ['saved', 'experience', 'note', 'checkin_self', 'milestone'] as const;
 export const PASSPORT_REF_KINDS = ['event', 'place', 'organization', 'resource', 'group', 'plan', 'news'] as const;
 export const passportEntryInputSchema = z.object({
   kind: z.enum(PASSPORT_KINDS),
