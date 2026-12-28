@@ -3428,15 +3428,15 @@ export const en: Messages = {
       "creator_campaign": "Creator campaign"
     },
     "desc": {
-      "series_date": "Choose a date from a series and save it to your plan after confirmation.",
-      "decide_plan": "Summarizes a plan’s group decision from totals only and lets the organiser confirm one option after reviewing it. Works without AI.",
-      "save_link": "Share or paste an event link. It is cleaned, matched to a verified event or read into a draft, and saved to a plan only after you confirm. Dates are never changed.",
-      "plan_weekend": "An itinerary of published events and places with no overlaps and a known minimum cost. You confirm to save it as a private plan.",
-      "plan_with_friends": "Prepares a shared plan and an expiring invite link. You confirm before the plan and link are created.",
-      "explore_city": "A city hub summary: this week, places and data quality. Read-only.",
-      "organize_event": "Extracts a draft from text or a link, checks dates and looks for duplicates. Never publishes.",
-      "find_resource": "Support resources with their source and last verification date. Read-only.",
-      "creator_campaign": "Prepares a campaign draft. Sending or publishing requires the OpenMedia integration."
+      "series_date": "Pick a date. You confirm before it is saved.",
+      "decide_plan": "See the group’s votes and confirm one option.",
+      "save_link": "Paste an event link. You confirm before it is saved, and dates never change.",
+      "plan_weekend": "Events and places that don’t overlap, with the lowest known cost. You confirm before it is saved.",
+      "plan_with_friends": "One shared plan and an invite link that expires. You confirm first.",
+      "explore_city": "What’s on this week and where to go.",
+      "organize_event": "Paste text or a link to get a draft. Nothing is published.",
+      "find_resource": "Support near you, with its source and the date it was last checked.",
+      "creator_campaign": "Get a campaign draft. Sending it needs OpenMedia."
     },
     "blurb": {
       "save_link": "Turn any event link into a plan",
