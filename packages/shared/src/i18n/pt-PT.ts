@@ -2,6 +2,17 @@
 // pt-PT UI catalogue. Source of truth for keys (en/es must match exactly).
 export const pt = {
   "proposal": {
+    "preview": {
+      "title": "Experimenta o teu calendário",
+      "button": "Ver o que conseguimos ler",
+      "reading": "A ler…",
+      "found": "Conseguimos ler {n} {n|evento futuro|eventos futuros}. Os primeiros:",
+      "none": "Não encontrámos eventos futuros aqui.",
+      "past": "Deixámos de fora {n} {n|evento passado|eventos passados}.",
+      "unclear": "{n} {n|evento precisa|eventos precisam} de um título, data ou link claros.",
+      "held": "Deixámos de fora {n} {n|evento|eventos} por poder ter um link ou código privado.",
+      "note": "Nada foi enviado."
+    },
     "verifyHow": "A equipa verifica cada organização à mão. Mostra abaixo que geres o site dela e escreve ao suporte com o nome.",
     "verifyCta": "Contactar o suporte",
     "title": "Enviar um calendário",
@@ -306,6 +317,7 @@ export const pt = {
     "website_unreachable": "Não conseguimos abrir o teu site. Tem de ser público e começar por https.",
     "website_tag_missing": "A linha ainda não está no teu site. Publica-a e verifica de novo.",
     "website_missing": "Adiciona primeiro o teu site.",
+    "calendar_unreadable": "Não conseguimos ler um calendário neste endereço. Confirma que é público e que o formato está certo.",
     "rate_limited_seconds": "Demasiados pedidos. Tenta novamente daqui a {n} segundos.",
     "rate_limited_minutes": "Demasiados pedidos. Tenta novamente daqui a cerca de {n} minutos.",
     "service_busy": "O OpenPride está ocupado neste momento. Tenta novamente daqui a alguns segundos. Nada se perdeu.",

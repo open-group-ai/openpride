@@ -1,4 +1,5 @@
 import { liveRights, publicFeedUrl } from '../lib/publicCalendar.ts';
+import { previewCalendar } from '../lib/calendarPreview.ts';
 import { staleSweep } from '../lib/sourceImport.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -204,6 +205,18 @@ export function organizeRoutes(app: FastifyInstance) {
     if (!r) return reply.code(409).send({ error: 'proposal_unavailable' });
     await audit(u.id, 'calendar.proposed', { kind: 'graph_source', id: r.id });
     return reply.code(201).send({ id: r.id });
+  });
+  app.post(calendarPath + '/preview', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    const { id } = req.params as any;
+    const p = proposal.pick({ format: true, citySlug: true, feed: true }).strict().safeParse(req.body);
+    if (!isUuid(id) || !p.success) return reply.code(400).send({ error: 'invalid' });
+    if (!['owner','admin'].includes(await orgRole(id, u.id) ?? '')) return reply.code(403).send({ error: 'forbidden' });
+    const city = await one<{ name: string; timezone: string }>('SELECT name, timezone FROM cities WHERE slug=$1 AND NOT is_demo', [p.data.citySlug]);
+    if (!city) return reply.code(400).send({ error: 'invalid' });
+    if (!await rateLimit(`calendar-preview:${u.id}`, 20, 3600)) return reply.code(429).send({ error: 'rate_limited' });
+    const read = await previewCalendar(new URL(p.data.feed).href, p.data.format, city);
+    return read ?? reply.code(422).send({ error: 'calendar_unreadable' });
   });
   app.post(calendarPath + '/:source/review', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;

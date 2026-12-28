@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 // O01: a team shows it runs its website. Staff see it; it never verifies the organisation by itself.
 const enabled = /openpride_(local|test)/.test(process.env.DATABASE_URL ?? '');
 process.env.OPENPRIDE_ENV ??= 'test';
+const { setPreviewFetcher } = await import('../src/lib/calendarPreview.ts');
 const { checkWebsite, hasProof, proofTag, setProofFetcher } = await import('../src/lib/websiteProof.ts');
 
 test('only the right tag in the head counts', () => {
@@ -51,7 +52,7 @@ before(async () => {
 });
 after(async () => {
   if (!enabled) return;
-  setProofFetcher(null);
+  setProofFetcher(null); setPreviewFetcher(null);
   await pool.query('DELETE FROM organizations WHERE id = ANY($1)', [orgs]);
   await pool.query('DELETE FROM users WHERE id = ANY($1)', [users]);
   await app.close();
@@ -79,4 +80,25 @@ test('owners prove the website, staff see it, and changing the website clears it
   assert.ok(row.website_proved_at); assert.equal(row.verification, 'unverified');
   await pool.query(`UPDATE organizations SET website = 'https://example.net' WHERE id = $1`, [org]);
   assert.equal((await call('GET', path, owner)).json().provedAt, null);
+});
+
+test('a calendar can be tried before it is submitted, and nothing is stored', { skip }, async () => {
+  const [owner, editor] = [await mkUser(), await mkUser()];
+  const org = (await pool.query(`INSERT INTO organizations(slug, name, kind, verification) VALUES ($1,'Preview Org','community','unverified') RETURNING id`, [`wp-${randomBytes(4).toString('hex')}`])).rows[0].id; orgs.push(org);
+  await pool.query(`INSERT INTO org_members(org_id, user_id, role) VALUES ($1,$2,'owner'),($1,$3,'editor')`, [org, owner.id, editor.id]);
+  const slug = `preview-${randomBytes(4).toString('hex')}`;
+  await pool.query(`INSERT INTO cities(slug, name, country, timezone, locale, currency) VALUES ($1,'Lisboa','PT','Europe/Lisbon','pt-PT','EUR')`, [slug]);
+  try {
+    const path = `/api/v1/orgs/${org}/calendars/preview`; const body = { citySlug: slug, format: 'ics', feed: 'https://example.org/events.ics' };
+    const day = (n: number) => new Date(Date.now() + n * 86400_000).toISOString().slice(0, 10).replace(/-/g, '');
+    const event = (uid: string, title: string, n: number) => `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${title}\r\nDTSTART:${day(n)}T180000Z\r\nDTEND:${day(n)}T200000Z\r\nEND:VEVENT\r\n`;
+    setPreviewFetcher(async () => ({ status: 200, contentType: 'text/calendar', body: `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${event('b', 'Later meet-up', 9)}${event('a', 'Queer picnic', 3)}${event('c', 'Old party', -20)}END:VCALENDAR` }));
+    assert.equal((await call('POST', path, editor, body)).statusCode, 403);
+    assert.equal((await call('POST', path, owner, { ...body, feed: 'https://example.org/events.ics?token=1' })).statusCode, 400);
+    let r = await call('POST', path, owner, body); assert.equal(r.statusCode, 200, r.body);
+    assert.deepEqual(r.json().events.map((e: any) => e.title), ['Queer picnic', 'Later meet-up']); assert.equal(r.json().upcoming, 2);
+    assert.equal((await pool.query('SELECT count(*)::int AS n FROM graph_sources WHERE owner_org_id = $1', [org])).rows[0].n, 0);
+    setPreviewFetcher(async () => ({ status: 200, contentType: 'text/html', body: '<p>Not a calendar</p>' }));
+    r = await call('POST', path, owner, body); assert.equal(r.statusCode, 422); assert.equal(r.json().error, 'calendar_unreadable');
+  } finally { await pool.query('DELETE FROM cities WHERE slug = $1', [slug]); }
 });
