@@ -1,27 +1,36 @@
 import { StrictMode } from 'react';
-import { createRoot } from 'react-dom/client';
-import { RouterProvider } from 'react-router';
+import { createRoot, hydrateRoot } from 'react-dom/client';
+import { createBrowserRouter, RouterProvider } from 'react-router';
 // Self-hosted UI font (see fonts.css): no render-blocking third-party stylesheet.
 import './fonts.css';
 import './styles.css';
-import { AppProvider, applyTheme, initialTheme } from './lib/app';
+import { AppProvider } from './lib/app';
 import { loadLanguage, showReload } from './lib/boot';
+import { applyTheme, initialTheme } from './lib/firstView';
 import { loadMessages } from './lib/i18n';
 import { listenForInstall } from './lib/install';
 import { initialLocale } from './lib/locale';
-import { router } from './router';
+import { routes } from './router';
 
 // Apply the theme before first paint (no inline scripts allowed by CSP).
 applyTheme(initialTheme());
 listenForInstall();
 
 const root = document.getElementById('root')!;
-const render = () => createRoot(root).render(
-  <StrictMode>
-    <AppProvider>
-      <RouterProvider router={router} />
-    </AppProvider>
-  </StrictMode>,
-);
-// Only the active locale's catalogue is fetched before first render.
-void loadLanguage(loadMessages, initialLocale()).then((ok) => (ok ? render() : showReload(root, initialLocale())));
+async function start() {
+  // "/" can already show the home page (home/build.mjs): React takes it over once the page's own code is here too.
+  const readyMade = root.hasAttribute('data-ready-made') ? import('./pages/Home').then((m) => m.default, () => undefined) : undefined;
+  // Only the active locale's catalogue is fetched before first render.
+  if (!(await loadLanguage(loadMessages, initialLocale()))) return showReload(root, initialLocale());
+  const Home = await readyMade;
+  const app = (
+    <StrictMode>
+      <AppProvider>
+        <RouterProvider router={createBrowserRouter(routes(Home))} />
+      </AppProvider>
+    </StrictMode>
+  );
+  if (Home) hydrateRoot(root, app);
+  else createRoot(root).render(app);
+}
+void start();
