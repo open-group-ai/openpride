@@ -7,13 +7,13 @@ import { useApp } from '../../lib/app';
 import { useAction } from '../../lib/hooks';
 import { fmtRange, presetRange } from '../../lib/format';
 import { track } from '../../lib/analytics';
-import type { EventItem } from '../../lib/types';
+import type { AccessQuestions, EventItem } from '../../lib/types';
 import { priceLabel } from '../../components/EventCard';
-import { NextAction, StatusIcon } from '../../components/BeforeYouGo';
+import { AskAccess, NextAction, StatusIcon } from '../../components/BeforeYouGo';
 import { NeedsPicker } from '../Compare';
 import { Spinner } from '../../components/ui';
 
-type Match = { event: EventItem & { practical: PracticalSummary }; criteria: { field: PracticalField; status: PracticalSummary['fields'][number]['status']; match: 'match' | 'uncertain' }[]; matched: number; uncertain: number };
+type Match = { event: EventItem & { practical: PracticalSummary }; criteria: { field: PracticalField; status: PracticalSummary['fields'][number]['status']; match: 'match' | 'uncertain' }[]; matched: number; uncertain: number; access?: AccessQuestions };
 type Result = { source: 'rules'; considered: number; excluded: number; matches: Match[] };
 
 function dayAfter(days: number) {
@@ -113,6 +113,8 @@ export function ShortlistPanel({ initialCity }: { initialCity?: string }) {
                         : <button type="button" className="btn btn-sm btn-outline" disabled={pending === m.event.id} onClick={() => save(m.event.id)}><Bookmark size={16} aria-hidden />{t('practical.saveToMyLife')}</button>)}
                       {m.uncertain > 0 && <NextAction p={m.event.practical} className="text-[14px]" />}
                     </div>
+                    {m.access?.canAsk && <AskAccess p={{ ...m.event.practical, fields: m.event.practical.fields.filter((f) => needs.includes(f.field)) }} eventId={m.event.id} access={m.access}
+                      onAsked={(access) => setRes((r) => r && { ...r, matches: r.matches.map((x) => (x.event.id === m.event.id ? { ...x, access } : x)) })} />}
                   </li>
                 ))}
               </ol>

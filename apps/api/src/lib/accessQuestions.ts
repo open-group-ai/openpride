@@ -10,9 +10,10 @@ const ORGANISERS = `SELECT u.id FROM events e JOIN users u ON u.suspended_at IS 
     OR EXISTS (SELECT 1 FROM org_members m WHERE m.org_id = e.org_id AND m.user_id = u.id AND m.role IN ('owner','admin','editor')))
   WHERE e.id = $1 AND e.source_kind = 'organizer' AND e.status = 'published' AND e.visibility <> 'private' AND e.starts_at > now()`;
 
-/** Whether somebody can answer, and what this member already asked. */
+/** Whether somebody else can answer, and what this member already asked. */
 export async function accessQuestionsFor(eventId: string, userId: string | null) {
-  const canAsk = !!(await one(`${ORGANISERS} LIMIT 1`, [eventId]));
+  const organisers = await q<{ id: string }>(ORGANISERS, [eventId]);
+  const canAsk = organisers.length > 0 && !organisers.some((o) => o.id === userId);
   const asked = userId && canAsk ? (await q<{ field: PracticalField }>('SELECT field FROM event_access_questions WHERE event_id = $1 AND user_id = $2 ORDER BY field', [eventId, userId])).map((r) => r.field) : [];
   return { canAsk, asked };
 }

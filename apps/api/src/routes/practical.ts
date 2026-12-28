@@ -52,12 +52,13 @@ export function practicalRoutes(app: FastifyInstance) {
     const practical = await practicalFor(rows as any, now);
     const ranked = rankByNeeds(rows.map((e: any) => ({ ...e, practical: practical.get(e.id)! })), needs);
     const considered = rows.length;
+    const matches = await Promise.all(ranked.slice(0, PRACTICAL_SHORTLIST_MAX).map(async (m) => ({ ...m, access: await accessQuestionsFor(m.event.id, req.user?.id ?? null) })));
     return {
       source: 'rules' as const,
       criteria: { needs, city: city ?? null, from, to },
       considered,
       excluded: considered - ranked.length,
-      matches: ranked.slice(0, PRACTICAL_SHORTLIST_MAX),
+      matches,
     };
   });
 
