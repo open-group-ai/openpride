@@ -2,10 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Locale } from '@openpride/shared/src/core.ts';
 import { isLoaded, loadMessages, t as translate } from './i18n';
 import { initialLocale, normaliseLocale, store } from './locale';
+import { applyTheme, initialTheme, type ThemePref } from './firstView';
 import { ApiError, get, onAuthLost, patch, post, setCsrf } from './api';
 import type { Me } from './types';
 
-export type ThemePref = 'system' | 'light' | 'dark';
 type Toast = { id: number; text: string; tone: 'ok' | 'error' | 'info' };
 
 type AppCtx = {
@@ -28,19 +28,6 @@ type AppCtx = {
 };
 
 const Ctx = createContext<AppCtx | null>(null);
-
-/** A non-sensitive on-device hint that this browser was last signed in. Guests get the landing page without
- * waiting for /me (it is the LCP element); members keep the loading state until their session is confirmed. */
-export const likelyMember = () => store.get('op.member') === '1';
-
-export function applyTheme(pref: ThemePref) {
-  const dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-  const meta = document.querySelector('meta[name="color-scheme"]');
-  if (meta) meta.setAttribute('content', dark ? 'dark' : 'light');
-}
-export const initialTheme = (): ThemePref => (store.get('op.theme') as ThemePref) || 'system';
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);

@@ -10,6 +10,7 @@ const skip = !enabled && 'no local test database';
 process.env.OPENPRIDE_ENV ??= 'test'; process.env.AI_GATEWAY_URL = '';
 const dist = mkdtempSync(join(tmpdir(), 'op-web-'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><html><head><title>OpenPride</title></head><body><div id="root"></div></body></html>');
+writeFileSync(join(dist, 'home.html'), '<!doctype html><html><head><title>OpenPride</title></head><body><div id="root"></div><template id="home"></template></body></html>');
 process.env.WEB_DIST = dist;
 let app: any;
 
@@ -58,6 +59,14 @@ test('first HTML carries the reader language: saved cookie wins, then Accept-Lan
   assert.match(String(r.headers.vary), /Accept-Language/);
   r = await app.inject({ method: 'GET', url: '/discover', headers: { 'accept-language': 'en' } });
   assert.match(r.body, /<html lang="en">/);
+});
+
+test('only "/" gets the ready-made home page, with the same headers as the others', { skip }, async () => {
+  const home = await app.inject({ method: 'GET', url: '/?utm_source=x', headers: { 'accept-language': 'en' } });
+  assert.match(home.body, /<template id="home">/); assert.match(home.body, /<html lang="en">/);
+  const other = await app.inject({ method: 'GET', url: '/discover' });
+  assert.doesNotMatch(other.body, /<template/);
+  for (const name of ['cache-control', 'vary', 'content-type']) assert.equal(home.headers[name], other.headers[name], name);
 });
 
 test('static metadata matches the requested language and route without duplicate tags', { skip }, async () => {

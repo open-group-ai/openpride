@@ -2,11 +2,12 @@ import { PHOTOS } from '../lib/photos';
 import { inboxAlertLink } from '../lib/inbox-alert';
 import { Anywhere } from '../components/Anywhere';
 import { prepareQuestion } from '../lib/conciergeHandoff';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { put, qs } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
 import { ArrowDown, ArrowRight, BellRing, CalendarHeart, CalendarPlus, EyeOff, HeartHandshake, Inbox, Link2, Lock, Megaphone, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
-import { likelyMember, useApp } from '../lib/app';
+import { useApp } from '../lib/app';
+import { likelyMember } from '../lib/firstView';
 import { useDocumentTitle, useQuery } from '../lib/hooks';
 import type { EventItem, NewsItem, Notification, Resource } from '../lib/types';
 import { EventGrid } from '../components/EventCard';
@@ -156,19 +157,20 @@ function Landing() {
           <Section title={t('landing.soon')} action={<Link to="/discover?real=true" className={seeAll}>{t('common.seeAll')}</Link>}>
             <EventGrid events={upcoming} />
           </Section>
-        ) : !events.loading && (
-          <div className="mt-6 card p-4 sm:p-5 flex items-center gap-3 sm:gap-4 bg-accent-soft border-accent-line" data-testid="event-alert">
+        ) : (
+          // Hidden but in place while loading, and so is the room for the support list, so the page does not jump.
+          <div className={`mt-6 card p-4 sm:p-5 flex items-center gap-3 sm:gap-4 bg-accent-soft border-accent-line ${events.loading ? 'invisible' : ''}`} data-testid="event-alert">
             <span className="w-11 h-11 shrink-0 rounded-full bg-accent text-accent-ink flex items-center justify-center" aria-hidden><BellRing size={20} /></span>
             <p className="font-semibold text-[15px] sm:text-[17px] leading-snug min-w-0 flex-1">{t('landing.emptyAlert')}</p>
             <Link to={`/signup?next=${encodeURIComponent('/discover?real=true')}`} className="btn btn-primary shrink-0">{t('landing.getAlerts')}</Link>
           </div>
         )}
 
-        {support.length > 0 && (
+        {support.length > 0 ? (
           <Section title={t('landing.support')} action={<Link to="/resources" className={seeAll}>{t('common.seeAll')}</Link>}>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{support.map((r, i) => <li key={r.id} className={i > 3 ? 'max-sm:hidden' : ''}><ResourceTile r={r} /></li>)}</ul>
           </Section>
-        )}
+        ) : resources.loading && <div className="mt-10 h-[444px] sm:h-[340px] lg:h-[242px]" aria-hidden />}
 
         <SamplePlan />
 
@@ -358,6 +360,8 @@ function MemberHome() {
 
 export default function Home() {
   const { user, ready } = useApp();
+  // React has taken over the ready-made page: home/show.js hands over what the visitor typed or pressed.
+  useEffect(() => { document.getElementById('root')?.dispatchEvent(new Event('app-ready')); }, []);
   if (!ready) return likelyMember() ? <div className="container-op py-10"><div className="skeleton h-64" /></div> : <Landing />;
   return user ? <MemberHome /> : <Landing />;
 }

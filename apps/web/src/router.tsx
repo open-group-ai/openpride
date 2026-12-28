@@ -1,4 +1,4 @@
-import { createBrowserRouter, redirect, useRouteError, isRouteErrorResponse, Link } from 'react-router';
+import { redirect, useRouteError, isRouteErrorResponse, Link, type RouteObject } from 'react-router';
 import type { ComponentType } from 'react';
 import { Layout } from './components/Layout';
 import { useT } from './lib/app';
@@ -26,13 +26,14 @@ function RouteError() {
   );
 }
 
-export const router = createBrowserRouter([
+/** Home: the home page when it is loaded already, so the first drawing has it. */
+export const routes = (Home?: ComponentType): RouteObject[] => [
   {
     path: '/',
     Component: Layout,
     ErrorBoundary: RouteError,
     children: [
-      { index: true, ...page(() => import('./pages/Home')) },
+      Home ? { index: true, Component: Home } : { index: true, ...page(() => import('./pages/Home')) },
       { path: 'discover', ...page(() => import('./pages/Discover')) },
       { path: 'events/:slug', ...page(() => import('./pages/EventDetail')) },
       { path: 'compare', ...page(() => import('./pages/Compare')) },
@@ -93,4 +94,4 @@ export const router = createBrowserRouter([
       { path: '*', ...page(() => import('./pages/NotFound')) },
     ],
   },
-]);
+];
