@@ -172,6 +172,16 @@ test('digest: only when opted in and something matches, once per period, unsubsc
   assert.equal((await call('POST', '/api/v1/unsubscribe', null, { token: `tok-${stamp}-abcdefgh` })).statusCode, 200);
   const p = (await pool.query('SELECT notification_prefs AS p FROM users WHERE id = $1', [weekly.id])).rows[0].p;
   assert.equal(p.digest, 'off');
+
+  // The unsubscribe button of a mail app: a form, no session, no page. Opening the same address changes nothing.
+  await pool.query(`UPDATE users SET notification_prefs = notification_prefs || '{"digest":"weekly"}' WHERE id = $1`, [weekly.id]);
+  const digest = async () => (await pool.query(`SELECT notification_prefs->>'digest' AS d FROM users WHERE id = $1`, [weekly.id])).rows[0].d;
+  const url = (tok: string) => `/api/v1/unsubscribe/mail?token=${tok}`;
+  const opened = await app.inject({ method: 'GET', url: url(`tok-${stamp}-abcdefgh`) });
+  assert.equal(opened.statusCode, 302); assert.match(opened.headers.location, /\/unsubscribe\?token=tok-/); assert.equal(await digest(), 'weekly');
+  const press = (tok: string) => app.inject({ method: 'POST', url: url(tok), headers: { 'content-type': 'application/x-www-form-urlencoded' }, payload: 'List-Unsubscribe=One-Click' });
+  assert.equal((await press('nope-nope-nope-nope')).statusCode, 404); assert.equal(await digest(), 'weekly');
+  assert.equal((await press(`tok-${stamp}-abcdefgh`)).statusCode, 200); assert.equal(await digest(), 'off');
 });
 
 test('weekend digest respects quiet time, combines searches and follows once and excludes demo and Monday', { skip }, async () => {

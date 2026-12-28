@@ -3745,11 +3745,31 @@ export const pt = {
   },
   "digest": {
     "weekend": "O teu fim de semana",
-    "weekendIntro": "Eventos com base na tua cidade, no que segues e nas tuas pesquisas ativas.",
-    "subject": "OpenPride: {n} {n|evento|eventos} do que segues",
-    "intro": "Próximos eventos das cidades, temas e organizações que segues:",
-    "why": "Recebes isto porque ativaste o resumo. Muda o que segues ou a frequência:",
-    "unsubscribe": "Cancelar o resumo:"
+    "subject": "{n} {n|evento|eventos} do que segues",
+    "more": "Ver mais eventos",
+    "settings": "Escolher o que recebes",
+    "unsubscribe": "Deixar de receber"
+  },
+  "mail": {
+    "once": "Funciona uma vez, durante {n} minutos.",
+    "notYou": "Não foste tu? Ignora este email.",
+    "notYouReset": "Não foste tu? Ignora este email. A tua palavra-passe não muda.",
+    "join": {
+      "subject": "Cria a tua conta OpenPride",
+      "title": "A tua conta está quase pronta",
+      "line": "Só falta escolheres um nome.",
+      "button": "Criar conta"
+    },
+    "magic": {
+      "subject": "O teu link para entrar",
+      "title": "Entra no OpenPride",
+      "button": "Entrar"
+    },
+    "reset": {
+      "subject": "Define uma nova palavra-passe",
+      "title": "Define uma nova palavra-passe",
+      "button": "Definir palavra-passe"
+    }
   },
   "unsubscribe": {
     "title": "Cancelar alertas",

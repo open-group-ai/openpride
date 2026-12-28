@@ -52,7 +52,7 @@ jobs:
         if: steps.changed.outputs.api == '1'
         run: |
           corepack pnpm --filter @openpride/api typecheck
-          cd apps/api && node --experimental-strip-types --test test/unit.test.ts
+          cd apps/api && node --experimental-strip-types --test test/unit.test.ts test/mail.test.ts
       - name: web typecheck + build
         if: steps.changed.outputs.web == '1'
         run: corepack pnpm --filter @openpride/web build
