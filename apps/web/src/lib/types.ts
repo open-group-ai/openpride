@@ -235,4 +235,6 @@ export type PlanRecoveryReceipt = {
   replaced: { item_id: string; from_title: string | null; to_title: string; to_starts_at: string; source_url: string | null }[]; removed_titles: (string | null)[]; conflicts_after: number;
 };
 
+/** Whether the organiser can be asked about a missing access detail, and what this member already asked. */
+export type AccessQuestions = { canAsk: boolean; asked: import('@openpride/shared/src/practical.ts').PracticalField[] };
 export type { PracticalSummary, PracticalFieldSummary, PracticalField, PracticalStatus } from '@openpride/shared/src/practical.ts';

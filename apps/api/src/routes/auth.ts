@@ -230,6 +230,7 @@ export function authRoutes(app: FastifyInstance) {
       saved_searches: await q('SELECT city, window_days, category, attend, free, max_cost, real_only, alerts, paused_at, expires_at, revision, created_at FROM saved_searches WHERE user_id = $1', [id]),
       series_follows: await q('SELECT s.public_id AS series, s.title, f.alerts, f.muted_at, f.created_at FROM series_follows f JOIN event_series s ON s.id = f.series_id WHERE f.user_id = $1', [id]),
       event_option_choices: await q('SELECT e.slug AS event, c.mode, c.created_at, c.updated_at FROM event_option_choices c JOIN events e ON e.id = c.event_id WHERE c.user_id = $1', [id]),
+      access_questions: await q('SELECT e.slug AS event, a.field, a.asked_on FROM event_access_questions a JOIN events e ON e.id = a.event_id WHERE a.user_id = $1', [id]),
       rsvps: await q('SELECT event_id, status, created_at FROM rsvps WHERE user_id = $1', [id]),
       groups: await q('SELECT group_id, role, status, created_at FROM group_members WHERE user_id = $1', [id]),
       posts: await q('SELECT id, group_id, event_id, kind, body, created_at FROM posts WHERE author_id = $1 AND deleted_at IS NULL', [id]),
@@ -282,6 +283,7 @@ export function authRoutes(app: FastifyInstance) {
       await c.query('DELETE FROM series_follows WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM saved_searches WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM event_option_choices WHERE user_id = $1', [u.id]);
+      await c.query('DELETE FROM event_access_questions WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM idempotency_keys WHERE user_id = $1', [u.id]);
       await c.query('DELETE FROM users WHERE id = $1', [u.id]);
     });

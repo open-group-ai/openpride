@@ -8,7 +8,7 @@ import { del, get, post, put, uuid } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
 import { fmtCountry, fmtDate, fmtDateTime, fmtLanguages, fmtRange, rangeWord } from '../lib/format';
-import type { EventDetail as Ev, Post, SeriesDate, SeriesSummary, VolunteerRole } from '../lib/types';
+import type { AccessQuestions, EventDetail as Ev, Post, SeriesDate, SeriesSummary, VolunteerRole } from '../lib/types';
 import { EventBadges, EventCover, priceLabel, sourceName } from '../components/EventCard';
 import { PostCard } from '../components/PostCard';
 import { ReportButton } from '../components/ReportDialog';
@@ -22,7 +22,7 @@ import { BeforeYouGo } from '../components/BeforeYouGo';
 import { CompareToggle } from './Compare';
 import { AttendOptions } from '../components/AttendOptions';
 
-type Detail = { event: Ev; series?: SeriesSummary | null; viewer: { rsvp: string | null; isOrganizer: boolean; saved: boolean; followingSeries?: boolean }; waitlist: number; volunteerRoles: VolunteerRole[] };
+type Detail = { event: Ev; series?: SeriesSummary | null; viewer: { rsvp: string | null; isOrganizer: boolean; saved: boolean; followingSeries?: boolean; access?: AccessQuestions | null }; waitlist: number; volunteerRoles: VolunteerRole[] };
 
 const ACCESS_IDS = ['step_free', 'accessible_toilet', 'sign_language', 'quiet_space', 'seating', 'captions'];
 
@@ -293,7 +293,7 @@ export default function EventDetail() {
           </dl>
 
           {(e.forecast || e.metro) && <div className="mt-6 grid gap-4"><TravelInfo e={e} /></div>}
-          {e.practical && <BeforeYouGo p={e.practical} />}
+          {e.practical && <BeforeYouGo p={e.practical} ask={d.viewer.access ? { eventId: e.id, access: d.viewer.access, onAsked: (access) => setViewer({ access }) } : undefined} />}
 
           <VolunteerRoles closed={e.status !== 'published' || new Date(e.ends_at ?? e.starts_at) < new Date()} roles={d.volunteerRoles} cap={e.volunteer_shift_cap} onChange={q.reload} />
           {e.visibility !== 'private' && <Discussion eventId={e.id} published={e.status === 'published'} />}

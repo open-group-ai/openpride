@@ -3,7 +3,7 @@ import { fmtDateTime } from './format';
 import type { Notification } from './types';
 
 const NOTIF_KINDS = ['rsvp.promoted', 'plan.invited', 'group.join_request', 'group.approved', 'group.invited', 'org.added', 'org.claim_approved', 'org.claim_rejected',
-  'report.resolved', 'moderation.action', 'appeal.decided', 'event.cancelled', 'event.rescheduled', 'event.details_changed', 'event.announcement', 'event.reminder', 'digest.ready', 'volunteer.message', 'volunteer.shift_changed', 'source.changes_pending', 'org.invited', 'org.invite_accepted', 'moderation.overdue', 'plan.event_changed', 'plan.decision_confirmed', 'saved_search.match', 'event.series_update'];
+  'report.resolved', 'moderation.action', 'appeal.decided', 'event.cancelled', 'event.rescheduled', 'event.details_changed', 'event.announcement', 'event.reminder', 'digest.ready', 'volunteer.message', 'volunteer.shift_changed', 'source.changes_pending', 'org.invited', 'org.invite_accepted', 'moderation.overdue', 'plan.event_changed', 'plan.decision_confirmed', 'saved_search.match', 'event.series_update', 'event.access_asked', 'event.access_answered'];
 
 const CHANGE_FIELDS = ['venue', 'accessibility', 'alcohol_free'];
 

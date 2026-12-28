@@ -9,6 +9,7 @@ import { listCapabilities, listIntegrations } from '../lib/integrations.ts';
 import { isUuid } from '../lib/security.ts';
 import { alsoListedBy } from '../lib/sourceImport.ts';
 import { findPublicCity, provenanceOf } from '../lib/cityGraph.ts';
+import { accessQuestionsFor } from '../lib/accessQuestions.ts';
 import { practicalEnabled, practicalFor } from '../lib/practical.ts';
 
 /** Provenance block for a public record (reads only provenance columns' source row; nothing private is returned). */
@@ -136,7 +137,7 @@ export function publicRoutes(app: FastifyInstance) {
         format: deriveFormat(options, e.venue_name), attendance_options: options, withdrawn_options: (await withdrawnFor([e.id])).get(e.id) ?? [],
         practical: (await practicalEnabled()) ? (await practicalFor([e])).get(e.id) ?? null : null },
       series: series ? { ...series, ...(e.status === 'cancelled' ? { nearest_eligible: await nearestEligible(seriesId!, e.id, e.starts_at) } : {}) } : null,
-      viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved, followingSeries },
+      viewer: { rsvp: myRsvp?.status ?? null, isOrganizer, saved, followingSeries, access: isOrganizer ? null : await accessQuestionsFor(e.id, viewer?.id ?? null) },
       waitlist: waitlist?.n ?? 0, volunteerRoles: volunteer,
     };
   });

@@ -11,6 +11,8 @@ const factEntry = z.object({
 }).strict();
 export const practicalFactsInputSchema = z.object({ facts: z.array(factEntry).min(1).max(PRACTICAL_FIELDS.length) }).strict()
   .refine((v) => new Set(v.facts.map((f) => f.field)).size === v.facts.length, { message: 'duplicate_field', path: ['facts'] });
+/** One question to the organiser. Kept until the answer or the start of the event, and only as asked. */
+export const accessQuestionSchema = z.object({ field: z.enum(PRACTICAL_FIELDS) }).strict();
 export const practicalReviewSchema = z.object({ reviewState: z.enum(['approved', 'disputed', 'withdrawn']), reason: z.string().trim().min(3).max(300) }).strict();
 const isoDay = z.iso.date().refine((day) => !day.startsWith('0000-'));
 /** Needs live only in this request body: never in URLs, logs, analytics, notifications or model prompts. */

@@ -1,11 +1,13 @@
 import type { FastifyInstance } from 'fastify';
-import { discoveryCity, PRACTICAL_COMPARE_MAX, PRACTICAL_SHORTLIST_MAX, practicalFactsInputSchema, practicalReviewSchema, rankByNeeds, shortlistInputSchema } from '@openpride/shared';
+import { discoveryCity, PRACTICAL_COMPARE_MAX, PRACTICAL_SHORTLIST_MAX, accessQuestionSchema, practicalFactsInputSchema, practicalReviewSchema, rankByNeeds, shortlistInputSchema } from '@openpride/shared';
+import { isProd } from '../config.ts';
 import { one, q, tx, type Q } from '../db.ts';
 import { requireRole, requireUser } from '../auth.ts';
 import { audit } from '../lib/audit.ts';
 import { searchEvents } from '../lib/discovery.ts';
 import { isUuid, rateLimit } from '../lib/security.ts';
 import { practicalEnabled, practicalFor, practicalHealth } from '../lib/practical.ts';
+import { accessQuestionsFor, askAccess, askedFields, closeAccessQuestions, notifyAccessAnswered } from '../lib/accessQuestions.ts';
 import { canEditEvent, notifyDetailsChanged } from './organize.ts';
 import { geoOptional } from '../lib/attendance.ts';
 
@@ -59,6 +61,24 @@ export function practicalRoutes(app: FastifyInstance) {
     };
   });
 
+  /** Ask the organiser to confirm one detail. The answer reaches everyone as a fact on the event; the organiser never learns who asked. */
+  app.post('/api/v1/events/:id/access-questions', async (req, reply) => {
+    const u = requireUser(req, reply); if (!u) return;
+    if (!(await practicalEnabled())) return reply.code(404).send({ error: 'feature_disabled' });
+    const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
+    const p = accessQuestionSchema.safeParse(req.body);
+    if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    const { field } = p.data;
+    const e = await one<{ id: string; title: string }>(`SELECT e.id, e.title, e.accessibility, e.last_verified_at, e.source_url, e.ticket_url, o.slug AS org_slug, o.name AS org_name
+      FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = $1${isProd ? ' AND e.is_demo = false' : ''}`, [id]);
+    if (!e || !(await accessQuestionsFor(id, null)).canAsk || (await canEditEvent(id, u))?.ok) return reply.code(404).send({ error: 'not_found' });
+    const status = (await practicalFor([e])).get(id)!.fields.find((f) => f.field === field)!.status;
+    if (['confirmed', 'partial', 'not_available'].includes(status)) return reply.code(409).send({ error: 'already_answered' });
+    if (!(await rateLimit(`access-ask:${u.id}`, 20, 86400))) return reply.code(429).send({ error: 'rate_limited' });
+    await askAccess(id, e.title, field, u.id);
+    return { ok: true, ...(await accessQuestionsFor(id, u.id)) };
+  });
+
   /** Organizer view of every stored fact for an event they can edit (includes withdrawn/disputed history). */
   app.get('/api/v1/organize/events/:id/practical', async (req, reply) => {
     const u = requireUser(req, reply); if (!u) return;
@@ -67,7 +87,7 @@ export function practicalRoutes(app: FastifyInstance) {
     const acc = await canEditEvent(id, u); if (!acc?.ok) return reply.code(404).send({ error: 'not_found' });
     const facts = await q(`SELECT id, field, value, note, provider, source_label, source_url, observed_at, expires_at, review_state, revision, updated_at
       FROM event_practical_facts WHERE event_id = $1 ORDER BY field, provider`, [id]);
-    return { facts };
+    return { facts, asked: await askedFields(id) };
   });
 
   /** Organizer attestation for this specific event. value null withdraws the organizer's fact for that field. */
@@ -89,7 +109,7 @@ export function practicalRoutes(app: FastifyInstance) {
     // What attendees could see before and after; confirming the same answer again is not a change.
     const visible = async (c: Q) => (await c.query<{ field: string; value: string }>(`SELECT field, value FROM event_practical_facts
       WHERE event_id = $1 AND provider = 'organizer' AND review_state = 'approved' ORDER BY field`, [id])).rows;
-    let attendeesSee = false;
+    let attendeesSee = false; let waiting: string[] = [];
     await tx(async (c) => {
       const before = await visible(c);
       for (const f of p.data.facts) {
@@ -115,10 +135,14 @@ export function practicalRoutes(app: FastifyInstance) {
           : `UPDATE events SET accessibility = array_remove(accessibility, $2), updated_at = now() WHERE id = $1`, [id, f.field]);
         changed.push(f.field);
       }
+      waiting = await closeAccessQuestions(id, p.data.facts.filter((f) => f.value !== null && !pendingReview.includes(f.field)).map((f) => f.field), c);
       attendeesSee = JSON.stringify(before) !== JSON.stringify(await visible(c));
       await audit(u.id, 'event.practical_updated', { kind: 'event', id }, { fields: changed }, 'user', c);
     });
-    if (attendeesSee && ev.status === 'published' && new Date(ev.starts_at) > new Date()) await notifyDetailsChanged(id, ev.title, ['accessibility']);
+    if (ev.status === 'published' && new Date(ev.starts_at) > new Date()) {
+      const told = attendeesSee ? await notifyDetailsChanged(id, ev.title, ['accessibility']) : [];
+      await notifyAccessAnswered(id, ev.title, waiting.filter((w) => !told.includes(w)));
+    }
     const summary = (await practicalFor([{ ...(await one(`SELECT e.id, e.accessibility, e.last_verified_at, e.source_url, e.ticket_url, o.slug AS org_slug, o.name AS org_name
       FROM events e LEFT JOIN organizations o ON o.id = e.org_id WHERE e.id = $1`, [id]))! }])).get(id);
     return { ok: true, changed, pendingReview, practical: summary };
@@ -144,6 +168,7 @@ export function practicalRoutes(app: FastifyInstance) {
     const { id } = req.params as any; if (!isUuid(id)) return reply.code(404).send({ error: 'not_found' });
     const p = practicalReviewSchema.safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid', issues: p.error.issues.map((i) => i.path.join('.')) });
+    let waiting: string[] = [];
     const r = await tx(async (c) => {
       const x = (await c.query<{ event_id: string; review_state: string; field: string; provider: string; value: string }>(`UPDATE event_practical_facts SET review_state = $2, revision = revision + 1, updated_by = $3, moderated_at = now(), updated_at = now()
         WHERE id = $1 RETURNING event_id, review_state, field, provider, value`, [id, p.data.reviewState, a.id])).rows[0];
@@ -154,10 +179,15 @@ export function practicalRoutes(app: FastifyInstance) {
           ? `UPDATE events SET accessibility = CASE WHEN $2 = ANY(accessibility) THEN accessibility ELSE array_append(accessibility, $2) END WHERE id = $1`
           : `UPDATE events SET accessibility = array_remove(accessibility, $2) WHERE id = $1`, [x.event_id, x.field]);
       }
+      if (x?.review_state === 'approved') waiting = await closeAccessQuestions(x.event_id, [x.field], c);
       return x;
     });
     if (!r) return reply.code(404).send({ error: 'not_found' });
     await audit(a.id, 'event.practical_reviewed', { kind: 'event', id: r.event_id }, { factId: id, reviewState: p.data.reviewState, reason: p.data.reason }, 'admin');
+    if (waiting.length) {
+      const ev = await one<{ title: string }>(`SELECT title FROM events WHERE id = $1 AND status = 'published' AND starts_at > now()`, [r.event_id]);
+      if (ev) await notifyAccessAnswered(r.event_id, ev.title, waiting);
+    }
     return { ok: true, reviewState: r.review_state };
   });
 }

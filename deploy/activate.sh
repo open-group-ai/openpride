@@ -34,9 +34,9 @@ check_schema(){ sql 'select name from schema_migrations' | LC_ALL=C sort | diff 
 check_schema "$previous"
 test "$(manifest "$next" | wc -l)" = "$count"
 if [[ $before != "$count" ]]; then
-  test "$before:$count" = 51:52
+  test "$before:$count" = 52:53
   (cd "$next"; sha256sum -c <<'DIGESTS'
-d3dc95b9b5d905fa55c0bf3e7c64e5424bcb89dbd7aa886309977a5d5c343516  0052_source_suggestion_review.sql
+8f11d77128dcf0e9e40c84ad06f15cb74fb217c38965c972531ec43a9650aa28  0053_event_access_questions.sql
 DIGESTS
 )
 fi
@@ -53,7 +53,7 @@ if [[ $before != "$count" ]]; then
   # All compatible additions and their ledger entries commit together.
   {
     echo "SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='45s'; SELECT pg_advisory_xact_lock(727001);"
-    for f in 0052_source_suggestion_review.sql; do
+    for f in 0053_event_access_questions.sql; do
       cat "$next/$f"
       echo
       echo "INSERT INTO schema_migrations(name) VALUES ('$f');"

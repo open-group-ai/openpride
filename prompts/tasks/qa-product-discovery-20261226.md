@@ -2,8 +2,8 @@
 
 STATUS: active
 OWNER: 2.wellbeing.0126 feature-task
-UPDATED: 2026-12-27T23:59:34Z
-DONE: The three R3 defects are fixed (#542). R3-O01 is live: add a place to a plan from its page (#543), and see nearby verified places inside a plan (#548). R3-O02 is live: suggest an unlisted public page for the city calendar without your account attached, and staff can close a suggestion or block a site (#550, #551). The poster file field and saved-link page follow the app's language (#552, #553). Live: dev 05dfbbae9b8b7f6abe10d1de510ecc7eba31e922, production 1aa59851ba4564431bd483a5e0f428db41b721dd.
+UPDATED: 2026-12-28T00:09:13Z
+DONE: The three R3 defects are fixed (#542). R3-O01 is live: add a place to a plan from its page (#543), and see nearby verified places inside a plan (#548). R3-O02 is live: suggest an unlisted public page for the city calendar (#550). The home page loads its code, texts and photo earlier (#555, released in #556). Live: dev 76ef14827e6aeead55171e9a1ca0f397036e19b5, production d2968f9a8ed96a7bd89e3008d46167d0ad9ea64c.
 NEXT: Pick the next discovery item, starting with the iPhone app.
 BLOCKER: none
 REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521 https://github.com/open-group-ai/openpride/pull/525 https://github.com/open-group-ai/openpride/pull/527 https://github.com/open-group-ai/openpride/pull/529 https://github.com/open-group-ai/openpride/pull/531 https://github.com/open-group-ai/openpride/pull/532
