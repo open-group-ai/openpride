@@ -3424,15 +3424,15 @@ export const es: Messages = {
       "creator_campaign": "Campaña de creador"
     },
     "desc": {
-      "series_date": "Elige una fecha de la serie y confirma para guardarla en tu plan.",
-      "decide_plan": "Resume la decisión en grupo de un plan solo con totales y permite a quien organiza confirmar una opción después de revisarla. Funciona sin IA.",
-      "save_link": "Comparte o pega el enlace de un evento. Se limpia, se asocia a un evento verificado o se lee en un borrador y solo se guarda en un plan cuando confirmas. Las fechas nunca se cambian.",
-      "plan_weekend": "Itinerario con eventos publicados y lugares, sin solapamientos y con coste mínimo conocido. Confirmas para guardarlo en un plan privado.",
-      "plan_with_friends": "Prepara un plan compartido y una invitación que caduca. Confirmas antes de crear el plan y el enlace.",
-      "explore_city": "Resumen del hub de la ciudad: esta semana, lugares y calidad de datos. Solo lectura.",
-      "organize_event": "Extrae un borrador de un texto o enlace, valida fechas y busca duplicados. Nunca publica.",
-      "find_resource": "Recursos de apoyo con fuente y fecha de la última verificación. Solo lectura.",
-      "creator_campaign": "Prepara un borrador de campaña. Enviar o publicar requiere la integración con OpenMedia."
+      "series_date": "Elige una fecha. Confirmas antes de guardarla.",
+      "decide_plan": "Mira los votos del grupo y confirma una opción.",
+      "save_link": "Pega el enlace de un evento. Confirmas antes de guardarlo y las fechas nunca cambian.",
+      "plan_weekend": "Eventos y lugares que no se solapan, con el menor coste conocido. Confirmas antes de guardarlo.",
+      "plan_with_friends": "Un plan compartido y una invitación que caduca. Tú confirmas primero.",
+      "explore_city": "Qué hay esta semana y adónde ir.",
+      "organize_event": "Pega un texto o un enlace y recibe un borrador. No se publica nada.",
+      "find_resource": "Apoyo cerca de ti, con su fuente y la fecha de la última revisión.",
+      "creator_campaign": "Recibe un borrador de campaña. Para enviarlo hace falta OpenMedia."
     },
     "blurb": {
       "save_link": "Convierte un enlace en un plan",
