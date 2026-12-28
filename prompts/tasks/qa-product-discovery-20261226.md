@@ -2,9 +2,9 @@
 
 STATUS: active
 OWNER: 2.wellbeing.0126 feature-task
-UPDATED: 2026-12-28T00:55:47Z
-DONE: All defects from both passes are fixed. O02 is live, also from My needs: people ask the organiser to confirm a missing access detail (#558, #561). First part of O01 is live: a group shows it runs its website and staff see the result (#564). Empty Organisations and Places pages show real support organisations (#562). Live: dev c6d627c8694684040fe40398b3a39be1979d6e1d, production 4bbcb88b9abdff4fb68661315078de59388582d2.
-NEXT: Finish O01: let a group preview its calendar before it is submitted. Then bring access questions to the iPhone app.
+UPDATED: 2026-12-28T01:08:48Z
+DONE: All defects from both passes are fixed. O01 is live: a group shows it runs its website (#564) and can try its calendar before submitting it (#568). O02 is live, also from My needs: people ask the organiser to confirm a missing access detail (#558, #561). Empty Organisations and Places pages show real support organisations (#562). Notes for when AI is off are in plain words (#569). Live: dev fc3907353f63a9ec505f374806d2482c345a5189, production 97df3991011c4fc184f8b517ff1b35418a70b685.
+NEXT: Bring access questions, website proof and the calendar preview to the iPhone app.
 BLOCKER: none
 REF: https://dev.openpride.run https://dev.openpride.run/readyz https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/qa-openpride-2026-12-17.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/real-data-lisboa-2026-12-18.md https://github.com/open-group-ai/openpride/blob/develop/prompts/tasks/clients-premium-2026-12-18.md https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run https://github.com/open-group-ai/openpride/pull/520 https://github.com/open-group-ai/openpride/pull/521 https://github.com/open-group-ai/openpride/pull/525 https://github.com/open-group-ai/openpride/pull/527 https://github.com/open-group-ai/openpride/pull/529 https://github.com/open-group-ai/openpride/pull/531 https://github.com/open-group-ai/openpride/pull/532
 
