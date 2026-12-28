@@ -5,6 +5,7 @@ import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import { fmtDateTime } from '../../lib/format';
 import { Async, PageHeader, RequireAuth, Section } from '../../components/ui';
 import { StatusBadge } from './shared';
+import { WebsiteProof } from './WebsiteProof';
 
 type Overview = {
   org: { id: string; slug: string; name: string; verification: string };
@@ -65,6 +66,7 @@ function Inner() {
                   </ol>
                 )}
               </section>
+              {['owner', 'admin'].includes(o.role) && o.org.verification !== 'verified' && <div className="mb-6"><WebsiteProof orgId={o.org.id} /></div>}
               <dl className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-2">
                 {tiles.map(([k, v]) => <div key={k} className="card p-4"><dt className="text-sub text-[13px]">{k}</dt><dd className="text-[24px] font-extrabold">{v}</dd></div>)}
               </dl>

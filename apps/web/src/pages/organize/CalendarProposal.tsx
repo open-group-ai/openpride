@@ -5,6 +5,7 @@ import { useAction, useDocumentTitle, useQuery } from '../../lib/hooks';
 import { post } from '../../lib/api';
 import { rangeWord } from '../../lib/format';
 import { Async, PageHeader } from '../../components/ui';
+import { WebsiteProof } from './WebsiteProof';
 
 type Team = { id: string; name: string; role: string; verification: string };
 type Calendar = {
@@ -84,7 +85,7 @@ function Schedule({ team }: { team: Team }) {
       </li>;
     })}</ul>}</Async>
     <p role="status" className="my-3 font-semibold">{receipt}</p>
-    {team.verification !== 'verified' ? <div className="notice flex flex-col gap-2 items-start"><p>{t('proposal.unverified')}</p><p>{t('proposal.verifyHow')}</p><Link className="btn btn-outline btn-sm" to="/support">{t('proposal.verifyCta')}</Link></div> :
+    {team.verification !== 'verified' ? <div className="grid gap-4"><div className="notice flex flex-col gap-2 items-start"><p>{t('proposal.unverified')}</p><p>{t('proposal.verifyHow')}</p><Link className="btn btn-outline btn-sm" to="/support">{t('proposal.verifyCta')}</Link></div><WebsiteProof orgId={team.id} /></div> :
       <Async q={cities}>{({ hubs }) => <form className="card p-5 grid gap-4" onSubmit={async e => {
         e.preventDefault();
         const form = e.currentTarget;
