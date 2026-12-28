@@ -1379,7 +1379,7 @@ export const es: Messages = {
     "stepsTitle": "Lo que he hecho",
     "steps": {
       "understood_request": "He entendido la solicitud",
-      "understood_request_basic": "He entendido la solicitud (modo básico)",
+      "understood_request_basic": "He entendido la solicitud sin IA",
       "scheduled_stops": "Comprobé los horarios y el límite de gasto en entradas",
       "searched_events": "He buscado eventos",
       "searched_resources": "He buscado recursos de apoyo",
@@ -3449,11 +3449,11 @@ export const es: Messages = {
     },
     "cap": {
       "unavailable": "{provider} no configurado",
-      "degraded": "Sin {provider}: modo básico"
+      "degraded": "Versión básica"
     },
     "capNote": {
-      "organize_event": "La extracción con IA no está configurada. El borrador se hace con reglas simples, así que revisa cada campo.",
-      "creator_campaign": "La integración de campañas de OpenMedia no está configurada. Puedes preparar un borrador, pero no se enviará, publicará ni pagará nada."
+      "organize_event": "La IA no está disponible por ahora, así que revisa cada detalle del borrador.",
+      "creator_campaign": "Puedes preparar un borrador. No se envía, publica ni paga nada."
     },
     "f": {
       "link": "Enlace del evento",

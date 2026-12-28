@@ -1379,7 +1379,7 @@ export const en: Messages = {
     "stepsTitle": "What I did",
     "steps": {
       "understood_request": "Understood the request",
-      "understood_request_basic": "Understood the request (basic mode)",
+      "understood_request_basic": "Understood the request without AI",
       "scheduled_stops": "Checked times and any admission limit",
       "searched_events": "Searched events",
       "searched_resources": "Searched support resources",
@@ -3449,11 +3449,11 @@ export const en: Messages = {
     },
     "cap": {
       "unavailable": "{provider} not configured",
-      "degraded": "No {provider}: basic mode"
+      "degraded": "Basic version"
     },
     "capNote": {
-      "organize_event": "AI extraction is not configured. The draft is built with simple rules, so check every field.",
-      "creator_campaign": "The OpenMedia campaign integration is not configured. You can prepare a draft, but nothing will be sent, published or paid."
+      "organize_event": "AI is off for now, so please check every detail of the draft.",
+      "creator_campaign": "You can prepare a draft. Nothing is sent, published or paid."
     },
     "f": {
       "link": "Event link",
