@@ -133,6 +133,52 @@ test('event detail, compare, organizer attestation and shortlist', { skip }, asy
   assert.equal(after.status, place ? 'venue_only' : 'unknown');
 });
 
+test('a member asks the organiser about one detail without being named, and hears the answer', { skip }, async () => {
+  const org = await mkUser(); const ann = await mkUser(); const bo = await mkUser();
+  const id = await mkEvent(org.id, { days: 6, access: ['seating'] });
+  const ask = (u: any, field = 'step_free', event = id) => call('POST', `/api/v1/events/${event}/access-questions`, u, { field });
+  const access = async (u: any) => (await call('GET', `/api/v1/events/${id}`, u)).json().viewer.access;
+  const notes = async (u: any, kind: string) => (await pool.query('SELECT payload FROM notifications WHERE user_id = $1 AND kind = $2', [u.id, kind])).rows.map((r: any) => r.payload);
+
+  assert.deepEqual(await access(null), { canAsk: true, asked: [] });
+  assert.equal(await access(org), null, 'organisers answer, they do not ask');
+  assert.equal((await ask(null)).statusCode, 401);
+  assert.equal((await ask(org)).statusCode, 404);
+  assert.equal((await ask(ann, 'wings')).statusCode, 400);
+  assert.equal((await ask(ann, 'seating')).statusCode, 409, 'already confirmed');
+  assert.deepEqual((await ask(ann)).json(), { ok: true, canAsk: true, asked: ['step_free'] });
+  assert.equal((await ask(ann)).statusCode, 200, 'asking again changes nothing');
+  assert.equal((await ask(bo)).statusCode, 200);
+  assert.equal((await ask(bo, 'captions')).statusCode, 200);
+  assert.deepEqual(await access(ann), { canAsk: true, asked: ['step_free'] });
+
+  // One unread notice for the organiser, with the event only: no detail, count or name.
+  const told = await notes(org, 'event.access_asked');
+  assert.equal(told.length, 1);
+  assert.deepEqual(Object.keys(told[0]).sort(), ['eventId', 'title']);
+  const view = await call('GET', `/api/v1/organize/events/${id}/practical`, org);
+  assert.deepEqual(view.json().asked, ['captions', 'step_free']);
+  assert.ok(!view.body.includes(ann.id) && !view.body.includes(bo.id));
+  const kept = (await pool.query(`SELECT count(*)::int AS n FROM audit_events WHERE actor_id = ANY($1)`, [[ann.id, bo.id]])).rows[0].n;
+  assert.equal(kept, 0);
+  assert.deepEqual((await call('GET', '/api/v1/me/export', bo)).json().access_questions.map((x: any) => x.field).sort(), ['captions', 'step_free']);
+
+  // The answer reaches both people and removes their question. The other question stays.
+  assert.equal((await call('PUT', `/api/v1/organize/events/${id}/practical`, org, { facts: [{ field: 'step_free', value: 'no' }] })).statusCode, 200);
+  assert.deepEqual([(await notes(ann, 'event.access_answered')).length, (await notes(bo, 'event.access_answered')).length], [1, 1]);
+  assert.deepEqual(Object.keys((await notes(ann, 'event.access_answered'))[0]).sort(), ['eventId', 'title']);
+  assert.deepEqual((await pool.query('SELECT field, user_id FROM event_access_questions WHERE event_id = $1', [id])).rows, [{ field: 'captions', user_id: bo.id }]);
+
+  // Private and past events take no questions; the clean-up drops what is left once an event starts.
+  const hidden = await mkEvent(org.id, { days: 6 });
+  await pool.query(`UPDATE events SET visibility = 'private' WHERE id = $1`, [hidden]);
+  assert.equal((await ask(ann, 'step_free', hidden)).statusCode, 404);
+  await pool.query(`UPDATE events SET starts_at = now() - interval '1 hour' WHERE id = $1`, [id]);
+  assert.equal((await ask(ann, 'captions')).statusCode, 404);
+  await (await import('../src/lib/accessQuestions.ts')).pruneAccessQuestions();
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM event_access_questions WHERE event_id = $1', [id])).rows[0].n, 0);
+});
+
 test('shortlist honors Lisbon calendar days and rejects impossible dates', { skip }, async () => {
   const org = await mkUser();
   const id = await mkEvent(org.id, { days: 3 });

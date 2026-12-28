@@ -2,6 +2,7 @@ import { refreshPrivate } from './lib/privateInbox.ts';
 import { deliverInboxHook, deliverPlanHook } from "./lib/planHooks.ts";
 import { config, isProd } from './config.ts';
 import { staleSweep, scheduledRefresh } from './lib/sourceImport.ts';
+import { pruneAccessQuestions } from './lib/accessQuestions.ts';
 import { escalateOverdueReports } from './lib/moderation.ts';
 import { runPlanChangeAlerts } from './lib/planContinuity.ts';
 import { pool, q } from './db.ts';
@@ -72,6 +73,7 @@ async function cleanup() {
   await pool.query(`UPDATE agent_runs SET status = 'cancelled', updated_at = now() WHERE status = 'awaiting_confirmation' AND updated_at < now() - interval '2 days'`);
   await pool.query(`DELETE FROM occurrence_inbox d USING events e
     WHERE d.event_id=e.id AND coalesce(e.ends_at,e.starts_at)<now()-interval '30 days'`);
+  await pruneAccessQuestions();
   await applyPassportRetention();
   // §2.5 retention: clear Concierge conversation text and workflow step inputs after 180 days without activity.
   // Run status, receipts and audit records stay so confirmed actions remain verifiable.

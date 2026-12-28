@@ -340,6 +340,7 @@ function notificationLink(n: Notification): string | null {
   if (n.kind === 'inbox.changed') return inboxAlertLink(n);
   const p = n.payload ?? {};
   if (n.kind === 'saved_search.match' || n.kind === 'event.series_update') return '/me/saved';
+  if (n.kind === 'event.access_asked') return `/organize/events/${p.eventId}`;
   if (p.eventId) return `/events/${p.eventId}`;
   if (p.planId) return `/me/plans/${p.planId}`;
   if (n.kind === 'moderation.overdue') return '/admin/moderation';
