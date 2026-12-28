@@ -1389,7 +1389,7 @@ export const pt = {
     "stepsTitle": "O que fiz",
     "steps": {
       "understood_request": "Percebi o pedido",
-      "understood_request_basic": "Percebi o pedido (modo básico)",
+      "understood_request_basic": "Percebi o pedido sem IA",
       "scheduled_stops": "Verifiquei os horários e o limite de gastos em entradas",
       "searched_events": "Pesquisei eventos",
       "searched_resources": "Pesquisei recursos de apoio",
@@ -3459,11 +3459,11 @@ export const pt = {
     },
     "cap": {
       "unavailable": "{provider} não configurado",
-      "degraded": "Sem {provider}: modo básico"
+      "degraded": "Versão básica"
     },
     "capNote": {
-      "organize_event": "A extração com IA não está configurada. O rascunho é feito com regras simples, por isso revê cada campo.",
-      "creator_campaign": "A integração de campanhas do OpenMedia não está configurada. Podes preparar um rascunho, mas nada será enviado, publicado ou pago."
+      "organize_event": "A IA não está disponível por agora, por isso revê cada detalhe do rascunho.",
+      "creator_campaign": "Podes preparar um rascunho. Nada é enviado, publicado ou pago."
     },
     "f": {
       "link": "Link do evento",
