@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { EVENT_CATEGORIES, FOLLOW_TOPIC_KINDS, onboardingInputSchema } from '@openpride/shared';
+import { config } from '../config.ts';
 import { one, pool, q, tx } from '../db.ts';
 import { requireUser } from '../auth.ts';
 import { trackServer } from '../lib/analytics.ts';
@@ -75,14 +76,30 @@ export function activationRoutes(app: FastifyInstance) {
     return { prefs, days, events, last };
   });
 
-  // One-click unsubscribe from mail links. A POST (from a confirmation page) so link scanners cannot unsubscribe people.
+  /** Turns the alerts off for the member with this mail token. */
+  const stop = (token: string, prefs: string) => one(`UPDATE users SET notification_prefs = notification_prefs || $2::jsonb, updated_at = now() WHERE unsubscribe_token = $1 RETURNING id`, [token, prefs]);
+  const mailToken = z.string().min(16).max(80);
+
+  // From the link inside an email. A POST (from a confirmation page) so link scanners cannot unsubscribe people.
   app.post('/api/v1/unsubscribe', async (req, reply) => {
-    const p = z.object({ token: z.string().min(16).max(80), scope: z.enum(['digest', 'all']).default('digest') }).safeParse(req.body);
+    const p = z.object({ token: mailToken, scope: z.enum(['digest', 'all']).default('digest') }).safeParse(req.body);
     if (!p.success) return reply.code(400).send({ error: 'invalid' });
-    const prefs = p.data.scope === 'all' ? `{"digest":"off","reminders":false,"eventChanges":false}` : `{"digest":"off"}`;
-    const r = await one(`UPDATE users SET notification_prefs = notification_prefs || $2::jsonb, updated_at = now() WHERE unsubscribe_token = $1 RETURNING id`, [p.data.token, prefs]);
-    if (!r) return reply.code(404).send({ error: 'invalid_token' });
+    if (!(await stop(p.data.token, p.data.scope === 'all' ? `{"digest":"off","reminders":false,"eventChanges":false}` : `{"digest":"off"}`))) return reply.code(404).send({ error: 'invalid_token' });
     trackServer('alerts_unsubscribed', null, req);
     return { ok: true, scope: p.data.scope };
+  });
+
+  // From the unsubscribe button of the mail app itself (RFC 8058): it posts a form. A plain visit goes to the confirmation page.
+  app.register(async (sub) => {
+    sub.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_r, body, done) => done(null, Object.fromEntries(new URLSearchParams(String(body)))));
+    sub.addContentTypeParser('multipart/form-data', { parseAs: 'string' }, (_r, _body, done) => done(null, {}));
+    sub.post('/api/v1/unsubscribe/mail', async (req, reply) => {
+      const token = mailToken.safeParse((req.query as { token?: string }).token);
+      if (!token.success) return reply.code(400).send({ error: 'invalid' });
+      if (!(await stop(token.data, `{"digest":"off"}`))) return reply.code(404).send({ error: 'invalid_token' });
+      trackServer('alerts_unsubscribed', null, req);
+      return { ok: true };
+    });
+    sub.get('/api/v1/unsubscribe/mail', async (req, reply) => reply.redirect(`${config.publicUrl}/unsubscribe?token=${encodeURIComponent((req.query as { token?: string }).token ?? '')}`, 302));
   });
 }

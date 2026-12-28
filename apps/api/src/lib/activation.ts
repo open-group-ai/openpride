@@ -4,7 +4,7 @@ import { one, pool, q } from '../db.ts';
 import { notify } from './audit.ts';
 import { PUBLIC_EVENT_COLS } from './discovery.ts';
 import { EVENT_IN_CITY } from './cityGraph.ts';
-import { mailEnabled, queueMail } from './mail.ts';
+import { compose, mailEnabled, queueMail, type Mail } from './mail.ts';
 import { token } from './security.ts';
 
 /**
@@ -109,12 +109,24 @@ async function ensureUnsubscribeToken(userId: string) {
   return u!.unsubscribe_token;
 }
 
-function digestMail(locale: string, tz: string, events: any[], unsubscribeUrl: string, weekend = false) {
-  const fmt = new Intl.DateTimeFormat(locale, { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const lines = events.map((e) => `• ${e.title}\n  ${fmt.format(new Date(e.starts_at))}${e.venue_name ? ` · ${e.venue_name}` : ''}${e.city ? ` · ${e.city}` : ''}\n  ${config.publicUrl}/events/${e.slug}`);
+/** Upcoming events, each with its date as a calendar tile, in the time of the place where it happens. */
+export function digestMail(locale: string, tz: string, events: any[], token: string, weekend = false): Mail {
+  const stop = encodeURIComponent(token);
+  const list = events.map((e) => {
+    const parts = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { timeZone: e.timezone || tz, ...o }).format(new Date(e.starts_at)).replace(/\.$/, '');
+    return {
+      weekday: parts({ weekday: 'short' }).slice(0, 3), day: parts({ day: 'numeric' }), month: parts({ month: 'short' }), title: e.title,
+      line: [e.all_day ? null : parts({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), e.venue_name, e.city].filter(Boolean).join(' · '), url: `${config.publicUrl}/events/${e.slug}`,
+    };
+  });
+  const subject = weekend ? t(locale, 'digest.weekend') : t(locale, 'digest.subject', { n: events.length });
   return {
-    subject: weekend ? t(locale, 'digest.weekend') : t(locale, 'digest.subject', { n: events.length }),
-    text: [t(locale, weekend ? 'digest.weekendIntro' : 'digest.intro'), '', ...lines, '', t(locale, 'digest.why'), `${config.publicUrl}/me/profile#alerts`, '', t(locale, 'digest.unsubscribe'), unsubscribeUrl].join('\n'),
+    ...compose({
+      lang: locale, subject, peek: [...new Set(list.map((e) => `${e.weekday} ${e.day} ${e.month}`))].join(' · '), title: subject, events: list,
+      button: { label: t(locale, 'digest.more'), url: `${config.publicUrl}/events` },
+      links: [{ label: t(locale, 'digest.settings'), url: `${config.publicUrl}/me/profile#alerts` }, { label: t(locale, 'digest.unsubscribe'), url: `${config.publicUrl}/unsubscribe?token=${stop}` }],
+    }),
+    stop: `${config.publicUrl}/api/v1/unsubscribe/mail?token=${stop}`,
   };
 }
 
@@ -141,8 +153,7 @@ export async function runDigests(now = new Date()) {
     await notify(u.id, 'digest.ready', { count: events.length, period: ref, eventIds: events.map((e) => e.id) });
     if (mailEnabled() && u.email_verified_at) {
       const tok = await ensureUnsubscribeToken(u.id);
-      const m = digestMail(u.locale ?? 'pt-PT', u.tz, events, `${config.publicUrl}/unsubscribe?token=${encodeURIComponent(tok)}`, weekend);
-      await queueMail(u.email, m.subject, m.text);
+      await queueMail(u.email, digestMail(u.locale ?? 'pt-PT', u.tz, events, tok, weekend));
       channels.push('email');
     }
     await pool.query(`UPDATE alert_deliveries SET items = $3, channels = $4 WHERE user_id = $1 AND kind = 'digest' AND ref = $2`, [u.id, ref, events.length, channels]);
