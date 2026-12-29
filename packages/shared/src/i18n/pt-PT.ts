@@ -1173,6 +1173,8 @@ export const pt = {
   "resources": {
     "title": "Recursos de apoio",
     "subtitle": "Ajuda com direitos, saúde, habitação e mais.",
+    "helplines": "Linhas de apoio",
+    "freeCall": "Chamada gratuita",
     "crisisTitle": "Em perigo imediato?",
     "crisisBody": "Liga 112 (UE) ou o número de emergência local.",
     "search": "Pesquisar recursos",

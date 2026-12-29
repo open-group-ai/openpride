@@ -5,7 +5,9 @@ import { RESOURCE_CATEGORIES } from '@openpride/shared';
 import { del, put, qs } from '../lib/api';
 import { useApp } from '../lib/app';
 import { useAction, useDebounced, useDocumentTitle, useQuery } from '../lib/hooks';
-import { fmtLanguages } from '../lib/format';
+import { fmtDate, fmtLanguages } from '../lib/format';
+import { helplinesFor, holidayNote, inWords, type Helpline } from '../lib/helplines';
+import { resourceText } from '../lib/resourceText';
 import { ContactText } from '../components/ContactText';
 import type { Resource } from '../lib/types';
 import { Async, DemoBadge, Empty, PageHeader } from '../components/ui';
@@ -35,6 +37,34 @@ export function CrisisBanner() {
   );
 }
 
+function HelplineCard({ h }: { h: Helpline }) {
+  const { t, locale } = useApp();
+  const note = holidayNote(h, new Date(), locale);
+  return (
+    <li className="card p-5 flex flex-col gap-2">
+      <div>
+        <h2 className="text-[17px] font-bold leading-snug break-words" lang={h.country === 'ES' ? 'es' : 'pt-PT'}>{h.name}</h2>
+        <p className="text-[13px] text-sub">{regionLabel(h.country, locale, t)}</p>
+      </div>
+      <p className="text-[15px]"><strong>{inWords(h.hours, locale)}</strong>{h.free && <> · {t('resources.freeCall')}</>}</p>
+      <div className="flex flex-wrap gap-2">
+        {h.phones.map((p) => (
+          <span key={p.tel} className="contents">
+            <a href={`tel:${p.tel}`} className="btn btn-primary min-h-[44px]" aria-label={t('common.callNumber', { n: p.shown })}><Phone size={16} aria-hidden /> {p.shown}</a>
+            {p.whatsapp && <a href={`https://wa.me/${p.tel.replace('+', '')}`} target="_blank" rel="noopener noreferrer" className="btn btn-outline min-h-[44px]">WhatsApp</a>}
+          </span>
+        ))}
+      </div>
+      <p className="text-[15px] leading-snug">{inWords(h.about, locale)}</p>
+      {note && <p className="text-[15px] font-semibold">{note}</p>}
+      {h.other && <p className="text-[14px]"><ContactText text={h.other} /></p>}
+      <p className="mt-auto text-[13px] text-sub">
+        <a href={h.source} target="_blank" rel="noopener noreferrer" className="link">{t('practical.byOn', { source: new URL(h.source).hostname.replace(/^www\./, ''), date: fmtDate(h.checked, locale, 'UTC') })}</a>
+      </p>
+    </li>
+  );
+}
+
 function SaveResource({ id }: { id: string }) {
   const { t, user } = useApp();
   const { run, pending } = useAction();
@@ -55,6 +85,7 @@ export default function Resources() {
   const category = sp.get('category') ?? '';
   const [q, setQ] = useState('');
   const dq = useDebounced(q);
+  const lines = helplinesFor({ locale, category, q: dq });
   const res = useQuery<{ resources: Resource[] }>(`/resources${qs({ category, q: dq })}`);
   return (
     <div className="container-op">
@@ -71,6 +102,11 @@ export default function Resources() {
           ))}
         </div>
       </div>
+      {lines.length > 0 && (
+        <section className="mt-5" aria-label={t('resources.helplines')}>
+          <ul className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 lg:grid-cols-3">{lines.map((h) => <HelplineCard key={h.id} h={h} />)}</ul>
+        </section>
+      )}
       <div className="mt-5">
         <Async q={res}>
           {(d) => d.resources.length ? (
@@ -88,7 +124,7 @@ export default function Resources() {
                     <DemoBadge show={r.is_demo} />
                     <ArrowUpRight size={18} aria-hidden className="shrink-0 self-start mt-1 text-sub transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </div>
-                  <p className="text-[15px] leading-snug">{r.description}</p>
+                  <p className="text-[15px] leading-snug">{resourceText(r, locale)}</p>
                   {r.eligibility && <p className="text-[14px] text-sub">{t('resources.eligibility', { text: r.eligibility })}</p>}
                   {r.contact && <p className="relative z-10 text-[14px]">{t('resources.contact', { text: '' }).trim()} <ContactText text={r.contact} /></p>}
                   <div className="flex items-center gap-1 mt-auto text-[13px] text-sub">
@@ -101,7 +137,7 @@ export default function Resources() {
                 </li>
               ))}
             </ul>
-          ) : <Empty icon={<LifeBuoy size={28} />} title={t('resources.empty')} body={category && !dq ? t('resources.emptyCategory', { cat: t(`resources.cat.${category}`).toLowerCase() }) : t('resources.emptyBody')}
+          ) : lines.length ? null : <Empty icon={<LifeBuoy size={28} />} title={t('resources.empty')} body={category && !dq ? t('resources.emptyCategory', { cat: t(`resources.cat.${category}`).toLowerCase() }) : t('resources.emptyBody')}
             action={category ? <button type="button" className="btn btn-outline btn-sm" onClick={() => setSp({}, { replace: true })}>{t('common.all')}</button> : undefined} />}
         </Async>
       </div>
