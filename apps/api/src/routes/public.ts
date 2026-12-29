@@ -172,7 +172,7 @@ export function publicRoutes(app: FastifyInstance) {
     const qs = req.query as any; const params: unknown[] = []; const w = [demoFilter('o'), 'o.hidden_at IS NULL'];
     if (qs.kind) { params.push(qs.kind); w.push(`o.kind = $${params.length}`); }
     if (qs.city) { params.push(qs.city); w.push(`lower(o.city) = lower($${params.length})`); }
-    if (qs.q) { params.push(`%${qs.q}%`); w.push(`o.name ILIKE $${params.length}`); }
+    if (qs.q) { params.push(`%${qs.q}%`); w.push(`op_fold(o.name) LIKE op_fold($${params.length})`); }
     if (bool(qs.queerOwned)) w.push('o.queer_owned = true');
     return { organizations: await q(`SELECT o.id, o.slug, o.name, o.kind, o.description, o.website, o.city, o.country, o.logo_url, o.queer_owned, o.verification, o.is_demo,
       (SELECT count(*)::int FROM follows f WHERE f.target_kind='organization' AND f.target_id=o.id) AS followers
@@ -199,7 +199,7 @@ export function publicRoutes(app: FastifyInstance) {
   app.get('/api/v1/groups', async (req) => {
     const qs = req.query as any; const params: unknown[] = []; const w = [`g.visibility = 'public'`, demoFilter('g'), 'g.hidden_at IS NULL'];
     if (qs.city) { params.push(qs.city); w.push(`lower(g.city) = lower($${params.length})`); }
-    if (qs.q) { params.push(`%${qs.q}%`); w.push(`g.name ILIKE $${params.length}`); }
+    if (qs.q) { params.push(`%${qs.q}%`); w.push(`op_fold(g.name) LIKE op_fold($${params.length})`); }
     const mine = req.user ? await q(`SELECT g.id, g.slug, g.name, g.description, g.visibility, g.city, g.topic, m.role,
         (SELECT count(*)::int FROM group_members x WHERE x.group_id = g.id AND x.status = 'active') AS members
         FROM groups g JOIN group_members m ON m.group_id = g.id AND m.user_id = $1 AND m.status = 'active' WHERE g.hidden_at IS NULL AND ${demoFilter('g')} ORDER BY g.name`, [req.user.id]) : [];
@@ -262,8 +262,8 @@ export function publicRoutes(app: FastifyInstance) {
     const like = `%${s}%`;
     const [events, organizations, groups, news, resources] = await Promise.all([
       searchEvents({ q: s, limit: 8, geoOptional: geoOptional(req.headers) }),
-      q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE name ILIKE $1 AND ${demoFilter('o')} AND o.hidden_at IS NULL LIMIT 8`, [like]),
-      q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND g.hidden_at IS NULL AND name ILIKE $1 AND ${demoFilter('g')} LIMIT 8`, [like]),
+      q(`SELECT id, slug, name, kind, city, verification FROM organizations o WHERE op_fold(name) LIKE op_fold($1) AND ${demoFilter('o')} AND o.hidden_at IS NULL LIMIT 8`, [like]),
+      q(`SELECT id, slug, name, city FROM groups g WHERE visibility = 'public' AND g.hidden_at IS NULL AND op_fold(name) LIKE op_fold($1) AND ${demoFilter('g')} LIMIT 8`, [like]),
       searchNews({ q: s, limit: 8 }),
       searchResources({ q: s, limit: 8 }),
     ]);
