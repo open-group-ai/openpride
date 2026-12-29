@@ -95,11 +95,13 @@ export async function buildServer(): Promise<FastifyInstance> {
   // analytics beacons count separately, and signed-in requests count per account, so people sharing one network do not
   // use up each other's allowance. Guests count per IP. registerAuth's hook runs first, so req.user is set here.
   const isRead = (req: FastifyRequest) => req.method === 'GET' || req.method === 'HEAD';
+  // One page needs many built files. If they counted, a few visits from a shared address would leave the page white.
+  const isBuiltFile = (route = '') => /\.\w+$/.test(route) && existsSync(join(config.webDist, route));
   await app.register(rateLimit, {
     global: true, timeWindow: '1 minute',
     max: (req) => (isRead(req) ? 600 : 120),
     keyGenerator: (req) => `${isRead(req) ? 'read' : req.url.split('?')[0] === '/api/v1/analytics/events' ? 'beacon' : 'write'}:${req.user ? `u:${req.user.id}` : `ip:${req.ip}`}`,
-    allowList: (req) => req.url === '/healthz' || req.url === '/readyz',
+    allowList: (req) => req.url === '/healthz' || req.url === '/readyz' || isBuiltFile(req.routeOptions.url),
     errorResponseBuilder: () => ({ statusCode: 429, error: 'rate_limited' }),
   });
   // Accept an empty JSON body as {} (native clients POST without a body for action endpoints).

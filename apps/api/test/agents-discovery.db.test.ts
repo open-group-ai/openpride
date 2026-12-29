@@ -1,6 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 // Task 2026-12-10 §4: agent discovery endpoints answer with their own content type (never the SPA shell),
@@ -10,6 +10,8 @@ const skip = !enabled && 'no local test database';
 process.env.OPENPRIDE_ENV ??= 'test'; process.env.AI_GATEWAY_URL = '';
 const dist = mkdtempSync(join(tmpdir(), 'op-web-'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><html><head><title>OpenPride</title></head><body><div id="root"></div></body></html>');
+mkdirSync(join(dist, 'assets'));
+writeFileSync(join(dist, 'assets', 'index-abc.js'), '1');
 process.env.WEB_DIST = dist;
 let app: any;
 const rpc = (body: unknown, headers: Record<string, string> = {}) =>
@@ -22,6 +24,13 @@ before(async () => {
   await (await import('../src/db.ts')).pool.query(`DELETE FROM rate_limits WHERE bucket LIKE 'mcp:%'`);
 });
 after(async () => { await app?.close(); rmSync(dist, { recursive: true, force: true }); });
+
+test('page files do not count towards the request limit, everything else does', { skip }, async () => {
+  const file = await app.inject({ method: 'GET', url: '/assets/index-abc.js' });
+  assert.equal(file.statusCode, 200);
+  assert.equal(file.headers['x-ratelimit-limit'], undefined);
+  assert.equal(String((await app.inject({ method: 'GET', url: '/llms.txt' })).headers['x-ratelimit-limit']), '600');
+});
 
 test('discovery documents use their own content types, not the SPA shell', { skip }, async () => {
   const expect: [string, RegExp][] = [
