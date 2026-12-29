@@ -21,8 +21,26 @@ function startScript(): Plugin {
   };
 }
 
+/**
+ * nginx sends the files of a page in the order the page names them, and Vite names the styles last. A page shows nothing
+ * without its styles, so they go first and the scripts follow.
+ */
+const stylesFirst = {
+  name: 'styles-first',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html: string) {
+      const link = / *<link rel="stylesheet"[^>]*>\n/g;
+      const script = / *<script type="module"/;
+      const styles = (html.match(link) ?? []).join('');
+      return script.test(html) ? html.replace(link, '').replace(script, (first) => styles + first) : html;
+    },
+  },
+} satisfies Plugin;
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), startScript()],
+  plugins: [react(), tailwindcss(), startScript(), stylesFirst],
   server: {
     port: 5173,
     proxy: { '/api': { target: 'http://localhost:29977', changeOrigin: false } },
