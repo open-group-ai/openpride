@@ -1,12 +1,12 @@
 # Page files must not use up the request limit
 
-STATUS: active
-OWNER: OPENGROUP-DESIGN-UI-UX-3
-UPDATED: 2026-12-29T20:01:29Z
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-29T20:06:52Z
 DONE: Measured on 29 December: the limit of 600 reads a minute for each address also counts the page's own style, script and font files. About 14 first visits a minute from one address use it up. After that the files are refused and the page can stay white. The same fault made OpenPrompt pages white: https://github.com/open-group-ai/openprompt/pull/224
-NEXT: On branch `fix/page-files-limit`, stop counting built files, with a test. Then hand to OPENGROUP-CODING-CREATE.
+NEXT: OPENGROUP-CODING-CREATE reviews, merges and releases https://github.com/open-group-ai/openpride/pull/583. After release, a file under /assets/ must no longer answer with an x-ratelimit-limit header.
 BLOCKER: none
-REF: https://openpride.run
+REF: https://github.com/open-group-ai/openpride/pull/583
 
 ## Accepted when
 
