@@ -9,6 +9,7 @@ import { Accessibility, ArrowRight, Bell, BellRing, CalendarSearch, ExternalLink
 import { useApp } from '../../lib/app';
 import { useDocumentTitle, useQuery } from '../../lib/hooks';
 import { fmtRelative } from '../../lib/format';
+import { resourceText } from '../../lib/resourceText';
 import type { CityHub as Hub, MapPoint } from '../../lib/types';
 import { EventGrid } from '../../components/EventCard';
 import { ExploreNav } from '../../components/ExploreNav';
@@ -109,7 +110,7 @@ function GuideSoon({ city }: { city: PhotoCity }) {
 
 export default function CityHub() {
   const { slug = '' } = useParams();
-  const { t } = useApp();
+  const { t, locale } = useApp();
   const [sp, setSp] = useSearchParams();
   const accessible = sp.get('accessible') === 'true';
   const view = sp.get('view') === 'map' ? 'map' : 'list';
@@ -184,7 +185,7 @@ export default function CityHub() {
                       {d.resources.map((r) => (
                         <li key={r.id} className="card p-4 flex flex-col gap-2 min-w-0">
                           <p className="font-bold flex items-center gap-2 break-words"><LifeBuoy size={16} className="text-accent shrink-0" aria-hidden />{r.name}<DemoBadge show={r.is_demo} /></p>
-                          <p className="text-sub text-[14px] line-clamp-2">{r.description}</p>
+                          <p className="text-sub text-[14px] line-clamp-2">{resourceText(r, locale)}</p>
                           <a href={r.url} target="_blank" rel="noopener noreferrer" className="link text-[14px] inline-flex items-center gap-1 self-start">{t('resources.visit')}<ExternalLink size={12} aria-hidden /></a>
                           <TrustBadge p={r.provenance} checkedOnly />
                         </li>
