@@ -51,6 +51,10 @@ else {
   const typed = new Map();
   const keep = ({ target }) => typed.set(target, [target.value, target.selectionStart]);
   root.addEventListener('input', keep, true);
+  // A choice in a list comes as two events. When the app arrives before the second one is through, it hears that one itself.
+  let choosing;
+  root.addEventListener('input', ({ target }) => (choosing = target.tagName === 'SELECT' && target), true);
+  document.addEventListener('change', () => (choosing = null));
   let press;
   const hold = (event) => {
     const button = event.type === 'submit' ? event.target : event.target.closest('button, input[type="checkbox"], input[type="radio"]');
@@ -63,14 +67,17 @@ else {
     root.removeEventListener('input', keep, true);
     for (const type of ['click', 'submit']) root.removeEventListener(type, hold, true);
     for (const [field, before] of fields) {
-      const [now, caret] = typed.get(field) ?? [field.value, field.selectionStart];
-      if (now === before) continue;
+      const [now, kept] = typed.get(field) ?? [field.value];
+      if (now === before || field === choosing) continue;
+      const caret = field.value === now ? field.selectionStart : kept;
       field.value = before;
       // Past React's own setter, so React sees a change.
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set.call(field, now);
+      if (typeof caret === 'number') field.setSelectionRange(caret, caret);
       field.dispatchEvent(new Event(field.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
-      // Later: React writes the text once more after this.
-      if (typeof caret === 'number') setTimeout(() => field.setSelectionRange(caret, caret));
+      // React writes the text once more after this, which moves the cursor to the end. It has to be back before the next key,
+      // and a timer is too late for that. Where the app itself changed the text, the cursor stays where the app put it.
+      if (typeof caret === 'number') queueMicrotask(() => field.value === now && field.setSelectionRange(caret, caret));
     }
     if (press) setTimeout(press);
   }, { once: true });
