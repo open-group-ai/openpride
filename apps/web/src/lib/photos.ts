@@ -8,7 +8,8 @@
  * Only add photos that are original, CC0 or public domain.
  */
 export const PHOTOS = {
-  hero: { src: '/img/hero.webp', src2: '/img/hero-1600.webp' },
+  // avif, avif2: the same two files at about half the bytes, for browsers that read AVIF.
+  hero: { src: '/img/hero.webp', src2: '/img/hero-1600.webp', avif: '/img/hero.avif', avif2: '/img/hero-1600.avif' },
   lisboa: { src: '/img/lisboa.webp', name: 'Lisboa' },
   porto: { src: '/img/porto.webp', name: 'Porto' },
 };

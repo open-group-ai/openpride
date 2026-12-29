@@ -10,10 +10,12 @@
 // returns may differ (the year, if there is no fill); show.js puts in today's values. A page with a season makes it an axis,
 // and browser() names the days of each of its values.
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { Script } from 'node:vm';
 import { build } from 'vite';
 import { fillIn } from './fill-in.js';
 import react from '@vitejs/plugin-react';
@@ -115,16 +117,22 @@ function pretend({ storage = {}, languages = ['en-US'], userAgent = '', media = 
   for (const [name, value] of Object.entries(globals)) set(name, value);
 }
 
-async function drawAll(out) {
-  await build({
+async function drawAll() {
+  const [{ output }] = [await build({
     root: web, configFile: false, plugins: [react()], logLevel: 'error', ssr: { noExternal: true, external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/server'] },
-    build: { ssr: join(web, 'home/draw.tsx'), outDir: out, copyPublicDir: false, rollupOptions: { output: { inlineDynamicImports: true } } },
-  });
+    build: { ssr: join(web, 'home/draw.tsx'), write: false, copyPublicDir: false, rollupOptions: { output: { format: 'cjs', minifyInternalExports: true, inlineDynamicImports: true } } },
+  })].flat();
+  const { code } = output[0];
   pretend({});
-  let copy = 0;
-  // A fresh copy of the app each time: some of it reads the browser once, when it loads. One file, so nothing is left over.
-  const load = () => import(`${pathToFileURL(join(out, 'draw.js')).href}?${copy++}`);
-  const { axes, browser, pick, fill = () => ({ year: new Date().getFullYear() }) } = await load();
+  // A fresh app each time: some of it reads the browser once, when it loads. Compiled only once, because Node never frees
+  // a module it has imported: a new import for each drawing took gigabytes.
+  const run = new Script(`(function (exports, require, module) {${code}\n})`, { filename: 'home/draw.js' }).runInThisContext();
+  const load = () => {
+    const module = { exports: {} };
+    run(module.exports, createRequire(import.meta.url), module);
+    return module.exports;
+  };
+  const { axes, browser, pick, fill = () => ({ year: new Date().getFullYear() }) } = load();
   const thisYear = new RealDate().getFullYear();
   let today;
   const draw = async (state, day = daysOf(state)[0], year = thisYear) => {
@@ -132,7 +140,7 @@ async function drawAll(out) {
     const picked = pick();
     if (!isDeepStrictEqual(picked, state)) throw new Error(`home: pick.js chose ${JSON.stringify(picked)} for ${JSON.stringify(state)}`);
     today = fill(state);
-    const html = await (await load()).draw(state);
+    const html = await load().draw(state);
     if (html.includes('<!--$!-->')) throw new Error('home: a part of the page did not draw');
     return html;
   };
@@ -174,22 +182,17 @@ async function drawAll(out) {
   return { page, changes, photos: [...photos] };
 }
 
-const out = await mkdtemp(join(web, 'node_modules/.home-'));
-try {
-  const index = await readFile(join(web, 'dist/index.html'), 'utf8');
-  if (!ROOT.test(index)) throw new Error('home: no #root in index.html');
-  const { page, changes, photos } = await drawAll(out);
-  const [{ output }] = [await build({
-    root: web, configFile: false, logLevel: 'error', define: { CHANGES: JSON.stringify(changes) },
-    build: { write: false, copyPublicDir: false, modulePreload: false, target: 'es2022', rollupOptions: { input: join(web, 'home/show.js'), output: { format: 'iife' } } },
-  })].flat();
-  const { code } = output[0];
-  const file = `assets/home-${createHash('sha256').update(code).digest('base64url').slice(0, 8)}.js`;
-  await writeFile(join(web, 'dist', file), code);
-  const html = index.replace('</head>', () => `${photos.map((p) => `  ${p}\n  `).join('')}</head>`)
-    .replace(ROOT, (_, waiting) => `<div id="root"></div>\n    <noscript>${waiting}</noscript>\n    <template id="waiting">${waiting}</template>\n    <template id="home">${page}</template>\n    <script src="/${file}"></script>`);
-  await writeFile(join(web, 'dist/home.html'), html);
-  console.log(`home page: ${Object.keys(changes).join(', ')}, ${Math.round(html.length / 1024)} KB + ${Math.round(code.length / 1024)} KB script`);
-} finally {
-  await rm(out, { recursive: true, force: true });
-}
+const index = await readFile(join(web, 'dist/index.html'), 'utf8');
+if (!ROOT.test(index)) throw new Error('home: no #root in index.html');
+const { page, changes, photos } = await drawAll();
+const [{ output }] = [await build({
+  root: web, configFile: false, logLevel: 'error', define: { CHANGES: JSON.stringify(changes) },
+  build: { write: false, copyPublicDir: false, modulePreload: false, target: 'es2022', rollupOptions: { input: join(web, 'home/show.js'), output: { format: 'iife' } } },
+})].flat();
+const { code } = output[0];
+const file = `assets/home-${createHash('sha256').update(code).digest('base64url').slice(0, 8)}.js`;
+await writeFile(join(web, 'dist', file), code);
+const html = index.replace('</head>', () => `${photos.map((p) => `  ${p}\n  `).join('')}</head>`)
+  .replace(ROOT, (_, waiting) => `<div id="root"></div>\n    <noscript>${waiting}</noscript>\n    <template id="waiting">${waiting}</template>\n    <template id="home">${page}</template>\n    <script src="/${file}"></script>`);
+await writeFile(join(web, 'dist/home.html'), html);
+console.log(`home page: ${Object.keys(changes).join(', ')}, ${Math.round(html.length / 1024)} KB + ${Math.round(code.length / 1024)} KB script`);
