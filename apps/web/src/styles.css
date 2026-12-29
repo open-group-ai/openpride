@@ -87,6 +87,9 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
+/* Plus Jakarta Sans has a very narrow space: short words run together without this. */
+*, *::before, *::after { word-spacing: 0.07em; }
+:is(pre, code, kbd, samp), :is(pre, code) * { word-spacing: normal; }
 h1, h2, h3, h4 { line-height: 1.2; letter-spacing: -0.015em; margin: 0; font-weight: 700; }
 p { margin: 0; }
 a { color: inherit; }
