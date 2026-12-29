@@ -1175,6 +1175,8 @@ export const en: Messages = {
   "resources": {
     "title": "Support resources",
     "subtitle": "Help with rights, health, housing and more.",
+    "helplines": "Helplines",
+    "freeCall": "Free call",
     "crisisTitle": "In immediate danger?",
     "crisisBody": "Call 112 (EU) or your local emergency number.",
     "search": "Search resources",
