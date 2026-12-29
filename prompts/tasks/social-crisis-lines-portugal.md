@@ -1,10 +1,10 @@
 # Show helplines with call links first on the support page
 
-STATUS: pending
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-29T20:12Z
-DONE: The support page starts with six helplines of Portugal and two of Spain, with call links, hours, source and check date. Descriptions follow the page language.
-NEXT: CODING-CREATE: merge PR 584 (head a5e88a5) when CI is green and release it. Done when https://openpride.run/resources?category=crisis shows 1411 first in Portuguese, with "24 horas por dia" and a call link.
+UPDATED: 
+DONE: Released on 2026-12-29: dev 3ed816b83cf7a073062f6366c511a854484acf64, production 6de9870137d7 (rollback 814d6a7c5fb6). SOCIAL-3 checked all ten numbers live.
+NEXT: None.
 BLOCKER: none
 REF: https://github.com/open-group-ai/openpride/pull/584
 
