@@ -137,6 +137,8 @@ function Landing() {
       <section className="relative isolate overflow-hidden bg-[#1a0b3d] text-white min-[900px]:min-h-[600px] min-[900px]:flex min-[900px]:items-center">
         <div className="relative h-[200px] max-[379px]:h-[150px] min-[600px]:h-[300px] min-[900px]:absolute min-[900px]:inset-y-0 min-[900px]:right-0 min-[900px]:h-auto min-[900px]:w-[54%]">
           <picture>
+            <source type="image/avif" media="(min-width: 600px)" srcSet={PHOTOS.hero.avif2} />
+            <source type="image/avif" srcSet={PHOTOS.hero.avif} />
             <source media="(min-width: 600px)" srcSet={PHOTOS.hero.src2} />
             <img src={PHOTOS.hero.src} alt={t('landing.heroAlt')} width={860} height={708} fetchPriority="high" decoding="async" className="w-full h-full object-cover object-[30%_45%] min-[900px]:object-[20%_60%]" />
           </picture>

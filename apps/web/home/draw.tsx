@@ -19,9 +19,9 @@ export const browser = ({ lang, theme, installed }: { lang: string; theme: strin
   media: [...(theme === 'system-dark' ? ['(prefers-color-scheme: dark)'] : []), ...(installed ? ['(display-mode: standalone)'] : [])],
 });
 
-/** For the <head> of home.html, so the photo starts with the first scripts: one link per <source> of the hero (src/pages/Home.tsx). */
-const photo = (href: string, media: string) => `<link rel="preload" as="image" href="${href}" media="${media}" fetchpriority="high">`;
-const HERO = photo(PHOTOS.hero.src, 'not all and (min-width: 600px)') + photo(PHOTOS.hero.src2, '(min-width: 600px)');
+/** For the <head> of home.html, so the photo starts with the first scripts: one link per AVIF <source> of the hero (src/pages/Home.tsx). */
+const photo = (href: string, media: string) => `<link rel="preload" as="image" type="image/avif" href="${href}" media="${media}" fetchpriority="high">`;
+const HERO = photo(PHOTOS.hero.avif, 'not all and (min-width: 600px)') + photo(PHOTOS.hero.avif2, '(min-width: 600px)');
 
 /** The same steps as src/main.tsx, so React can take it over. */
 export async function draw() {
