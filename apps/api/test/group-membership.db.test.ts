@@ -188,3 +188,11 @@ test('joining is idempotent, removing membership keeps a ban, and invitations ne
   assert.equal((await moderate('approve')).statusCode, 409);
   assert.equal((await join()).json().status, 'active');
 });
+
+test('group search finds a name with accents whether or not they are typed', { skip }, async () => {
+  const g = await mkGroup('Évora', 'public');
+  for (const q of [`Evora ${tag}`, `évora ${tag}`]) {
+    const { groups: found } = (await call('GET', `/api/v1/groups?q=${encodeURIComponent(q)}`, null)).json();
+    assert.ok(found.some((x: any) => x.id === g), q);
+  }
+});

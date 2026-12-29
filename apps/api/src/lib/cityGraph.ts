@@ -108,7 +108,7 @@ export async function listPlaces(f: { cityId?: string; kind?: string; neighborho
   if (f.accessible) w.push(`EXISTS (SELECT 1 FROM jsonb_each(p.accessibility) a WHERE jsonb_typeof(a.value) = 'object' AND a.value->>'value' = 'true')`);
   // Queer-owned is only shown when the owner consented to the public listing.
   if (f.queerOwned) w.push('p.queer_owned = true AND p.owner_consent_at IS NOT NULL');
-  if (f.q) w.push(`(p.name ILIKE ${p(`%${f.q}%`)} OR p.description ILIKE $${params.length})`);
+  if (f.q) w.push(`(op_fold(p.name) LIKE op_fold(${p(`%${f.q}%`)}) OR op_fold(p.description) LIKE op_fold($${params.length}))`);
   const rows = await q(`SELECT ${PLACE_COLS} FROM places p LEFT JOIN neighborhoods n ON n.id = p.neighborhood_id
     WHERE ${w.join(' AND ')} ORDER BY p.trust_status = 'source_verified' DESC, p.name LIMIT ${p(Math.min(f.limit ?? 50, 200))}`, params);
   return rows.map(publicPlace);

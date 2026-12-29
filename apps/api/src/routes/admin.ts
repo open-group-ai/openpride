@@ -74,7 +74,7 @@ export function adminRoutes(app: FastifyInstance) {
     if (!requireRole(req, reply, 'admin')) return;
     const qs = req.query as any; const { limit, offset } = page(qs);
     const users = await q(`SELECT id, email, display_name, roles, account_type, plan, email_verified_at, suspended_at, created_at FROM users
-      WHERE ($1::text IS NULL OR email ILIKE '%' || $1 || '%' OR display_name ILIKE '%' || $1 || '%') ORDER BY created_at DESC LIMIT $2 OFFSET $3`, [qs.q || null, limit, offset]);
+      WHERE ($1::text IS NULL OR op_fold(email) LIKE op_fold('%' || $1 || '%') OR op_fold(display_name) LIKE op_fold('%' || $1 || '%')) ORDER BY created_at DESC LIMIT $2 OFFSET $3`, [qs.q || null, limit, offset]);
     return { users };
   });
   app.patch('/api/v1/admin/users/:id', async (req, reply) => {
