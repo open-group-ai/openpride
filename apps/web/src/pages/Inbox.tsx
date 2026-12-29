@@ -6,6 +6,7 @@ import { CalendarPlus, FileImage, Inbox, MapPin, Share2, Trash2 } from 'lucide-r
 import { calendarDates } from '@openpride/shared';
 import { findPrivateAccess, isPublicLink } from '@openpride/shared/src/linkPolicy.ts';
 import { Async, RequireAuth } from '../components/ui';
+import { GuestTab } from '../components/GuestTab';
 import { useApp } from '../lib/app';
 import { useAction, useDocumentTitle, useQuery } from '../lib/hooks';
 import { del, post } from '../lib/api';
@@ -33,7 +34,7 @@ async function poster(file:File) {
 }
 
 export default function PrivateInbox() {
-  return <RequireAuth><Cards /></RequireAuth>;
+  return <RequireAuth guest={<GuestTab kind="inbox" />}><Cards /></RequireAuth>;
 }
 function Cards() {
   const {t,toast,locale} = useApp();
