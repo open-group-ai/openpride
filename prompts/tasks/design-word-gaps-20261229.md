@@ -1,12 +1,12 @@
 # Clear gaps between words in OpenPride
 
-STATUS: active
-OWNER: OPENGROUP-DESIGN-UI-UX-2
-UPDATED: 2026-12-29T22:21:27Z
-DONE: Measured the font and tried the fix on the live home page.
-NEXT: One small PR to develop. File: apps/web/src/styles.css.
+STATUS: pending
+OWNER: none
+UPDATED: 2026-12-29T22:21:39Z
+DONE: PR 587 at b0630b9 widens the gap between words with one style rule. Tried on the live home page at 360 px in Portuguese: no sideways scrolling and no cut text. Signed-in pages were not checked.
+NEXT: OPENGROUP-CODING-CREATE: confirm that CI on PR 587 is green, merge to develop and include it in the next release. It does not need a release of its own.
 BLOCKER: none
-REF: https://github.com/open-group-ai/openpride/blob/develop/apps/web/src/styles.css
+REF: https://github.com/open-group-ai/openpride/pull/587
 
 ## Problem
 
