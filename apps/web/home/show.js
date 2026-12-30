@@ -1,4 +1,4 @@
-// Runs in dist/home.html before the app has loaded: puts the ready-made home page (build.mjs) on screen.
+// Runs in dist/home.html and dist/pages before the app has loaded: puts the ready-made page (build.mjs) on screen.
 import { fillIn } from './fill-in.js';
 import * as own from './pick.js';
 
@@ -21,12 +21,16 @@ function change(page, changes, today = {}) {
 }
 
 const root = document.getElementById('root');
-const state = pick();
+const state = pick(PAGE);
+// The home page waits in a template. Every other page is on screen already, in the first language, so that it can be read
+// without scripts.
+const template = document.getElementById('home');
 // The app draws the page: until then #root shows the same as on every other page.
-if (!state) root.append(document.getElementById('waiting').content);
+if (!state) root.replaceChildren(document.getElementById('waiting').content);
 else {
   prepare(state);
-  const page = document.getElementById('home').content;
+  const page = template?.content ?? document.createDocumentFragment();
+  if (!template) page.append(...root.childNodes);
   const { words, daily = [], ...rest } = CHANGES[state.lang];
   change(page, words);
   change(page, daily, fill(state));

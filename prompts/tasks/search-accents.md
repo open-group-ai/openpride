@@ -1,10 +1,10 @@
 # fix(search): find names with accents when they are typed without them
 
-STATUS: pending
+STATUS: completed
 OWNER: none
-UPDATED: 2026-12-29T17:28Z
-DONE: The search of organisations, groups, places, the combined search and the admin user list ignores accents, in the stored text and in the typed words.
-NEXT: CODING-CREATE: merge PR 581 (head 688edf4) when CI is green and release it. Done when a group or organisation search gives the same rows with and without accents.
+UPDATED: 2026-12-29T20:42:21Z
+DONE: Released on 2026-12-29: dev 3ed816b83cf7a073062f6366c511a854484acf64, production 6de9870137d7 (rollback 814d6a7c5fb6).
+NEXT: None.
 BLOCKER: none
 REF: https://github.com/open-group-ai/openpride/pull/581
 

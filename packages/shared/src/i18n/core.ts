@@ -49,12 +49,22 @@ export function pageMeta(pathname: string, t: (key: string) => string) {
     '/news/sources': ['news.sourcesTitle', 'news.sourcesSubtitle'],
     '/concierge': ['nav.concierge', 'concierge.subtitle'],
     '/organizations': ['orgs.title', 'orgs.subtitle'],
+    '/capture': ['capture.title', 'capture.lead'],
   };
   for (const key of ['about', 'support', 'safety', 'privacy', 'terms', 'pricing', 'discover', 'cities', 'places', 'resources', 'news', 'community']) {
     pairs['/' + key] = [key + '.title', key + '.subtitle'];
   }
   const keys = pairs[path];
   return keys ? { title: t(keys[0]) + ' · OpenPride', description: t(keys[1]) } : null;
+}
+
+/** The pages search engines are told about: the sitemap names them, and the web build draws each one (apps/web/home). */
+export const PUBLIC_PAGES = ['/', '/discover', '/cities', '/places', '/organizations', '/news', '/community', '/resources',
+  '/support', '/concierge', '/capture', '/about', '/safety', '/privacy', '/terms', '/pricing'];
+/** The one address search engines and share sheets should use for a public page, or null for every other page. */
+export function publicPath(pathname: string) {
+  const path = pathname.replace(/\/$/, '').toLowerCase() || '/';
+  return PUBLIC_PAGES.includes(path) ? path : null;
 }
 
 /** Every page the web app has (kept in step with apps/web/src/router.tsx by a test). Anything else is answered as 404. */

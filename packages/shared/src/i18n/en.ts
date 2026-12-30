@@ -187,7 +187,6 @@ export const en: Messages = {
     "concierge": "Pride Concierge",
     "askShort": "Ask",
     "signInShort": "Sign in",
-    "signUpShort": "Join",
     "notifications": "Notifications",
     "notificationsUnread": "Notifications: {n} unread",
     "account": "Account menu",
@@ -435,6 +434,33 @@ export const en: Messages = {
     "tooMany": "You already have {max} active agent tokens. Revoke one under Privacy first.",
     "allow": "Allow read-only access",
     "deny": "Deny"
+  },
+  "guest": {
+    "example": "Example",
+    "friday": "Fri 19:30",
+    "film": "Film night",
+    "free": "Free",
+    "inbox": {
+      "title": "Save any event",
+      "body": "Keep links, posters and invitations in one private place."
+    },
+    "plan": {
+      "title": "Plan it together",
+      "body": "Pick the events, set the times and invite your friends.",
+      "start": "Draft a plan",
+      "name": "Friday in Porto",
+      "meet": "Meet at São Bento",
+      "dinner": "Dinner",
+      "going": "3 friends going"
+    },
+    "me": {
+      "title": "Your Pride, in one place",
+      "body": "What you saved, where you are going and what is new.",
+      "saved": "Saved events",
+      "next": "Next up",
+      "alerts": "New events",
+      "alertsBody": "2 in Lisboa"
+    }
   },
   "auth": {
     "signInToContinue": "Sign in or create an account to continue.",

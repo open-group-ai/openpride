@@ -187,7 +187,6 @@ export const es: Messages = {
     "concierge": "Pride Concierge",
     "askShort": "IA",
     "signInShort": "Entrar",
-    "signUpShort": "Únete",
     "notifications": "Notificaciones",
     "notificationsUnread": "Notificaciones: {n} sin leer",
     "account": "Menú de la cuenta",
@@ -436,6 +435,33 @@ export const es: Messages = {
     "allow": "Permitir acceso de solo lectura",
     "deny": "Denegar"
   },
+  "guest": {
+    "example": "Ejemplo",
+    "friday": "Viernes, 19:30",
+    "film": "Noche de cine",
+    "free": "Gratis",
+    "inbox": {
+      "title": "Guarda cualquier evento",
+      "body": "Enlaces, carteles e invitaciones en un solo lugar, solo para ti."
+    },
+    "plan": {
+      "title": "Planea en grupo",
+      "body": "Elige los eventos, fija las horas e invita a tus amigos.",
+      "start": "Crear un plan",
+      "name": "Viernes en Oporto",
+      "meet": "Quedada en São Bento",
+      "dinner": "Cena",
+      "going": "Van 3 amigos"
+    },
+    "me": {
+      "title": "Tu Orgullo en un solo lugar",
+      "body": "Lo que guardaste, adónde vas y qué hay de nuevo.",
+      "saved": "Eventos guardados",
+      "next": "Lo siguiente",
+      "alerts": "Eventos nuevos",
+      "alertsBody": "2 en Lisboa"
+    }
+  },
   "auth": {
     "signInToContinue": "Inicia sesión o crea una cuenta para continuar.",
     "signInTitle": "Iniciar sesión en OpenPride",
@@ -465,7 +491,7 @@ export const es: Messages = {
     "joinSubmit": "Enviar enlace de registro",
     "joinSent": "Si la dirección está disponible, recibirás un enlace que caduca en 20 minutos. Si ya tienes cuenta, inicia sesión.",
     "joinConfirm": "Escribe el correo en el que recibiste este enlace. Podrás iniciar sesión por correo sin contraseña.",
-    "magicLinkCta": "Enviarme un enlace de acceso por correo",
+    "magicLinkCta": "Entrar con enlace por correo",
     "acceptTermsBefore": "Acepto los",
     "acceptTermsTerms": "Términos de uso",
     "acceptTermsAnd": "y la",
