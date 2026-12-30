@@ -125,10 +125,12 @@ export function DemoBadge({ show }: { show?: boolean }) {
   return <span className="badge badge-warn" title={t('common.demoHint')}>{t('common.demo')}</span>;
 }
 
-export function RequireAuth({ children }: { children: ReactNode }) {
+/** `guest`: what a signed-out visitor sees instead of being sent straight to the sign-in form. Links that carry something to open (a query or a fragment) still go to sign-in, which returns to them. */
+export function RequireAuth({ children, guest }: { children: ReactNode; guest?: ReactNode }) {
   const { user, ready } = useApp();
   const loc = useLocation();
   if (!ready) return <div className="container-op py-16"><Spinner /></div>;
+  if (!user && guest && !loc.search && !loc.hash) return <>{guest}</>;
   if (!user) return <Navigate to={`/signin?next=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} replace />;
   return <>{children}</>;
 }

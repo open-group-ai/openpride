@@ -13,7 +13,7 @@ export function AuthCard({ title, subtitle, children, footer }: { title: string;
   const t = useT();
   useDocumentTitle(title);
   return (
-    <div className="container-op py-6 sm:py-12 grid items-stretch gap-10 min-[900px]:grid-cols-2">
+    <div className="container-op py-6 sm:py-12 grid grid-cols-1 items-stretch gap-10 min-[900px]:grid-cols-2">
       <div className="hidden min-[900px]:block relative overflow-hidden rounded-[24px] bg-[#1a0b3d] min-h-[560px]">
         <img src={PHOTOS.hero.src2} alt="" className="absolute inset-0 w-full h-full object-cover object-[12%_50%]" />
         <span className="absolute inset-0 bg-gradient-to-t from-[#1a0b3d] via-[#1a0b3d]/20 to-transparent" aria-hidden />
