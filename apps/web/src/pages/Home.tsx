@@ -2,7 +2,7 @@ import { PHOTOS } from '../lib/photos';
 import { inboxAlertLink } from '../lib/inbox-alert';
 import { Anywhere } from '../components/Anywhere';
 import { prepareQuestion } from '../lib/conciergeHandoff';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { put, qs } from '../lib/api';
 import { Link, useNavigate } from 'react-router';
 import { ArrowDown, ArrowRight, BellRing, CalendarHeart, CalendarPlus, EyeOff, HeartHandshake, Inbox, Link2, Lock, Megaphone, ShieldCheck, Sparkles, UserPlus } from 'lucide-react';
@@ -362,8 +362,6 @@ function MemberHome() {
 
 export default function Home() {
   const { user, ready } = useApp();
-  // React has taken over the ready-made page: home/show.js hands over what the visitor typed or pressed.
-  useEffect(() => { document.getElementById('root')?.dispatchEvent(new Event('app-ready')); }, []);
   if (!ready) return likelyMember() ? <div className="container-op py-10"><div className="skeleton h-64" /></div> : <Landing />;
   return user ? <MemberHome /> : <Landing />;
 }

@@ -9,6 +9,7 @@ import { fmtDate, fmtDateTime, fmtRelative } from '../../lib/format';
 import type { EventItem, Notification, SeriesFollow } from '../../lib/types';
 import { Async, Empty, Field, PageHeader, RequireAuth, Section, Tabs } from '../../components/ui';
 import { EventCard, EventGrid } from '../../components/EventCard';
+import { GuestTab } from '../../components/GuestTab';
 import { SavedSearches } from '../../components/SavedSearch';
 import { PlansTab } from './Plans';
 import { PassportTab } from './Passport';
@@ -21,7 +22,9 @@ const TABS = ['overview', 'saved', 'passport', 'plans', 'calendar', 'notificatio
 type Tab = (typeof TABS)[number];
 
 export default function MyLife() {
-  return <RequireAuth><MyLifeInner /></RequireAuth>;
+  const { tab } = useParams();
+  const guest = !tab || tab === 'saved' ? 'me' : tab === 'plans' || tab === 'calendar' ? 'plan' : null;
+  return <RequireAuth guest={guest && <GuestTab kind={guest} />}><MyLifeInner /></RequireAuth>;
 }
 
 function MyLifeInner() {

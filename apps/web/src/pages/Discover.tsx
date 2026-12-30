@@ -271,7 +271,8 @@ export default function Discover() {
             <div className="field">
               <label className="label" htmlFor="f-tz">{t('discover.timezone')}</label>
               <select id="f-tz" className="input" value={tz} onChange={(e) => set('tz', e.target.value === browserTz() ? null : e.target.value)}>
-                {(TIMEZONES.includes(tz) ? TIMEZONES : [tz, ...TIMEZONES]).map((z) => <option key={z} value={z}>{z}</option>)}
+                {/* Only once the filters are open: every browser has another list, so it cannot be in the page made at build time. */}
+                {(!showFilters ? [] : TIMEZONES.includes(tz) ? TIMEZONES : [tz, ...TIMEZONES]).map((z) => <option key={z} value={z}>{z}</option>)}
               </select>
               <p className="hint">{t('discover.timezoneHint')}</p>
             </div>

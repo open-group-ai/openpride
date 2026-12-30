@@ -26,14 +26,24 @@ function RouteError() {
   );
 }
 
-/** Home: the home page when it is loaded already, so the first drawing has it. */
-export const routes = (Home?: ComponentType): RouteObject[] => [
+/** The routes with the code of the page at this address loaded already, so the first drawing has the page. */
+export async function readyRoutes(address: string): Promise<RouteObject[]> {
+  const [layout] = routes();
+  const children = await Promise.all((layout.children ?? []).map(async (route): Promise<RouteObject> => {
+    if (address !== `/${route.path ?? ''}` || typeof route.lazy !== 'function') return route;
+    const { lazy, ...rest } = route;
+    return { ...rest, ...(await lazy()) } as RouteObject;
+  }));
+  return [{ ...layout, children } as RouteObject];
+}
+
+export const routes = (): RouteObject[] => [
   {
     path: '/',
     Component: Layout,
     ErrorBoundary: RouteError,
     children: [
-      Home ? { index: true, Component: Home } : { index: true, ...page(() => import('./pages/Home')) },
+      { index: true, ...page(() => import('./pages/Home')) },
       { path: 'discover', ...page(() => import('./pages/Discover')) },
       { path: 'events/:slug', ...page(() => import('./pages/EventDetail')) },
       { path: 'compare', ...page(() => import('./pages/Compare')) },

@@ -185,7 +185,6 @@ export const pt = {
     "concierge": "Pride Concierge",
     "askShort": "IA",
     "signInShort": "Entrar",
-    "signUpShort": "Aderir",
     "notifications": "Notificações",
     "notificationsUnread": "Notificações: {n} por ler",
     "account": "Menu da conta",
@@ -434,6 +433,33 @@ export const pt = {
     "allow": "Permitir acesso só de leitura",
     "deny": "Recusar"
   },
+  "guest": {
+    "example": "Exemplo",
+    "friday": "Sexta, 19:30",
+    "film": "Noite de cinema",
+    "free": "Grátis",
+    "inbox": {
+      "title": "Guarda qualquer evento",
+      "body": "Links, cartazes e convites num só lugar, só para ti."
+    },
+    "plan": {
+      "title": "Planeia em grupo",
+      "body": "Escolhe os eventos, acerta as horas e convida os teus amigos.",
+      "start": "Criar um plano",
+      "name": "Sexta-feira no Porto",
+      "meet": "Encontro em São Bento",
+      "dinner": "Jantar",
+      "going": "Vão 3 amigos"
+    },
+    "me": {
+      "title": "O teu Orgulho num só lugar",
+      "body": "O que guardaste, onde vais e o que há de novo.",
+      "saved": "Eventos guardados",
+      "next": "A seguir",
+      "alerts": "Eventos novos",
+      "alertsBody": "2 em Lisboa"
+    }
+  },
   "auth": {
     "signInToContinue": "Inicia sessão ou cria uma conta para continuar.",
     "signInTitle": "Entrar no OpenPride",
@@ -463,7 +489,7 @@ export const pt = {
     "joinSubmit": "Enviar ligação de registo",
     "joinSent": "Se o endereço estiver disponível, recebes uma ligação válida por 20 minutos. Se já tens conta, inicia sessão.",
     "joinConfirm": "Indica o email que recebeu esta ligação. Podes entrar por email sem palavra-passe.",
-    "magicLinkCta": "Enviar-me uma ligação de acesso por email",
+    "magicLinkCta": "Entrar com ligação por email",
     "acceptTermsBefore": "Aceito os",
     "acceptTermsTerms": "Termos de utilização",
     "acceptTermsAnd": "e a",

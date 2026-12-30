@@ -1,4 +1,4 @@
-import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
+import { pageMeta, publicPath } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { authHref, primarySection } from '../lib/navigation';
@@ -112,7 +112,7 @@ function Header() {
     <header className="sticky top-0 z-40 bg-bg/90 backdrop-blur-md border-b border-line">
       <div className="pride-bar" aria-hidden />
       <div className="container-op h-16 flex items-center gap-2 sm:gap-3 min-[900px]:max-[1199px]:gap-1">
-        <Link to="/" className="shrink-0 rounded-lg inline-flex items-center min-h-[44px] max-[379px]:[&_.pride-ring]:hidden max-[379px]:[&>span]:!text-[16px]" aria-label={t('nav.homeAria')}><Logo /></Link>
+        <Link to="/" className={`shrink-0 rounded-lg inline-flex items-center min-h-[44px] ${user ? 'max-[379px]:[&_.pride-ring]:hidden max-[379px]:[&>span]:!text-[16px]' : ''}`} aria-label={t('nav.homeAria')}><Logo /></Link>
         <nav aria-label={t('nav.primary')} className="hidden min-[900px]:flex items-center gap-0.5 min-[1200px]:gap-1 ml-1 min-[1200px]:ml-4">
           {PRIMARY.map((n) => (
             <Link key={n.to} to={n.to} aria-current={primarySection(pathname) === n.key ? 'page' : undefined} className={`px-2 min-[1200px]:px-3 min-h-[44px] inline-flex items-center rounded-full text-[14px] min-[1200px]:text-[15px] font-semibold whitespace-nowrap ${primarySection(pathname) === n.key ? 'bg-bg2 text-ink' : 'text-sub hover:text-ink'}`}>
@@ -120,7 +120,7 @@ function Header() {
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1 max-[379px]:gap-0 min-w-0">
+        <div className={`ml-auto flex items-center gap-1 min-w-0 ${user ? 'max-[379px]:gap-0' : ''}`}>
           <Link to="/concierge" aria-current={primarySection(pathname) === 'concierge' ? 'page' : undefined} className="btn btn-primary btn-sm !min-h-[44px] max-[539px]:!px-3 aria-[current=page]:ring-2 aria-[current=page]:ring-accent aria-[current=page]:ring-offset-2 aria-[current=page]:ring-offset-bg">
             <Sparkles size={16} aria-hidden /><span className="max-[374px]:sr-only min-[375px]:max-[539px]:hidden min-[900px]:max-[1199px]:sr-only">{t('nav.concierge')}</span><span className="hidden min-[375px]:max-[539px]:inline">{t('nav.askShort')}</span>
           </Link>
@@ -132,13 +132,13 @@ function Header() {
             </Link>
           )}
           {!user && (
-            // Hidden but in place until the session is known, so the header does not jump.
+            // Phones show Sign in only; the sign-in page has Create account. Hidden but in place until the session is known, so the header does not jump.
             <div className={ready ? 'contents' : 'contents invisible'}>
-              <Link to={authHref('/signin', loc)} className="btn btn-ghost btn-sm !min-h-[44px] whitespace-nowrap max-[459px]:!px-2 min-[900px]:max-[1199px]:!px-2.5">
+              <Link to={authHref('/signin', loc)} className="btn btn-ghost btn-sm !min-h-[44px] whitespace-nowrap max-sm:bg-ink max-sm:!text-bg max-sm:hover:!bg-ink min-[900px]:max-[1199px]:!px-2.5">
                 <span className="max-sm:hidden">{t('nav.signIn')}</span><span className="sm:hidden">{t('nav.signInShort')}</span>
               </Link>
-              <Link to={authHref('/signup', loc)} className="btn btn-dark btn-sm !min-h-[44px] max-sm:!px-3 whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
-                <span className="max-sm:hidden">{t('nav.signUp')}</span><span className="sm:hidden">{t('nav.signUpShort')}</span>
+              <Link to={authHref('/signup', loc)} className="btn btn-dark btn-sm !min-h-[44px] max-sm:hidden whitespace-nowrap min-[900px]:max-[1199px]:!px-3">
+                {t('nav.signUp')}
               </Link>
             </div>
           )}
@@ -227,7 +227,19 @@ function PageViews() {
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     // Re-run on locale change too (t changes), so the description always matches the page language.
     if (description) description.content = page?.description ?? t('home.heroBody');
+    // The server names the address of the page it sends. Share sheets read it, so it has to follow the visitor.
+    const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (link && new URL(link.href).pathname !== pathname) link.href = window.location.origin + (publicPath(pathname) ?? pathname);
   }, [pathname, t]);
+  return null;
+}
+
+/**
+ * Tells home/show.js that React has taken the page over: what the visitor typed or pressed before is now handed on. It
+ * belongs next to the page, because React takes over what is inside a Suspense later than what is around it.
+ */
+function AppReady() {
+  useEffect(() => { document.getElementById('root')?.dispatchEvent(new Event('app-ready')); }, []);
   return null;
 }
 
@@ -242,6 +254,7 @@ export function Layout() {
       <main id="main" tabIndex={-1} className="outline-none min-h-[calc(100svh-4rem)]">
         <Suspense fallback={<div className="container-op py-16"><Spinner /></div>}>
           <Outlet />
+          <AppReady />
         </Suspense>
       </main>
       <Footer />

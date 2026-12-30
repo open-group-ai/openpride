@@ -1,4 +1,4 @@
-import { formatMessage, isWebPage, pageMeta } from '@openpride/shared/src/i18n/core.ts';
+import { formatMessage, isWebPage, pageMeta, PUBLIC_PAGES, publicPath } from '@openpride/shared/src/i18n/core.ts';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { aasaDocument } from './lib/aasa.ts';
 import { assetLinksDocument } from './lib/assetlinks.ts';
@@ -95,11 +95,13 @@ export async function buildServer(): Promise<FastifyInstance> {
   // analytics beacons count separately, and signed-in requests count per account, so people sharing one network do not
   // use up each other's allowance. Guests count per IP. registerAuth's hook runs first, so req.user is set here.
   const isRead = (req: FastifyRequest) => req.method === 'GET' || req.method === 'HEAD';
+  // One page needs many built files. If they counted, a few visits from a shared address would leave the page white.
+  const isBuiltFile = (route = '') => /\.\w+$/.test(route) && existsSync(join(config.webDist, route));
   await app.register(rateLimit, {
     global: true, timeWindow: '1 minute',
     max: (req) => (isRead(req) ? 600 : 120),
     keyGenerator: (req) => `${isRead(req) ? 'read' : req.url.split('?')[0] === '/api/v1/analytics/events' ? 'beacon' : 'write'}:${req.user ? `u:${req.user.id}` : `ip:${req.ip}`}`,
-    allowList: (req) => req.url === '/healthz' || req.url === '/readyz',
+    allowList: (req) => req.url === '/healthz' || req.url === '/readyz' || isBuiltFile(req.routeOptions.url),
     errorResponseBuilder: () => ({ statusCode: 429, error: 'rate_limited' }),
   });
   // Accept an empty JSON body as {} (native clients POST without a body for action endpoints).
@@ -182,10 +184,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   app.get('/sitemap.xml', async (_req, reply) => {
     const events = await q(`SELECT slug, updated_at FROM events WHERE status = 'published' AND visibility = 'public' AND is_demo = false AND starts_at > now() - interval '30 days' ORDER BY starts_at LIMIT 5000`);
     const orgs = await q(`SELECT slug, updated_at FROM organizations WHERE is_demo = false AND hidden_at IS NULL LIMIT 5000`);
-    const urls = [
-      '/', '/discover', '/cities', '/places', '/organizations', '/news', '/community', '/resources',
-      '/support', '/concierge', '/capture', '/about', '/safety', '/privacy', '/terms', '/pricing',
-    ]
+    const urls = PUBLIC_PAGES
       .map((p) => `<url><loc>${config.publicUrl}${p}</loc></url>`)
       .concat(events.map((e) => `<url><loc>${config.publicUrl}/events/${escHtml(e.slug)}</loc><lastmod>${new Date(e.updated_at).toISOString()}</lastmod></url>`))
       .concat(orgs.map((o) => `<url><loc>${config.publicUrl}/organizations/${escHtml(o.slug)}</loc><lastmod>${new Date(o.updated_at).toISOString()}</lastmod></url>`));
@@ -211,14 +210,14 @@ export async function buildServer(): Promise<FastifyInstance> {
       // Hashed bundles are immutable; photos under /img/ change rarely (a day, then revalidate); everything else 5 minutes.
       setHeaders: (res, p) => { if (!p.includes('/assets/')) res.header('Cache-Control', p.includes('/img/') ? 'public, max-age=86400, stale-while-revalidate=604800' : 'public, max-age=300'); } });
     const shell = readFileSync(indexPath, 'utf8');
-    // "/" already shows the home page (apps/web/home/build.mjs).
-    const homePath = join(config.webDist, 'home.html');
-    const home = existsSync(homePath) ? readFileSync(homePath, 'utf8') : shell;
+    // The public pages already show their text (apps/web/home/build.mjs).
+    const ready = new Map(PUBLIC_PAGES.map((path) => [path, join(config.webDist, path === '/' ? 'home.html' : `pages${path}.html`)] as const)
+      .filter(([, file]) => existsSync(file)).map(([path, file]) => [path, readFileSync(file, 'utf8')]));
     app.setNotFoundHandler(async (req, reply) => {
       if ((req.method !== 'GET' && req.method !== 'HEAD') || req.url.startsWith('/api/') || /^\/assets\/|\.(js|css|map|png|jpe?g|svg|webp|ico|woff2?|txt|json)(\?|$)/.test(req.url)) return reply.code(404).send({ error: 'not_found' });
       const loc = shellLocale((req.cookies as Record<string, string | undefined> | undefined)?.op_locale, req.headers['accept-language']);
       const path = req.url.split('?')[0];
-      let html = (path === '/' ? home : shell).replace(/<html(?: lang="[^"]*")?>/, `<html lang="${loc}">`);
+      let html = (ready.get(path) ?? shell).replace(/<html(?: lang="[^"]*")?>/, `<html lang="${loc}">`);
       const translate = (key: string) => formatMessage(SHELL_LOCALES[loc], ptMsgs, loc, key);
       const page = pageMeta(path, translate);
       const description = page?.description ?? translate('home.heroBody');
@@ -227,12 +226,15 @@ export async function buildServer(): Promise<FastifyInstance> {
       const title = page?.title ?? translate('home.landingTitle') + ' · OpenPride';
       html = html.replace(/<title>[^<]*<\/title>/, () => `<title>${escHtml(title)}</title>`);
       reply.header('Vary', 'Accept-Language, Cookie');
+      const canonical = (at: string) => `<link rel="canonical" href="${config.publicUrl}${escHtml(at)}">`;
+      const own = publicPath(path);
+      if (own) html = html.replace('</head>', () => `${canonical(own)}</head>`);
       try {
-        const meta = await metaFor(req.url.split('?')[0]);
+        const meta = await metaFor(path);
         if (meta) {
           const tags = [`<title>${escHtml(meta.title)}</title>`, `<meta name="description" content="${escHtml(meta.description)}">`,
             `<meta property="og:title" content="${escHtml(meta.title)}">`, `<meta property="og:description" content="${escHtml(meta.description)}">`,
-            `<meta property="og:url" content="${config.publicUrl}${escHtml(req.url.split('?')[0])}">`,
+            `<meta property="og:url" content="${config.publicUrl}${escHtml(path)}">`, canonical(path),
             meta.image ? `<meta property="og:image" content="${escHtml(meta.image)}">` : '',
             meta.jsonLd ? `<script type="application/ld+json">${JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c')}</script>` : ''].join('');
           html = html.replace(descriptionTag, '').replace(/<title>[^<]*<\/title>/, '').replace('</head>', () => `${tags}</head>`);
