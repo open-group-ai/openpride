@@ -47,6 +47,8 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    // For home/build.mjs, which removes it again.
+    manifest: true,
     emptyOutDir: true,
     sourcemap: false,
     target: 'es2022',

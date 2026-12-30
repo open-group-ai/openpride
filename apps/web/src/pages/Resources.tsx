@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ArrowUpRight, Languages, LifeBuoy, Phone } from 'lucide-react';
 import { RESOURCE_CATEGORIES } from '@openpride/shared';
@@ -39,7 +39,10 @@ export function CrisisBanner() {
 
 function HelplineCard({ h }: { h: Helpline }) {
   const { t, locale } = useApp();
-  const note = holidayNote(h, new Date(), locale);
+  // Not in the first drawing: that one is made when the app is built (home/build.mjs), and the note depends on the day.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => setNow(new Date()), []);
+  const note = now && holidayNote(h, now, locale);
   return (
     <li className="card p-5 flex flex-col gap-2">
       <div>

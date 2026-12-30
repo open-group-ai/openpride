@@ -1,16 +1,18 @@
-// After `vite build`: writes dist/home.html, which the server sends for "/". It is index.html plus the home page, drawn
-// from the live components, so visitors see it before the app has loaded. The app then takes it over in place. What #root
-// holds in index.html moves to a <noscript>: for readers without scripts, and for show.js when the app draws the page.
+// After `vite build`: writes dist/home.html, which the server sends for "/", and dist/pages/<page>.html for the other public
+// pages. Each is index.html plus the page, drawn from the live components, so visitors see it before the app has loaded and
+// search engines can read it. The app then takes it over in place. What #root holds in index.html moves to a <template>, for
+// show.js when the app draws the page, and on the home page also to a <noscript>, for readers without scripts.
 //
-// draw.tsx says what the page looks like and what it depends on (axes). The page is stored once, in the first language,
+// draw.tsx says which pages there are, what they look like and what they depend on (axes). A page is stored once, in the first language,
 // plus the differences for the other languages and for every other axis. pick.js chooses in the browser. This build fails
 // unless page + differences is exactly what the app draws for every combination and pick.js finds that combination.
 //
 // Each combination is drawn on several days (month-day), the first this year, the others in another year. Only what fill()
-// returns may differ (the year, if there is no fill); show.js puts in today's values. A page with a season makes it an axis,
+// returns may differ (the year, if there is no fill); show.js puts in today's values. The other year is drawn in another time
+// zone, by a browser that knows other zones. A page with a season makes it an axis,
 // and browser() names the days of each of its values.
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +21,9 @@ import { Script } from 'node:vm';
 import { build } from 'vite';
 import { fillIn } from './fill-in.js';
 import react from '@vitejs/plugin-react';
+
+// Whatever the shell says: the pages are for visitors, and React writes its development drawing differently.
+process.env.NODE_ENV = 'production';
 
 const web = fileURLToPath(new URL('..', import.meta.url));
 const ROOT = /<div id="root">([\s\S]*?)<\/div>/;
@@ -92,21 +97,27 @@ export function apply(root, changes) {
 function same(ours, drawn, which) {
   if (ours === drawn) return;
   const at = Math.max(0, [...ours].findIndex((c, i) => c !== drawn[i]) - 80);
-  throw new Error(`home: the stored page and the app differ for ${which}\n  stored: ${ours.slice(at, at + 200)}\n  app:    ${drawn.slice(at, at + 200)}`);
+  throw new Error(`the stored page and the app differ for ${which}\n  stored: ${ours.slice(at, at + 200)}\n  app:    ${drawn.slice(at, at + 200)}`);
 }
 
 const combinations = (axes) => Object.entries(axes).reduce((all, [axis, values]) => all.flatMap((s) => values.map((v) => ({ ...s, [axis]: v }))), [{}]);
 
 /** Stand in for the few things the app reads from a browser while it draws. */
 const RealDate = Date;
-function pretend({ storage = {}, languages = ['en-US'], userAgent = '', media = [], globals = {} }, now = RealDate.now()) {
+const supportedValuesOf = Intl.supportedValuesOf;
+function pretend({ storage = {}, languages = ['en-US'], userAgent = '', media = [], globals = {} }, now = RealDate.now(), path = '/') {
   const set = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   set('window', globalThis);
+  // Another year is also another place and another browser.
+  const away = new RealDate(now).getUTCFullYear() !== new RealDate().getUTCFullYear();
+  process.env.TZ = away ? 'Pacific/Auckland' : 'UTC';
+  Intl.supportedValuesOf = away ? () => ['Pacific/Auckland'] : supportedValuesOf;
   set('Date', class extends RealDate {
     constructor(...a) { super(...(a.length ? a : [now])); }
     static now() { return now; }
   });
-  set('location', { pathname: '/', search: '', hash: '', hostname: 'home.invalid', host: 'home.invalid', origin: 'https://home.invalid', href: 'https://home.invalid/' });
+  set('location', new URL(path, 'https://home.invalid'));
+  set('history', { state: null });
   set('localStorage', { getItem: (k) => storage[k] ?? null, setItem() {}, removeItem() {} });
   set('sessionStorage', { getItem: () => null, setItem() {}, removeItem() {} });
   set('navigator', { onLine: true, languages, language: languages[0], userAgent, maxTouchPoints: 0 });
@@ -117,7 +128,8 @@ function pretend({ storage = {}, languages = ['en-US'], userAgent = '', media = 
   for (const [name, value] of Object.entries(globals)) set(name, value);
 }
 
-async function drawAll() {
+/** Builds the drawing code once. What it returns draws one page after the other. */
+async function studio() {
   const [{ output }] = [await build({
     root: web, configFile: false, plugins: [react()], logLevel: 'error', ssr: { noExternal: true, external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/server'] },
     build: { ssr: join(web, 'home/draw.tsx'), write: false, copyPublicDir: false, rollupOptions: { output: { format: 'cjs', minifyInternalExports: true, inlineDynamicImports: true } } },
@@ -132,21 +144,24 @@ async function drawAll() {
     run(module.exports, createRequire(import.meta.url), module);
     return module.exports;
   };
-  const { axes, browser, pick, fill = () => ({ year: new Date().getFullYear() }) } = load();
+  const { pages, axes, browser, pick, fill = () => ({ year: new Date().getFullYear() }) } = load();
   const thisYear = new RealDate().getFullYear();
   let today;
+  let path;
   const draw = async (state, day = daysOf(state)[0], year = thisYear) => {
-    pretend(browser(state), RealDate.parse(`${year}-${day}T12:00:00Z`));
-    const picked = pick();
-    if (!isDeepStrictEqual(picked, state)) throw new Error(`home: pick.js chose ${JSON.stringify(picked)} for ${JSON.stringify(state)}`);
+    pretend(browser(state), RealDate.parse(`${year}-${day}T12:00:00Z`), path);
+    const picked = pick(path);
+    if (!isDeepStrictEqual(picked, state)) throw new Error(`${path}: pick.js chose ${JSON.stringify(picked)} for ${JSON.stringify(state)}`);
     today = fill(state);
-    const html = await load().draw(state);
-    if (html.includes('<!--$!-->')) throw new Error('home: a part of the page did not draw');
+    const html = await load().draw(path);
+    if (html.includes('<!--$!-->')) throw new Error(`${path}: a part of the page did not draw`);
     return html;
   };
   const { lang: langs, ...rest } = axes;
   const usual = Object.fromEntries(Object.entries(rest).map(([axis, [value]]) => [axis, value]));
   const daysOf = (state) => browser(state).days ?? DAYS;
+  const drawPage = async (at) => {
+  path = at;
   let page;
   const changes = {};
   const photos = new Set();
@@ -175,27 +190,61 @@ async function drawAll() {
       for (const [i, day] of daysOf(state).entries()) {
         const year = i ? later : thisYear;
         const drawn = write(await tree({ lang, ...state }, day, year));
-        same(write(apply(onThatDay(), more)), drawn, `${JSON.stringify({ lang, ...state })} on ${year}-${day}`);
+        same(write(apply(onThatDay(), more)), drawn, `${path} ${JSON.stringify({ lang, ...state })} on ${year}-${day}`);
       }
     }
   }
   return { page, changes, photos: [...photos] };
+  };
+  return { pages, drawPage };
 }
 
 const index = await readFile(join(web, 'dist/index.html'), 'utf8');
 if (!ROOT.test(index)) throw new Error('home: no #root in index.html');
-const { page, changes, photos } = await drawAll();
+const manifestFile = join(web, 'dist/.vite/manifest.json');
+const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
+/** The code and styles a page needs on top of those in index.html. */
+const needs = (file, found = { scripts: new Set(), styles: new Set() }) => {
+  const chunk = manifest[file];
+  if (!chunk) throw new Error(`${file} has no code of its own`);
+  if (index.includes(`"/${chunk.file}"`) || found.scripts.has(chunk.file)) return found;
+  found.scripts.add(chunk.file);
+  for (const style of chunk.css ?? []) if (!index.includes(`"/${style}"`)) found.styles.add(style);
+  for (const other of chunk.imports ?? []) needs(other, found);
+  return found;
+};
+// Built once. Each page gets a copy with its own words.
 const [{ output }] = [await build({
-  root: web, configFile: false, logLevel: 'error', define: { CHANGES: JSON.stringify(changes) },
+  root: web, configFile: false, logLevel: 'error', define: { CHANGES: '__CHANGES__', PAGE: '__PAGE__' },
   build: { write: false, copyPublicDir: false, modulePreload: false, target: 'es2022', rollupOptions: { input: join(web, 'home/show.js'), output: { format: 'iife' } } },
 })].flat();
-const { code } = output[0];
-const file = `assets/home-${createHash('sha256').update(code).digest('base64url').slice(0, 8)}.js`;
-await writeFile(join(web, 'dist', file), code);
-// The script that shows this page is as urgent as the styles, so it is named right after them.
+const script = output[0].code;
+for (const place of ['__CHANGES__', '__PAGE__']) if (script.split(place).length !== 2) throw new Error(`expected ${place} once in show.js`);
+
+const { pages, drawPage } = await studio();
+await mkdir(join(web, 'dist/pages'), { recursive: true });
+for (const [path, source] of Object.entries(pages)) {
+  const home = path === '/';
+  const name = home ? 'home' : path.slice(1);
+  const { page, changes, photos } = await drawPage(path);
+  const code = script.replace('__CHANGES__', () => JSON.stringify(changes)).replace('__PAGE__', () => JSON.stringify(path));
+  const file = `assets/${home ? '' : 'page-'}${name}-${createHash('sha256').update(code).digest('base64url').slice(0, 8)}.js`;
+  await writeFile(join(web, 'dist', file), code);
+  const { scripts, styles } = needs(source);
+  // The script that shows this page is as urgent as the styles, so it is named right after them.
+  const first = [...[...styles].map((style) => `<link rel="stylesheet" crossorigin href="/${style}">`), `<link rel="preload" as="script" href="/${file}" />`];
+  // src/start.ts asks for the code of the home page.
+  const head = [...(home ? [] : [...scripts].map((other) => `<link rel="modulepreload" crossorigin href="/${other}">`)), ...photos];
   const html = index
-    .replace(/ *<script type="module"/, (script) => `    <link rel="preload" as="script" href="/${file}" />\n${script}`)
-    .replace('</head>', () => `${photos.map((p) => `  ${p}\n  `).join('')}</head>`)
-  .replace(ROOT, (_, waiting) => `<div id="root"></div>\n    <noscript>${waiting}</noscript>\n    <template id="waiting">${waiting}</template>\n    <template id="home">${page}</template>\n    <script src="/${file}"></script>`);
-await writeFile(join(web, 'dist/home.html'), html);
-console.log(`home page: ${Object.keys(changes).join(', ')}, ${Math.round(html.length / 1024)} KB + ${Math.round(code.length / 1024)} KB script`);
+    .replace(/ *<script type="module"/, (tag) => `${first.map((line) => `    ${line}\n`).join('')}${tag}`)
+    .replace('</head>', () => `${head.map((line) => `  ${line}\n  `).join('')}</head>`)
+    .replace(ROOT, (_, waiting) => [
+      ...(home ? ['<div id="root"></div>', `<noscript>${waiting}</noscript>`] : [`<div id="root">${page}</div>`]),
+      `<template id="waiting">${waiting}</template>`,
+      ...(home ? [`<template id="home">${page}</template>`] : []),
+      `<script src="/${file}"></script>`,
+    ].join('\n    '));
+  await writeFile(join(web, 'dist', home ? 'home.html' : `pages/${name}.html`), html);
+  console.log(`${path}: ${Object.keys(changes).join(', ')}, ${Math.round(html.length / 1024)} KB + ${Math.round(code.length / 1024)} KB script`);
+}
+await rm(join(web, 'dist/.vite'), { recursive: true });

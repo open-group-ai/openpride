@@ -1,4 +1,4 @@
-import { pageMeta } from '@openpride/shared/src/i18n/core.ts';
+import { pageMeta, publicPath } from '@openpride/shared/src/i18n/core.ts';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router';
 import { authHref, primarySection } from '../lib/navigation';
@@ -227,7 +227,19 @@ function PageViews() {
     const description = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     // Re-run on locale change too (t changes), so the description always matches the page language.
     if (description) description.content = page?.description ?? t('home.heroBody');
+    // The server names the address of the page it sends. Share sheets read it, so it has to follow the visitor.
+    const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (link && new URL(link.href).pathname !== pathname) link.href = window.location.origin + (publicPath(pathname) ?? pathname);
   }, [pathname, t]);
+  return null;
+}
+
+/**
+ * Tells home/show.js that React has taken the page over: what the visitor typed or pressed before is now handed on. It
+ * belongs next to the page, because React takes over what is inside a Suspense later than what is around it.
+ */
+function AppReady() {
+  useEffect(() => { document.getElementById('root')?.dispatchEvent(new Event('app-ready')); }, []);
   return null;
 }
 
@@ -242,6 +254,7 @@ export function Layout() {
       <main id="main" tabIndex={-1} className="outline-none min-h-[calc(100svh-4rem)]">
         <Suspense fallback={<div className="container-op py-16"><Spinner /></div>}>
           <Outlet />
+          <AppReady />
         </Suspense>
       </main>
       <Footer />
