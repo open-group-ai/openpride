@@ -11,9 +11,11 @@
 // returns may differ (the year, if there is no fill); show.js puts in today's values. The other year is drawn in another time
 // zone, by a browser that knows other zones. A page with a season makes it an axis,
 // and browser() names the days of each of its values.
+import { fork } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -128,13 +130,17 @@ function pretend({ storage = {}, languages = ['en-US'], userAgent = '', media = 
   for (const [name, value] of Object.entries(globals)) set(name, value);
 }
 
-/** Builds the drawing code once. What it returns draws one page after the other. */
-async function studio() {
+/** Builds the drawing code once. */
+async function drawingCode() {
   const [{ output }] = [await build({
     root: web, configFile: false, plugins: [react()], logLevel: 'error', ssr: { noExternal: true, external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/server'] },
     build: { ssr: join(web, 'home/draw.tsx'), write: false, copyPublicDir: false, rollupOptions: { output: { format: 'cjs', minifyInternalExports: true, inlineDynamicImports: true } } },
   })].flat();
-  const { code } = output[0];
+  return output[0].code;
+}
+
+/** Runs the drawing code. What it returns draws one page after the other. */
+function studio(code) {
   pretend({});
   // A fresh app each time: some of it reads the browser once, when it loads. Compiled only once, because Node never frees
   // a module it has imported: a new import for each drawing took gigabytes.
@@ -199,6 +205,44 @@ async function studio() {
   return { pages, drawPage };
 }
 
+// Drawing keeps a processor busy, and pretend() changes the whole process: so helper processes, one page at a time each.
+if (process.argv[2] === 'draw') {
+  let drawPage;
+  process.on('disconnect', () => process.exit());
+  process.on('message', async ({ code, path }) => {
+    try {
+      drawPage ??= studio(code).drawPage;
+      process.send({ page: await drawPage(path) });
+    } catch (error) {
+      process.send({ error: error.stack });
+    }
+  });
+  await new Promise(() => {});
+}
+
+/** Draws all pages, several at the same time. The first one that fails stops the build. */
+async function drawAll(code, paths) {
+  const drawn = {};
+  const left = [...paths];
+  const helpers = Array.from({ length: Math.min(8, availableParallelism(), paths.length) }, () => fork(fileURLToPath(import.meta.url), ['draw']));
+  try {
+    await Promise.all(helpers.map(async (helper) => {
+      for (let path; (path = left.shift()); ) {
+        const { page, error } = await new Promise((resolve, reject) => {
+          helper.once('message', resolve).once('error', reject).once('exit', (status, signal) => reject(new Error(`${path}: the drawing process ended (${signal ?? status})`)));
+          helper.send({ code, path });
+        });
+        for (const event of ['message', 'error', 'exit']) helper.removeAllListeners(event);
+        if (error) throw new Error(error);
+        drawn[path] = page;
+      }
+    }));
+  } finally {
+    for (const helper of helpers) helper.kill();
+  }
+  return drawn;
+}
+
 const index = await readFile(join(web, 'dist/index.html'), 'utf8');
 if (!ROOT.test(index)) throw new Error('home: no #root in index.html');
 const manifestFile = join(web, 'dist/.vite/manifest.json');
@@ -221,12 +265,14 @@ const [{ output }] = [await build({
 const script = output[0].code;
 for (const place of ['__CHANGES__', '__PAGE__']) if (script.split(place).length !== 2) throw new Error(`expected ${place} once in show.js`);
 
-const { pages, drawPage } = await studio();
+const drawing = await drawingCode();
+const { pages } = studio(drawing);
+const drawn = await drawAll(drawing, Object.keys(pages));
 await mkdir(join(web, 'dist/pages'), { recursive: true });
 for (const [path, source] of Object.entries(pages)) {
   const home = path === '/';
   const name = home ? 'home' : path.slice(1);
-  const { page, changes, photos } = await drawPage(path);
+  const { page, changes, photos } = drawn[path];
   const code = script.replace('__CHANGES__', () => JSON.stringify(changes)).replace('__PAGE__', () => JSON.stringify(path));
   const file = `assets/${home ? '' : 'page-'}${name}-${createHash('sha256').update(code).digest('base64url').slice(0, 8)}.js`;
   await writeFile(join(web, 'dist', file), code);
