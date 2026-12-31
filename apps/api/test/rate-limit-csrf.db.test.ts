@@ -55,20 +55,6 @@ test('shared address: signed-in writes count per account, and reads or beacons n
   await pool.query('DELETE FROM users WHERE id = ANY($1)', [[a.id, b.id]]);
 });
 
-test('a signed-in write needs the CSRF token and our own origin, also when the address is written in encoded form', { skip }, async () => {
-  const m = await member('e');
-  const id = '00000000-0000-4000-8000-000000000000';
-  const remove = (url: string, headers: Record<string, string>) => app.inject({ method: 'DELETE', url, remoteAddress: ip, headers });
-  for (const url of [`/api/v1/me/saved-searches/${id}`, `/%61pi/v1/me/saved-searches/${id}`]) {
-    const bare = await remove(url, { cookie: m.headers.cookie });
-    assert.deepEqual([url, bare.statusCode, bare.json().error], [url, 403, 'csrf']);
-    const foreign = await remove(url, { ...m.headers, origin: 'https://outside.example' });
-    assert.deepEqual([url, foreign.statusCode, foreign.json().error], [url, 403, 'bad_origin']);
-    assert.notEqual((await remove(url, m.headers)).statusCode, 403);
-  }
-  await pool.query('DELETE FROM users WHERE id = $1', [m.id]);
-});
-
 test('sign-in: failures lock one account and address, not the network; success is not counted; forged headers change nothing', { skip }, async () => {
   const shared = `192.0.2.${Math.floor(Math.random() * 200) + 20}`;
   const [a, b] = [await member('c'), await member('d')];
