@@ -13,7 +13,11 @@ git fetch -q origin +refs/heads/main:refs/remotes/origin/main +refs/heads/develo
 base=$(git rev-parse origin/main)
 head=$(git rev-parse origin/develop)
 test "$(git rev-parse HEAD)" = "$head"
-old=$(git rev-parse "$base^{tree}")
+# Production may trail main only by commits that changed text files, such as agent instructions.
+live=$(git rev-parse --verify "$(curl -fsS --max-time 15 https://openpride.run/readyz | jq -er .revision)^{commit}")
+git merge-base --is-ancestor "$live" "$base"
+if git diff --no-renames --name-only "$live" "$base" | grep -v '\.md$'; then echo "production lacks these changes of main" >&2; exit 1; fi
+old=$(git rev-parse "$live^{tree}")
 tree=$(git rev-parse "$head^{tree}")
 before=$(git ls-tree --name-only "$base:apps/api/migrations" | grep -c '\.sql$')
 if ! git diff --quiet "$base" "$head" -- apps/api/migrations apps/api/src/seed.ts; then
@@ -37,7 +41,7 @@ check_pr() {
 check_pr
 test "$(getent ahostsv4 openpride.run | awk 'NR==1{print $1}')" = 51.79.96.92
 curl -fsS --max-time 15 https://openpride.run/readyz |
-  jq -e --arg prev "${base:0:12}" --argjson count "$before" '.ok and .revision==$prev and (.migrations|length)==$count'
+  jq -e --arg prev "${live:0:12}" --argjson count "$before" '.ok and .revision==$prev and (.migrations|length)==$count'
 remote() { ssh -o StrictHostKeyChecking=yes "$@"; }
 # Each release writes a few MiB. Require 10 GiB free and keep shared hosts below 90%.
 for host in release-eu-01 prod-n-r; do
@@ -58,7 +62,7 @@ gh run view "$run" --attempt "$attempt" --log > "$dir/job"
 grep -F "$ci  openpride.tar.gz" "$dir/job"
 args=()
 reuse=none
-flags=$(bash deploy/targets.sh "$base" "$head")
+flags=$(bash deploy/targets.sh "$live" "$head")
 if grep -q '=0$' <<<"$flags"; then
   [[ $prior =~ ^[0-9a-f]{64}$ ]]
   reuse=$(sed -n 's/=0$//p' <<<"$flags")
@@ -66,9 +70,9 @@ if grep -q '=0$' <<<"$flags"; then
   args=(--previous "$dir/base.tar.gz" --previous-digest "$prior")
 fi
 file=$dir/release.tar.gz
-python3 deploy/assemble.py "$base" "$head" "$dir/ci.tar.gz" "$ci" "$file" "${args[@]}"
+python3 deploy/assemble.py "$live" "$head" "$dir/ci.tar.gz" "$ci" "$file" "${args[@]}"
 digest=$(sha256sum "$file" | cut -d' ' -f1)
-echo "base=$base head=$head tree=$tree ci=$ci reuse=$reuse prior=$prior release=$digest"
+echo "base=$base live=$live head=$head tree=$tree ci=$ci reuse=$reuse prior=$prior release=$digest"
 remote release-eu-01 "set -e; d=/srv/artifacts/openpride/$digest.tar.gz; if ! sudo -n test -e \$d; then sudo -n install -m 440 /dev/stdin \$d; fi; echo '$digest  '\$d | sudo -n sha256sum -c" < "$file"
 remote release-eu-01 "sudo -n cat /srv/artifacts/openpride/$digest.tar.gz" |
   remote prod-n-r "umask 077; set -Ce; cat >/tmp/openpride-$digest.tar.gz; echo '$digest  /tmp/openpride-$digest.tar.gz' | sha256sum -c"
@@ -79,4 +83,4 @@ git fetch -q origin +refs/heads/main:refs/remotes/origin/main
 test "$(git rev-parse 'origin/main^{tree}')" = "$tree"
 test "$(git rev-parse 'origin/main^1')" = "$base"
 sha=$(git rev-parse --short=12 origin/main)
-remote prod-n-r bash -s -- "$digest" "$tree" "$sha" "$count" "$old" "${base:0:12}" "$reuse" "$before" < deploy/activate.sh
+remote prod-n-r bash -s -- "$digest" "$tree" "$sha" "$count" "$old" "${live:0:12}" "$reuse" "$before" < deploy/activate.sh
