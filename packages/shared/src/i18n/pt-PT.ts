@@ -666,7 +666,7 @@ export const pt = {
     "s9": {
       "title": "Contacto",
       "p1": "Para questões de privacidade, escreve para o endereço de contacto:",
-      "email": "privacy@openpride.run"
+      "email": "support@openpride.run"
     }
   },
   "terms": {
