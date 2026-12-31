@@ -54,12 +54,14 @@ export function registerAuth(app: FastifyInstance) {
       }
     }
     // CSRF: cookie-authenticated unsafe requests must carry the per-session token and a same-site origin.
-    if (!SAFE_METHODS.has(req.method) && req.url.startsWith('/api/') && req.user) {
+    // The matched route decides, not the address as it was sent: the router decodes %61 and similar before it matches.
+    const path = req.routeOptions.url ?? req.url.split('?')[0];
+    if (!SAFE_METHODS.has(req.method) && path.startsWith('/api/') && req.user) {
       const origin = req.headers.origin;
       if (origin && !isAllowedOrigin(origin)) return reply.code(403).send({ error: 'bad_origin' });
       // Aggregate analytics beacons (navigator.sendBeacon cannot set headers) only increment anonymous counters,
       // so they are exempt from the CSRF token; the same-origin check above still applies.
-      if (req.url.split('?')[0] === CSRF_EXEMPT) return;
+      if (path === CSRF_EXEMPT) return;
       if (req.headers['x-csrf-token'] !== req.user.csrf) return reply.code(403).send({ error: 'csrf' });
     }
   });
