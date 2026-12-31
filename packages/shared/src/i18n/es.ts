@@ -668,7 +668,7 @@ export const es: Messages = {
     "s9": {
       "title": "Contacto",
       "p1": "Para cuestiones de privacidad, escribe a la dirección de contacto:",
-      "email": "privacy@openpride.run"
+      "email": "support@openpride.run"
     }
   },
   "terms": {
