@@ -1,5 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import Fastify from 'fastify';
+import cookie from '@fastify/cookie';
+import { registerAuth, SESSION_COOKIE } from '../src/auth.ts';
+import { pool } from '../src/db.ts';
 import { parseFeed, excerptOf } from '../src/lib/news.ts';
 import { icsForEvents } from '../src/lib/ics.ts';
 import { parseIntentFallback } from '../src/ai/agents.ts';
@@ -59,4 +63,28 @@ test('all-day exports keep local dates over DST and fold UTF-8 without breaking 
   assert.match(ics, /DTSTART;VALUE=DATE:20270328\r\nDTEND;VALUE=DATE:20270329/);
   assert.ok(ics.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
   assert.ok(ics.replaceAll('\r\n ', '').includes('🌈'.repeat(45)));
+});
+
+test('a signed-in write needs the CSRF token and our own origin, also when the address is written in encoded form', async (t) => {
+  const user = { id: 'u1', email: 'member@example.com', csrf: 'right', session_id: 's1', roles: [] };
+  t.mock.method(pool, 'query', async () => ({ rows: [user], rowCount: 1 }));
+  const app = Fastify();
+  await app.register(cookie);
+  registerAuth(app);
+  app.delete('/api/v1/me/saved-searches/:id', async () => ({ ok: true }));
+  app.post('/api/v1/analytics/events', async () => ({ ok: true }));
+  const send = (method: 'DELETE' | 'POST', url: string, headers: Record<string, string> = {}) =>
+    app.inject({ method, url, headers: { cookie: `${SESSION_COOKIE}=x`, ...headers } });
+  try {
+    for (const url of ['/api/v1/me/saved-searches/1', '/%61pi/v1/me/saved-searches/1', '/%61pi/v1/me/saved-searches/1?x=/api/v1/analytics/events']) {
+      const bare = await send('DELETE', url);
+      assert.deepEqual([url, bare.statusCode, bare.json().error], [url, 403, 'csrf']);
+      const foreign = await send('DELETE', url, { 'x-csrf-token': 'right', origin: 'https://outside.example' });
+      assert.deepEqual([url, foreign.statusCode, foreign.json().error], [url, 403, 'bad_origin']);
+      assert.equal((await send('DELETE', url, { 'x-csrf-token': 'right' })).statusCode, 200);
+    }
+    assert.equal((await send('POST', '/api/v1/analytics/events')).statusCode, 200);
+  } finally {
+    await app.close();
+  }
 });
