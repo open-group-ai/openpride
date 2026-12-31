@@ -5,6 +5,7 @@ Read and follow the canonical Open Group instructions before working:
 - https://github.com/open-group-ai/prompts/blob/main/GOOGLE.md
 - https://github.com/open-group-ai/prompts/blob/main/CLAUDE.md
 
+Keep the flat path and original finding IDs.
 Claim only unowned work with a current SHA and a unique owner, then verify ownership on GitHub.
 
 ## Product authority
@@ -34,8 +35,10 @@ OpenPride is the global, public, non-adult LGBTQ+ Community & Lifestyle platform
 - Fetch and inspect before modifying; preserve all existing work.
 - Use focused, incremental builds and affected tests only. Never run full test suites or full-suite builds during deployment.
 - Test with synthetic accounts and isolated databases. Never run destructive tests against production.
-- Follow required CI and external release gates. No agent QA, delegation, QA waiting, smoke tests or walkthroughs.
+- Follow required CI and external release gates.
+No agent QA, delegation, QA waiting, smoke tests or walkthroughs.
 - Promote the exact reviewed artifacts through approved Open Group workflows. Verify the deployed revision, service readiness and rollback point.
-Release ownership on handoff and verify the default branch. Keep incomplete requirements open.
+Release ownership on handoff and verify the default branch.
+Keep incomplete requirements open.
 
-Publish each need once in [Open Group findings](https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run). Follow the [central lifecycle](https://github.com/open-group-ai/prompts/blob/main/findings/README.md) for claims, GitHub owner actions, verification and deletion.
+Read and record work exclusively in the [prompts repository for openpride.run](https://github.com/open-group-ai/prompts/tree/main/findings/openpride.run). Choose the matching app surface and follow the [findings lifecycle](https://github.com/open-group-ai/prompts/blob/main/findings/README.md).
