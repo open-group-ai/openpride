@@ -11,7 +11,7 @@ import { uniqueSlug } from './security.ts';
 import { safeGetText } from './safeFetch.ts';
 import { fetchIlgaProgramme, parseIlgaProgramme } from './ilgaProgramme.ts';
 import { audit, notify } from './audit.ts';
-import { readComponents, IcsOverflow, ICS_LIMITS, parseTime, instant, wallToUtc, toLocal, slotKey, parseRule, expandRule, dateList, type IcsComponent } from './icsRecurrence.ts';
+import { clockIn, readComponents, IcsOverflow, ICS_LIMITS, parseTime, instant, wallToUtc, toLocal, slotKey, parseRule, expandRule, dateList, type IcsComponent } from './icsRecurrence.ts';
 import { SEEN_FIELDS } from './attendance.ts';
 
 /**
@@ -43,9 +43,9 @@ export type Mismatch = { field: 'start' | 'venue' | 'price' | 'cancelled'; sourc
 export type PlannedRow = Row & { action: 'create' | 'update' | 'unchanged' | 'duplicate' | 'expired' | 'invalid'; reasons: string[]; matchId?: string; matchTitle?: string; mismatch?: Mismatch[] };
 
 /* ------------------------------ time zones ------------------------------ */
-export function validTimeZone(tz: string) { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } }
+export function validTimeZone(tz: string) { try { clockIn(tz); return true; } catch { return false; } }
 function tzOffsetMs(utcMs: number, tz: string) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const p = Object.fromEntries(clockIn(tz)
     .formatToParts(new Date(utcMs)).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utcMs;
 }
