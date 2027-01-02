@@ -51,12 +51,7 @@ dir=$(mktemp -d)
 echo "Retaining release evidence in $dir"
 attempt=$(gh api "repos/$repo/actions/runs/$run" | jq -er --arg sha "$head" '
   select(.event=="pull_request" and .head_sha==$sha and .conclusion=="success" and .path==".github/workflows/ci.yml") | .run_attempt')
-read -r id ziphash < <(gh api "repos/$repo/actions/runs/$run/artifacts" |
-  jq -er --arg name "openpride-$run-$attempt" '.artifacts[]|select(.name==$name and .expired==false)|[.id,.digest]|@tsv')
-gh api "repos/$repo/actions/artifacts/$id/zip" > "$dir/ci.zip"
-echo "${ziphash#sha256:}  $dir/ci.zip" | sha256sum -c
-unzip -p "$dir/ci.zip" openpride.tar.gz > "$dir/ci.tar.gz"
-ci=$(unzip -p "$dir/ci.zip" openpride.sha256 | cut -d' ' -f1)
+ci=$(bash deploy/ci-package.sh "$run" "$attempt" "$dir/ci.tar.gz")
 [[ $ci =~ ^[0-9a-f]{64}$ ]]
 gh run view "$run" --attempt "$attempt" --log > "$dir/job"
 grep -F "$ci  openpride.tar.gz" "$dir/job"
