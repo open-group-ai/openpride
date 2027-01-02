@@ -162,7 +162,7 @@ export function* jsonLdEvents(html: string) {
   }
 }
 export function metaContent(html: string, prop: string): string | null {
-  const re = new RegExp(`(?:property|name)\\s*=\\s*["']${prop.replace(/[:.]/g, '\\$&')}["']`, 'i');
+  const re = new RegExp(`(?:property|name)\\s*=\\s*["']${prop.replace(/\W/g, '\\$&')}["']`, 'i');
   const tag = html.slice(0, html.lastIndexOf('>') + 1).match(/<meta[^>]+>/gi)?.find((t) => re.test(t)); if (!tag) return null;
   return clean(/content\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? null);
 }
