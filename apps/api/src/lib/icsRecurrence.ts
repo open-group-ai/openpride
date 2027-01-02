@@ -59,9 +59,20 @@ export function readComponents(text: string): IcsComponent[] {
 export type Local = { y: number; mo: number; d: number; h: number; mi: number; s: number };
 export type IcsTime = { local: Local; tz: string | null; utc: boolean; allDay: boolean };
 
-export function validTz(tz: string) { try { new Intl.DateTimeFormat('en', { timeZone: tz }); return true; } catch { return false; } }
+/** Formatters are kept, one per zone: building one costs far more than using it. Zone names come from people, so the number is bounded. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+export function clockIn(zone: string): Intl.DateTimeFormat {
+  let f = clocks.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (clocks.size >= 100) clocks.clear();
+    clocks.set(zone, f);
+  }
+  return f;
+}
+export function validTz(tz: string) { try { clockIn(tz); return true; } catch { return false; } }
 function offsetMs(utcMs: number, tz: string) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const p = Object.fromEntries(clockIn(tz)
     .formatToParts(new Date(utcMs)).filter((x) => x.type !== 'literal').map((x) => [x.type, Number(x.value)]));
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - utcMs;
 }
