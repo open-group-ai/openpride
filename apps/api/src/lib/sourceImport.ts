@@ -1,5 +1,5 @@
 import { reviewPublicPreview } from '../ai/sourceReview.ts';
-import { draftFromJsonLd, jsonLdEvents } from './capture.ts';
+import { draftFromJsonLd, jsonLdEvents, stripTags } from './capture.ts';
 import { config } from '../config.ts';
 import { type FeedFetcher, fetchPublicCalendar, liveRights } from './publicCalendar.ts';
 import { createHash } from 'node:crypto';
@@ -319,7 +319,7 @@ export const rowPriceStatus = (r: Row): PriceStatus => r.priceStatus ?? (r.costM
  */
 export const AGENDALX_LGBTQ = /lgbt|queer|\bpride\b|orgulho|\bdrag\b|transg|transex|pessoas trans|\bgay|l[ée]sbic|bissex|arco[- ][íi]ris|homossex|homofob|não[- ]bin[áa]ri|intersex/i;
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', laquo: '«', raquo: '»' };
-export const decodeHtml = (v: string) => String(v ?? '').replace(/<[^>]*>/g, ' ')
+export const decodeHtml = (v: string) => stripTags(String(v ?? ''))
   .replace(/&#(x?)([0-9a-f]+);/gi, (_, x, n) => { const c = parseInt(n, x ? 16 : 10); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : ''; })
   .replace(/&([a-z]+);/gi, (m, n) => ENTITIES[n.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
 const names = (o: unknown) => (o && typeof o === 'object' ? Object.values(o as Record<string, any>).map((x) => String(x?.name ?? '')).filter(Boolean) : []);

@@ -4,6 +4,7 @@
 // events whose visibility is explicitly "public"; private and confidential events are excluded before staging.
 // Credentials stay server-side (GOOGLE_CALENDAR_* per environment); without them the capability is not_configured.
 import { classifyLink } from '@openpride/shared';
+import { stripTags } from './capture.ts';
 import { safeGetText } from './safeFetch.ts';
 import { retryAfterSeconds } from './eventbrite.ts';
 import { validTimeZone, zonedToUtc, type Row } from './sourceImport.ts';
@@ -166,7 +167,7 @@ export function parseGoogleCalendar(items: unknown[], fallbackTz: string, defaul
       startsAt: s.iso, endsAt: en && !(s.allDay && en.iso === s.iso) ? en.iso : null, timezone: tz,
       venue: typeof e.location === 'string' && e.location.trim() ? e.location.trim().slice(0, 140) : null,
       url: link === 'public_listing' || link === 'public_registration' ? e.source.url : null,
-      description: e.visibility === 'public' ? String(e.description ?? '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 2000) : '',
+      description: e.visibility === 'public' ? stripTags(String(e.description ?? '')).replace(/\s+/g, ' ').trim().slice(0, 2000) : '',
       category: defaultCategory, isFree: null, costMin: null, cancelled: false, priceStatus: 'unknown',
       ...(typeof e.recurringEventId === 'string' ? { seriesKey: `gcal:${e.recurringEventId}`, originalStart: orig?.iso ?? s.iso, moved: !!orig && orig.iso !== s.iso } : {}),
       ...(s.allDay ? { allDay: true } : {}),

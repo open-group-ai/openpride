@@ -120,9 +120,14 @@ export const DRAFT_FIELDS = ['title', 'starts_at', 'venue', 'price', 'availabili
 export const emptyDraft = (): Draft => ({ title: null, starts_at: null, ends_at: null, timezone: null, venue: null, address: null, city: null,
   is_free: null, price: null, currency: null, availability: null, accessibility: null, cancelled: false, notes: '', attendance: null });
 
+/** Removes every tag. Only the text up to the last ">" is searched: from each "<" after it the pattern would read to the end of the text. */
+export const stripTags = (text: string, by = ' ') => {
+  const end = text.lastIndexOf('>') + 1;
+  return text.slice(0, end).replace(/<[^>]*>/g, by) + text.slice(end);
+};
 const clean = (v: unknown, max = 200): string | null => {
   if (typeof v !== 'string' && typeof v !== 'number') return null;
-  const s = String(v).replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  const s = stripTags(String(v)).replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
     .replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
   return s ? s.slice(0, max) : null;
 };
@@ -141,17 +146,24 @@ export function findJsonLdEvent(html: string): any | null {
   return jsonLdEvents(html).next().value ?? null;
 }
 export function* jsonLdEvents(html: string) {
-  const re = /<script[^>]+type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-  let m: RegExpExecArray | null; let n = 0;
-  while ((m = re.exec(html)) && n++ < 20) {
+  // Forward only: a page made of unclosed tags must not keep the server busy.
+  const tags = html.slice(0, html.lastIndexOf('>') + 1), open = /<script[^>]+>/gi, close = /<\/script>/gi;
+  let n = 0;
+  for (let m = open.exec(tags); m && n < 20; m = open.exec(tags)) {
+    if (!/type\s*=\s*["']application\/ld\+json["']/i.test(m[0])) continue;
+    close.lastIndex = open.lastIndex;
+    const end = close.exec(tags);
+    if (!end) return;
+    const text = tags.slice(open.lastIndex, end.index);
+    open.lastIndex = close.lastIndex; n++;
     let data: unknown;
-    try { data = JSON.parse(m[1].trim()); } catch { continue; }
+    try { data = JSON.parse(text.trim()); } catch { continue; }
     for (const o of walk(data)) if (isEventType(o)) yield o;
   }
 }
 export function metaContent(html: string, prop: string): string | null {
-  const re = new RegExp(`<meta[^>]+(?:property|name)\\s*=\\s*["']${prop.replace(/[:.]/g, '\\$&')}["'][^>]*>`, 'i');
-  const tag = re.exec(html)?.[0]; if (!tag) return null;
+  const re = new RegExp(`(?:property|name)\\s*=\\s*["']${prop.replace(/\W/g, '\\$&')}["']`, 'i');
+  const tag = html.slice(0, html.lastIndexOf('>') + 1).match(/<meta[^>]+>/gi)?.find((t) => re.test(t)); if (!tag) return null;
   return clean(/content\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1] ?? null);
 }
 
