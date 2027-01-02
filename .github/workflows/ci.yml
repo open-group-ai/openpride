@@ -21,6 +21,9 @@ jobs:
       group: prod-n-r
       labels: prod-n-r
     timeout-minutes: 15
+    outputs:
+      kept: ${{ steps.kept.outputs.key }}
+      kept_name: ${{ steps.kept.outputs.name }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -72,12 +75,45 @@ jobs:
           tar -czf openpride.tar.gz "${paths[@]}"
           sha256sum openpride.tar.gz > openpride.sha256
           cat openpride.sha256
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      # The home folder of this runner lives in memory, so a small job in the shared pool keeps the build for the release.
+      - name: pack the build for the release
+        id: kept
         if: (github.base_ref == 'main' || github.event_name == 'workflow_dispatch') && (steps.changed.outputs.api == '1' || steps.changed.outputs.web == '1')
+        env:
+          NAME: openpride-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          rm -rf .kept; mkdir .kept
+          tar -cf .kept/build.tar openpride.tar.gz openpride.sha256
+          { echo "name=$NAME"; echo "key=kept-$(sha256sum .kept/build.tar | cut -d' ' -f1)"; } >> "$GITHUB_OUTPUT"
+      - name: hand it to the job that keeps it
+        if: steps.kept.outputs.key
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          name: openpride-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            openpride.tar.gz
-            openpride.sha256
-          retention-days: 2
-          if-no-files-found: error
+          key: ${{ steps.kept.outputs.key }}
+          path: .kept
+
+  keep-affected:
+    needs: affected
+    if: needs.affected.outputs.kept
+    runs-on: [self-hosted, Linux, X64, grow-ci, open-group-super-cluster]
+    timeout-minutes: 15
+    permissions: {}
+    steps:
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          key: ${{ needs.affected.outputs.kept }}
+          path: .kept
+          fail-on-cache-miss: true
+      # Releases fetch this over SSH and check the SHA-256 in the notice. GitHub artifacts cost storage, which ran out on 2 January 2027.
+      - name: keep the build for two days
+        env:
+          NAME: ${{ needs.affected.outputs.kept_name }}
+          KEY: ${{ needs.affected.outputs.kept }}
+        run: |
+          set -euo pipefail
+          echo "${KEY#kept-}  .kept/build.tar" | sha256sum --strict -c -
+          store="$HOME/.cache/og-handoff"; file="$store/$NAME-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.tar"
+          mkdir -p "$store"; find "$store" -type f -mmin +2880 -delete
+          mv .kept/build.tar "$file"
+          echo "::notice title=handoff::$NAME $(hostname | sed s/^batch-ca-02$/prod-e-h/) $file ${KEY#kept-}"
